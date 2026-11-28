@@ -51,7 +51,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
   const { sheet, own, mine, hospitals, keys, cast, crew, food, elementGroups, totalPages, nameOf, callOf, roleNames, castRank, castLabel, sceneChars, numberOf, sceneLine, placeOf } = parts;
   const { day, locations, project } = sheet;
   const times = ([
-    ['Shooting', day.shooting_call], ['Lunch', day.lunch], ['Est. wrap', day.wrap],
+    ['Shooting', day.shooting_call], ['Est. wrap', day.wrap],
   ] as const);
   // A scene's cast as cast numbers ("1, 3, 6"), with names for anyone without one.
   const castNos = (text: string | null) => sceneChars(text).map((n) => numberOf.get(n.toLowerCase())?.toString() ?? n).join(', ');
@@ -78,13 +78,16 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
           <strong>{clockLabel(day.crew_call) || 'TBD'}</strong>
           <em>{parts.versionNote ?? (day.version ? `Version ${day.version}` : 'Draft')}</em>
         </div>
-        <dl className="cs1-times">
-          {times.map(([label, t]) => <div key={label}><dt>{label}</dt><dd>{short(t)}</dd></div>)}
-        </dl>
-        <div className="cs1-weather">
-          <span className="cs1-h">Weather</span>
-          <p>{day.weather || 'Not set'}</p>
-          {(day.sunrise || day.sunset) && <p className="cs1-muted">Sunrise {short(day.sunrise)} · Sunset {short(day.sunset)}</p>}
+        {/* Shooting and est. wrap side by side, with the weather under them. */}
+        <div className="cs1-side">
+          <dl className="cs1-times">
+            {times.map(([label, t]) => <div key={label}><dt className="cs1-h">{label}</dt><dd>{short(t)}</dd></div>)}
+          </dl>
+          <div className="cs1-weather">
+            <span className="cs1-h">Weather</span>
+            <p>{day.weather || 'Not set'}</p>
+            {(day.sunrise || day.sunset) && <p className="cs1-muted">Sunrise {short(day.sunrise)} · Sunset {short(day.sunset)}</p>}
+          </div>
         </div>
       </header>
 
