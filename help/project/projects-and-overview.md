@@ -38,7 +38,9 @@ Admins change them with **Edit project** on the Overview, or in the Projects tab
 
 ## Moving around a project
 
-The project's pages are in its menu: Overview, Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Project notes, Journal and, for admins, Activity. The menu runs down the left on an iPad or computer, and across the top on a phone. Under it are links back to the company.
+The project's pages are in its menu: Overview, Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Project notes, Journal and, for admins, Activity. Each page has an icon beside its name. The menu runs down the left on an iPad or computer, and across the top on a phone. Under it are links back to the company.
+
+To give the page more room on an iPad or computer, tap **Minimize** at the top of the menu. The menu then shows only the icons; point at one with a mouse or trackpad to see its name, and tap the top icon to bring the names back. Your choice is remembered on your device.
 
 ## Delete a project
 
