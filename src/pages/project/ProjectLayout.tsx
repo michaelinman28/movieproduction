@@ -4,6 +4,7 @@ import { api, type CompanyMember, type Location, type ProjectDetail, type Projec
 import { errorText, statusLabel } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
 import { Section } from '../../components/Section';
+import { NavIcon, type NavIconName } from '../../components/NavIcon';
 
 /** What every project page gets from the layout: the project and what's shared between pages. */
 export interface ProjectContext {
@@ -22,22 +23,54 @@ export interface ProjectContext {
 export const useProject = () => useOutletContext<ProjectContext>();
 
 // The project's areas, in the left nav. `end` keeps Overview from matching every page.
-const AREAS: { to: string; label: string; end?: boolean; admin?: boolean }[] = [
-  { to: '', label: 'Overview', end: true },
-  { to: 'tasks', label: 'Tasks' },
-  { to: 'scenes', label: 'Scenes' },
-  { to: 'characters', label: 'Characters' },
-  { to: 'elements', label: 'Elements' },
-  { to: 'shoot-days', label: 'Shoot days' },
-  { to: 'locations', label: 'Locations' },
-  { to: 'team', label: 'Team' },
-  { to: 'notes', label: 'Project notes' },
-  { to: 'journal', label: 'Journal' },
-  { to: 'activity', label: 'Activity', admin: true },
+const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean }[] = [
+  { to: '', label: 'Overview', icon: 'overview', end: true },
+  { to: 'tasks', label: 'Tasks', icon: 'tasks' },
+  { to: 'scenes', label: 'Scenes', icon: 'scenes' },
+  { to: 'characters', label: 'Characters', icon: 'characters' },
+  { to: 'elements', label: 'Elements', icon: 'elements' },
+  { to: 'shoot-days', label: 'Shoot days', icon: 'shoot-days' },
+  { to: 'locations', label: 'Locations', icon: 'locations' },
+  { to: 'team', label: 'Team', icon: 'team' },
+  { to: 'notes', label: 'Project notes', icon: 'notes' },
+  { to: 'journal', label: 'Journal', icon: 'journal' },
+  { to: 'activity', label: 'Activity', icon: 'activity', admin: true },
 ];
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 no-underline ${isActive ? 'bg-accent-soft font-semibold text-accent-strong' : 'text-fg hover:bg-bg'}`;
+// (The nav sits at z 8: its minimized names show over the page, under the pinned bar at 9 and the header at 10.)
+// Whether the left nav is minimized to icons, remembered on this device.
+const NAV_KEY = 'mp-nav-mini';
+function readMini() {
+  try { return localStorage.getItem(NAV_KEY) === '1'; } catch { return false; }
+}
+
+const navClass = (mini: boolean) => ({ isActive }: { isActive: boolean }) =>
+  `group relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 no-underline md:whitespace-normal md:py-2 md:leading-tight ${mini ? 'md:justify-center md:px-0' : 'md:gap-3'} ${isActive ? 'bg-accent-soft font-semibold text-accent-strong' : 'text-fg hover:bg-bg'}`;
+
+/**
+ * One nav entry: its icon, then its name. When the left nav is minimized the name is
+ * kept for screen readers and shown beside the icon on hover or keyboard focus.
+ */
+function NavItem({ to, end, icon, label, mini }: { to: string; end?: boolean; icon: NavIconName; label: string; mini: boolean }) {
+  return (
+    <li className="shrink-0">
+      <NavLink to={to} end={end} className={navClass(mini)}>
+        <NavIcon name={icon} />
+        <span className={mini ? 'md:sr-only' : undefined}>{label}</span>
+        {mini && <NavTip label={label} />}
+      </NavLink>
+    </li>
+  );
+}
+
+/** The name beside a minimized nav icon, on hover or focus (md and up only). */
+function NavTip({ label }: { label: string }) {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute left-full top-1/2 z-30 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-sm font-normal text-fg shadow-md md:group-hover:block md:group-focus-visible:block">
+      {label}
+    </span>
+  );
+}
 
 /**
  * A project's pages share this frame: the project's name, and a nav to each area
@@ -69,6 +102,12 @@ export function ProjectLayout() {
     setLoaded(true);
   }, [projectId]);
   useEffect(() => { reload(); }, [reload]);
+
+  const [mini, setMini] = useState(readMini);
+  const toggleMini = () => setMini((m) => {
+    try { localStorage.setItem(NAV_KEY, m ? '0' : '1'); } catch { /* private mode */ }
+    return !m;
+  });
 
   const reloadLocations = useCallback(async () => {
     try { setLocations(await api.locations(projectId)); } catch (e) { setError(errorText(e)); }
@@ -109,21 +148,35 @@ export function ProjectLayout() {
         </h1>
       </div>
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
-        <nav aria-label="Project" className="-mx-4 md:sticky md:top-16 md:mx-0 md:w-44 md:shrink-0">
+        <nav aria-label="Project" className={`-mx-4 md:sticky md:top-16 md:z-[8] md:mx-0 md:shrink-0 ${mini ? 'md:w-11' : 'md:w-44'}`}>
+          {/* Wider screens: minimize the left nav to its icons, or bring the names back. */}
+          <button
+            type="button"
+            onClick={toggleMini}
+            aria-expanded={!mini}
+            aria-label={mini ? 'Expand menu' : 'Minimize menu'}
+            className={`group relative mb-1 hidden min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm text-muted hover:bg-bg hover:text-fg md:flex ${mini ? 'justify-center px-0' : ''}`}
+          >
+            <NavIcon name={mini ? 'expand' : 'collapse'} />
+            {!mini && <span>Minimize</span>}
+            {mini && <NavTip label="Expand menu" />}
+          </button>
           {/* Phones: one row of tabs that scrolls sideways inside itself, never the page. */}
           {/* Each tab stays on one line; the open one scrolls into view, and the edges fade while there's more to scroll to. */}
           <ul ref={tabs} onScroll={fade} className="project-tabs relative flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 md:flex-col md:overflow-visible md:border-b-0 md:px-0 md:pb-0">
             {AREAS.filter((a) => !a.admin || ctx.isAdmin).map((a) => (
-              <li key={a.label} className="shrink-0"><NavLink to={a.to ? `${base}/${a.to}` : base} end={a.end} className={navClass}>{a.label}</NavLink></li>
+              <NavItem key={a.label} to={a.to ? `${base}/${a.to}` : base} end={a.end} icon={a.icon} label={a.label} mini={mini} />
             ))}
           </ul>
           <div className="hidden md:mt-4 md:block md:border-t md:border-line md:pt-3">
-            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{project.company.name}</p>
+            {mini
+              ? <p className="sr-only">{project.company.name}</p>
+              : <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{project.company.name}</p>}
             <ul className="flex flex-col gap-1">
-              <li><NavLink to={company} end className={navClass}>Projects and people</NavLink></li>
-              <li><NavLink to={`${company}/roles`} className={navClass}>Roles</NavLink></li>
-              <li><NavLink to={`${company}/task-settings`} className={navClass}>Task settings</NavLink></li>
-              {ctx.isAdmin && <li><NavLink to={`${company}/activity`} className={navClass}>Company activity</NavLink></li>}
+              <NavItem to={company} end icon="company" label="Projects and people" mini={mini} />
+              <NavItem to={`${company}/roles`} icon="roles" label="Roles" mini={mini} />
+              <NavItem to={`${company}/task-settings`} icon="task-settings" label="Task settings" mini={mini} />
+              {ctx.isAdmin && <NavItem to={`${company}/activity`} icon="history" label="Company activity" mini={mini} />}
             </ul>
           </div>
         </nav>

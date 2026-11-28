@@ -9,7 +9,7 @@ The app is built for an iPad first and works on a phone. Nothing needs installin
 
 ## On an iPad
 
-- The project menu runs down the left.
+- The project menu runs down the left. Tap **Minimize** at its top to shrink it to icons and give the page more room.
 - Rows, buttons and filters are sized for fingers.
 - Tap where a computer would click, and double-tap where it would double-click.
 - Dragging works for reordering scenes, shots and the schedule.
