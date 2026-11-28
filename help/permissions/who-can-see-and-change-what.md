@@ -29,6 +29,7 @@ What you can do depends on who you are in a company and a project. The rules are
 | Change a sign-in email | Only the person |
 | Add, change and delete custom roles | Company admins |
 | Manage task and element categories | Company admins |
+| Manage project types | Company admins |
 | Add task tags | Company members |
 | Rename and delete task tags | Company admins |
 | See the Activity log | Company admins |

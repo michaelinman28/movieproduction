@@ -9,16 +9,20 @@ import { RolePicker } from '../components/RolePicker';
 import { useAuth } from '../lib/auth';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
-import { api, type Company, type CompanyMember, type Project } from '../lib/api';
+import { api, type Company, type CompanyMember, type Project, type ProjectType } from '../lib/api';
 import { emailOrThrow, emailProblem, formatPhone, phoneOrThrow } from '../lib/contact';
 import { InviteButtons } from '../components/InviteButtons';
+import { ProjectTypes } from '../components/ProjectTypes';
+import { itemPath } from '../lib/links';
 import { CALL_SHEET_LAYOUTS, PROJECT_STATUSES, displayName, layoutLabel, layoutValue, errorText, roleIdsFor, roleNames, statusLabel, statusValue } from '../lib/format';
 import type { Role } from '../lib/database.types';
 
 interface PersonRow {
   id: string; name: string; nickname: string; email: string; phone: string; title: string; roles: string; admin: boolean; account: string; pending: boolean;
 }
-interface ProjectRow { id: string; name: string; status: string; layout: string; phones: string; start_date: string; end_date: string; logline: string; description: string }
+interface ProjectRow { id: string; name: string; type: string; status: string; layout: string; phones: string; start_date: string; end_date: string; logline: string; description: string }
+
+const NO_TYPE = 'No type';
 
 export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -32,6 +36,7 @@ export function CompanyPage() {
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [types, setTypes] = useState<ProjectType[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -39,13 +44,14 @@ export function CompanyPage() {
 
   const load = useCallback(async () => {
     try {
-      const [c, m, r, p] = await Promise.all([
-        api.company(companyId), api.members(companyId), api.roles(companyId), api.projects(companyId),
+      const [c, m, r, p, t] = await Promise.all([
+        api.company(companyId), api.members(companyId), api.roles(companyId), api.projects(companyId), api.projectTypes(companyId),
       ]);
       setCompany(c);
       setMembers(m);
       setRoles(r);
       setProjects(p);
+      setTypes(t);
     } catch (e) {
       setError(errorText(e));
     }
@@ -104,10 +110,11 @@ export function CompanyPage() {
       navigate(`/projects/${p.id}`, { state: { created: true } });
     } catch (err) { setError(errorText(err)); }
   }
+  const typeName = useMemo(() => new Map(types.map((t) => [t.id, t.name])), [types]);
   const projectRows = useMemo<ProjectRow[]>(() => projects.map((p) => ({
-    id: p.id, name: p.name, status: statusLabel(p.status), layout: layoutLabel(p.call_sheet_layout), phones: p.call_sheet_phones ? 'Yes' : 'No', logline: p.logline ?? '',
+    id: p.id, name: p.name, type: p.project_type_id ? typeName.get(p.project_type_id) ?? '' : '', status: statusLabel(p.status), layout: layoutLabel(p.call_sheet_layout), phones: p.call_sheet_phones ? 'Yes' : 'No', logline: p.logline ?? '',
     start_date: p.start_date ?? '', end_date: p.end_date ?? '', description: p.description ?? '',
-  })), [projects]);
+  })), [projects, typeName]);
   const projectOptions = useMemo(() => ({
     rowId: (r: ProjectRow) => r.id,
     toolbar: false, groupPanel: false, statusBar: false, readOnly: !isAdmin,
@@ -120,6 +127,16 @@ export function CompanyPage() {
       ] : [
         { field: 'name', header: 'Project', width: 240, render: ({ data }: { data: ProjectRow }) => gridLink(data.name, `/projects/${data.id}`) },
       ]),
+      {
+        field: 'type', header: 'Type', width: 150, editable: true, editor: 'select',
+        editorOptions: [NO_TYPE, ...types.map((t) => t.name)],
+        render: ({ value }: { value: string }) => {
+          const html = value ? gridEsc(value) : '<span class="text-muted">None</span>';
+          if (!isAdmin) return html;
+          const t = value ? types.find((x) => x.name === value) : undefined;
+          return gridDropdown(html, t ? { to: itemPath.projectType(companyId, t.id), title: `Open the ${t.name} project type` } : null);
+        },
+      },
       {
         field: 'status', header: 'Status', width: 160, editable: true, editor: 'select',
         editorOptions: PROJECT_STATUSES.map((x) => x.label),
@@ -140,11 +157,12 @@ export function CompanyPage() {
       },
       { field: 'description', header: 'Description', width: 320, editable: true, editor: 'textarea' },
     ],
-  }), [isAdmin]);
+  }), [isAdmin, types, companyId]);
 
   async function saveProjectCell(e: { data: ProjectRow; column: string; newValue: unknown }) {
     const v = e.newValue == null ? '' : String(e.newValue).trim();
     const b = e.column === 'name' ? (v ? { name: v } : null)
+      : e.column === 'type' ? (v === NO_TYPE || !v ? { project_type_id: null } : types.some((t) => t.name === v) ? { project_type_id: types.find((t) => t.name === v)!.id } : null)
       : e.column === 'status' ? (statusValue(v) ? { status: statusValue(v) } : null)
       : e.column === 'layout' ? (layoutValue(v) ? { call_sheet_layout: layoutValue(v) } : null)
       : e.column === 'phones' ? (v === 'Yes' || v === 'No' ? { call_sheet_phones: v === 'Yes' } : null)
@@ -298,11 +316,13 @@ export function CompanyPage() {
             <button type="submit" className="btn" data-pin>Create project</button>
           </form>
         )}
-        {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a status to pick one.</TableHint>}
+        {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a type or status to pick one.</TableHint>}
         <LatticeGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
           on={{ cellValueChanged: saveProjectCell }} />
         {!isAdmin && <p className="hint mt-2">You see the projects you're assigned to. Company admins see all of them.</p>}
       </Section>
+
+      {isAdmin && <ProjectTypes companyId={companyId} types={types} reload={load} />}
 
       <Section id="company.people" title="People" summary={peopleRows.length}>
         {isAdmin && (

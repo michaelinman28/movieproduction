@@ -26,9 +26,10 @@ You become the company's first admin.
 
 ## The company page
 
-The company page has two sections:
+The company page has these sections:
 
 - **Projects**: every project the company runs. Admins see them all; everyone else sees the projects they're on. See [Projects and the Overview](/help/project/projects-and-overview).
+- **Project types** (admins only): the list of types projects pick from. See [Project types](/help/company/project-types).
 - **People**: everyone in the company. See [People and invites](/help/company/people).
 
 Buttons at the top lead to **Roles**, **Task categories and tags**, and, for admins, **Activity**.

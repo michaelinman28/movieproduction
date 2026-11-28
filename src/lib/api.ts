@@ -49,6 +49,8 @@ export type CallSheetLayout = 'modern' | 'one_page' | 'both';
 export interface Project {
   id: string; company_id: string; name: string; logline: string | null; description: string | null;
   status: ProjectStatus; start_date: string | null; end_date: string | null;
+  /** One of the company's project types (Short, Feature, Commercial…), or none. */
+  project_type_id?: string | null;
   /** Missing until the database has it: treat as modern. */
   call_sheet_layout?: CallSheetLayout;
   /** Show phone numbers on all call sheets (My call gains key contacts; the shared link always shows them). */
@@ -63,10 +65,12 @@ export interface ProjectMember {
   /** Dietary needs on this project (for catering and the call sheet); dietary_allergy shows it as an allergy. */
   dietary: string | null; dietary_allergy: boolean;
 }
-export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones'>>;
+export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'project_type_id' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones'>>;
 
 export type { DayPart, TaskPriority, TaskStatus };
 export interface Task extends TaskRow { tag_ids: string[] }
+/** A kind of project (Short, Feature…), from the company's list that admins manage. */
+export interface ProjectType { id: string; company_id: string; name: string; sort_order: number; projects: number }
 export interface TaskCategory { id: string; company_id: string; name: string; sort_order: number; tasks: number }
 export interface TaskTag { id: string; company_id: string; name: string; tasks: number }
 export type TaskInput = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'assignee_id' | 'start_date' | 'start_part' | 'start_time' | 'due_date' | 'due_part' | 'due_time' | 'parent_id' | 'sort_order' | 'category_id' | 'tag_ids' | 'location_id'>>;
@@ -292,6 +296,10 @@ export const api = {
   createProject: (companyId: string, b: ProjectInput & { name: string }) => call<Project>('POST', `/companies/${enc(companyId)}/projects`, b),
   project: (id: string) => call<ProjectDetail>('GET', `/projects/${enc(id)}`),
   updateProject: (id: string, b: ProjectInput) => call<Project>('PATCH', `/projects/${enc(id)}`, b),
+  projectTypes: (companyId: string) => call<ProjectType[]>('GET', `/companies/${enc(companyId)}/project-types`),
+  createProjectType: (companyId: string, name: string) => call<ProjectType>('POST', `/companies/${enc(companyId)}/project-types`, { name }),
+  updateProjectType: (id: string, b: { name?: string; sort_order?: number }) => call<ProjectType>('PATCH', `/project-types/${enc(id)}`, b),
+  deleteProjectType: (id: string) => call<void>('DELETE', `/project-types/${enc(id)}`),
   deleteProject: (id: string) => call<void>('DELETE', `/projects/${enc(id)}`),
 
   team: (projectId: string) => call<ProjectMember[]>('GET', `/projects/${enc(projectId)}/members`),

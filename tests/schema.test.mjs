@@ -164,6 +164,20 @@ const [cc] = await as(U.a, `insert into companies (name) values ('Label Co') ret
 await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3)`, [cc.id,U.b,U.d]);
 const [pc] = await as(U.a, `insert into projects (company_id,name) values ($1,'Label Film') returning id`, [cc.id]);
 await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2)`, [pc.id,U.b]);
+// project types
+await expect('a new company gets the starter project types', () => as(U.b, `select name from project_types where company_id=$1 order by sort_order`, [cc.id]), r => r.map((x) => x.name).join() === 'Short,Feature,Commercial');
+await expect('only admins add project types', () => as(U.b, `insert into project_types (company_id,name) values ($1,'Documentary')`, [cc.id]), isErr);
+const [ptDoc] = await as(U.a, `insert into project_types (company_id,name,sort_order) values ($1,' Documentary ',4) returning *`, [cc.id]);
+await expect('project type name tidied', () => Promise.resolve([ptDoc]), r => r[0].name === 'Documentary');
+await expect('duplicate project type refused', () => as(U.a, `insert into project_types (company_id,name) values ($1,'documentary')`, [cc.id]), isErr);
+await expect('other company cannot see project types', () => as(U.c, `select * from project_types where company_id=$1`, [cc.id]), len(0));
+await expect('admin sets a project type', () => as(U.a, `update projects set project_type_id=$1 where id=$2 returning project_type_id`, [ptDoc.id, pc.id]), r => r[0]?.project_type_id === ptDoc.id);
+await expect('non-admin cannot change a project type', () => as(U.b, `update projects set project_type_id=null where id=$1 returning id`, [pc.id]), len(0));
+const [ptOther] = await as(U.a, `select id from project_types where company_id=$1 limit 1`, [c3]);
+await expect('project type from another company refused', () => as(U.a, `update projects set project_type_id=$1 where id=$2`, [ptOther.id, pc.id]), isErr);
+await expect('project type usage counts projects', () => as(U.b, `select projects::int n from project_type_usage($1) where id=$2`, [cc.id, ptDoc.id]), r => r[0]?.n === 1);
+await expect('a project type change is logged', () => as(U.a, `select * from audit_log where table_name='project_types' and row_key=$1`, [ptDoc.id]), r => r.length === 1 && r[0].item_label === 'Documentary' && r[0].company_id === cc.id);
+await expect('deleting a project type clears it from projects', async () => { await as(U.a, `delete from project_types where id=$1`, [ptDoc.id]); return as(U.b, `select project_type_id from projects where id=$1`, [pc.id]); }, r => r.length === 1 && r[0].project_type_id === null);
 await expect('new company gets starter categories', () => as(U.b, `select name from task_categories where company_id=$1 order by sort_order`, [cc.id]), r => r.length === 12 && r[1].name === 'Casting');
 await expect('non-admin cannot add a category', () => as(U.b, `insert into task_categories (company_id,name) values ($1,'Stunts')`, [cc.id]), isErr);
 const [cat] = await as(U.a, `insert into task_categories (company_id,name) values ($1,' Stunts ') returning *`, [cc.id]);

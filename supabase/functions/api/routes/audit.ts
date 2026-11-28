@@ -28,7 +28,7 @@ const REFS: Record<string, string> = {
   location_id: 'project_locations', category_id: 'task_categories', scene_id: 'scenes', parent_id: 'tasks',
   role_id: 'roles', tag_id: 'task_tags',
   actor_id: 'profiles', stand_in_id: 'profiles', double_id: 'profiles', character_id: 'characters', type_id: 'team_note_types',
-  owner_id: 'profiles', element_id: 'elements',
+  owner_id: 'profiles', element_id: 'elements', project_type_id: 'project_types',
 };
 /** Where a field's id points, when it differs by table (an element's category is an element category). */
 const refOf = (table: string, field: string) => (table === 'elements' && field === 'category_id' ? 'element_categories' : REFS[field]);
@@ -58,6 +58,7 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   characters: { cols: 'id, name', name: (r) => r.name },
   elements: { cols: 'id, name', name: (r) => r.name },
   element_categories: { cols: 'id, name', name: (r) => r.name },
+  project_types: { cols: 'id, name', name: (r) => r.name },
   team_note_types: { cols: 'id, name', name: (r) => r.name },
   projects: { cols: 'id, name', name: (r) => r.name },
   companies: { cols: 'id, name', name: (r) => r.name },

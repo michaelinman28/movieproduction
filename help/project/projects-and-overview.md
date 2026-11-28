@@ -20,6 +20,7 @@ Only company admins create projects.
 | Field | What it's for |
 | --- | --- |
 | Name | The working title |
+| Type | Short, Feature, Commercial or another type from the company's list. See [Project types](/help/company/project-types) |
 | Status | Development, Pre-production, Production, Post-production, Released, On hold or Cancelled |
 | Start and end dates | When the project runs |
 | Logline | The story in one sentence |
@@ -27,11 +28,11 @@ Only company admins create projects.
 | Call sheet print | How call sheets print: **Modern**, **One page** or **Both**. See [Call sheets](/help/project/call-sheets) |
 | Show phone numbers on all call sheets | Phone numbers on every call sheet, link and printout. See [Call sheets](/help/project/call-sheets#show-phone-numbers-on-all-call-sheets) |
 
-Admins change them with **Edit project** on the Overview, or in the Projects table on the company page (tap a status to pick one).
+Admins change them with **Edit project** on the Overview, or in the Projects table on the company page (tap a type or status to pick one).
 
 ## The Overview page
 
-- **Details**: the logline, status and dates.
+- **Details**: the logline, type, dates and description.
 - **At a glance**: counts of open and overdue tasks, locations and people, each linking to its page.
 - **Scenes and shots**: scenes, pages and shots done so far.
 - **Shoot days**: the next shoot day (or "Shooting today") with its crew call, shooting call, lunch and scenes, and a link to its call sheet. It warns when that day's call sheet hasn't been sent.
