@@ -472,6 +472,20 @@
   .cs1-modern { padding: 0 0.4in; }
   /* The footer always sits at the bottom of the page, however much is on it (on every page of the modern layout). */
   .cs1-foot { position: fixed; left: 0.4in; right: 0.4in; bottom: 0.3in; background: #fff; }
+  /* Safari's engine (iPad, iPhone, Mac Safari; see PrintButtons): the page keeps a margin, the sheet
+     fills the width the paper allows, and the footer simply ends the sheet. */
+  html[data-print-engine='webkit'][data-print], html[data-print-engine='webkit'][data-print] body { width: auto; }
+  html[data-print-engine='webkit'] .cs1 { width: auto; padding: 0; }
+  html[data-print-engine='webkit'] .cs1-foot { position: static; margin-top: 10pt; }
+  /* The one-page sheet fills its page, so its footer still sits at the bottom. */
+  html[data-print-engine='webkit'] .cs1-one { display: flex; flex-direction: column; min-height: 9.6in; }
+  html[data-print-engine='webkit'] .cs1-one > .cs1-body { flex: 1 0 auto; }
+  html[data-print-engine='webkit'] .cs1-one > .cs1-foot { margin-top: auto; }
+  /* Safari won't split the modern layout's page frame (a table that repeats the top and bottom
+     space on every page) across pages, so there it's a plain block and the page margin gives the space. */
+  html[data-print-engine='webkit'] .cs1-pages, html[data-print-engine='webkit'] .cs1-pages > tbody,
+  html[data-print-engine='webkit'] .cs1-pages > tbody > tr, html[data-print-engine='webkit'] .cs1-pages > tbody > tr > td { display: block; }
+  html[data-print-engine='webkit'] .cs1-pages > thead, html[data-print-engine='webkit'] .cs1-pages > tfoot { display: none; }
 }
 
 /* Printing (or saving as PDF): the call sheet on white paper, US Letter, in the same design. */

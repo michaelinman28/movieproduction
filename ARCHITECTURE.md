@@ -216,7 +216,12 @@ day to day.
   no header or footer) and shows the chosen sheet at exactly Letter width. The footer is
   fixed to the bottom of every page. The one-page sheet sits off screen so `PrintButtons` (`src/components/PrintButtons.tsx`) can measure it
   and shrink a long day to fit (CSS `zoom`, down to 60%); `html[data-print]` picks which
-  layout goes to paper, and with both there's a print button for each.
+  layout goes to paper, and with both there's a print button for each. Safari's engine
+  (every browser on an iPad or iPhone, and Safari on a Mac) pins a fixed footer to the
+  screen rather than each page and won't split a table cell across pages, so there
+  (`html[data-print-engine='webkit']`) the page keeps a 0.35in/0.4in margin, the sheet fills
+  the paper's width, the modern layout's page frame is a plain block and the footer ends the
+  sheet (the one-page sheet fills its page so its footer stays at the bottom).
 - **Personal links:** everyone called has a private, unguessable link
   (`shoot_day_calls.link_token`, made by the database and never changed) to their own
   view-only page at `/sheet/{token}` (`src/pages/SheetLinkPage.tsx`). It needs no
