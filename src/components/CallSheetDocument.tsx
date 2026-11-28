@@ -68,7 +68,7 @@ function Card({ title, tone, children }: { title: string; tone?: 'alert'; childr
  * clean one- or two-page PDF (see the .cs rules in styles.css). Used by the project's
  * call sheet page and by each person's private link.
  */
-export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versionNote, youAction, links, roster, layout, printYou = true }: {
+export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versionNote, youAction, links, roster, layout, printYou = true, phones, contacts }: {
   sheet: SheetData;
   /** The person reading it, on My call only: their call is shown at the top and their rows are marked. The full sheet passes none. */
   me?: string | null;
@@ -90,6 +90,10 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
   layout?: CallSheetLayout | null;
   /** Whether the one-page sheet shows the reader's own call. The project's page prints for everyone, so it passes false. */
   printYou?: boolean;
+  /** The project shows phone numbers on all call sheets: My call then has Key contacts too. */
+  phones?: boolean;
+  /** Everyone called (the full sheet's calls), so My call can list the key contacts. */
+  contacts?: SheetCall[];
 }) {
   const { day, locations, project } = sheet;
   // Each distinct nearest hospital, with the locations it's nearest to.
@@ -136,9 +140,12 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
   const crew = [...depts.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0])).map(([d, list]) => [d, list.sort(byName)] as const);
   const keys: { role: string; c: SheetCall }[] = [];
   for (const role of KEY_ROLES) {
-    for (const c of sheet.calls) if (rolesOf(c).some((r) => r.name === role) && !keys.some((k) => k.c.user_id === c.user_id)) keys.push({ role, c });
+    for (const c of contacts ?? sheet.calls) if (rolesOf(c).some((r) => r.name === role) && !keys.some((k) => k.c.user_id === c.user_id)) keys.push({ role, c });
   }
   const mine = me ? sheet.calls.find((c) => c.user_id === me) ?? null : null;
+  // My call leaves out key contacts unless the project shows phone numbers on all call sheets.
+  const phonesOn = Boolean(phones ?? sheet.project.call_sheet_phones);
+  const showKeys = !own || phonesOn;
   // Dietary needs for catering: everyone's on the project's sheet, only the reader's own on a personal link, none on the shared link.
   const food = sheet.calls.filter((c) => c.dietary?.needs).sort((a, b) => Number(Boolean(b.dietary?.allergy)) - Number(Boolean(a.dietary?.allergy)) || byName(a, b));
   const allergies = food.filter((c) => c.dietary?.allergy).length;
@@ -174,13 +181,18 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
     `${locations.length} ${locations.length === 1 ? 'location' : 'locations'}`,
   ].filter(Boolean).join(' · ');
 
-  const person = (c: SheetCall, sub: ReactNode, times: ReactNode) => (
+  // A person's name with their phone (when shown) right-aligned on the same row, and their nickname on the next.
+  const person = (c: SheetCall, sub: ReactNode, times: ReactNode, phone?: string | null) => (
     <li key={c.user_id} className={`cs-person ${isMe(c) ? 'cs-me' : ''}`}>
       <div className="cs-person-who">
         <p className="cs-person-name">
-          <To to={links?.person(c.user_id)} title={`Open ${nameOf(c)} on the Team page`}>{nameOf(c)}</To>{c.profile.nickname && <span className="cs-nick"> “{c.profile.nickname}”</span>}
-          {isMe(c) && <span className="cs-you-badge">You</span>}
+          <span className="cs-person-name-text">
+            <To to={links?.person(c.user_id)} title={`Open ${nameOf(c)} on the Team page`}>{nameOf(c)}</To>
+            {isMe(c) && <span className="cs-you-badge">You</span>}
+          </span>
+          <Phone phone={phone} />
         </p>
+        {c.profile.nickname && <p className="cs-nick">“{c.profile.nickname}”</p>}
         {sub}
         {c.note && <p className="cs-person-note">{c.note}</p>}
       </div>
@@ -247,7 +259,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
           </dl>
         )}
 
-        <div className={`cs-info ${own ? 'cs-info-3' : ''}`}>
+        <div className={`cs-info ${own && !showKeys ? 'cs-info-3' : ''}`}>
           <Card title={locations.length > 1 ? `Locations (${locations.length})` : 'Location'}>
             {locations.length ? (
               <ul className="cs-places">
@@ -285,7 +297,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
               <li><span className="cs-muted">Emergency</span><span>Police, fire, ambulance</span><a className="cs-phone" href="tel:911">911</a></li>
             </ul>
           </Card>
-          {!own && <Card title="Key contacts">
+          {showKeys && <Card title="Key contacts">
             {keys.length ? (
               <ul className="cs-keys">
                 {keys.map(({ role, c }) => (
@@ -303,7 +315,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
   // Modern: this sheet's top, then the one-page tables at a larger size; One page: everything on one page.
   const layouts = layoutsOf(layout ?? sheet.project.call_sheet_layout);
   const parts = {
-    sheet, own, mine: printYou ? mine : null, versionNote, hospitals, keys, cast, crew, food, elementGroups, totalPages,
+    sheet, own, showKeys, castPhones: phonesOn, mine: printYou ? mine : null, versionNote, hospitals, keys, cast, crew, food, elementGroups, totalPages,
     nameOf, callOf, roleNames, castRank, castLabel, sceneChars, numberOf, sceneLine, placeOf,
   };
   const printed = createPortal(
@@ -403,10 +415,11 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
 
         {!own && <Section printOpen id={`${sectionPrefix}.cast`} title="Cast" summary={cast.length ? String(cast.length) : undefined}>
           {cast.length ? (
-            <ul className="cs-people">
+            <ul className="cs-people cs-people-cast">
               {cast.map((c) => person(c,
                 <p className="cs-person-sub">as <strong>{castLabel(c)}</strong></p>,
-                <><TimeChip label="Pickup" time={c.pickup_time} /><TimeChip label="Makeup" time={c.makeup_time} /><span className="cs-chip cs-chip-strong"><span>On set</span> {callOf(c) || '—'}</span></>))}
+                <><TimeChip label="Pickup" time={c.pickup_time} /><TimeChip label="Makeup" time={c.makeup_time} /><span className="cs-chip cs-chip-strong"><span>On set</span> {callOf(c) || '—'}</span></>,
+                phonesOn ? c.profile.phone : null))}
             </ul>
           ) : <p className="cs-muted">No cast called</p>}
         </Section>}
@@ -419,8 +432,9 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
                   <h4 className="cs-dept-h">{dept}</h4>
                   <ul className="cs-people">
                     {list.map((c) => person(c,
-                      <p className="cs-person-sub">{roleNames(c) || 'Crew'}{c.profile.phone && <> · <Phone phone={c.profile.phone} /></>}</p>,
-                      <span className="cs-chip cs-chip-strong"><span>Call</span> {callOf(c) || '—'}</span>))}
+                      <p className="cs-person-sub">{roleNames(c) || 'Crew'}</p>,
+                      <span className="cs-chip cs-chip-strong"><span>Call</span> {callOf(c) || '—'}</span>,
+                      c.profile.phone))}
                   </ul>
                 </div>
               ))}

@@ -18,7 +18,7 @@ import type { Role } from '../lib/database.types';
 interface PersonRow {
   id: string; name: string; nickname: string; email: string; phone: string; title: string; roles: string; admin: boolean; account: string; pending: boolean;
 }
-interface ProjectRow { id: string; name: string; status: string; layout: string; start_date: string; end_date: string; logline: string; description: string }
+interface ProjectRow { id: string; name: string; status: string; layout: string; phones: string; start_date: string; end_date: string; logline: string; description: string }
 
 export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -105,7 +105,7 @@ export function CompanyPage() {
     } catch (err) { setError(errorText(err)); }
   }
   const projectRows = useMemo<ProjectRow[]>(() => projects.map((p) => ({
-    id: p.id, name: p.name, status: statusLabel(p.status), layout: layoutLabel(p.call_sheet_layout), logline: p.logline ?? '',
+    id: p.id, name: p.name, status: statusLabel(p.status), layout: layoutLabel(p.call_sheet_layout), phones: p.call_sheet_phones ? 'Yes' : 'No', logline: p.logline ?? '',
     start_date: p.start_date ?? '', end_date: p.end_date ?? '', description: p.description ?? '',
   })), [projects]);
   const projectOptions = useMemo(() => ({
@@ -133,6 +133,11 @@ export function CompanyPage() {
         editorOptions: CALL_SHEET_LAYOUTS.map((x) => x.label),
         render: ({ value }: { value: string }) => (isAdmin ? gridDropdown(gridEsc(value)) : gridEsc(value)),
       },
+      {
+        field: 'phones', header: 'Phones on call sheets', width: 170, editable: true, editor: 'select',
+        editorOptions: ['Yes', 'No'],
+        render: ({ value }: { value: string }) => (isAdmin ? gridDropdown(gridEsc(value)) : gridEsc(value)),
+      },
       { field: 'description', header: 'Description', width: 320, editable: true, editor: 'textarea' },
     ],
   }), [isAdmin]);
@@ -142,6 +147,7 @@ export function CompanyPage() {
     const b = e.column === 'name' ? (v ? { name: v } : null)
       : e.column === 'status' ? (statusValue(v) ? { status: statusValue(v) } : null)
       : e.column === 'layout' ? (layoutValue(v) ? { call_sheet_layout: layoutValue(v) } : null)
+      : e.column === 'phones' ? (v === 'Yes' || v === 'No' ? { call_sheet_phones: v === 'Yes' } : null)
       : e.column === 'start_date' || e.column === 'end_date' || e.column === 'logline' || e.column === 'description'
         ? { [e.column]: v || null }
       : null;

@@ -34,6 +34,7 @@ export function ProjectOverview() {
     name: project.name, logline: project.logline ?? '', description: project.description ?? '',
     status: project.status as ProjectStatus, start_date: project.start_date ?? '', end_date: project.end_date ?? '',
     call_sheet_layout: (project.call_sheet_layout ?? 'modern') as CallSheetLayout,
+    call_sheet_phones: Boolean(project.call_sheet_phones),
   }), [project]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(initial);
@@ -56,7 +57,7 @@ export function ProjectOverview() {
       await api.updateProject(projectId, {
         name: draft.name.trim(), logline: draft.logline.trim() || null, description: draft.description.trim() || null,
         status: draft.status, start_date: draft.start_date || null, end_date: draft.end_date || null,
-        call_sheet_layout: draft.call_sheet_layout,
+        call_sheet_layout: draft.call_sheet_layout, call_sheet_phones: draft.call_sheet_phones,
       });
     } catch (err) { setError(errorText(err)); return; }
     setEditing(false);
@@ -108,6 +109,12 @@ export function ProjectOverview() {
                 {CALL_SHEET_LAYOUTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
               <span className="hint">Modern has the full header and cards (usually two pages). One page fits the whole day on one sheet. Both gives a print button for each.</span>
+            </label>
+            <label className="flex min-h-11 items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={draft.call_sheet_phones} onChange={(e) => setDraft({ ...draft, call_sheet_phones: e.target.checked })} />
+              <span>Show phone numbers on all call sheets
+                <span className="hint block">On the project's call sheet, everyone's personal link (My call adds Key contacts with their phones), the shared link, and both printed layouts.</span>
+              </span>
             </label>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <button type="submit" className="btn" disabled={!changed} data-pin="2">Save</button>

@@ -158,6 +158,7 @@ export const Project = z.object({
   start_date: date.nullable(),
   end_date: date.nullable(),
   call_sheet_layout: CallSheetLayout,
+  call_sheet_phones: z.boolean().openapi({ description: 'Show phone numbers on all call sheets: personal links (My call gains key contacts), the shared link and print' }),
   created_by: Uuid,
   created_at: z.string(),
 }).openapi('Project');
@@ -181,6 +182,7 @@ export const ProjectCreate = z.object({
   start_date: date.nullable().optional(),
   end_date: date.nullable().optional(),
   call_sheet_layout: CallSheetLayout.optional().openapi({ description: 'Defaults to modern' }),
+  call_sheet_phones: z.boolean().optional().openapi({ description: 'Defaults to off' }),
 }).openapi('ProjectCreate');
 
 export const ProjectUpdate = ProjectCreate.partial().openapi('ProjectUpdate');
@@ -593,7 +595,7 @@ export const LinkedCallSheet = z.object({
   me: Uuid.openapi({ description: 'The person the link belongs to' }),
   confirmed: z.boolean().openapi({ description: 'Whether they have confirmed the version sent' }),
   view: ProjectView.openapi({ description: 'The link\'s person on the project. For cast only, calls holds just their own call' }),
-  project: z.object({ name: z.string(), company_name: z.string(), call_sheet_layout: CallSheetLayout.optional() }),
+  project: z.object({ name: z.string(), company_name: z.string(), call_sheet_layout: CallSheetLayout.optional(), call_sheet_phones: z.boolean().optional() }),
   day: z.any().openapi({ description: 'The day: date, title, title note, times, weather, notes, version, sent_at, day_number, total_days' }),
   locations: z.array(z.any()).openapi({ description: 'The day\'s locations in order, the main one first: name, description, address, parking, nearest hospital and on-site contact' }),
   items: z.array(z.any()).openapi({ description: 'The schedule in order: id, kind, scene_id, label, at_time' }),

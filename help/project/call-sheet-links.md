@@ -25,7 +25,7 @@ A personal link stops working when the person is taken off the day. Someone who 
 One link to the whole day's sheet, for anyone: a location owner, a vendor, a day player. It's view only, with no confirming.
 
 1. Under **Shared link**, tap **Turn on shared link**.
-2. Tick **Show phone numbers** to include cast, crew and on-site contact phones. They're hidden otherwise.
+2. Tick **Show phone numbers** to include cast, crew and on-site contact phones. They're hidden otherwise, unless the project shows [phone numbers on all call sheets](/help/project/call-sheets#show-phone-numbers-on-all-call-sheets).
 3. **Open**, **Copy link**, **Email** or **Text** it.
 
 **Make a new link** stops the old one working. **Turn off** stops it altogether. The shared link always shows the latest sent version.
