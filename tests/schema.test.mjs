@@ -785,5 +785,17 @@ const sheetOf = async (uid) => (await asAnon(`select call_sheet_for_link($1) s`,
 await expect('a cast personal link has only their call', () => sheetOf(U.c), s => s.view === 'cast' && s.calls.length === 1 && s.calls[0].user_id === U.c && s.roles.length === 1);
 await expect('a crew personal link has everyone', () => sheetOf(U.b), s => s.view === 'crew' && s.calls.length === 3);
 await expect('a both personal link has everyone, to switch', () => sheetOf(U.d), s => s.view === 'both' && s.calls.length === 3);
+// With phones on all call sheets, cast also see the key contacts (by role), and no one else.
+const [producerRole] = (await db.query(`select id from roles where name='Producer' and company_id is null`)).rows;
+await roleIn(U.b, producerRole.id);
+await expect('cast see no key contacts while phones are off', () => as(U.c, `select user_id from shoot_day_calls where shoot_day_id=$1`, [vDay.id]), len(1));
+await as(U.a, `update projects set call_sheet_phones=true where id=$1`, [vp.id]);
+await expect('with phones on, cast also see the key contacts\' calls', () => as(U.c, `select user_id from shoot_day_calls where shoot_day_id=$1 order by user_id`, [vDay.id]),
+  r => r.length === 2 && r.some((x) => x.user_id === U.b) && r.some((x) => x.user_id === U.c));
+await expect('with phones on, a cast personal link has the key contacts too', () => sheetOf(U.c),
+  s => s.view === 'cast' && s.calls.length === 2 && s.calls.some((c) => c.user_id === U.b && c.profile.phone !== undefined) && !s.calls.some((c) => c.user_id === U.d) && s.roles.some((r) => r.name === 'Producer'));
+await expect('cast still cannot change a key contact\'s call', () => as(U.c, `update shoot_day_calls set note='x' where shoot_day_id=$1 and user_id=$2 returning note`, [vDay.id, U.b]), len(0));
+await as(U.a, `update projects set call_sheet_phones=false where id=$1`, [vp.id]);
+await expect('turning phones off hides the key contacts from cast again', () => sheetOf(U.c), s => s.calls.length === 1);
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
