@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Section } from '../../components/Section';
 import { TaskTree } from '../../components/TaskTree';
 import { ProjectLocations } from '../../components/ProjectLocations';
-import { api, type CallSheetLayout, type Location, type Scene, type ShootDay, type Task } from '../../lib/api';
+import { api, type CallSheetLayout, type Location, type ProjectType, type Scene, type ShootDay, type Task } from '../../lib/api';
+import { OpenLink } from '../../components/OpenLink';
 import { CALL_SHEET_LAYOUTS, PROJECT_STATUSES, clockLabel, dateRange, dueWhen, errorText, isOverdue, minutesLabel, pagesLabel } from '../../lib/format';
 import type { ProjectStatus } from '../../lib/database.types';
 import { useUnsaved } from '../../lib/unsaved';
@@ -23,6 +24,8 @@ export function ProjectOverview() {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [scenes, setScenes] = useState<Scene[] | null>(null);
   const [days, setDays] = useState<ShootDay[] | null>(null);
+  const [types, setTypes] = useState<ProjectType[]>([]);
+  useEffect(() => { api.projectTypes(project.company_id).then(setTypes, () => setTypes([])); }, [project.company_id]);
   useEffect(() => {
     api.tasks(projectId).then(setTasks, () => setTasks([]));
     api.scenes(projectId).then(setScenes, () => setScenes([]));
@@ -32,7 +35,7 @@ export function ProjectOverview() {
   // ---- Details form (held until Save) ---------------------------------------
   const initial = useMemo(() => ({
     name: project.name, logline: project.logline ?? '', description: project.description ?? '',
-    status: project.status as ProjectStatus, start_date: project.start_date ?? '', end_date: project.end_date ?? '',
+    status: project.status as ProjectStatus, project_type_id: project.project_type_id ?? '', start_date: project.start_date ?? '', end_date: project.end_date ?? '',
     call_sheet_layout: (project.call_sheet_layout ?? 'modern') as CallSheetLayout,
     call_sheet_phones: Boolean(project.call_sheet_phones),
   }), [project]);
@@ -58,6 +61,7 @@ export function ProjectOverview() {
         name: draft.name.trim(), logline: draft.logline.trim() || null, description: draft.description.trim() || null,
         status: draft.status, start_date: draft.start_date || null, end_date: draft.end_date || null,
         call_sheet_layout: draft.call_sheet_layout, call_sheet_phones: draft.call_sheet_phones,
+        ...(draft.project_type_id !== initial.project_type_id ? { project_type_id: draft.project_type_id || null } : {}),
       });
     } catch (err) { setError(errorText(err)); return; }
     setEditing(false);
@@ -68,6 +72,8 @@ export function ProjectOverview() {
     if (!window.confirm(`Delete ${project.name}? Its tasks and journal are deleted too.`)) return;
     try { await api.deleteProject(projectId); navigate(`/companies/${project.company_id}`); } catch (err) { setError(errorText(err)); }
   }
+
+  const typeName = types.find((t) => t.id === project.project_type_id)?.name ?? '';
 
   // ---- At a glance ------------------------------------------------------------
   const base = `/projects/${projectId}`;
@@ -95,7 +101,20 @@ export function ProjectOverview() {
             <label className="label">Project name<input className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required /></label>
             <label className="label">Logline<input className="field" value={draft.logline} onChange={(e) => setDraft({ ...draft, logline: e.target.value })} /></label>
             <label className="label">Description<textarea className="field" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="label">Type
+                <select className="field" value={draft.project_type_id} onChange={(e) => setDraft({ ...draft, project_type_id: e.target.value })}>
+                  <option value="">No type</option>
+                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  {/* A type deleted while the form is open still shows until Save. */}
+                  {draft.project_type_id && !types.some((t) => t.id === draft.project_type_id) && <option value={draft.project_type_id}>(deleted type)</option>}
+                </select>
+                {(() => {
+                  const t = types.find((x) => x.id === draft.project_type_id);
+                  return t ? <OpenLink to={itemPath.projectType(project.company_id, t.id)}>Open the {t.name} project type</OpenLink> : null;
+                })()}
+                <span className="hint">Add or rename types under Project types on the company page.</span>
+              </label>
               <label className="label">Status
                 <select className="field" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as ProjectStatus })}>
                   {PROJECT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -127,7 +146,9 @@ export function ProjectOverview() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex flex-col gap-2">
               {project.logline ? <p className="m-0 italic">{project.logline}</p> : <p className="hint m-0">No logline yet.</p>}
-              {project.start_date && <p className="hint m-0">{dateRange(project.start_date, project.end_date)}</p>}
+              {(typeName || project.start_date) && (
+                <p className="hint m-0">{[typeName, project.start_date ? dateRange(project.start_date, project.end_date) : ''].filter(Boolean).join(' · ')}</p>
+              )}
               {project.description && <p className="m-0">{project.description}</p>}
             </div>
             {isAdmin && <button className="btn btn-secondary sm:w-auto" onClick={startEdit}>Edit project</button>}

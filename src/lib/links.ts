@@ -18,6 +18,8 @@ export const itemPath = {
   teamMember: (projectId: string, userId: string) => `/projects/${projectId}/team${open(userId)}`,
   /** A person in the company: their form on the company's People list. */
   person: (companyId: string, userId: string) => `/companies/${companyId}${open(userId)}`,
+  /** A project type: its form in the Project types list on the company page. */
+  projectType: (companyId: string, id: string) => `/companies/${companyId}${open(id)}`,
   /** A task category or tag: its form on the company's task settings page. */
   taskSetting: (companyId: string, id: string) => `/companies/${companyId}/task-settings${open(id)}`,
 };

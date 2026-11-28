@@ -6,7 +6,7 @@ import { shortDate, timeLabel } from './format';
 
 export const KIND_LABELS: Record<string, string> = {
   companies: 'Company', company_members: 'Company member', company_member_roles: 'Company role',
-  projects: 'Project', project_members: 'Project team', project_member_roles: 'Project role',
+  projects: 'Project', project_types: 'Project type', project_members: 'Project team', project_member_roles: 'Project role',
   roles: 'Role', profiles: 'Person', person_contacts: 'Extra contact',
   tasks: 'Task', task_notes: 'Task note', task_categories: 'Task category', task_tags: 'Task tag', task_tag_links: 'Tag on a task',
   project_locations: 'Location', scenes: 'Scene', scene_notes: 'Scene note', shots: 'Shot',
@@ -26,7 +26,7 @@ const FIELD_LABELS: Record<string, string> = {
   assignee_id: 'Assigned to', parent_id: 'Sub-task of', user_id: 'Person', author_id: 'Written by', created_by: 'Added by',
   sent_by: 'Sent by', is_admin: 'Admin', int_ext: 'Int/Ext', pages_eighths: 'Pages (eighths)', est_minutes: 'Minutes',
   due_part: 'Due part of day', start_part: 'Start part of day', at_time: 'Time', sort_order: 'Order', full_name: 'Name',
-  dietary: 'Dietary needs', dietary_allergy: 'Allergy', type_id: 'Note type', actor_id: 'Actor', stand_in_id: 'Stand-in', double_id: 'Stunt double', hair_makeup: 'Hair and makeup', traits: 'Traits and arc', look_note: 'Look in this scene', character_id: 'Character', owner_id: 'Owner',
+  dietary: 'Dietary needs', dietary_allergy: 'Allergy', project_type_id: 'Project type', type_id: 'Note type', actor_id: 'Actor', stand_in_id: 'Stand-in', double_id: 'Stunt double', hair_makeup: 'Hair and makeup', traits: 'Traits and arc', look_note: 'Look in this scene', character_id: 'Character', owner_id: 'Owner',
   confirmed_version: 'Confirmed version', confirmed_at: 'Confirmed', sent_at: 'Sent', version: 'Version', body: 'Text',
 };
 export function fieldLabel(f: string) {
@@ -111,6 +111,7 @@ export function entryLink(e: AuditEntry, companyId: string): { to: string; title
     case 'shoot_days': return e.action === 'view' ? { to: itemPath.callSheet(pid, id), title: 'Open the call sheet' } : { to: itemPath.shootDay(pid, id), title: 'Open the shoot day' };
     case 'project_locations': return { to: itemPath.location(pid, id), title: 'Open the location' };
     case 'task_categories': case 'task_tags': return { to: itemPath.taskSetting(companyId, id), title: 'Open in task settings' };
+    case 'project_types': return { to: itemPath.projectType(companyId, id), title: 'Open the project type' };
     case 'roles': return { to: `/companies/${companyId}/roles`, title: 'Open the roles page' };
     case 'projects': return { to: `/projects/${id}`, title: 'Open the project' };
     case 'companies': return { to: `/companies/${id}`, title: 'Open the company' };

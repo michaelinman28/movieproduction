@@ -1,13 +1,14 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, fail, found, must } from '../context.ts';
 import {
-  AddPersonResult, DietaryInput, IdParam, MemberParams, Project, ProjectCreate, ProjectDetail, ProjectMember, ProjectMemberAdd, ProjectPersonAdd, ProjectUpdate, RoleIds,
+  AddPersonResult, DietaryInput, IdParam, MemberParams, Project, ProjectCreate, ProjectDetail, ProjectMember, ProjectMemberAdd, ProjectPersonAdd, ProjectType, ProjectTypeInput, ProjectTypeUpdate, ProjectUpdate, RoleIds,
 } from '../schemas.ts';
 import { body, errors, ok, send, profileFields, rolesByUser, router, secured, setRoles } from './common.ts';
 
 export const projects = router();
 const tags = ['Projects'];
 const team = ['Project team'];
+const typeTags = ['Project types'];
 
 // deno-lint-ignore no-explicit-any
 type Row = any;
@@ -176,5 +177,71 @@ projects.openapi(createRoute({
   const b = c.req.valid('json');
   const { error } = await db.rpc('set_dietary', { project: id, person: userId, needs: b.needs ?? null, allergy: b.allergy ?? false });
   if (error) fail(error);
+  return c.body(null, 204);
+});
+
+// ---- Project types (a list company admins set up) -----------------------------
+
+// deno-lint-ignore no-explicit-any
+async function typeUsage(db: any, companyId: string) {
+  const rows = must<Row[]>(await db.rpc('project_type_usage', { cid: companyId }));
+  return new Map(rows.map((u) => [u.id, Number(u.projects)]));
+}
+
+projects.openapi(createRoute({
+  method: 'get', path: '/companies/{id}/project-types', tags: typeTags, security: secured,
+  summary: 'The company\'s project types, in order, with how many projects have each',
+  request: { params: IdParam },
+  responses: { 200: ok(z.array(ProjectType)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { id } = c.req.valid('param');
+  const [rows, used] = await Promise.all([
+    db.from('project_types').select('*').eq('company_id', id).order('sort_order').order('name'),
+    typeUsage(db, id),
+  ]);
+  return send(c, must<Row[]>(rows).map((r) => ({ ...r, projects: used.get(r.id) ?? 0 })), 200);
+});
+
+projects.openapi(createRoute({
+  method: 'post', path: '/companies/{id}/project-types', tags: typeTags, security: secured,
+  summary: 'Add a project type (company admins)',
+  description: 'Without `sort_order` it goes at the end of the list.',
+  request: { params: IdParam, ...body(ProjectTypeInput) },
+  responses: { 201: ok(ProjectType, 'Created'), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { id } = c.req.valid('param');
+  const input = c.req.valid('json');
+  let sort = input.sort_order;
+  if (sort === undefined) {
+    const last = must<Row[]>(await db.from('project_types').select('sort_order').eq('company_id', id).order('sort_order', { ascending: false }).limit(1));
+    sort = (last[0]?.sort_order ?? 0) + 1;
+  }
+  const row = must<Row>(await db.from('project_types').insert({ company_id: id, name: input.name, sort_order: sort }).select('*').single());
+  return send(c, { ...row, projects: 0 }, 201);
+});
+
+projects.openapi(createRoute({
+  method: 'patch', path: '/project-types/{id}', tags: typeTags, security: secured,
+  summary: 'Rename or reorder a project type (company admins)',
+  request: { params: IdParam, ...body(ProjectTypeUpdate) },
+  responses: { 200: ok(ProjectType), 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { id } = c.req.valid('param');
+  const row = found(must<Row[]>(await db.from('project_types').update(c.req.valid('json')).eq('id', id).select('*')));
+  return send(c, { ...row, projects: (await typeUsage(db, row.company_id)).get(row.id) ?? 0 }, 200);
+});
+
+projects.openapi(createRoute({
+  method: 'delete', path: '/project-types/{id}', tags: typeTags, security: secured,
+  summary: 'Delete a project type (company admins)',
+  description: 'Projects of this type are left with no type.',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Deleted' }, 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('project_types').delete().eq('id', c.req.valid('param').id).select('id')));
   return c.body(null, 204);
 });

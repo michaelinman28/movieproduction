@@ -460,6 +460,7 @@ There are three layers, and each one can be run and tested by itself.
 | `tasks` | Project tasks. `parent_id` makes a sub-task; due date with optional part of day or time |
 | `task_notes` | Notes on a task, with author and time |
 | `scene_notes` | Notes on a scene, with author and time (same rules as task notes) |
+| `project_types` | Each company's project types (starts with Short, Feature, Commercial), in order; admins manage them under Project types on the company page, and `projects.project_type_id` picks one |
 | `task_categories`, `task_tags`, `task_tag_links` | Each company's task categories and tags, and which tags each task has |
 | `scenes` | A project's scenes in order: number, set, INT/EXT, time of day, pages in eighths, synopsis, characters, other needs, location, status |
 | `shots` | Each scene's shots in order: size, angle, movement, lens, equipment, estimated minutes, done, notes |

@@ -155,6 +155,7 @@ export const Project = z.object({
   logline: nullableText.openapi({ example: 'A crew races dawn to finish a film.' }),
   description: nullableText,
   status: ProjectStatus,
+  project_type_id: Uuid.nullable().openapi({ description: 'One of the company\'s project types (Short, Feature, Commercial…), or none' }),
   start_date: date.nullable(),
   end_date: date.nullable(),
   call_sheet_layout: CallSheetLayout,
@@ -179,6 +180,7 @@ export const ProjectCreate = z.object({
   logline: z.string().trim().nullable().optional(),
   description: z.string().trim().nullable().optional(),
   status: ProjectStatus.optional(),
+  project_type_id: Uuid.nullable().optional().openapi({ description: 'One of the company\'s project types, or null for none' }),
   start_date: date.nullable().optional(),
   end_date: date.nullable().optional(),
   call_sheet_layout: CallSheetLayout.optional().openapi({ description: 'Defaults to modern' }),
@@ -186,6 +188,21 @@ export const ProjectCreate = z.object({
 }).openapi('ProjectCreate');
 
 export const ProjectUpdate = ProjectCreate.partial().openapi('ProjectUpdate');
+
+export const ProjectType = z.object({
+  id: Uuid,
+  company_id: Uuid,
+  name: z.string().openapi({ example: 'Feature' }),
+  sort_order: z.number().int(),
+  projects: z.number().int().openapi({ description: 'How many projects have this type' }),
+}).openapi('ProjectType');
+
+export const ProjectTypeInput = z.object({
+  name: z.string().trim().min(1).max(60).openapi({ example: 'Documentary' }),
+  sort_order: z.number().int().optional(),
+}).openapi('ProjectTypeInput');
+
+export const ProjectTypeUpdate = ProjectTypeInput.partial().openapi('ProjectTypeUpdate');
 
 export const ProjectMember = z.object({
   user_id: Uuid,
@@ -686,7 +703,7 @@ export const AuditQuery = z.object({
   order: z.enum(['newest', 'oldest']).default('newest'),
 });
 export const AuditItemQuery = z.object({
-  kind: z.string().max(60).openapi({ description: 'tasks, scenes, shoot_days, project_locations, projects, companies, roles, task_categories, task_tags, journal_entries, or person', example: 'tasks' }),
+  kind: z.string().max(60).openapi({ description: 'tasks, scenes, shoot_days, project_locations, projects, project_types, companies, roles, task_categories, task_tags, journal_entries, or person', example: 'tasks' }),
   id: z.string().max(80),
   company_id: Uuid.openapi({ description: 'The company whose log to read' }),
 });
