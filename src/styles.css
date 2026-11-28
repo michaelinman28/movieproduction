@@ -432,7 +432,7 @@
 .cs1-crew td:first-child { white-space: normal; color: var(--c1-muted); }
 .cs1-crew { table-layout: fixed; }
 .cs1-w-role { width: 35%; } .cs1-w-name { width: 29%; } .cs1-w-phone { width: 22%; } .cs1-w-call { width: 14%; }
-.cs1-cast td:nth-child(7), .cs1-cast th:nth-child(7) { padding-left: 10pt; width: 40%; }
+.cs1-cast .cs1-cast-notes { padding-left: 10pt; width: 40%; }
 .cs1-dept td { padding-top: 3pt; font-size: 6pt; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c1-accent); border-bottom-color: var(--c1-accent) !important; }
 
 .cs1-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10pt; align-items: start; }

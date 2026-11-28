@@ -74,7 +74,10 @@ A project admin can turn phone numbers on for every call sheet in the project:
 
 With it on:
 - **My call** (in the app and on personal links) adds **Key contacts** with their phone numbers.
+- The **Cast** list shows each actor's phone number too (crew phones always show on the full sheet).
 - The **Shared link** always shows phone numbers, so its own tick box isn't needed.
 - Both printed layouts show the same phone numbers as the screen.
+
+Phone numbers come from each person's profile. Anyone without a phone number on file shows none, so add missing numbers on the company's People list.
 
 With it off, the full sheet still shows phone numbers to crew, My call shows none, and the shared link shows them only if you tick **Show phone numbers**.

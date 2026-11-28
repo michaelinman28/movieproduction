@@ -144,7 +144,8 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
   }
   const mine = me ? sheet.calls.find((c) => c.user_id === me) ?? null : null;
   // My call leaves out key contacts unless the project shows phone numbers on all call sheets.
-  const showKeys = !own || Boolean(phones ?? sheet.project.call_sheet_phones);
+  const phonesOn = Boolean(phones ?? sheet.project.call_sheet_phones);
+  const showKeys = !own || phonesOn;
   // Dietary needs for catering: everyone's on the project's sheet, only the reader's own on a personal link, none on the shared link.
   const food = sheet.calls.filter((c) => c.dietary?.needs).sort((a, b) => Number(Boolean(b.dietary?.allergy)) - Number(Boolean(a.dietary?.allergy)) || byName(a, b));
   const allergies = food.filter((c) => c.dietary?.allergy).length;
@@ -309,7 +310,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
   // Modern: this sheet's top, then the one-page tables at a larger size; One page: everything on one page.
   const layouts = layoutsOf(layout ?? sheet.project.call_sheet_layout);
   const parts = {
-    sheet, own, showKeys, mine: printYou ? mine : null, versionNote, hospitals, keys, cast, crew, food, elementGroups, totalPages,
+    sheet, own, showKeys, castPhones: phonesOn, mine: printYou ? mine : null, versionNote, hospitals, keys, cast, crew, food, elementGroups, totalPages,
     nameOf, callOf, roleNames, castRank, castLabel, sceneChars, numberOf, sceneLine, placeOf,
   };
   const printed = createPortal(
@@ -411,7 +412,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
           {cast.length ? (
             <ul className="cs-people">
               {cast.map((c) => person(c,
-                <p className="cs-person-sub">as <strong>{castLabel(c)}</strong></p>,
+                <p className="cs-person-sub">as <strong>{castLabel(c)}</strong>{phonesOn && c.profile.phone && <> · <Phone phone={c.profile.phone} /></>}</p>,
                 <><TimeChip label="Pickup" time={c.pickup_time} /><TimeChip label="Makeup" time={c.makeup_time} /><span className="cs-chip cs-chip-strong"><span>On set</span> {callOf(c) || '—'}</span></>))}
             </ul>
           ) : <p className="cs-muted">No cast called</p>}
