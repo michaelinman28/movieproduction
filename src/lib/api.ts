@@ -51,6 +51,8 @@ export interface Project {
   status: ProjectStatus; start_date: string | null; end_date: string | null;
   /** Missing until the database has it: treat as modern. */
   call_sheet_layout?: CallSheetLayout;
+  /** Show phone numbers on all call sheets (My call gains key contacts; the shared link always shows them). */
+  call_sheet_phones?: boolean;
   created_by: string; created_at: string;
 }
 /** The caller on a project: crew (an admin, or a role outside Cast), cast (plays a character, has a Cast role, or no roles), or both. Cast only see their own call. */
@@ -61,7 +63,7 @@ export interface ProjectMember {
   /** Dietary needs on this project (for catering and the call sheet); dietary_allergy shows it as an allergy. */
   dietary: string | null; dietary_allergy: boolean;
 }
-export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'start_date' | 'end_date' | 'call_sheet_layout'>>;
+export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones'>>;
 
 export type { DayPart, TaskPriority, TaskStatus };
 export interface Task extends TaskRow { tag_ids: string[] }
@@ -186,7 +188,7 @@ export interface LinkedCallSheet {
   view: ProjectView;
   /** Whether they have confirmed the version sent. */
   confirmed: boolean;
-  project: { name: string; company_name: string; call_sheet_layout?: CallSheetLayout };
+  project: { name: string; company_name: string; call_sheet_layout?: CallSheetLayout; call_sheet_phones?: boolean };
   day: Pick<ShootDay, 'id' | 'shoot_date' | 'title' | 'note' | 'crew_call' | 'shooting_call' | 'lunch' | 'wrap' | 'weather' | 'sunrise' | 'sunset' | 'notes' | 'version' | 'sent_at' | 'day_number' | 'total_days'>;
   /** The day's locations in order, the main one first. */
   locations: Pick<Location, 'name' | 'description' | 'address' | 'parking' | 'nearest_hospital' | 'contact_name' | 'contact_phone'>[];

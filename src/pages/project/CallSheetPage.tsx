@@ -164,7 +164,7 @@ export function CallSheetPage() {
         </div>
       </Section>
 
-      <Section id="callSheet.shared" title="Shared link" summary={!day.version ? 'After sending' : day.share_token ? (day.share_phones ? 'On, with phones' : 'On') : 'Off'}>
+      <Section id="callSheet.shared" title="Shared link" summary={!day.version ? 'After sending' : day.share_token ? (day.share_phones || project.call_sheet_phones ? 'On, with phones' : 'On') : 'Off'}>
         {day.version ? (
           <div className="flex flex-col gap-2">
             <p className="hint m-0">One view-only page of the whole call sheet, the same design as the PDF, for anyone you send it to: no sign-in needed. It never shows emails, and shows phone numbers only if you tick the box. It always shows the latest version sent.</p>
@@ -177,11 +177,16 @@ export function CallSheetPage() {
                   <a className="btn btn-secondary no-underline sm:w-auto" href={sharedMailto(sheet, day.share_token, text)}>Email</a>
                   <a className="btn btn-secondary no-underline sm:w-auto" href={sharedSms(sheet, day.share_token, text)}>Text</a>
                 </div>
-                <label className="flex min-h-11 items-center gap-2">
-                  <input type="checkbox" checked={day.share_phones} disabled={sharing}
-                    onChange={(e) => share({ enabled: true, phones: e.target.checked }, e.target.checked ? 'Phone numbers now show on the shared page.' : 'Phone numbers are now hidden on the shared page.')} />
-                  <span>Show phone numbers (cast, crew and each location's on-site contact)</span>
-                </label>
+                {/* The project's "Show phone numbers on all call sheets" covers the shared link too. */}
+                {project.call_sheet_phones ? (
+                  <p className="hint m-0">Phone numbers show on the shared page: this project shows them on all call sheets (Edit project on the Overview).</p>
+                ) : (
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="checkbox" checked={day.share_phones} disabled={sharing}
+                      onChange={(e) => share({ enabled: true, phones: e.target.checked }, e.target.checked ? 'Phone numbers now show on the shared page.' : 'Phone numbers are now hidden on the shared page.')} />
+                    <span>Show phone numbers (cast, crew and each location's on-site contact)</span>
+                  </label>
+                )}
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   <button type="button" className="btn btn-secondary sm:w-auto" disabled={sharing}
                     onClick={() => { if (window.confirm('Make a new link? The current link stops working for everyone who has it.')) share({ enabled: true, new_link: true }, 'New link made. The old one no longer works.'); }}>Make a new link</button>
@@ -222,7 +227,7 @@ export function CallSheetPage() {
       </Section>
       </div>}
 
-      {shown && <CallSheetDocument sheet={shown} me={mode === 'mine' ? me : null} own={mode === 'mine'} sectionPrefix="callSheet" layout={project.call_sheet_layout} printYou={false} status={(id) => { const c = sheet.calls.find((x) => x.user_id === id); return c ? callStatus(day, c) : ''; }}
+      {shown && <CallSheetDocument sheet={shown} me={mode === 'mine' ? me : null} own={mode === 'mine'} contacts={sheet.calls} phones={Boolean(project.call_sheet_phones)} sectionPrefix="callSheet" layout={project.call_sheet_layout} printYou={false} status={(id) => { const c = sheet.calls.find((x) => x.user_id === id); return c ? callStatus(day, c) : ''; }}
         versionNote={day.version ? `Version ${day.version}` : 'Draft, not sent'} links={links} roster={roster} />}
     </div>
   );

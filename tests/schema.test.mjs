@@ -518,6 +518,9 @@ await expect('the layout must be modern, one_page or both', () => as(U.a, `updat
 await expect('a non-admin cannot change the layout', () => as(U.b, `update projects set call_sheet_layout='both' where id=(select project_id from shoot_days where id=$1) returning id`, [day.id]), len(0));
 await expect('an admin turns on both layouts', () => as(U.a, `update projects set call_sheet_layout='both' where id=(select project_id from shoot_days where id=$1) returning id`, [day.id]), len(1));
 await expect('a personal link carries the layout', () => asAnon(`select call_sheet_for_link($1) s`, [bCall.link_token]), r => r[0]?.s?.project?.call_sheet_layout === 'both');
+await as(U.a, `update projects set call_sheet_phones=true where id=(select project_id from shoot_days where id=$1)`, [day.id]);
+await expect('a personal link carries the phones setting', () => asAnon(`select call_sheet_for_link($1) s`, [bCall.link_token]), r => r[0]?.s?.project?.call_sheet_phones === true);
+await as(U.a, `update projects set call_sheet_phones=false where id=(select project_id from shoot_days where id=$1)`, [day.id]);
 const [sdLoc3] = await as(U.b, `insert into project_locations (project_id,name) values ($1,'Warehouse') returning id`, [lp.id]);
 const [scB] = await as(U.b, `insert into scenes (project_id,number,location_id) values ($1,'31',$2) returning id`, [lp.id, sdLoc3.id]);
 await expect('a scene location missing from the day is added at the end', async () => {
@@ -655,6 +658,17 @@ await expect('turning it off stops the link', () => asAnon(`select call_sheet_fo
 await expect('unknown shared links show nothing', () => asAnon(`select call_sheet_for_share(gen_random_uuid()) s`), r => r[0]?.s === null);
 await expect('turning it on, off and changing it is logged without the code', () => as(U.a, `select * from audit_log where table_name='shoot_days' and row_key=$1 and action='update' and before ? 'shared_link' order by id`, [aday.id]),
   r => r.length === 4 && r[1].after.shared_link === 'On' && r[2].after.shared_link === 'New link' && r.every((x) => x.actor_id === U.b) && JSON.stringify(r[0].changed) === '["shared_link"]' && r[3].after.shared_link === 'Off' && !JSON.stringify(r).includes(slSh1.t) && !JSON.stringify(r).includes(slSh2.t));
+// The project's "Show phone numbers on all call sheets" setting: off by default, admins only, and it shows phones on the shared link.
+const [slSh4] = await as(U.b, `select share_call_sheet($1, true, false, false) t`, [aday.id]);
+await expect('phones on all call sheets is off by default', () => as(U.a, `select call_sheet_phones from projects where id=$1`, [ap.id]), r => r[0]?.call_sheet_phones === false);
+await expect('the shared link hides phones without its tick', () => asAnon(`select call_sheet_for_share($1) s`, [slSh4.t]), r => !JSON.stringify(r[0]?.s).includes('919-555-0111'));
+await expect('a non-admin cannot turn on phones on all call sheets', () => as(U.b, `update projects set call_sheet_phones=true where id=$1 returning id`, [ap.id]), len(0));
+await expect('an admin turns on phones on all call sheets', () => as(U.a, `update projects set call_sheet_phones=true where id=$1 returning id`, [ap.id]), len(1));
+await expect('the shared link then shows phones without its own tick', () => asAnon(`select call_sheet_for_share($1) s`, [slSh4.t]),
+  r => JSON.stringify(r[0]?.s).includes('919-555-0111') && r[0].s.phones === true && r[0].s.project.call_sheet_phones === true);
+await as(U.a, `update projects set call_sheet_phones=false where id=$1`, [ap.id]);
+await expect('turning it off hides phones on the shared link again', () => asAnon(`select call_sheet_for_share($1) s`, [slSh4.t]), r => !JSON.stringify(r[0]?.s).includes('919-555-0111'));
+await as(U.b, `select share_call_sheet($1, false)`, [aday.id]);
 const [slUnsent] = await as(U.b, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-04-02') returning id`, [ap.id]);
 const [slSh3] = await as(U.b, `select share_call_sheet($1, true) t`, [slUnsent.id]);
 await expect('a sheet not sent yet does not open from its shared link', () => asAnon(`select call_sheet_for_share($1) s`, [slSh3.t]), r => r[0]?.s === null);

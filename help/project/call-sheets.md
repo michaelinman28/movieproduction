@@ -46,7 +46,7 @@ People called confirm their own call at the top of the sheet.
 ## Cast and crew views
 
 - **Crew** see the full sheet.
-- **Cast** see **My call**: their call, the schedule with their scenes highlighted, the location, weather and hospital.
+- **Cast** see **My call**: their call, the schedule with their scenes highlighted, the location, weather and hospital (and key contacts, when the project shows phone numbers on all call sheets).
 - People who are both get a **My call / Full sheet** switch.
 
 Who counts as cast is explained in [Roles](/help/company/roles).
@@ -64,3 +64,17 @@ Each project picks how its call sheets print, under **Call sheet print** in **Ed
 - **Both**: you get two buttons, **Print modern layout** and **Print one page**, and each prints only its own layout.
 
 The same choice applies to personal and shared links.
+
+## Show phone numbers on all call sheets
+
+A project admin can turn phone numbers on for every call sheet in the project:
+
+1. On the project's Overview, tap **Edit project**.
+2. Tick **Show phone numbers on all call sheets**, then tap **Save**. (Or set **Phones on call sheets** to **Yes** in the Projects table on the company page.)
+
+With it on:
+- **My call** (in the app and on personal links) adds **Key contacts** with their phone numbers.
+- The **Shared link** always shows phone numbers, so its own tick box isn't needed.
+- Both printed layouts show the same phone numbers as the screen.
+
+With it off, the full sheet still shows phone numbers to crew, My call shows none, and the shared link shows them only if you tick **Show phone numbers**.

@@ -688,6 +688,10 @@
           "call_sheet_layout": {
             "$ref": "#/components/schemas/CallSheetLayout"
           },
+          "call_sheet_phones": {
+            "type": "boolean",
+            "description": "Show phone numbers on all call sheets: personal links (My call gains key contacts), the shared link and print"
+          },
           "created_by": {
             "type": "string",
             "format": "uuid",
@@ -707,6 +711,7 @@
           "start_date",
           "end_date",
           "call_sheet_layout",
+          "call_sheet_phones",
           "created_by",
           "created_at"
         ]
@@ -780,6 +785,10 @@
                 "description": "Defaults to modern"
               }
             ]
+          },
+          "call_sheet_phones": {
+            "type": "boolean",
+            "description": "Defaults to off"
           }
         },
         "required": [
@@ -884,6 +893,10 @@
                 "description": "Defaults to modern"
               }
             ]
+          },
+          "call_sheet_phones": {
+            "type": "boolean",
+            "description": "Defaults to off"
           }
         }
       },
@@ -4390,6 +4403,9 @@
               },
               "call_sheet_layout": {
                 "$ref": "#/components/schemas/CallSheetLayout"
+              },
+              "call_sheet_phones": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -4528,6 +4544,9 @@
               },
               "call_sheet_layout": {
                 "$ref": "#/components/schemas/CallSheetLayout"
+              },
+              "call_sheet_phones": {
+                "type": "boolean"
               }
             },
             "required": [

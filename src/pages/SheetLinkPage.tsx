@@ -72,7 +72,7 @@ export function SheetLinkPage({ token }: { token: string }) {
               </div>
             )}
             {/* The full sheet is the same for everyone: no "Your call" or "You" markers (those are on My call). */}
-            <CallSheetDocument sheet={mode === 'mine' ? ownSheet(sheet, sheet.me) : sheet} me={mode === 'mine' ? sheet.me : null} own={mode === 'mine'}
+            <CallSheetDocument sheet={mode === 'mine' ? ownSheet(sheet, sheet.me) : sheet} me={mode === 'mine' ? sheet.me : null} own={mode === 'mine'} contacts={sheet.calls}
               sectionPrefix="sheetLink" youAction={mode === 'mine' ? confirmBox : undefined} />
             <p className="no-print m-0 text-center text-sm text-muted">
               This is your personal call sheet, so please don't forward the link. <a href={home}>Go to Movie Production</a>

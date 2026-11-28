@@ -11,6 +11,8 @@ export interface OnePageParts {
   sheet: SheetData;
   /** Only the reader's own call ("My call"): no key contacts, cast or crew lists. */
   own?: boolean;
+  /** Whether the Key contacts box shows (always on the full sheet; on My call when the project shows phones). */
+  showKeys: boolean;
   /** The reader's own call, shown in the header (not on the project's own page when printed). */
   mine: SheetCall | null;
   versionNote?: string;
@@ -101,7 +103,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
         </p>
       )}
 
-      <section className={`cs1-info ${own ? 'cs1-info-2' : ''}`}>
+      <section className={`cs1-info ${parts.showKeys ? '' : 'cs1-info-2'}`}>
         <div>
           <h2 className="cs1-h">{locations.length > 1 ? `Locations (${locations.length})` : 'Location'}</h2>
           {locations.length ? locations.map((l, i) => (
@@ -122,7 +124,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
           )) : <p className="cs1-muted">Not set</p>}
           <p><b>Emergency: 911</b></p>
         </div>
-        {!own && (
+        {parts.showKeys && (
           <div>
             <h2 className="cs1-h">Key contacts</h2>
             {keys.length ? (
