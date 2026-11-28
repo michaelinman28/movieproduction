@@ -181,13 +181,18 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
     `${locations.length} ${locations.length === 1 ? 'location' : 'locations'}`,
   ].filter(Boolean).join(' · ');
 
-  const person = (c: SheetCall, sub: ReactNode, times: ReactNode) => (
+  // A person's name with their phone (when shown) right-aligned on the same row, and their nickname on the next.
+  const person = (c: SheetCall, sub: ReactNode, times: ReactNode, phone?: string | null) => (
     <li key={c.user_id} className={`cs-person ${isMe(c) ? 'cs-me' : ''}`}>
       <div className="cs-person-who">
         <p className="cs-person-name">
-          <To to={links?.person(c.user_id)} title={`Open ${nameOf(c)} on the Team page`}>{nameOf(c)}</To>{c.profile.nickname && <span className="cs-nick"> “{c.profile.nickname}”</span>}
-          {isMe(c) && <span className="cs-you-badge">You</span>}
+          <span className="cs-person-name-text">
+            <To to={links?.person(c.user_id)} title={`Open ${nameOf(c)} on the Team page`}>{nameOf(c)}</To>
+            {isMe(c) && <span className="cs-you-badge">You</span>}
+          </span>
+          <Phone phone={phone} />
         </p>
+        {c.profile.nickname && <p className="cs-nick">“{c.profile.nickname}”</p>}
         {sub}
         {c.note && <p className="cs-person-note">{c.note}</p>}
       </div>
@@ -410,10 +415,11 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
 
         {!own && <Section printOpen id={`${sectionPrefix}.cast`} title="Cast" summary={cast.length ? String(cast.length) : undefined}>
           {cast.length ? (
-            <ul className="cs-people">
+            <ul className="cs-people cs-people-cast">
               {cast.map((c) => person(c,
-                <p className="cs-person-sub">as <strong>{castLabel(c)}</strong>{phonesOn && c.profile.phone && <> · <Phone phone={c.profile.phone} /></>}</p>,
-                <><TimeChip label="Pickup" time={c.pickup_time} /><TimeChip label="Makeup" time={c.makeup_time} /><span className="cs-chip cs-chip-strong"><span>On set</span> {callOf(c) || '—'}</span></>))}
+                <p className="cs-person-sub">as <strong>{castLabel(c)}</strong></p>,
+                <><TimeChip label="Pickup" time={c.pickup_time} /><TimeChip label="Makeup" time={c.makeup_time} /><span className="cs-chip cs-chip-strong"><span>On set</span> {callOf(c) || '—'}</span></>,
+                phonesOn ? c.profile.phone : null))}
             </ul>
           ) : <p className="cs-muted">No cast called</p>}
         </Section>}
@@ -426,8 +432,9 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
                   <h4 className="cs-dept-h">{dept}</h4>
                   <ul className="cs-people">
                     {list.map((c) => person(c,
-                      <p className="cs-person-sub">{roleNames(c) || 'Crew'}{c.profile.phone && <> · <Phone phone={c.profile.phone} /></>}</p>,
-                      <span className="cs-chip cs-chip-strong"><span>Call</span> {callOf(c) || '—'}</span>))}
+                      <p className="cs-person-sub">{roleNames(c) || 'Crew'}</p>,
+                      <span className="cs-chip cs-chip-strong"><span>Call</span> {callOf(c) || '—'}</span>,
+                      c.profile.phone))}
                   </ul>
                 </div>
               ))}

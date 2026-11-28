@@ -307,13 +307,19 @@
 .cs-people { display: flex; flex-direction: column; }
 .cs-person { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.375rem 0.75rem; padding: 0.5rem 0.5rem; border-bottom: 1px solid var(--color-line); }
 .cs-person:last-child { border-bottom: 0; }
-.cs-person-who { min-width: 0; flex: 1 1 12rem; }
-.cs-person-name { font-weight: 600; }
-.cs-nick { font-weight: 400; color: var(--color-muted); }
+.cs-person-who { min-width: 0; flex: 1 1 15rem; }
+.cs-person-name { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-weight: 600; }
+.cs-person-name-text { min-width: 0; }
+.cs-person-name .cs-phone { font-weight: 400; }
+.cs-nick { font-size: 0.8125rem; font-weight: 400; color: var(--color-muted); }
 .cs-person-sub { font-size: 0.8125rem; color: var(--color-muted); }
 .cs-person-sub strong { color: var(--color-fg); }
 .cs-person-note { font-size: 0.8125rem; font-style: italic; }
 .cs-person-times { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+/* Times and status take the same width on every row, so phone numbers line up down the list. */
+.cs-person-times .cs-status { min-width: 5.5rem; }
+@media (min-width: 1024px) { .cs-people-cast .cs-person-times { min-width: 29rem; justify-content: flex-end; } }
+@media (max-width: 1023.98px) { .cs-people-cast .cs-person-who { flex-basis: 100%; } }
 .cs-status { font-size: 0.75rem; color: var(--color-muted); }
 .cs-me { border-radius: 0.5rem; background: var(--color-accent-soft); border-bottom-color: transparent; }
 .cs-depts { display: grid; grid-template-columns: 1fr; gap: 0.75rem 1.5rem; }
