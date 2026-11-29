@@ -847,5 +847,37 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('author cannot be changed', () => as(U.b, `update journal_entries set author_id=$2 where id=$1 returning author_id`, [mine.id, U.c]), (r) => r[0]?.author_id === U.b);
   await expect('admin deletes a public entry', () => as(U.a, `delete from journal_entries where id=$1 returning id`, [pub.id]), len(1));
 }
+// ---- alerts ----
+{
+  const [ac] = await as(U.a, `insert into companies (name) values ('Alert Co') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [ac.id, U.b, U.c, U.d]);
+  const [ap] = await as(U.a, `insert into projects (company_id,name) values ($1,'Alert Film') returning id`, [ac.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [ap.id, U.b, U.c, U.d]);
+  const [e1] = await as(U.b, `insert into journal_entries (project_id,title,body) values ($1,'Secret','x') returning id`, [ap.id]);
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, U.c]);
+  await expect('sharing an entry alerts the person', () => as(U.c, `select kind, item_id, actor_id, read_at from alerts where project_id=$1`, [ap.id]), (r) => r.length === 1 && r[0].kind === 'journal_shared' && r[0].item_id === e1.id && r[0].actor_id === U.b && r[0].read_at === null);
+  await expect('others see no one else\'s alerts', () => as(U.b, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  await expect('nobody makes an alert by hand', () => as(U.c, `insert into alerts (user_id,kind,item_id) values ($1,'journal_shared',$2)`, [U.c, e1.id]), isErr);
+  await expect('a person marks their alert read', () => as(U.c, `update alerts set read_at=now() where project_id=$1 returning read_at`, [ap.id]), (r) => r.length === 1 && r[0].read_at);
+  await expect('and unread again', () => as(U.c, `update alerts set read_at=null where project_id=$1 returning id`, [ap.id]), len(1));
+  await expect('only the read mark can change', () => as(U.c, `update alerts set item_id=$1 where project_id=$1 returning id`, [ap.id]), isErr);
+  await expect('nobody changes someone else\'s alert', () => as(U.d, `update alerts set read_at=now() where user_id<>$1 returning id`, [U.d]), len(0));
+  // Someone without an account gets no alert.
+  const [ghost] = (await db.query(`insert into profiles (id, full_name, email, has_account) values (gen_random_uuid(), 'Ghost', 'ghost@x.com', false) returning id`)).rows;
+  await db.query(`insert into company_members (company_id,user_id) values ($1,$2)`, [ac.id, ghost.id]);
+  await db.query(`insert into project_members (project_id,user_id) values ($1,$2)`, [ap.id, ghost.id]);
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, ghost.id]);
+  await expect('no alert for someone without an account', () => db.query(`select * from alerts where user_id=$1`, [ghost.id]).then((r) => r.rows), len(0));
+  await as(U.b, `delete from journal_entry_shares where entry_id=$1 and user_id=$2`, [e1.id, U.c]);
+  await expect('unsharing takes the alert away', () => as(U.c, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2),($1,$3)`, [e1.id, U.c, U.d]);
+  await as(U.b, `update journal_entries set visibility='public' where id=$1`, [e1.id]);
+  await expect('going public keeps the alerts', () => as(U.d, `select * from alerts where project_id=$1`, [ap.id]), len(1));
+  await as(U.b, `update journal_entries set visibility='private' where id=$1`, [e1.id]);
+  await expect('back to only the author takes them away', () => as(U.d, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, U.c]);
+  await as(U.b, `delete from journal_entries where id=$1`, [e1.id]);
+  await expect('deleting the entry takes its alerts away', () => as(U.c, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+}
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

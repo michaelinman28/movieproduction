@@ -87,6 +87,13 @@ export interface JournalEntry {
 }
 export type JournalEntryInput = Partial<Pick<JournalEntry, 'title' | 'body' | 'visibility' | 'entry_date' | 'tag_ids' | 'shared_with'>>;
 
+/** One of your alerts: for now, a journal entry someone shared with you. */
+export interface Alert {
+  id: string; kind: 'journal_shared'; project_id: string | null; project_name: string | null;
+  item_id: string; item_label: string; actor: { id: string | null; name: string | null };
+  created_at: string; read_at: string | null;
+}
+
 export interface Location {
   id: string; project_id: string; name: string; description: string | null; address: string | null;
   contact_name: string | null; contact_email: string | null; contact_phone: string | null;
@@ -430,6 +437,10 @@ export const api = {
   createJournalEntry: (projectId: string, b: JournalEntryInput) => call<JournalEntry>('POST', `/projects/${enc(projectId)}/journal`, b),
   updateJournalEntry: (id: string, b: JournalEntryInput) => call<JournalEntry>('PATCH', `/journal/${enc(id)}`, b),
   deleteJournalEntry: (id: string) => call<void>('DELETE', `/journal/${enc(id)}`),
+  alerts: (unread = false) => call<Alert[]>('GET', `/alerts${unread ? '?unread=true' : ''}`),
+  alertCount: () => call<{ unread: number }>('GET', '/alerts/count'),
+  markAlert: (id: string, read: boolean) => call<void>('PATCH', `/alerts/${enc(id)}`, { read }),
+  markAllAlertsRead: () => call<void>('POST', '/alerts/read-all'),
   openedCallSheet: (dayId: string) => call<void>('POST', `/shoot-days/${enc(dayId)}/opened`),
 };
 

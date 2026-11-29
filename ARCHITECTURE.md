@@ -292,6 +292,15 @@ day to day.
 - **Tags:** the company's `task_tags`, linked through `journal_entry_tags`.
 - **Audit:** entries, shares and tags are logged; anything on a private entry goes to `audit_private`.
 
+### Alerts
+
+- **Bell:** `AlertBell` in the header (every page) links to `/alerts` (`src/pages/AlertsPage.tsx`) with the unread count; it refreshes on page changes, after any save, when the app comes back into view and once a minute.
+- **Table `alerts`** (migration `20261129010000_alerts.sql`): one row per person per thing (`kind`, `item_id`, `project_id`, `actor_id`, `read_at`). The database makes them: sharing a journal entry with someone who has an account alerts them (`kind = journal_shared`). Unsharing, making the entry only the author's again, or deleting it removes the alert; making it public keeps it. People see only their own alerts and can change only `read_at`.
+- **API:** `GET /alerts` (`?unread=true`), `GET /alerts/count`, `PATCH /alerts/{id}` (`{ read }`), `POST /alerts/read-all`. Alerts whose item the person can no longer read are left out.
+- **Not in the activity log:** an alert is only a copy of something that is (the share) plus a personal read mark, so it's the one table without the audit trigger.
+- New kinds of alert (a task assigned to you…) add a `kind`, a trigger that makes them, and a sentence and link in `AlertsPage`.
+
+
 ### How people join
 
 1. A company admin adds someone by email, on the company's People list or a project's
@@ -428,6 +437,7 @@ There are three layers, and each one can be run and tested by itself.
 | Shoot days | `GET/POST /projects/{id}/shoot-days`, `PATCH/DELETE /shoot-days/{id}`, `POST /shoot-days/{id}/items`, `PUT /shoot-days/{id}/item-order`, `PATCH/DELETE /shoot-day-items/{id}`, `GET /shoot-days/{id}/calls`, `PUT/DELETE /shoot-days/{id}/calls/{userId}`, `POST /shoot-days/{id}/calls/everyone`, `POST /shoot-days/{id}/weather` |
 | Call sheets | `GET /shoot-days/{id}/call-sheet`, `POST /shoot-days/{id}/send`, `POST /shoot-days/{id}/viewed`, `POST /shoot-days/{id}/confirm`, `GET /call-sheet-links/{token}` (no sign-in), `POST /shoot-days/{id}/share`, `GET /shared-call-sheets/{token}` (no sign-in) |
 | Task tags | `GET/POST /companies/{id}/task-tags` (with how many tasks and journal entries use each), `PATCH/DELETE /task-tags/{id}`; a task's `tag_ids` are set with `PATCH /tasks/{id}` |
+| Alerts | `GET /alerts`, `GET /alerts/count`, `PATCH /alerts/{id}`, `POST /alerts/read-all` |
 | Journal | `GET/POST /projects/{id}/journal` (`?mention=<kind>:<id>` for entries mentioning an item, `?limit=`), `PATCH/DELETE /journal/{id}`; `tag_ids` and `shared_with` are set with the entry |
 
 ### 3. Database (`supabase/migrations`)
@@ -487,6 +497,7 @@ There are three layers, and each one can be run and tested by itself.
 | `scene_elements` | Which elements are in which scenes, with a note per scene |
 | `character_notes` | Notes on a character (same rules as scene notes) |
 | `team_note_types`, `team_notes` | Each company's team note types, and notes about people on a project (admins and the person only) |
+| `alerts` | Each person's alerts (a journal entry shared with them), read or unread |
 | `journal_entries`, `journal_entry_shares`, `journal_entry_tags` | The project journal, who private entries are shared with, and their tags (from `task_tags`) |
 
 ## Technologies

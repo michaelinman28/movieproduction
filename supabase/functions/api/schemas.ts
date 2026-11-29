@@ -930,3 +930,23 @@ export const JournalQuery = z.object({
   mention: z.string().regex(/^[a-z_]+:[0-9a-f-]{36}$/).optional().openapi({ description: 'Only entries that mention this item, as <kind>:<id>', example: 'scene:3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b' }),
   limit: z.coerce.number().int().min(1).max(500).optional().openapi({ description: 'At most this many, newest first' }),
 });
+
+// ---- Alerts -----------------------------------------------------------------------
+
+export const Alert = z.object({
+  id: Uuid,
+  kind: z.enum(['journal_shared']).openapi({ description: 'journal_shared: someone shared a journal entry with you' }),
+  project_id: Uuid.nullable(),
+  project_name: nullableText,
+  item_id: Uuid.openapi({ description: 'What it\'s about (for journal_shared, the journal entry)' }),
+  item_label: z.string().openapi({ example: 'Day 1 wrap' }),
+  actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
+  created_at: z.string(),
+  read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),
+}).openapi('Alert');
+
+export const AlertQuery = z.object({
+  unread: z.enum(['true', 'false']).optional().openapi({ description: 'true for only unread alerts' }),
+});
+export const AlertUpdate = z.object({ read: z.boolean() }).openapi('AlertUpdate');
+export const AlertCount = z.object({ unread: z.number().int() }).openapi('AlertCount');
