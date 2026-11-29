@@ -35,4 +35,5 @@ Wherever an item appears away from its own page, its name is a link. A scene on 
 ## Alongside the chain
 
 - **Notes.** Notes on tasks, scenes, shots, shoot days and calls stay with what they're about. **Project notes** lists them all, newest first, each with a link back.
+- **Journal.** The production's own dated log. Each entry is private, shared with chosen people, or for everyone on the project, and can mention scenes, days and people with @. See [Journal](/help/project/journal).
 - **History.** Every change is recorded. Company admins see it in the **Activity log**, and on the **History** section of each item's form.

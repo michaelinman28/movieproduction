@@ -1,6 +1,6 @@
 ---
 title: Project notes and the Journal
-summary: Every note on the project in one list, and the coming project journal.
+summary: Every note on the project in one list.
 order: 14
 ---
 Notes are written where they belong: on a task, a scene, a shot, a shoot day or a call. **Project notes** gathers them all in one list so nothing gets lost.
@@ -29,4 +29,4 @@ Filters and search cover every note, and the list pages under the table.
 
 ## Journal
 
-The project journal is coming soon. It will hold dated entries that are either **private** (only you, unless you share them with chosen people) or **public** (everyone on the project).
+Journal entries aren't notes on an item: they're the production's own log, with their own page. See [Journal](/help/project/journal).

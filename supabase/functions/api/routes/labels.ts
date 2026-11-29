@@ -15,8 +15,15 @@ type Row = any;
 /** Usage counts per category or tag id for a company. */
 // deno-lint-ignore no-explicit-any
 async function usage(db: any, companyId: string, kind: 'category' | 'tag') {
-  const rows = must<{ kind: string; id: string; tasks: number }[]>(await db.rpc('task_label_usage', { cid: companyId }));
+  const rows = must<{ kind: string; id: string; tasks: number; entries?: number }[]>(await db.rpc('task_label_usage', { cid: companyId }));
   return new Map(rows.filter((r) => r.kind === kind).map((r) => [r.id, Number(r.tasks)]));
+}
+
+/** How many journal entries use each tag (all of them, private ones included: it's only a count). */
+// deno-lint-ignore no-explicit-any
+async function entryUsage(db: any, companyId: string) {
+  const rows = must<{ kind: string; id: string; entries?: number }[]>(await db.rpc('task_label_usage', { cid: companyId }));
+  return new Map(rows.filter((r) => r.kind === 'tag').map((r) => [r.id, Number(r.entries ?? 0)]));
 }
 
 // ---- Categories -------------------------------------------------------------
@@ -84,7 +91,7 @@ labels.openapi(createRoute({
 
 labels.openapi(createRoute({
   method: 'get', path: '/companies/{id}/task-tags', tags: tagTags, security: secured,
-  summary: 'The company\'s task tags, A to Z',
+  summary: 'The company\'s tags (used by tasks and journal entries), A to Z',
   request: { params: IdParam },
   responses: { 200: ok(z.array(TaskTag)), 401: errors[401] },
 }), async (c) => {
@@ -94,7 +101,8 @@ labels.openapi(createRoute({
     db.from('task_tags').select('id, company_id, name').eq('company_id', id).order('name'),
     usage(db, id, 'tag'),
   ]);
-  return send(c, must<Row[]>(rows).map((r) => ({ ...r, tasks: used.get(r.id) ?? 0 })), 200);
+  const entries = await entryUsage(db, id);
+  return send(c, must<Row[]>(rows).map((r) => ({ ...r, tasks: used.get(r.id) ?? 0, entries: entries.get(r.id) ?? 0 })), 200);
 });
 
 labels.openapi(createRoute({
@@ -128,7 +136,7 @@ labels.openapi(createRoute({
 labels.openapi(createRoute({
   method: 'delete', path: '/task-tags/{id}', tags: tagTags, security: secured,
   summary: 'Delete a tag (admins)',
-  description: 'It is removed from every task that has it.',
+  description: 'It is removed from every task and journal entry that has it.',
   request: { params: IdParam },
   responses: { 204: { description: 'Deleted' }, 401: errors[401], 404: errors[404] },
 }), async (c) => {

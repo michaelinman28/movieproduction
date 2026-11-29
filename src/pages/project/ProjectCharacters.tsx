@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
@@ -403,6 +404,7 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
       <CharacterNotes characterId={c.id} canManage={isAdmin} />
+      <ItemJournal projectId={c.project_id} kind="character" id={c.id} />
       {isAdmin && <ItemHistory companyId={companyId} kind="characters" id={c.id} refresh={c.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete character</button>}
     </aside>

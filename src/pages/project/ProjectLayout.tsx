@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 
 import { api, type CompanyMember, type Location, type ProjectDetail, type ProjectMember } from '../../lib/api';
 import { errorText, statusLabel } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
-import { Section } from '../../components/Section';
 import { NavIcon, type NavIconName } from '../../components/NavIcon';
 
 /** What every project page gets from the layout: the project and what's shared between pages. */
@@ -186,14 +185,5 @@ export function ProjectLayout() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The journal's place in the nav until it's built. */
-export function ProjectJournal() {
-  return (
-    <Section id="project.journal" title="Journal">
-      <p>The project journal is coming next: private entries only you can see (or share with chosen people), and public entries for everyone on the project.</p>
-    </Section>
   );
 }

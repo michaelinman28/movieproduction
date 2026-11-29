@@ -367,6 +367,7 @@ export const TaskTag = z.object({
   company_id: Uuid,
   name: z.string().openapi({ example: 'night shoot' }),
   tasks: z.number().int().openapi({ description: 'How many tasks use it' }),
+  entries: z.number().int().optional().openapi({ description: 'How many journal entries use it' }),
 }).openapi('TaskTag');
 
 export const TaskTagInput = z.object({
@@ -888,3 +889,64 @@ export const SheetElement = z.object({
   character: z.object({ id: Uuid, name: z.string(), cast_number: z.number().int().nullable(), actor_id: Uuid.nullable() }).nullable(),
   scenes: z.array(z.object({ scene_id: Uuid, number: z.string(), note: z.string().nullable() })).openapi({ description: 'The day\'s scenes it\'s in' }),
 }).openapi('SheetElement');
+
+// ---- Journal ----------------------------------------------------------------------
+
+export const JournalVisibility = z.enum(['private', 'public']).openapi('JournalVisibility', {
+  description: '"private": only the author and the people in shared_with. "public": everyone on the project (company admins included).',
+});
+
+export const JournalEntry = z.object({
+  id: Uuid,
+  project_id: Uuid,
+  author_id: Uuid,
+  author: Profile,
+  title: nullableText.openapi({ example: 'Day 2 wrap' }),
+  body: z.string().openapi({
+    description: 'Formatted text as HTML (paragraphs, headings, bold, italics, lists, links). A mention of an item is '
+      + '<span data-type="mention" data-id="<kind>:<id>" data-label="…">, kind one of scene, shoot_day, location, task, character, element, person.',
+    example: '<p>Lost the light on <span data-type="mention" data-id="scene:3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b" data-label="Scene 3">@Scene 3</span>.</p>',
+  }),
+  visibility: JournalVisibility,
+  entry_date: date,
+  tag_ids: z.array(Uuid).openapi({ description: 'The company tags on this entry' }),
+  shared_with: z.array(Uuid).openapi({ description: 'Who a private entry is shared with (people on the project)' }),
+  created_at: z.string(),
+  updated_at: z.string(),
+}).openapi('JournalEntry');
+
+const journalFields = {
+  title: z.string().trim().max(200).nullable().optional(),
+  body: z.string().max(200000).optional(),
+  visibility: JournalVisibility.optional(),
+  entry_date: date.optional(),
+  tag_ids: z.array(Uuid).optional().openapi({ description: 'Replaces the entry\'s tags with exactly these company tags' }),
+  shared_with: z.array(Uuid).optional().openapi({ description: 'Replaces who a private entry is shared with. Must be empty for a public entry.' }),
+};
+export const JournalEntryInput = z.object(journalFields).openapi('JournalEntryInput');
+export const JournalEntryUpdate = z.object(journalFields).openapi('JournalEntryUpdate');
+
+export const JournalQuery = z.object({
+  mention: z.string().regex(/^[a-z_]+:[0-9a-f-]{36}$/).optional().openapi({ description: 'Only entries that mention this item, as <kind>:<id>', example: 'scene:3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b' }),
+  limit: z.coerce.number().int().min(1).max(500).optional().openapi({ description: 'At most this many, newest first' }),
+});
+
+// ---- Alerts -----------------------------------------------------------------------
+
+export const Alert = z.object({
+  id: Uuid,
+  kind: z.enum(['journal_shared']).openapi({ description: 'journal_shared: someone shared a journal entry with you' }),
+  project_id: Uuid.nullable(),
+  project_name: nullableText,
+  item_id: Uuid.openapi({ description: 'What it\'s about (for journal_shared, the journal entry)' }),
+  item_label: z.string().openapi({ example: 'Day 1 wrap' }),
+  actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
+  created_at: z.string(),
+  read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),
+}).openapi('Alert');
+
+export const AlertQuery = z.object({
+  unread: z.enum(['true', 'false']).optional().openapi({ description: 'true for only unread alerts' }),
+});
+export const AlertUpdate = z.object({ read: z.boolean() }).openapi('AlertUpdate');
+export const AlertCount = z.object({ unread: z.number().int() }).openapi('AlertCount');

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { Link } from 'react-router-dom';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
@@ -390,6 +391,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
         )}
       </form>
       {(isAdmin || isMe) && <TeamNotes projectId={projectId} userId={member.user_id} name={name} types={types} isAdmin={isAdmin} />}
+      <ItemJournal projectId={projectId} kind="person" id={member.user_id} />
       {isAdmin && <button className="btn btn-danger" onClick={remove}>Remove from project</button>}
     </aside>
   );

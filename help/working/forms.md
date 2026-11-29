@@ -17,7 +17,7 @@ Actions such as adding a note or a sub-task, or ticking a shot done, happen at o
 
 ## The pinned Save button
 
-While a form is open, its Save button stays pinned under the page header as you scroll. It reads **No changes** until you change something. If the form is out of sight, a link beside it jumps back to the form.
+While a form is open, its Save button stays pinned under the page header as you scroll. It reads **No changes** until you change something. If the form is out of sight, a link beside it jumps back to the form. With the keyboard open on an iPad or phone, it stays at the top of what you can see.
 
 When no form is open, the page's main Add button pins there instead.
 

@@ -1,0 +1,27 @@
+---
+title: Alerts
+summary: The bell in the header: journal entries shared with you, read and unread.
+order: 3
+---
+The bell at the top of every page opens your **Alerts**. A green number on it shows how many you haven't read yet.
+
+{{shots alerts}}
+
+## When you get an alert
+
+You get an alert when someone shares a [journal entry](/help/project/journal) with you. You only get alerts once you've signed up.
+
+An alert goes away by itself if you can no longer open what it's about: the entry is no longer shared with you, or it's deleted.
+
+## Read your alerts
+
+1. Tap the bell. The Alerts page shows **‹ Back to …** at the top, which takes you back to where you were (with the same form open).
+2. Tap an alert to open the journal entry. The alert is marked read, and **‹ Back to Alerts** takes you back.
+
+Unread alerts are bold, with a green dot.
+
+## Read and unread
+
+- **Unread** shows only alerts you haven't read; **All** shows every alert.
+- **Mark as read** or **Mark as unread** beside an alert changes it, so you can keep one in view as a reminder.
+- **Mark all as read** clears the count on the bell.

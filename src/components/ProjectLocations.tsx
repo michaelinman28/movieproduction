@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridMapLink, gridHeight } from './LatticeGrid';
 import { mapsLinkProps } from '../lib/maps';
@@ -252,6 +253,7 @@ function LocationPanel({ location, run, canDelete, onDeleted }: {
           {initial.contact_email && <a href={`mailto:${initial.contact_email}`}>Email {initial.contact_name || 'contact'}</a>}
         </p>
       )}
+      <ItemJournal projectId={location.project_id} kind="location" id={location.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="project_locations" id={location.id} refresh={location.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete location</button>}
     </aside>

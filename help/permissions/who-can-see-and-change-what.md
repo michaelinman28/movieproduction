@@ -69,6 +69,14 @@ What you can do depends on who you are in a company and a project. The rules are
 | Read a personal link and confirm | Anyone with that link |
 | Read the shared link | Anyone with that link |
 
-## Journal (coming soon)
+## Journal
 
-Private entries are seen only by the author and the people they share them with. Public entries are seen by everyone on the project.
+| Action | Who |
+| --- | --- |
+| Write an entry | Project members |
+| Read a private entry | Its writer, and the people they share it with |
+| Read an entry for everyone on the project | Project members and company admins |
+| Change an entry | Its writer |
+| Delete an entry | Its writer, or an admin if everyone on the project sees it |
+
+See [Journal](/help/project/journal).

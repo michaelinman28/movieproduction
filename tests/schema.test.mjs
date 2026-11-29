@@ -811,5 +811,73 @@ await expect('with phones on, a cast personal link has the key contacts too', ()
 await expect('cast still cannot change a key contact\'s call', () => as(U.c, `update shoot_day_calls set note='x' where shoot_day_id=$1 and user_id=$2 returning note`, [vDay.id, U.b]), len(0));
 await as(U.a, `update projects set call_sheet_phones=false where id=$1`, [vp.id]);
 await expect('turning phones off hides the key contacts from cast again', () => sheetOf(U.c), s => s.calls.length === 1);
+// ---- the journal ----
+{
+  const [jc] = await as(U.a, `insert into companies (name) values ('Journal Co') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [jc.id, U.b, U.c, U.d]);
+  const [jp] = await as(U.a, `insert into projects (company_id,name) values ($1,'Journal Film') returning id`, [jc.id]);
+  // a is the company admin but not on the team; b, c and d are on it.
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [jp.id, U.b, U.c, U.d]);
+  const [mine] = await as(U.b, `insert into journal_entries (project_id,title,body) values ($1,'  Notes  ','<p>Mine</p>') returning id, title`, [jp.id]);
+  const [pub] = await as(U.b, `insert into journal_entries (project_id,body,visibility) values ($1,$2,'public') returning id`,
+    [jp.id, `<p>Reshoot <span data-type="mention" data-id="scene:11111111-1111-1111-1111-111111111111">@Scene 3</span></p>`]);
+  await expect('journal title is trimmed', async () => mine, (r) => r.title === 'Notes');
+  await expect('admin off the team sees public entries only', () => as(U.a, `select id from journal_entries where project_id=$1`, [jp.id]), (r) => r.length === 1 && r[0].id === pub.id);
+  await expect('admin cannot edit a public entry', () => as(U.a, `update journal_entries set body='x' where id=$1 returning id`, [pub.id]), len(0));
+  await expect('admin cannot delete a private entry', () => as(U.a, `delete from journal_entries where id=$1 returning id`, [mine.id]), len(0));
+  await expect('team member cannot delete someone else\'s public entry', () => as(U.c, `delete from journal_entries where id=$1 returning id`, [pub.id]), len(0));
+  await expect('cannot share an entry with its author', () => as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [mine.id, U.b]), isErr);
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2),($1,$3)`, [mine.id, U.c, U.d]);
+  await expect('shared people see who else has it', () => as(U.c, `select user_id from journal_entry_shares where entry_id=$1`, [mine.id]), len(2));
+  await expect('admin cannot see shares of a private entry', () => as(U.a, `select * from journal_entry_shares where entry_id=$1`, [mine.id]), len(0));
+  await expect('a public entry cannot be shared', () => as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [pub.id, U.c]), isErr);
+  // Tags come from the company's list, and only the author tags.
+  const [tag] = await as(U.b, `insert into task_tags (company_id,name) values ($1,'night') returning id`, [jc.id]);
+  await expect('author tags an entry', () => as(U.b, `insert into journal_entry_tags (entry_id,tag_id) values ($1,$2),($3,$2) returning tag_id`, [mine.id, tag.id, pub.id]), len(2));
+  await expect('others cannot tag an entry', () => as(U.c, `delete from journal_entry_tags where entry_id=$1 returning tag_id`, [pub.id]), len(0));
+  await expect('a tag from another company is refused', async () => { const [other] = await as(U.b, `insert into task_tags (company_id,name) values ($1,'elsewhere') returning id`, [cid]); return as(U.b, `insert into journal_entry_tags (entry_id,tag_id) values ($1,$2)`, [pub.id, other.id]); }, isErr);
+  await expect('admin sees tags on public entries only', () => as(U.a, `select entry_id from journal_entry_tags where tag_id=$1`, [tag.id]), (r) => r.length === 1 && r[0].entry_id === pub.id);
+  await expect('tag usage counts journal entries', () => as(U.b, `select entries from task_label_usage($1) where id=$2`, [jc.id, tag.id]), (r) => Number(r[0]?.entries) === 2);
+  await expect('a tag on a private entry is logged privately', () => db.query(`select private, item_label from audit_log where table_name='journal_entry_tags' and parent_key=$1`, [mine.id]).then((r) => r.rows), (r) => r.length === 1 && r[0].private && r[0].item_label === 'Private journal entry');
+  // Mentions are found by searching the text, through each person's own rules.
+  await expect('mentions are found in the text', () => as(U.c, `select id from journal_entries where body ilike '%data-id="scene:11111111-1111-1111-1111-111111111111"%'`), len(1));
+  // Going public drops the shares.
+  await as(U.b, `update journal_entries set visibility='public' where id=$1`, [mine.id]);
+  await expect('going public drops the shares', () => as(U.b, `select * from journal_entry_shares where entry_id=$1`, [mine.id]), len(0));
+  await expect('author cannot be changed', () => as(U.b, `update journal_entries set author_id=$2 where id=$1 returning author_id`, [mine.id, U.c]), (r) => r[0]?.author_id === U.b);
+  await expect('admin deletes a public entry', () => as(U.a, `delete from journal_entries where id=$1 returning id`, [pub.id]), len(1));
+}
+// ---- alerts ----
+{
+  const [ac] = await as(U.a, `insert into companies (name) values ('Alert Co') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [ac.id, U.b, U.c, U.d]);
+  const [ap] = await as(U.a, `insert into projects (company_id,name) values ($1,'Alert Film') returning id`, [ac.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [ap.id, U.b, U.c, U.d]);
+  const [e1] = await as(U.b, `insert into journal_entries (project_id,title,body) values ($1,'Secret','x') returning id`, [ap.id]);
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, U.c]);
+  await expect('sharing an entry alerts the person', () => as(U.c, `select kind, item_id, actor_id, read_at from alerts where project_id=$1`, [ap.id]), (r) => r.length === 1 && r[0].kind === 'journal_shared' && r[0].item_id === e1.id && r[0].actor_id === U.b && r[0].read_at === null);
+  await expect('others see no one else\'s alerts', () => as(U.b, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  await expect('nobody makes an alert by hand', () => as(U.c, `insert into alerts (user_id,kind,item_id) values ($1,'journal_shared',$2)`, [U.c, e1.id]), isErr);
+  await expect('a person marks their alert read', () => as(U.c, `update alerts set read_at=now() where project_id=$1 returning read_at`, [ap.id]), (r) => r.length === 1 && r[0].read_at);
+  await expect('and unread again', () => as(U.c, `update alerts set read_at=null where project_id=$1 returning id`, [ap.id]), len(1));
+  await expect('only the read mark can change', () => as(U.c, `update alerts set item_id=$1 where project_id=$1 returning id`, [ap.id]), isErr);
+  await expect('nobody changes someone else\'s alert', () => as(U.d, `update alerts set read_at=now() where user_id<>$1 returning id`, [U.d]), len(0));
+  // Someone without an account gets no alert.
+  const [ghost] = (await db.query(`insert into profiles (id, full_name, email, has_account) values (gen_random_uuid(), 'Ghost', 'ghost@x.com', false) returning id`)).rows;
+  await db.query(`insert into company_members (company_id,user_id) values ($1,$2)`, [ac.id, ghost.id]);
+  await db.query(`insert into project_members (project_id,user_id) values ($1,$2)`, [ap.id, ghost.id]);
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, ghost.id]);
+  await expect('no alert for someone without an account', () => db.query(`select * from alerts where user_id=$1`, [ghost.id]).then((r) => r.rows), len(0));
+  await as(U.b, `delete from journal_entry_shares where entry_id=$1 and user_id=$2`, [e1.id, U.c]);
+  await expect('unsharing takes the alert away', () => as(U.c, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2),($1,$3)`, [e1.id, U.c, U.d]);
+  await as(U.b, `update journal_entries set visibility='public' where id=$1`, [e1.id]);
+  await expect('going public keeps the alerts', () => as(U.d, `select * from alerts where project_id=$1`, [ap.id]), len(1));
+  await as(U.b, `update journal_entries set visibility='private' where id=$1`, [e1.id]);
+  await expect('back to only the author takes them away', () => as(U.d, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, U.c]);
+  await as(U.b, `delete from journal_entries where id=$1`, [e1.id]);
+  await expect('deleting the entry takes its alerts away', () => as(U.c, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+}
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -5,7 +5,8 @@ import { supabase, supabaseConfigured } from './lib/supabase';
 import { SignIn } from './pages/SignIn';
 import { Home } from './pages/Home';
 import { CompanyPage } from './pages/CompanyPage';
-import { ProjectJournal, ProjectLayout } from './pages/project/ProjectLayout';
+import { ProjectLayout } from './pages/project/ProjectLayout';
+import { ProjectJournal } from './pages/project/ProjectJournal';
 import { ProjectNotes } from './pages/project/ProjectNotes';
 import { ProjectLocationsPage, ProjectOverview, ProjectTasks } from './pages/project/ProjectOverview';
 import { ProjectTeam } from './pages/project/ProjectTeam';
@@ -23,6 +24,8 @@ import { SheetLinkPage } from './pages/SheetLinkPage';
 import { SharedSheetPage } from './pages/SharedSheetPage';
 import { ThemeSwitch } from './components/ThemeSwitch';
 import { HeaderAccount } from './components/HeaderAccount';
+import { AlertBell } from './components/AlertBell';
+import { AlertsPage } from './pages/AlertsPage';
 import { PinnedAction } from './components/PinnedAction';
 import { FormScroller } from './components/FormScroller';
 import { UnsavedGuard } from './components/UnsavedGuard';
@@ -71,9 +74,11 @@ export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <PreviewBanner />
-      <header className="no-print sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-4 py-1">
-        <Link to="/" className="mr-auto shrink-0 font-bold text-fg no-underline">Movie Production</Link>
+      {/* Phones: the title may wrap onto two lines so every header button fits at 360px. */}
+      <header className="no-print sticky top-0 z-10 flex items-center gap-0.5 border-b border-line bg-surface px-3 py-1 sm:gap-2 sm:px-4">
+        <Link to="/" className="mr-auto min-w-0 font-bold leading-tight text-fg no-underline">Movie Production</Link>
         <HelpLink />
+        <AlertBell />
         <HeaderAccount email={session.user.email} />
         <ThemeSwitch />
         <button className="btn-link shrink-0 whitespace-nowrap text-sm" onClick={() => supabase.auth.signOut()}>Sign out</button>
@@ -104,6 +109,7 @@ export function App() {
             <Route path="activity" element={<ProjectActivity />} />
           </Route>
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </main>
