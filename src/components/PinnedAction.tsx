@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BackTo } from './BackLink';
 import type { LinkState } from '../lib/backLink';
+import { onViewportChange, visibleArea } from '../lib/viewport';
 
 /**
  * Keeps one action button in reach while scrolling.
@@ -27,6 +28,12 @@ import type { LinkState } from '../lib/backLink';
  * "<the form's data-form-label> ↓", which scrolls to the form. A disabled Save reads
  * "No changes" in grey, so it doesn't look like a button you can press.
  */
+/** Just under the header, or at the top of what's on screen when the header is off it. */
+function barTop(viewTop: number) {
+  const header = document.querySelector('body header');
+  return Math.max(header ? header.getBoundingClientRect().bottom : 0, viewTop);
+}
+
 export function PinnedAction() {
   const [pin, setPin] = useState<{ label: string; disabled: boolean; className: string; top: number; save: boolean; goTo: string | null } | null>(null);
   const target = useRef<HTMLButtonElement | null>(null);
@@ -56,9 +63,11 @@ export function PinnedAction() {
     let frame = 0;
     const update = () => {
       frame = 0;
-      const header = document.querySelector('body header');
-      const top = header ? header.getBoundingClientRect().bottom : 0;
-      const bottom = window.innerHeight;
+      // With the keyboard open the header can be scrolled off the top of what's on
+      // screen; the bar then sits at the top of what's on screen instead.
+      const view = visibleArea();
+      const top = barTop(view.top);
+      const bottom = view.bottom;
       const backLink = document.querySelector('main [data-back-link]');
       setBackHidden(!!backLink && backLink.getBoundingClientRect().bottom < top + space.current);
       let best: { el: HTMLButtonElement; prio: number; dist: number } | null = null;
@@ -103,7 +112,7 @@ export function PinnedAction() {
     // Capture catches scrolling inside panels too. Clicks and typing can show, hide or
     // enable buttons, so check again after them.
     document.addEventListener('scroll', schedule, true);
-    window.addEventListener('resize', schedule);
+    const stopViewport = onViewportChange(schedule);
     document.addEventListener('click', schedule, true);
     document.addEventListener('input', schedule, true);
     document.addEventListener('change', schedule, true);
@@ -113,7 +122,7 @@ export function PinnedAction() {
     schedule();
     return () => {
       document.removeEventListener('scroll', schedule, true);
-      window.removeEventListener('resize', schedule);
+      stopViewport();
       document.removeEventListener('click', schedule, true);
       document.removeEventListener('input', schedule, true);
       document.removeEventListener('change', schedule, true);
@@ -138,7 +147,7 @@ export function PinnedAction() {
     <>
       <div aria-hidden="true" style={{ height: spaceH }} />
       {showBar && (
-    <div ref={bar} className="pinned-action" style={{ top: pin?.top ?? document.querySelector('body header')?.getBoundingClientRect().bottom ?? 0 }}>
+    <div ref={bar} className="pinned-action" style={{ top: pin?.top ?? barTop(visibleArea().top) }}>
       <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-end gap-3 px-4">
         {back && backHidden && <BackTo back={back} className="mr-auto" />}
         {pin?.goTo && (

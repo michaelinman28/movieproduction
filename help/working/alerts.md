@@ -15,7 +15,7 @@ An alert goes away by itself if you can no longer open what it's about: the entr
 
 ## Read your alerts
 
-1. Tap the bell.
+1. Tap the bell. The Alerts page shows **‹ Back to …** at the top, which takes you back to where you were (with the same form open).
 2. Tap an alert to open the journal entry. The alert is marked read, and **‹ Back to Alerts** takes you back.
 
 Unread alerts are bold, with a green dot.

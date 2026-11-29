@@ -19,7 +19,7 @@ In tables, dropdown cells show a small open arrow for the item picked. In forms,
 
 ## Back to where you were
 
-After following a link, **‹ Back to …** at the top of the page names where you came from, such as "Back to Day 1". Tap it to go back, with the form you had open opened again. It's also in the pinned bar once you scroll.
+After following a link, **‹ Back to …** at the top of the page names where you came from, such as "Back to Day 1". Tap it to go back, with the form you had open opened again. It's also in the pinned bar once you scroll. The bell that opens your [Alerts](/help/working/alerts) does the same.
 
 ## Help links
 

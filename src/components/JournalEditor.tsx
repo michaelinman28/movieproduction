@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Mention from '@tiptap/extension-mention';
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import { kindInfo, type Mentionable } from '../lib/journal';
+import { visibleArea } from '../lib/viewport';
 
 type Suggest = { items: Mentionable[]; place: CSSProperties; command: (m: Mentionable) => void };
 
@@ -21,10 +22,13 @@ function placeFor(rect: DOMRect | null | undefined): CSSProperties {
   if (!rect) return { display: 'none' };
   const width = Math.min(320, window.innerWidth - 16);
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-  const below = window.innerHeight - rect.bottom;
-  return below > 260 || below > rect.top
+  // Only the part of the page above the keyboard counts.
+  const view = visibleArea();
+  const below = view.bottom - rect.bottom;
+  const above = rect.top - view.top;
+  return below > 260 || below > above
     ? { position: 'fixed', top: rect.bottom + 4, left, width, maxHeight: Math.max(120, below - 16) }
-    : { position: 'fixed', bottom: window.innerHeight - rect.top + 4, left, width, maxHeight: Math.max(120, rect.top - 16) };
+    : { position: 'fixed', bottom: window.innerHeight - rect.top + 4, left, width, maxHeight: Math.max(120, above - 16) };
 }
 
 /**
