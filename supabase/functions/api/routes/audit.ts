@@ -57,6 +57,8 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   shoot_days: { cols: 'id, shoot_date, title', name: dayLabel },
   characters: { cols: 'id, name', name: (r) => r.name },
   elements: { cols: 'id, name', name: (r) => r.name },
+  // Only entries the admin may read come back live (public ones); private ones keep "Private journal entry".
+  journal_entries: { cols: 'id, title', name: (r) => r.title || 'Journal entry' },
   element_categories: { cols: 'id, name', name: (r) => r.name },
   project_types: { cols: 'id, name', name: (r) => r.name },
   team_note_types: { cols: 'id, name', name: (r) => r.name },
@@ -88,7 +90,7 @@ async function namesFor(db: Db, table: string, ids: string[]) {
 
 /** Where an entry links to: the item itself, or what it belongs to (a note's task, a shot's scene). */
 function target(r: Row): [string, string] | null {
-  if (r.parent_table && ['tasks', 'scenes', 'shoot_days', 'characters', 'elements'].includes(r.parent_table)) return [r.parent_table, r.parent_key];
+  if (r.parent_table && ['tasks', 'scenes', 'shoot_days', 'characters', 'elements', 'journal_entries'].includes(r.parent_table)) return [r.parent_table, r.parent_key];
   if (['company_members', 'project_members', 'company_member_roles', 'project_member_roles', 'person_contacts', 'shoot_day_calls', 'team_notes'].includes(r.table_name) || r.table_name === 'profiles') {
     return r.subject_user_id ? ['profiles', r.subject_user_id] : null;
   }

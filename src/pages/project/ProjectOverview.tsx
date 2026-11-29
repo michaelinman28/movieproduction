@@ -3,13 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Section } from '../../components/Section';
 import { TaskTree } from '../../components/TaskTree';
 import { ProjectLocations } from '../../components/ProjectLocations';
-import { api, type CallSheetLayout, type Location, type ProjectType, type Scene, type ShootDay, type Task } from '../../lib/api';
+import { api, type CallSheetLayout, type JournalEntry, type Location, type ProjectType, type Scene, type ShootDay, type Task } from '../../lib/api';
 import { OpenLink } from '../../components/OpenLink';
-import { CALL_SHEET_LAYOUTS, PROJECT_STATUSES, clockLabel, dateRange, dueWhen, errorText, isOverdue, minutesLabel, pagesLabel } from '../../lib/format';
+import { CALL_SHEET_LAYOUTS, PROJECT_STATUSES, clockLabel, dateRange, displayName, dueWhen, errorText, isOverdue, minutesLabel, pagesLabel } from '../../lib/format';
 import type { ProjectStatus } from '../../lib/database.types';
 import { useUnsaved } from '../../lib/unsaved';
 import { itemPath } from '../../lib/links';
 import { useProject } from './ProjectLayout';
+import { audienceFor, entryName, plainText } from '../../lib/journal';
+import { useAuth } from '../../lib/auth';
 
 /** 'YYYY-MM-DD' to e.g. 'Mon, Nov 23'. */
 const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -23,6 +25,8 @@ export function ProjectOverview() {
   const [notice, setNotice] = useState<string | null>(null);
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [scenes, setScenes] = useState<Scene[] | null>(null);
+  const [journal, setJournal] = useState<JournalEntry[] | null>(null);
+  const me = useAuth().session?.user.id;
   const [days, setDays] = useState<ShootDay[] | null>(null);
   const [types, setTypes] = useState<ProjectType[]>([]);
   useEffect(() => { api.projectTypes(project.company_id).then(setTypes, () => setTypes([])); }, [project.company_id]);
@@ -30,6 +34,7 @@ export function ProjectOverview() {
     api.tasks(projectId).then(setTasks, () => setTasks([]));
     api.scenes(projectId).then(setScenes, () => setScenes([]));
     api.shootDays(projectId).then(setDays, () => setDays([]));
+    api.journal(projectId, { limit: 5 }).then(setJournal, () => setJournal([]));
   }, [projectId]);
 
   // ---- Details form (held until Save) ---------------------------------------
@@ -246,6 +251,26 @@ export function ProjectOverview() {
           </ul>
         ) : <p className="hint">No tasks with a due date coming up.</p>}
         <Link to={`${base}/tasks`} className="btn-link self-start">All tasks</Link>
+      </Section>
+
+      <Section id="project.journal-latest" title="Latest journal entries" summary={journal?.length ? `last ${journal.length}` : undefined}>
+        {journal === null ? <p className="hint">Loading…</p> : journal.length ? (
+          <ul className="flex flex-col">
+            {journal.map((e) => (
+              <li key={e.id} className="border-b border-line last:border-b-0">
+                <Link to={itemPath.journal(projectId, e.id)} className="flex min-h-11 flex-col gap-0.5 py-2 text-fg no-underline hover:text-accent sm:flex-row sm:items-baseline sm:gap-3">
+                  <span className="w-28 shrink-0 text-sm text-muted">{shortDate(e.entry_date)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium">{entryName(e)}</span>
+                    {e.title && plainText(e.body) && <span className="truncate text-sm text-muted">{plainText(e.body)}</span>}
+                  </span>
+                  <span className="shrink-0 text-sm text-muted">{displayName(e.author)} · {audienceFor(e, me)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="hint">No journal entries yet, or none you can see.</p>}
+        <Link to={`${base}/journal`} className="btn-link self-start">All journal entries</Link>
       </Section>
     </>
   );

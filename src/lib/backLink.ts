@@ -33,7 +33,7 @@ export function appRelative(href: string): string | null {
 /** Links to an item's home page (itemPath) or a call sheet; plain page navigation isn't. */
 export function isItemLink(to: string): boolean {
   const u = new URL(to, 'http://x');
-  return u.searchParams.has('open') || u.searchParams.has('person') || /\/shoot-days\/[^/]+\/?$/.test(u.pathname);
+  return u.searchParams.has('open') || u.searchParams.has('person') || u.searchParams.has('new') || /\/shoot-days\/[^/]+\/?$/.test(u.pathname);
 }
 
 const PAGE_NAMES: [RegExp, string][] = [
@@ -46,6 +46,7 @@ const PAGE_NAMES: [RegExp, string][] = [
   [/^\/projects\/[^/]+\/locations/, 'Locations'],
   [/^\/projects\/[^/]+\/team/, 'Team'],
   [/^\/projects\/[^/]+\/notes/, 'Project notes'],
+  [/^\/projects\/[^/]+\/journal/, 'Journal'],
   [/^\/projects\/[^/]+\/activity/, 'Activity'],
   [/^\/projects\/[^/]+\/?$/, 'Overview'],
   [/^\/companies\/[^/]+\/roles/, 'Roles'],

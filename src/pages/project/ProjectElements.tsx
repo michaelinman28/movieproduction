@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
@@ -377,6 +378,7 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
         </div>
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
+      <ItemJournal projectId={el.project_id} kind="element" id={el.id} />
       {isAdmin && <ItemHistory companyId={companyId} kind="elements" id={el.id} refresh={el.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete element</button>}
     </aside>

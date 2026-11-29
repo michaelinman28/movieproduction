@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
 import { Section } from './Section';
@@ -816,6 +817,7 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
           <button type="submit" className="btn btn-secondary">Add sub-task</button>
         </form>
 
+        <ItemJournal projectId={task.project_id} kind="task" id={task.id} />
         {canManage && <ItemHistory companyId={companyId} kind="tasks" id={task.id} refresh={task.updated_at} />}
 
         <button type="button" className="btn btn-danger" onClick={remove}>Delete task</button>

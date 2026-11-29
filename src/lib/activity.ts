@@ -14,7 +14,7 @@ export const KIND_LABELS: Record<string, string> = {
   elements: 'Element', scene_elements: 'Element in a scene', element_categories: 'Element category',
   team_notes: 'Team member note', team_note_types: 'Team note type',
   shoot_days: 'Shoot day', shoot_day_locations: 'Day location', shoot_day_items: 'Day schedule', shoot_day_calls: 'Call',
-  journal_entries: 'Journal entry', journal_entry_shares: 'Journal share', audit_log: 'Activity log',
+  journal_entries: 'Journal entry', journal_entry_shares: 'Journal share', journal_entry_tags: 'Tag on a journal entry', audit_log: 'Activity log',
 };
 export const kindLabel = (k: string) => KIND_LABELS[k] ?? k.replace(/_/g, ' ');
 
@@ -67,7 +67,9 @@ export function changeText(e: AuditEntry, c: AuditChange) {
 /** Everything the entry says beyond who, what and when. */
 export function changesText(e: AuditEntry) {
   if (e.private) {
-    const what = e.kind === 'journal_entry_shares' ? 'A private journal entry was shared or unshared' : `A private journal entry was ${ACTION_LABELS[e.action].toLowerCase()}`;
+    const what = e.kind === 'journal_entry_shares' ? 'A private journal entry was shared or unshared'
+      : e.kind === 'journal_entry_tags' ? 'A private journal entry\'s tags were changed'
+      : `A private journal entry was ${ACTION_LABELS[e.action].toLowerCase()}`;
     return e.changes.length ? `${what} (${e.changes.map((c) => fieldLabel(c.field)).join(', ')})` : what;
   }
   const parts = e.changes.map((c) => changeText(e, c));
@@ -97,7 +99,7 @@ export function sentence(e: AuditEntry, own: boolean) {
 export function entryLink(e: AuditEntry, companyId: string): { to: string; title: string } | null {
   if (!e.item_exists || e.private) return null;
   const pid = e.project_id ?? '';
-  const pk = e.parent_kind && ['tasks', 'scenes', 'shoot_days', 'characters', 'elements'].includes(e.parent_kind) ? e.parent_kind : null;
+  const pk = e.parent_kind && ['tasks', 'scenes', 'shoot_days', 'characters', 'elements', 'journal_entries'].includes(e.parent_kind) ? e.parent_kind : null;
   const kind = pk ?? e.kind;
   const id = pk ? e.parent_id ?? '' : e.item_id;
   const person = e.subject_id && ['company_members', 'project_members', 'company_member_roles', 'project_member_roles', 'person_contacts', 'shoot_day_calls', 'profiles'].includes(e.kind);
@@ -110,6 +112,7 @@ export function entryLink(e: AuditEntry, companyId: string): { to: string; title
     case 'elements': return { to: itemPath.element(pid, id), title: 'Open the element' };
     case 'shoot_days': return e.action === 'view' ? { to: itemPath.callSheet(pid, id), title: 'Open the call sheet' } : { to: itemPath.shootDay(pid, id), title: 'Open the shoot day' };
     case 'project_locations': return { to: itemPath.location(pid, id), title: 'Open the location' };
+    case 'journal_entries': return { to: itemPath.journal(pid, id), title: 'Open the journal entry' };
     case 'task_categories': case 'task_tags': return { to: itemPath.taskSetting(companyId, id), title: 'Open in task settings' };
     case 'project_types': return { to: itemPath.projectType(companyId, id), title: 'Open the project type' };
     case 'roles': return { to: `/companies/${companyId}/roles`, title: 'Open the roles page' };

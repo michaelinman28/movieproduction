@@ -24,7 +24,7 @@ day to day.
 | Shoot days and call sheets | Each project's shoot days on its Shoot days page: date, title, a note under the title, one or more locations in order, crew call, shooting call, lunch, wrap, weather (looked up from the main location's address), sunrise and sunset, notes, an ordered schedule of scenes, meal breaks, company moves and notes, and who is called (each person's call time; cast with character, pickup and makeup). Each day's call sheet is built from all that, sent as a new version (by email from your own app, or copied), and confirmed by each person; it prints cleanly. See [Shoot days](#shoot-days-and-call-sheets) below | Done |
 | Scene notes | Any number of notes on a scene, in their own Notes section of the scene form (apart from Details and the Shot list, so those can be folded away). Like task notes: anyone on the project adds them, the author edits their own, and the author or an admin deletes one | Done |
 | Project notes | The Project notes page lists every note on a project, newest first: task notes, scene notes, shot notes, the note under a shoot day's title, shoot day call sheet notes, notes in a day's schedule and notes on people's calls. Each links back to where it was taken (opening that item's form), where it's edited, and shows who wrote it: notes kept in a field (shot, shoot day, schedule, call) record who last set or changed them and when (`note_by`, `note_at`, or `title_note_by`, `title_note_at` for the note under a day's title, stamped by a database trigger). Separate from the journal | Done |
-| Journal | A project journal. Entries are **private** (only the author, unless the author shares them with chosen people) or **public** (everyone on the project) | Database ready; screens next |
+| Journal | The Journal page: a free, dated log with formatted text (TipTap editor), tags from the company's tag list, and @ mentions of scenes, shoot days, locations, tasks, characters, elements and people. Entries are **private** (only the author, or shared with chosen people from the team) or **public** (the team and company admins). See [Journal](#journal) below | Done |
 
 ### Tasks
 
@@ -283,6 +283,15 @@ day to day.
   call and remembered on the device. Migration `20261126060000_call_sheet_cast_view.sql`.
   A column added to `shoot_days` later needs `select public.hide_share_token();` again.
 
+### Journal
+
+- **Page:** `/projects/:id/journal` (`src/pages/project/ProjectJournal.tsx`). A lattice-grid table (Date, Title, Who sees it, Shared with, Written by, Tags, Mentions, Text) with **All / Mine / Shared with me / Everyone on the project** buttons, and the entry's form under it. The author gets the editable form (held until Save); anyone else gets a read-only view. The Overview shows the latest 5.
+- **Who sees it:** the form offers *Only me* (private, no shares), *Me and people I choose* (private, shared with team members) and *Everyone on the project* (public). Going public removes the shares (database trigger). Shares can only be with project members and never with the author.
+- **Text:** HTML from a TipTap editor (`src/components/JournalEditor.tsx`, loaded only when an author opens their entry): paragraphs, headings, bold, italic, underline, lists, quotes, links. It's shown by `JournalText.tsx`, which rebuilds the HTML element by element from an allow-list (never `innerHTML`).
+- **Mentions:** `@` opens a list of the project's scenes, shoot days, locations, tasks, characters, elements and team (`useMentionables` in `src/lib/journal.ts`). A mention is stored only in the text, as `<span data-type="mention" data-id="<kind>:<id>" data-label="…">`, so nothing else has to be kept in step. The Mentions list, the Mentions column, and each item's **Journal** section (`src/components/ItemJournal.tsx`, on scene, shoot day, location, task, character, element and team member forms) read it from there; the API finds entries mentioning an item with a text search, filtered by the caller's own rules, so a private entry never shows up for anyone else. **Add journal entry** on an item links to `/journal?new=<kind>:<id>`, which starts an entry that mentions it. Mentions show today's names; one whose item is gone reads "(deleted)".
+- **Tags:** the company's `task_tags`, linked through `journal_entry_tags`.
+- **Audit:** entries, shares and tags are logged; anything on a private entry goes to `audit_private`.
+
 ### How people join
 
 1. A company admin adds someone by email, on the company's People list or a project's
@@ -418,7 +427,8 @@ There are three layers, and each one can be run and tested by itself.
 | Shots | `GET /projects/{id}/shots`, `GET/POST /scenes/{id}/shots`, `PUT /scenes/{id}/shot-order`, `PATCH/DELETE /shots/{id}` |
 | Shoot days | `GET/POST /projects/{id}/shoot-days`, `PATCH/DELETE /shoot-days/{id}`, `POST /shoot-days/{id}/items`, `PUT /shoot-days/{id}/item-order`, `PATCH/DELETE /shoot-day-items/{id}`, `GET /shoot-days/{id}/calls`, `PUT/DELETE /shoot-days/{id}/calls/{userId}`, `POST /shoot-days/{id}/calls/everyone`, `POST /shoot-days/{id}/weather` |
 | Call sheets | `GET /shoot-days/{id}/call-sheet`, `POST /shoot-days/{id}/send`, `POST /shoot-days/{id}/viewed`, `POST /shoot-days/{id}/confirm`, `GET /call-sheet-links/{token}` (no sign-in), `POST /shoot-days/{id}/share`, `GET /shared-call-sheets/{token}` (no sign-in) |
-| Task tags | `GET/POST /companies/{id}/task-tags`, `PATCH/DELETE /task-tags/{id}`; a task's `tag_ids` are set with `PATCH /tasks/{id}` |
+| Task tags | `GET/POST /companies/{id}/task-tags` (with how many tasks and journal entries use each), `PATCH/DELETE /task-tags/{id}`; a task's `tag_ids` are set with `PATCH /tasks/{id}` |
+| Journal | `GET/POST /projects/{id}/journal` (`?mention=<kind>:<id>` for entries mentioning an item, `?limit=`), `PATCH/DELETE /journal/{id}`; `tag_ids` and `shared_with` are set with the entry |
 
 ### 3. Database (`supabase/migrations`)
 
@@ -439,7 +449,9 @@ There are three layers, and each one can be run and tested by itself.
     added a day (if crew), or an admin, deletes it. People mark a call sheet viewed or
     confirmed only for themselves.
   - Private journal entries are visible only to the author and the people they
-    share them with. Only the author can edit them.
+    share them with (who see each other); public ones to the team and company
+    admins. Only the author edits an entry; the author, or an admin for a public
+    one, deletes it. Tags on an entry follow the entry's rules.
 - Integrity rules live in the database too. A company always keeps at least one
   admin. Only company members can join its projects. Removing someone from a
   company removes them from its projects, and leaving a project unassigns their
@@ -475,7 +487,7 @@ There are three layers, and each one can be run and tested by itself.
 | `scene_elements` | Which elements are in which scenes, with a note per scene |
 | `character_notes` | Notes on a character (same rules as scene notes) |
 | `team_note_types`, `team_notes` | Each company's team note types, and notes about people on a project (admins and the person only) |
-| `journal_entries`, `journal_entry_shares` | The project journal and who private entries are shared with |
+| `journal_entries`, `journal_entry_shares`, `journal_entry_tags` | The project journal, who private entries are shared with, and their tags (from `task_tags`) |
 
 ## Technologies
 
@@ -485,6 +497,7 @@ There are three layers, and each one can be run and tested by itself.
 | Web app | React 19, Vite, React Router | Fast dev server, simple static build |
 | Styling | **Tailwind CSS v4** (`@tailwindcss/vite`) | Utility classes keep styles next to markup, and its breakpoints are mobile-first by design |
 | Tables | lattice-grid (Michael's library, vendored in `src/vendor/lattice-grid`) | Sorting, filtering, editing and tree data for tasks |
+| Rich text | TipTap 3 (`@tiptap/react`, starter kit, mention) | The journal's editor: formatting and @ mentions, works with the iPad keyboard |
 | API | Hono, `@hono/zod-openapi`, zod, `@hono/swagger-ui` | Small, fast, runs on both Node and Deno, generates the OpenAPI spec from the code |
 | Database and auth | Supabase (Postgres, Auth, Edge Functions) | Hosted Postgres with row-level security, email sign-in, and somewhere to run the API |
 | Tests | pglite (in-memory Postgres) for security rules; Playwright for browser checks | Security rules are tested without a live database |
@@ -705,4 +718,4 @@ Checks: `npm run typecheck` (app and API), `npm run test:db` (security rules), `
 3. Roles: manage custom roles per company (done)
 4. Tasks and sub-tasks in a lattice-grid tree, with due times, notes, categories and tags (done)
 5. Scenes and shot lists, shoot days and call sheets (done)
-6. Project journal with private, shared and public entries
+6. Project journal with private, shared and public entries (done)

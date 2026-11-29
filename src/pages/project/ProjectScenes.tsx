@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
@@ -376,6 +377,7 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       {/* Notes have their own section, so they stay at hand with Details and the shot list folded away. */}
       <SceneNotes sceneId={scene.id} canManage={isAdmin} />
       <ShotList scene={scene} onChanged={onShotsChanged} />
+      <ItemJournal projectId={scene.project_id} kind="scene" id={scene.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="scenes" id={scene.id} refresh={`${scene.updated_at}${scene.shots}`} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete scene</button>}
     </aside>

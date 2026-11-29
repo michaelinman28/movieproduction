@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { Link } from 'react-router-dom';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
@@ -236,6 +237,7 @@ function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted }: {
       <DayDetails day={day} locations={locations} run={run} />
       <DaySchedule day={day} scenes={scenes} onChanged={onChanged} />
       <DayCalls day={day} onChanged={onChanged} />
+      <ItemJournal projectId={day.project_id} kind="shoot_day" id={day.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="shoot_days" id={day.id} refresh={day.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete shoot day</button>}
     </aside>

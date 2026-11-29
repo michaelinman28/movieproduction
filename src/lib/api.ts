@@ -72,8 +72,20 @@ export interface Task extends TaskRow { tag_ids: string[] }
 /** A kind of project (Short, Feature…), from the company's list that admins manage. */
 export interface ProjectType { id: string; company_id: string; name: string; sort_order: number; projects: number }
 export interface TaskCategory { id: string; company_id: string; name: string; sort_order: number; tasks: number }
-export interface TaskTag { id: string; company_id: string; name: string; tasks: number }
+export interface TaskTag { id: string; company_id: string; name: string; tasks: number; /** How many journal entries use it. */ entries?: number }
 export type TaskInput = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'assignee_id' | 'start_date' | 'start_part' | 'start_time' | 'due_date' | 'due_part' | 'due_time' | 'parent_id' | 'sort_order' | 'category_id' | 'tag_ids' | 'location_id'>>;
+
+/** Who sees a journal entry: private (its author and anyone in shared_with) or public (everyone on the project). */
+export type JournalVisibility = 'private' | 'public';
+export interface JournalEntry {
+  id: string; project_id: string; author_id: string; author: Profile;
+  title: string | null;
+  /** Formatted text as HTML, from the journal editor. Mentions are <span data-type="mention" data-id="kind:id">. */
+  body: string;
+  visibility: JournalVisibility; entry_date: string; tag_ids: string[]; shared_with: string[];
+  created_at: string; updated_at: string;
+}
+export type JournalEntryInput = Partial<Pick<JournalEntry, 'title' | 'body' | 'visibility' | 'entry_date' | 'tag_ids' | 'shared_with'>>;
 
 export interface Location {
   id: string; project_id: string; name: string; description: string | null; address: string | null;
@@ -414,6 +426,10 @@ export const api = {
   projectActivity: (projectId: string, f: Omit<AuditFilters, 'project_id'> = {}) => call<AuditPage>('GET', `/projects/${enc(projectId)}/activity${query(f)}`),
   itemHistory: (companyId: string, kind: string, id: string) => call<AuditEntry[]>('GET', `/activity/item${query({ kind, id, company_id: companyId })}`),
   cleanUpActivity: (companyId: string, b: AuditCleanup) => call<{ removed: number }>('POST', `/companies/${enc(companyId)}/activity/cleanup`, b),
+  journal: (projectId: string, q: { mention?: string; limit?: number } = {}) => call<JournalEntry[]>('GET', `/projects/${enc(projectId)}/journal${query(q)}`),
+  createJournalEntry: (projectId: string, b: JournalEntryInput) => call<JournalEntry>('POST', `/projects/${enc(projectId)}/journal`, b),
+  updateJournalEntry: (id: string, b: JournalEntryInput) => call<JournalEntry>('PATCH', `/journal/${enc(id)}`, b),
+  deleteJournalEntry: (id: string) => call<void>('DELETE', `/journal/${enc(id)}`),
   openedCallSheet: (dayId: string) => call<void>('POST', `/shoot-days/${enc(dayId)}/opened`),
 };
 

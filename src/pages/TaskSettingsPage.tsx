@@ -9,9 +9,12 @@ import { Section } from '../components/Section';
 import { api, type Company, type TaskCategory, type TaskTag } from '../lib/api';
 import { errorText } from '../lib/format';
 
-interface LabelRow { id: string; name: string; tasks: number }
+interface LabelRow { id: string; name: string; tasks: number; entries?: number }
 
 const plural = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
+const entryPlural = (n: number) => `${n} journal ${n === 1 ? 'entry' : 'entries'}`;
+/** "3 tasks and 2 journal entries", leaving out whichever is none. */
+const tagUse = (t: TaskTag) => [t.tasks ? plural(t.tasks) : '', t.entries ? entryPlural(t.entries) : ''].filter(Boolean).join(' and ');
 
 /** Company task categories (admins set the list and its order) and task tags. */
 export function TaskSettingsPage() {
@@ -51,7 +54,7 @@ export function TaskSettingsPage() {
 
   const isAdmin = Boolean(company?.is_admin);
   const catRows = useMemo<LabelRow[]>(() => categories.map(({ id, name, tasks }) => ({ id, name, tasks })), [categories]);
-  const tagRows = useMemo<LabelRow[]>(() => tags.map(({ id, name, tasks }) => ({ id, name, tasks })), [tags]);
+  const tagRows = useMemo<LabelRow[]>(() => tags.map(({ id, name, tasks, entries }) => ({ id, name, tasks, entries: entries ?? 0 })), [tags]);
 
   const catOptions = useMemo(() => ({
     rowId: (r: LabelRow) => r.id,
@@ -70,10 +73,11 @@ export function TaskSettingsPage() {
     rowId: (r: LabelRow) => r.id,
     toolbar: false, groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true, readOnly: !isAdmin,
-    emptyMessage: 'No tags yet. People add them while tagging tasks.',
+    emptyMessage: 'No tags yet. People add them while tagging tasks and journal entries.',
     columns: [
       { field: 'name', header: 'Tag', width: 240, editable: true },
       { field: 'tasks', header: 'Tasks', type: 'number', width: 90 },
+      { field: 'entries', header: 'Journal entries', type: 'number', width: 140 },
     ],
   }), [isAdmin]);
 
@@ -123,7 +127,7 @@ export function TaskSettingsPage() {
     if (window.confirm(msg) && await run(() => api.deleteTaskCategory(c.id), `Deleted the ${c.name} category.`)) setSelCat(null);
   }
   async function deleteTag(t: TaskTag) {
-    const msg = t.tasks ? `Delete the ${t.name} tag? It comes off ${plural(t.tasks)}.` : `Delete the ${t.name} tag?`;
+    const msg = tagUse(t) ? `Delete the ${t.name} tag? It comes off ${tagUse(t)}.` : `Delete the ${t.name} tag?`;
     if (window.confirm(msg) && await run(() => api.deleteTaskTag(t.id), `Deleted the ${t.name} tag.`)) setSelTag(null);
   }
 
@@ -191,7 +195,7 @@ export function TaskSettingsPage() {
             }} />
           {isAdmin && selectedTag && (
             <div className="card gap-2" data-form-for={selectedTag.id} data-form-label={selectedTag.name}>
-              <span className="hint">{selectedTag.name}: used by {plural(selectedTag.tasks)}.</span>
+              <span className="hint">{selectedTag.name}: used by {tagUse(selectedTag) || plural(0)}.</span>
               <RenameForm key={selectedTag.id} label="Tag name" value={selectedTag.name} maxLength={40}
                 onSave={(name) => run(() => api.updateTaskTag(selectedTag.id, name), `Renamed to ${name}.`)} />
               <button className="btn btn-danger sm:self-start" onClick={() => deleteTag(selectedTag)}>Delete tag</button>

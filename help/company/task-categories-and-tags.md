@@ -22,7 +22,7 @@ A task has one category, such as Locations, Casting or Camera. Each company star
 
 ## Tags
 
-A task can have several tags, such as urgent, permits or vendor.
+A task can have several tags, such as urgent, permits or vendor. [Journal](/help/project/journal) entries use the same tags, and the list shows how many tasks and journal entries use each one.
 
 - **Anyone in the company** adds a tag by typing a new name in a task's tag box and pressing Enter, or by typing it in the Tags cell of the task table.
 - **Admins** rename tags here, or select one and tap **Delete tag**.

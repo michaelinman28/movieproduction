@@ -96,6 +96,10 @@
       "description": "Each day of filming: location, times, weather, the day's schedule of scenes and breaks, and who is called when"
     },
     {
+      "name": "Journal",
+      "description": "The project journal: dated entries with formatted text, private (shared with chosen people or no one) or for everyone on the project"
+    },
+    {
       "name": "Activity",
       "description": "The audit trail: every add, change and delete, sign-ins and call sheet views. Company admins only"
     },
@@ -1697,6 +1701,10 @@
           "tasks": {
             "type": "integer",
             "description": "How many tasks use it"
+          },
+          "entries": {
+            "type": "integer",
+            "description": "How many journal entries use it"
           }
         },
         "required": [
@@ -5270,6 +5278,179 @@
             ]
           }
         }
+      },
+      "JournalEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Day 2 wrap"
+          },
+          "body": {
+            "type": "string",
+            "description": "Formatted text as HTML (paragraphs, headings, bold, italics, lists, links). A mention of an item is <span data-type=\"mention\" data-id=\"<kind>:<id>\" data-label=\"…\">, kind one of scene, shoot_day, location, task, character, element, person.",
+            "example": "<p>Lost the light on <span data-type=\"mention\" data-id=\"scene:3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b\" data-label=\"Scene 3\">@Scene 3</span>.</p>"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/JournalVisibility"
+          },
+          "entry_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "description": "The company tags on this entry"
+          },
+          "shared_with": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "description": "Who a private entry is shared with (people on the project)"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "author_id",
+          "author",
+          "title",
+          "body",
+          "visibility",
+          "entry_date",
+          "tag_ids",
+          "shared_with",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "JournalVisibility": {
+        "type": "string",
+        "enum": [
+          "private",
+          "public"
+        ],
+        "description": "\"private\": only the author and the people in shared_with. \"public\": everyone on the project (company admins included)."
+      },
+      "JournalEntryInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 200000
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/JournalVisibility"
+          },
+          "entry_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "description": "Replaces the entry's tags with exactly these company tags"
+          },
+          "shared_with": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "description": "Replaces who a private entry is shared with. Must be empty for a public entry."
+          }
+        }
+      },
+      "JournalEntryUpdate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 200000
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/JournalVisibility"
+          },
+          "entry_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "description": "Replaces the entry's tags with exactly these company tags"
+          },
+          "shared_with": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "description": "Replaces who a private entry is shared with. Must be empty for a public entry."
+          }
+        }
       }
     },
     "parameters": {}
@@ -8223,7 +8404,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "The company's task tags, A to Z",
+        "summary": "The company's tags (used by tasks and journal entries), A to Z",
         "parameters": [
           {
             "schema": {
@@ -8445,7 +8626,7 @@
           }
         ],
         "summary": "Delete a tag (admins)",
-        "description": "It is removed from every task that has it.",
+        "description": "It is removed from every task and journal entry that has it.",
         "parameters": [
           {
             "schema": {
@@ -14051,6 +14232,282 @@
           },
           "403": {
             "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/journal": {
+      "get": {
+        "tags": [
+          "Journal"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The journal entries you may see, newest first",
+        "description": "Your own entries, private entries shared with you, and public entries. With `mention`, only those that mention that item.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z_]+:[0-9a-f-]{36}$",
+              "description": "Only entries that mention this item, as <kind>:<id>",
+              "example": "scene:3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": false,
+            "description": "Only entries that mention this item, as <kind>:<id>",
+            "name": "mention",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "At most this many, newest first"
+            },
+            "required": false,
+            "description": "At most this many, newest first",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JournalEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Journal"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a journal entry (anyone on the project); private unless you say otherwise",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalEntryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/journal/{id}": {
+      "patch": {
+        "tags": [
+          "Journal"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change a journal entry (its author)",
+        "description": "Making an entry public removes its shares. Choosing private with no one in `shared_with` makes it only yours.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalEntryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Journal"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a journal entry (its author, or a company admin for a public entry)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
             "content": {
               "application/json": {
                 "schema": {
