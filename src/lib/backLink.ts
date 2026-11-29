@@ -1,10 +1,10 @@
 import type { NavigateFunction } from 'react-router-dom';
 
 /**
- * "Back to …" after following an item link (see itemPath in src/lib/links.ts).
+ * "Back to …" after following any link in a page to somewhere else in the app.
  *
- * When an item link is followed (a scene on a shoot day, a character on a scene, a
- * location on a task…), the page it came from is remembered in the new page's history
+ * When a link in a page is followed (a scene on a shoot day, a character on a scene,
+ * "All journal entries" on the Overview…), the page it came from is remembered in the new page's history
  * state: its address, the item whose form was open there, and a label ("Scene 3").
  * BackLink (src/components/BackLink.tsx) shows "‹ Back to Scene 3" at the top of the
  * page, and going back (that link or the browser's Back) reopens the form that was open.
@@ -30,10 +30,24 @@ export function appRelative(href: string): string | null {
   return path + u.search + u.hash;
 }
 
-/** Links to an item's home page (itemPath) or a call sheet; plain page navigation isn't. */
+/** Links to an item's home page (itemPath) or a call sheet. */
 export function isItemLink(to: string): boolean {
   const u = new URL(to, 'http://x');
   return u.searchParams.has('open') || u.searchParams.has('person') || u.searchParams.has('new') || /\/shoot-days\/[^/]+\/?$/.test(u.pathname);
+}
+
+/**
+ * Whether following a link should offer "Back to …" on the page it opens: any link to
+ * another page of the app (or to an item), except the menus (the header and the left
+ * nav, or anything marked data-no-back) and Help, which opens in its own tab.
+ */
+export function wantsBack(to: string, from: Element | null): boolean {
+  if (from?.closest('nav, header, [data-no-back]')) return false;
+  const u = new URL(to, 'http://x');
+  if (/^\/help(\/|$)/.test(u.pathname)) return false;
+  if (isItemLink(to)) return true;
+  const here = (base && window.location.pathname.startsWith(base) ? window.location.pathname.slice(base.length) : window.location.pathname) || '/';
+  return u.pathname.replace(/\/$/, '') !== here.replace(/\/$/, '');
 }
 
 const PAGE_NAMES: [RegExp, string][] = [

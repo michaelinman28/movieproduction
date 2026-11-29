@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { appRelative, goBack, isItemLink, linkOut, type BackTo as Back, type LinkState } from '../lib/backLink';
+import { appRelative, goBack, linkOut, wantsBack, type BackTo as Back, type LinkState } from '../lib/backLink';
 
 /**
  * "‹ Back to Scene 3" at the top of a page reached by an item link (see src/lib/backLink.ts).
@@ -31,8 +31,8 @@ export function BackTo({ back, className = '' }: { back: Back; className?: strin
 }
 
 /**
- * Every item link in the app (a react-router Link or a plain <a>) remembers the page it
- * was followed from. Table links do the same in LatticeGrid. Render after UnsavedGuard,
+ * Every link in a page to somewhere else in the app (a react-router Link or a plain <a>)
+ * remembers the page it was followed from (see wantsBack). Table links do the same in LatticeGrid. Render after UnsavedGuard,
  * so a declined "discard changes?" stops it.
  */
 export function LinkOutTracker() {
@@ -43,7 +43,7 @@ export function LinkOutTracker() {
       const a = (e.target as HTMLElement).closest?.<HTMLAnchorElement>('a[href]');
       if (!a || a.target === '_blank' || a.hasAttribute('download') || a.dataset.to != null || a.hasAttribute('data-back-link')) return;
       const to = appRelative(a.href);
-      if (!to || !isItemLink(to)) return;
+      if (!to || !wantsBack(to, a)) return;
       e.preventDefault();
       linkOut(navigate, to, a);
     };
