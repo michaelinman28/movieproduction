@@ -38,7 +38,7 @@ An item's Journal section lists only the entries you're allowed to read, so a me
 
 ## The table
 
-The **All**, **Mine**, **Shared with me** and **Everyone on the project** buttons above the table narrow the list. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
+The **All**, **Mine**, **Shared with me** and **Everyone on the project** buttons above the table narrow the list. To find entries by a word, type it in **Quick filter** above the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
 
 The project's **Overview** shows the latest entries you can see.
 

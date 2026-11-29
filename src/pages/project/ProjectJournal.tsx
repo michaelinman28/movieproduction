@@ -110,14 +110,15 @@ export function ProjectJournal() {
       author: e.author_id === me ? `${displayName(e.author)} (you)` : displayName(e.author),
       tags: e.tag_ids.map((id) => tagName.get(id)).filter(Boolean).sort().join(', '),
       mentions: mentions.map((m) => byKey.get(m.key)?.label ?? `${m.label} (deleted)`).join(', '),
-      text: text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text,
+      // The whole text, so the quick filter finds words anywhere in it; the cell shows the start.
+      text,
       mine: e.author_id === me, sharedIds: e.shared_with, mentionKeys: mentions,
     };
   }), [shown, nameOf, tagName, byKey, me]);
 
   const options = useMemo(() => ({
     rowId: (r: EntryRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true,
     emptyMessage: 'No entries to show',
     columns: [
@@ -151,7 +152,10 @@ export function ProjectJournal() {
         }).filter(Boolean) as { text: string; to: string; title: string }[])
           + (data.mentionKeys.some((m) => !byKey.has(m.key)) && mentionables ? `${data.mentionKeys.some((m) => byKey.has(m.key)) ? ', ' : ''}<span class="text-muted">deleted item</span>` : ''),
       },
-      { field: 'text', header: 'Text', width: 320 },
+      {
+        field: 'text', header: 'Text', width: 320,
+        render: ({ value }: { value: string }) => gridEsc(value.length > 160 ? `${value.slice(0, 157).trimEnd()}…` : value),
+      },
     ],
   }), [people, me, byKey, projectId, mentionables]);
 
@@ -257,12 +261,12 @@ export function ProjectJournal() {
           ))}
         </div>
         {entries.length > 0 ? (
-          <TableHint more="Tap Who sees it or Shared with to pick from its list. Double-tap (or double-click) a date, title or tags to type a change. You can only change your own entries. Filter Mentions to see every entry about one scene, day or person.">
-            Select an entry to read it, or to write and format it if it's yours.
+          <TableHint more="Select an entry to read it, or to write and format it if it's yours. Tap Who sees it or Shared with to pick from its list. Double-tap (or double-click) a date, title or tags to type a change. You can only change your own entries. Filter Mentions to see every entry about one scene, day or person.">
+            Type in Quick filter to find entries by any word, or select one to read it.
           </TableHint>
         ) : <p className="hint mb-2">A log of how the production is going. Entries start private: only you see them until you choose who else does.</p>}
         <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="project.journal" options={options} rows={rows} height={gridHeight(80, rows.length, 420)} reveal={reveal}
+          <LatticeGrid stateId="project.journal" options={options} rows={rows} height={gridHeight(124, rows.length, 460)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: EntryRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
