@@ -380,14 +380,34 @@ function EntryForm({ entry: e, projectId, companyId, people, tags, mentionables,
     await run(async () => {
       if (!draft.entry_date) throw new Error('An entry needs a date.');
       if (draft.audience === 'chosen' && !draft.shared.length) throw new Error('Pick at least one person to share it with, or choose Only me.');
+      // People newly mentioned in a private entry who can't see it: ask whether to share it with them too.
+      // (Mentioning someone never shares an entry by itself: it may be a private note about them.)
+      let audience = draft.audience;
+      let shared = draft.audience === 'chosen' ? draft.shared : [];
+      if (audience !== 'project') {
+        const before = new Set(mentionsIn(initial.body).map((m) => m.key));
+        const newcomers = mentionsIn(draft.body)
+          .filter((m) => m.kind === 'person' && !before.has(m.key) && m.id !== e.author_id && !shared.includes(m.id))
+          .map((m) => choices.find((p) => p.id === m.id))
+          .filter((p): p is Person => !!p);
+        if (newcomers.length) {
+          const names = newcomers.map((p) => p.name);
+          const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+          if (window.confirm(`You mentioned ${list}, who can't see this entry. Also share it with ${newcomers.length === 1 ? 'them' : 'them all'}?\n\nOK shares it. Cancel saves it without sharing.`)) {
+            audience = 'chosen';
+            shared = [...shared, ...newcomers.map((p) => p.id)];
+            setDraft((d) => ({ ...d, audience: 'chosen', shared }));
+          }
+        }
+      }
       const patch: JournalEntryInput = {};
       if (draft.entry_date !== initial.entry_date) patch.entry_date = draft.entry_date;
       if (draft.title.trim() !== initial.title) patch.title = draft.title.trim() || null;
       if (draft.body !== initial.body) patch.body = isBlank(draft.body) && !mentionsIn(draft.body).length ? '' : draft.body;
       if (!same(draft.tags, initial.tags)) patch.tag_ids = draft.tags;
-      if (draft.audience !== initial.audience || (draft.audience === 'chosen' && !same(draft.shared, initial.shared))) {
-        patch.visibility = draft.audience === 'project' ? 'public' : 'private';
-        if (draft.audience !== 'project') patch.shared_with = draft.audience === 'chosen' ? draft.shared : [];
+      if (audience !== initial.audience || (audience === 'chosen' && !same(shared, initial.shared))) {
+        patch.visibility = audience === 'project' ? 'public' : 'private';
+        if (audience !== 'project') patch.shared_with = audience === 'chosen' ? shared : [];
       }
       await api.updateJournalEntry(e.id, patch);
     }, 'Saved the entry.');
