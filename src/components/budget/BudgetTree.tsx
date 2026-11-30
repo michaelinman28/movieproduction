@@ -58,6 +58,31 @@ interface TreeRow {
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
+/** The next free account number in a category, following its accounts' pattern (C1, C2 → C3;
+ *  31-01, 31-02 → 31-03), or from the category's own number when it has none (C → C1, 31-00 → 31-01). */
+function suggestNumber(catNumber: string | null, siblings: string[], taken: Set<string>): string | null {
+  let prefix: string | null = null, width = 1, n = 0;
+  for (const s of siblings) {
+    const m = /^(.*?)(\d+)$/.exec(s.trim());
+    if (!m) continue;
+    if (prefix === null) prefix = m[1];
+    if (m[1] !== prefix) continue;
+    width = Math.max(width, m[2].length);
+    n = Math.max(n, Number(m[2]));
+  }
+  if (prefix === null) {
+    const c = (catNumber ?? '').trim();
+    if (!c) return null;
+    const m = /^(.*?)(\d+)([-.])0+$/.exec(c);
+    if (m) { prefix = `${m[1]}${m[2]}${m[3]}`; width = c.length - prefix.length; } else prefix = c;
+  }
+  for (let i = n + 1; i < n + 1000; i++) {
+    const s = `${prefix}${String(i).padStart(width, '0')}`;
+    if (!taken.has(s)) return s;
+  }
+  return null;
+}
+
 /** The account's own figure: its one plain line, the kind Simple makes (same name as the account, X = 1,
  *  no global, phase or line notes). Simple and the account form change it in place; any other line,
  *  even a single one, holds detail only Detailed shows, so it's changed there. */
@@ -458,7 +483,9 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   // A row's grip moves it among rows of its kind: a category among categories (taking the
   // section of the one it lands by), an account to any category, a line to any account.
   const [drag, setDrag] = useState<{ name: string; x: number; y: number; text: string | null; mark: { top: number; left: number; width: number; height: number } | null } | null>(null);
-  type Plan = { text: string; edge: 'before' | 'after' | 'into'; apply: () => Promise<unknown> };
+  type Plan = { text: string; edge: 'before' | 'after' | 'into'; apply: () => Promise<unknown>; renumber?: { id: string; name: string; from: string; to: string } };
+  /** After an account moves to another category: offer the number that fits there. */
+  const [renumber, setRenumber] = useState<{ id: string; name: string; from: string; to: string } | null>(null);
   /** New sort orders for siblings with `id` placed at `at`: only the ones that change. */
   function order<T extends { id: string; sort_order: number }>(sibs: T[], id: string, at: number) {
     const ids = sibs.map((x) => x.id);
@@ -502,7 +529,9 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       }
       const sibs = data.accounts.filter((a) => a.parent_id === parent && a.id !== me.id).sort(byOrder);
       const ups = order(sibs, me.id, at);
-      return { text, edge, apply: () => Promise.all(ups.map((u) => api.updateBudgetAccount(u.id, { sort_order: u.sort_order, ...(u.id === me.id && me.parent_id !== parent ? { parent_id: parent } : {}) }))) };
+      const to = me.parent_id !== parent ? suggestNumber(accountById.get(parent)?.number ?? null, sibs.map((a) => a.number ?? ''), new Set(data.accounts.map((a) => a.number ?? '').filter(Boolean))) : null;
+      const renumberOffer = to && to !== (me.number ?? '') ? { id: me.id, name: me.name, from: me.number ?? '', to } : undefined;
+      return { text, edge, renumber: renumberOffer, apply: () => Promise.all(ups.map((u) => api.updateBudgetAccount(u.id, { sort_order: u.sort_order, ...(u.id === me.id && me.parent_id !== parent ? { parent_id: parent } : {}) }))) };
     }
     const me = lineById.get(d.id);
     if (!me) return null;
@@ -578,7 +607,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       setDrag(null);
       const p = plan;
       if (drop && started && p) {
-        void run(p.apply).then((ok) => { if (ok) setTimeout(() => setReveal({ id: d.id, n: Date.now() }), 60); });
+        setRenumber(null);
+        void run(p.apply).then((ok) => {
+          if (!ok) return;
+          if (p.renumber) setRenumber(p.renumber);
+          setTimeout(() => setReveal({ id: d.id, n: Date.now() }), 60);
+        });
       }
     };
     const up = () => end(true);
@@ -615,7 +649,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     setBarH(barRef.current?.offsetHeight ?? 0);
     const box = tableRef.current, grid = box?.querySelector('.lg-root');
     if (box && grid) setGridTop(Math.round(grid.getBoundingClientRect().top - box.getBoundingClientRect().top));
-  }, [full, screenH, error, notice]);
+  }, [full, screenH, error, notice, renumber]);
   function enterFull() {
     if (!confirmDiscard()) return;
     setSelectedId(null);
@@ -832,6 +866,17 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       )}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
+      {renumber && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface p-2" role="status">
+          <p className="min-w-0 flex-1 text-sm">Moved {renumber.name}. Change its number{renumber.from ? ` from ${renumber.from}` : ''} to {renumber.to}?</p>
+          <button type="button" className="btn w-auto" onClick={async () => {
+            const r = renumber;
+            setRenumber(null);
+            await run(() => api.updateBudgetAccount(r.id, { number: r.to }));
+          }}>Change to {renumber.to}</button>
+          <button type="button" className="btn btn-secondary w-auto" onClick={() => setRenumber(null)}>{renumber.from ? `Keep ${renumber.from}` : 'No thanks'}</button>
+        </div>
+      )}
       </div>
       {!full && <TableHint more={<>
         <p><strong>Simple</strong> shows categories and accounts, with Units × Rate typed on each account. <strong>Detailed</strong> shows each account's lines, with Amount × X × Rate (for example 5 days × 2 cameras × $650), an optional Global such as Shoot weeks in place of the amount, and the Phase the money is spent in.</p>

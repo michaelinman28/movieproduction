@@ -77,7 +77,7 @@ Each row has a grip (six dots) at the left of its name. To move a row:
 2. Let go to drop it there. Near the top or bottom of the table, it scrolls for you.
 3. To cancel, drag back to where the row started, or press Escape on a keyboard.
 
-A category moves among categories, and takes the section of the category it lands next to. An account can move to any category, and a line to any account; drop it on an account's row to make it that account's first line. Line numbers follow the new order. Account numbers don't change by themselves, so retype one if it moves to another category. If the table is sorted by a column, clear the sort first.
+A category moves among categories, and takes the section of the category it lands next to. An account can move to any category, and a line to any account; drop it on an account's row to make it that account's first line. Line numbers follow the new order. Category and account numbers don't change when you drag them. When an account moves to another category, a box above the table offers the next number there (for example **Change to C3**); tap it, or tap **Keep** to leave the number as it is. If the table is sorted by a column, clear the sort first.
 
 ## Totals row
 
