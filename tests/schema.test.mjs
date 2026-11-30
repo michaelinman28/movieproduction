@@ -962,8 +962,16 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('but not another company\'s role', () => as(U.a, `update budget_lines set role_id=$2 where id=$1`, [rl.id, other.id]), isErr);
   const [copy2] = await as(U.a, `select copy_budget($1,'With roles') id`, [v1.id]);
   await expect('copying a version keeps line roles', () => as(U.a, `select role_id from budget_lines where budget_id=$1 and description='1st AD'`, [copy2.id]), (r) => r[0]?.role_id === mine.id);
+  // A line can name who it pays: someone on the project team, kept when copied, cleared when they leave.
+  const [onTeam] = await db.query(`select user_id from project_members where project_id=$1 order by user_id limit 1`, [bp.id]).then((r) => r.rows);
+  await expect('a line takes a person on the team', () => as(U.a, `update budget_lines set person_id=$2 where id=$1 returning person_id`, [rl.id, onTeam.user_id]), (r) => r[0]?.person_id === onTeam.user_id);
+  await expect('but not someone off the team', () => as(U.a, `update budget_lines set person_id=$2 where id=$1`, [rl.id, U.d]), isErr);
+  const [copy3] = await as(U.a, `select copy_budget($1,'With people') id`, [v1.id]);
+  await expect('copying a version keeps line people', () => as(U.a, `select person_id from budget_lines where budget_id=$1 and description='1st AD'`, [copy3.id]), (r) => r[0]?.person_id === onTeam.user_id);
   await as(U.a, `delete from roles where id=$1`, [mine.id]);
   await expect('deleting a role leaves its lines without one', () => as(U.a, `select role_id from budget_lines where id=$1`, [rl.id]), (r) => r[0].role_id === null);
+  await db.query(`delete from project_members where project_id=$1 and user_id=$2`, [bp.id, onTeam.user_id]);
+  await expect('leaving the team clears the person, keeps the line', () => db.query(`select person_id from budget_lines where id=$1`, [rl.id]).then((r) => r.rows), (r) => r.length === 1 && r[0].person_id === null);
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

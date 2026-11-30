@@ -66,7 +66,18 @@ An account's form keeps the two kinds of numbers apart: **Budget (in this versio
 
 A line can name the **Role** it pays for, such as 1st Assistant Director or Gaffer. Pick it in the line's **Role** cell or in its form.
 
-**Filled by** shows who on the project's [Team](/help/project/team) holds that role, and links to them. It reads **Unfilled** when no one does yet, which helps when you're crewing up. Who holds a role is set on the Team page, not in the budget, so it's never entered twice. Naming a role doesn't let that person see the budget.
+**Filled by** shows who on the project's [Team](/help/project/team) holds that role, and links to them. It reads **Unfilled** when no one does yet, which helps when you're crewing up. Who holds a role is set on the Team page, not in the budget. Naming a role doesn't let that person see the budget.
+
+### When more than one person has the role
+
+Say two people have the Producer role and you have two Producer lines, each paid differently. Pick who each line pays:
+
+1. Tap the line's **Filled by** cell. It reads "Anyone:" followed by everyone with the role.
+2. Pick a person, or **Anyone in the role** to go back to everyone.
+
+You can also pick in the line's form, under **Filled by**. If only one person has the role, there's nothing to pick: Filled by shows them.
+
+Changing a line's role clears the person you picked. If that person later loses the role on the Team page, the line keeps them and shows **(no longer in role)** in red, so you can pick again. If they leave the project, the line goes back to anyone in the role.
 
 ## Actuals
 

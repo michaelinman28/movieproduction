@@ -154,8 +154,10 @@ export interface BudgetLine {
   global_id: string | null; phase: BudgetPhase | null; notes: string | null; sort_order: number;
   /** The role this line pays for (who fills it comes from the project team). */
   role_id?: string | null;
+  /** Who this line pays, when more than one person holds its role (blank: anyone in the role). */
+  person_id?: string | null;
 }
-export type BudgetLineInput = Partial<Pick<BudgetLine, 'account_id' | 'parent_id' | 'kind' | 'description' | 'amount' | 'unit' | 'x' | 'rate' | 'global_id' | 'phase' | 'notes' | 'sort_order' | 'role_id'>>;
+export type BudgetLineInput = Partial<Pick<BudgetLine, 'account_id' | 'parent_id' | 'kind' | 'description' | 'amount' | 'unit' | 'x' | 'rate' | 'global_id' | 'phase' | 'notes' | 'sort_order' | 'role_id' | 'person_id'>>;
 export interface BudgetGlobal { id: string; budget_id: string; name: string; value: number; source: 'manual' | 'shoot_days'; sort_order: number }
 export type BudgetGlobalInput = Partial<Pick<BudgetGlobal, 'name' | 'value' | 'source' | 'sort_order'>>;
 export interface BudgetMarkup { id: string; budget_id: string; name: string; percent: number; section_ids: string[]; sort_order: number }

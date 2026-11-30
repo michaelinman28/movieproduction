@@ -23,6 +23,8 @@ const NO_SECTION = 'No section';
 const NO_GLOBAL = 'None';
 const NO_PHASE = 'None';
 const NO_ROLE = 'None';
+/** Filled by: no one picked, so the line is for anyone holding its role. */
+const ANYONE = 'Anyone in the role';
 const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
@@ -37,6 +39,8 @@ interface TreeRow {
   global: string; phase: string;
   /** The role the line pays for, and who on the team holds it. */
   role: string; filledBy: { id: string; name: string }[];
+  /** Who the line pays, picked when more than one person holds its role (null: anyone in the role). */
+  person: { id: string; name: string; inRole: boolean } | null;
   estimate: number | null; actual: number | null; variance: number | null;
   notes: string;
   /** Simple mode: an account whose units and rate are typed on its row (no lines, or one detail line). */
@@ -80,6 +84,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const holders = useCallback((roleId: string | null | undefined) => (roleId
     ? ctx.team.filter((m) => m.role_ids.includes(roleId)).map((m) => ({ id: m.user_id, name: displayName(m.profile) }))
     : []), [ctx.team]);
+  /** The person a line names, and whether they still hold its role. */
+  const personOf = useCallback((personId: string | null | undefined, roleId: string | null | undefined) => {
+    const m = personId ? ctx.team.find((t) => t.user_id === personId) : null;
+    return m ? { id: m.user_id, name: displayName(m.profile), inRole: !!roleId && m.role_ids.includes(roleId) } : null;
+  }, [ctx.team]);
   const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
   const lineById = useMemo(() => new Map(detail.lines.map((l) => [l.id, l])), [detail.lines]);
 
@@ -109,7 +118,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       const sb = sections.findIndex((s) => s.id === b.section_id);
       return (sa < 0 ? 1e6 : sa) - (sb < 0 ? 1e6 : sb) || a.sort_order - b.sort_order;
     });
-    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', role: '', filledBy: [] as { id: string; name: string }[] };
+    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
     const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null) => {
       for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
         const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
@@ -120,6 +129,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
           estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
+          person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
         if (l.kind === 'group') lineRows(list, path, l.id);
       }
@@ -144,14 +154,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const aa = a.quick_actual == null ? null : Number(a.quick_actual);
         out.push({
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: '',
-          ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id) } : {}),
+          ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
           estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
         });
         if (mode === 'detailed') lineRows(lines, aPath, null);
       }
     }
     return out;
-  }, [data.accounts, sections, sectionName, totals, globalName, gvalue, mode, roleName, holders]);
+  }, [data.accounts, sections, sectionName, totals, globalName, gvalue, mode, roleName, holders, personOf]);
 
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const rowsRef = useRef(rowById);
@@ -225,12 +235,24 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
             ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : '',
         },
         {
-          field: 'filled', header: 'Filled by', width: 170, filter: 'text',
-          getValue: (d: TreeRow) => (d.role ? d.filledBy.map((p) => p.name).join(', ') || 'Unfilled' : ''),
-          render: ({ data: d }: { data: TreeRow }) => (!d.role ? '' : d.filledBy.length
-            ? gridLinkList(d.filledBy.map((p) => ({ text: p.name, to: itemPath.teamMember(projectId, p.id), title: `Open ${p.name} on the Team page` })))
-            : '<span class="text-muted">Unfilled</span>'),
-          headerTooltip: 'Who on the Team page holds the line\'s role',
+          // Who holds the role (from the Team page). With more than one, pick who this line pays.
+          field: 'filled', header: 'Filled by', width: 190, filter: 'set', filterSplit: ',', editor: 'select',
+          editable: (d: TreeRow) => qtyEditable(d) && !!d.role && (d.filledBy.length > 1 || (!!d.person && !d.person.inRole)),
+          editorOptions: (d: TreeRow) => [ANYONE, ...d.filledBy.map((p) => p.name), ...(d.person && !d.person.inRole ? [d.person.name] : [])],
+          getValue: (d: TreeRow) => (!d.role ? '' : d.person ? d.person.name : d.filledBy.map((p) => p.name).join(', ') || 'Unfilled'),
+          render: ({ data: d }: { data: TreeRow }) => {
+            if (!d.role) return '';
+            const link = (p: { id: string; name: string }) => ({ to: itemPath.teamMember(projectId, p.id), title: `Open ${p.name} on the Team page` });
+            const pickable = qtyEditable(d) && (d.filledBy.length > 1 || (!!d.person && !d.person.inRole));
+            if (d.person) {
+              const text = gridEsc(d.person.name) + (d.person.inRole ? '' : ' <span class="budget-over">(no longer in role)</span>');
+              return pickable ? gridDropdown(text, link(d.person)) : gridLinkList([{ text: d.person.name, ...link(d.person) }]);
+            }
+            if (!d.filledBy.length) return '<span class="text-muted">Unfilled</span>';
+            if (pickable) return gridDropdown(`<span class="text-muted">Anyone:</span> ${gridEsc(d.filledBy.map((p) => p.name).join(', '))}`);
+            return gridLinkList(d.filledBy.map((p) => ({ text: p.name, ...link(p) })));
+          },
+          headerTooltip: 'Who on the Team page holds the line\'s role; pick one when more than one does',
         },
         { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong },
         {
@@ -297,7 +319,13 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         return;
       case 'role': {
         const role_id = v === NO_ROLE || !v ? null : roles.find((r) => r.name === v)?.id ?? null;
-        await run(() => (isLine ? api.updateBudgetLine(row.id, { role_id }) : simpleLine(row, { role_id })));
+        // A new role means a new set of people, so any pick goes.
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { role_id, person_id: null }) : simpleLine(row, { role_id, person_id: null })));
+        return;
+      }
+      case 'filled': {
+        const pick = v === ANYONE || !v ? null : [...row.filledBy, ...(row.person ? [row.person] : [])].find((p) => p.name === v) ?? null;
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { person_id: pick?.id ?? null }) : simpleLine(row, { person_id: pick?.id ?? null })));
         return;
       }
       case 'phase':
@@ -581,7 +609,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
     number: account.number ?? '', name: account.name, section: account.section_id ?? '',
     actual: account.quick_actual == null ? '' : String(account.quick_actual), notes: account.notes ?? '',
     units: only ? String(globalUnits ?? Number(only.amount) * Number(only.x)) : '', unit: only?.unit ?? '', rate: only ? String(Number(only.rate)) : '',
-    role: only?.role_id ?? '',
+    role: only?.role_id ?? '', person: only?.person_id ?? '',
   }), [account, only, globalUnits]);
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
@@ -592,14 +620,14 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!draft.name.trim()) return;
-    const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate', 'role'] as const).some((k) => draft[k].trim() !== initial[k].trim());
+    const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate', 'role', 'person'] as const).some((k) => draft[k].trim() !== initial[k].trim());
     await run(async () => {
       await api.updateBudgetAccount(account.id, {
         number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
         ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
       });
       if (!moneyChanged) return;
-      const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0, role_id: draft.role || null };
+      const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0, role_id: draft.role || null, person_id: (draft.role && draft.person) || null };
       if (only) await api.updateBudgetLine(only.id, patch);
       else await api.createBudgetLine(detail.version.id, { account_id: account.id, kind: 'detail', description: draft.name.trim(), sort_order: 1, ...patch });
     }, `Saved ${draft.name.trim()}.`);
@@ -637,7 +665,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
               <label className="label">Rate
                 <input className="field" inputMode="decimal" value={draft.rate} placeholder="0.00" disabled={!linesEditable} onChange={set('rate')} />
               </label>
-              <RolePicker ctx={ctx} value={draft.role} disabled={!linesEditable} onChange={set('role')} className="sm:col-span-3" />
+              <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} className="sm:col-span-3" />
             </div>
           ) : null}
           <p className="label md:col-span-2">Estimate
@@ -691,7 +719,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
   const { detail, linesEditable, run, fmt, isAdmin, companyId, totals } = ctx;
   const initial = useMemo(() => ({
     description: line.description, amount: String(line.amount ?? ''), unit: line.unit ?? '', x: String(line.x ?? ''), rate: String(line.rate ?? ''),
-    global: line.global_id ?? '', phase: line.phase ?? '', notes: line.notes ?? '', role: line.role_id ?? '',
+    global: line.global_id ?? '', phase: line.phase ?? '', notes: line.notes ?? '', role: line.role_id ?? '', person: line.person_id ?? '',
   }), [line]);
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
@@ -712,6 +740,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
       patch.rate = parseMoney(draft.rate) ?? 0;
       patch.global_id = draft.global || null;
       patch.role_id = draft.role || null;
+      patch.person_id = (draft.role && draft.person) || null;
     }
     await run(() => api.updateBudgetLine(line.id, patch), patch.description ? `Saved ${patch.description}.` : 'Saved.');
   }
@@ -755,7 +784,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
             </label>
           </>
         )}
-        {isDetail && <RolePicker ctx={ctx} value={draft.role} disabled={!linesEditable} onChange={set('role')} />}
+        {isDetail && <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} />}
         {line.kind !== 'note' && (
           <label className="label md:col-span-2">Phase
             <select className="field" value={draft.phase} disabled={!linesEditable} onChange={set('phase')}>
@@ -800,23 +829,45 @@ function FormTitle({ children, onClose }: { children: React.ReactNode; onClose: 
 }
 
 /** A line's Role, with who holds it on the project (from the Team page) under it. */
-function RolePicker({ ctx, value, disabled, onChange, className = 'md:col-span-2' }: {
-  ctx: BudgetCtx; value: string; disabled: boolean; onChange: (e: { target: { value: string } }) => void; className?: string;
+function RolePicker({ ctx, value, person, disabled, onChange, className = 'md:col-span-2' }: {
+  ctx: BudgetCtx; value: string; person: string; disabled: boolean;
+  /** A new role clears the person, since they're picked from that role's holders. */
+  onChange: (role: string, person: string) => void; className?: string;
 }) {
   const roles = [...ctx.roles].sort((a, b) => a.name.localeCompare(b.name));
   const holders = value ? ctx.team.filter((m) => m.role_ids.includes(value)) : [];
+  const picked = person ? ctx.team.find((m) => m.user_id === person) ?? null : null;
+  const stale = !!picked && !holders.includes(picked);
+  const open = (m: (typeof holders)[number]) => (
+    <OpenLink key={m.user_id} to={itemPath.teamMember(ctx.projectId, m.user_id)} title={`Open ${displayName(m.profile)} on the Team page`}>{displayName(m.profile)}</OpenLink>
+  );
   return (
-    <label className={`label ${className}`}>Role (who it pays for)
-      <select className="field" value={value} disabled={disabled} onChange={onChange}>
-        <option value="">None</option>
-        {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-      </select>
-      {value && (holders.length
-        ? <span className="flex flex-wrap gap-x-3 font-normal">Filled by {holders.map((m) => (
-          <OpenLink key={m.user_id} to={itemPath.teamMember(ctx.projectId, m.user_id)} title={`Open ${displayName(m.profile)} on the Team page`}>{displayName(m.profile)}</OpenLink>
-        ))}</span>
-        : <span className="hint font-normal">Unfilled: no one on the team has this role yet.</span>)}
-    </label>
+    <div className={`grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-4 ${className}`}>
+      <label className="label">Role (who it pays for)
+        <select className="field" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value, '')}>
+          <option value="">None</option>
+          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+      </label>
+      {value && (holders.length > 1 || stale ? (
+        <label className="label">Filled by
+          <select className="field" value={person} disabled={disabled} onChange={(e) => onChange(value, e.target.value)}>
+            <option value="">Anyone in the role</option>
+            {holders.map((m) => <option key={m.user_id} value={m.user_id}>{displayName(m.profile)}</option>)}
+            {stale && <option value={picked.user_id}>{displayName(picked.profile)} (no longer in role)</option>}
+          </select>
+          {picked
+            ? <span className="flex flex-wrap gap-x-3 font-normal">{open(picked)}{stale && <span className="text-danger">No longer has this role on the Team page.</span>}</span>
+            : <span className="flex flex-wrap gap-x-3 font-normal">{holders.map(open)}</span>}
+        </label>
+      ) : (
+        <p className="label">Filled by
+          {holders.length
+            ? <span className="flex flex-wrap gap-x-3 font-normal">{holders.map(open)}</span>
+            : <span className="hint font-normal">Unfilled: no one on the team has this role yet.</span>}
+        </p>
+      ))}
+    </div>
   );
 }
 
