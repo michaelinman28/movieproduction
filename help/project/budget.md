@@ -63,6 +63,8 @@ To delete one, tap **+** on its row and then **Delete this account** (or **Delet
 4. In **Simple**, type an account's **Units** and **Rate** in its row. Its **Estimate** is Units × Rate. For a flat amount, use Units 1 and Rate = the amount.
 5. In **Detailed**, type each line's **Amount**, **X** and **Rate** (for example 5 days × 2 cameras × $650), and pick a **Global** or **Phase** if you need one.
 
+To see one part of the budget, tap the **Section** filter at the top of the table and tick the sections you want. Each category shows with all of its accounts and lines, since they belong to the category's section.
+
 Account numbers can't repeat within a project's budget. In **Simple**, an account with more than one line shows **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. When a line uses a global such as Shoot days, its units come from the global.
 
 ## Full screen

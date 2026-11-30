@@ -126,32 +126,35 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       return (sa < 0 ? 1e6 : sa) - (sb < 0 ? 1e6 : sb) || a.sort_order - b.sort_order;
     });
     const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
-    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null) => {
+    // Accounts and lines carry their category's section (shown only on the category), so
+    // filtering on Section keeps everything under the categories in it.
+    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string) => {
       for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
         const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
         const detailLine = l.kind === 'detail';
         out.push({
-          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section: '',
+          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section,
           qty: detailLine ? Number(l.amount) : null, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
           estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
-        if (l.kind === 'group') lineRows(list, path, l.id);
+        if (l.kind === 'group') lineRows(list, path, l.id, section);
       }
     };
     for (const c of cats) {
       const cPath = seg([], c.name);
+      const cSection = c.section_id ? sectionName.get(c.section_id) ?? NO_SECTION : NO_SECTION;
       const est = totals.estimate.get(c.id) ?? 0;
       const act = totals.actual.get(c.id) ?? 0;
       out.push({
         ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
-        section: c.section_id ? sectionName.get(c.section_id) ?? NO_SECTION : NO_SECTION,
+        section: cSection,
         estimate: est, actual: act, variance: est - act, notes: c.notes ?? '',
       });
       // Lines kept directly on a category (rare) show under it in Detailed.
-      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null);
+      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection);
       for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
         const aPath = seg(cPath, a.name);
         const lines = totals.linesOf.get(a.id) ?? [];
@@ -160,12 +163,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const ae = totals.estimate.get(a.id) ?? 0;
         const aa = a.quick_actual == null ? null : Number(a.quick_actual);
         out.push({
-          ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: '',
+          ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection,
           ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
           estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
-        if (mode === 'detailed') lineRows(lines, aPath, null);
+        if (mode === 'detailed') lineRows(lines, aPath, null, cSection);
       }
     }
     return out;
