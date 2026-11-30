@@ -40,7 +40,7 @@ export interface Profile { id: string; full_name: string | null; nickname: strin
 export interface AddPersonResult { user_id: string; result: 'added' | 'already_member' | 'invited' }
 /** An extra email address or phone number for someone, e.g. a work email. */
 export interface PersonContact { id: string; user_id: string; kind: 'email' | 'phone'; value: string; label: string | null; created_by: string | null; created_at: string }
-export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean }
+export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean; /** Whether the company uses budgeting (projects then turn it on). */ budgeting_enabled?: boolean }
 export interface RoleWithUsage extends Role { is_custom: boolean; people: number }
 export type RoleInput = { name?: string; department?: string | null; description?: string | null };
 export interface CompanyMember { user_id: string; is_admin: boolean; title: string | null; joined_at: string; profile: Profile; role_ids: string[] }
@@ -55,17 +55,23 @@ export interface Project {
   call_sheet_layout?: CallSheetLayout;
   /** Show phone numbers on all call sheets (My call gains key contacts; the shared link always shows them). */
   call_sheet_phones?: boolean;
+  /** Whether the project uses budgeting (only while its company does too). */
+  budgeting_enabled?: boolean;
   created_by: string; created_at: string;
 }
 /** The caller on a project: crew (an admin, or a role outside Cast), cast (plays a character, has a Cast role, or no roles), or both. Cast only see their own call. */
 export type ProjectView = 'crew' | 'cast' | 'both';
-export interface ProjectDetail extends Project { company: { id: string; name: string }; can_manage: boolean; view: ProjectView }
+export interface ProjectDetail extends Project {
+  company: { id: string; name: string; budgeting_enabled?: boolean }; can_manage: boolean; view: ProjectView;
+  /** The caller's access to the budget; null when they have none or budgeting is off. */
+  budget_level?: BudgetLevel | null;
+}
 export interface ProjectMember {
   user_id: string; joined_at: string; profile: Profile; role_ids: string[];
   /** Dietary needs on this project (for catering and the call sheet); dietary_allergy shows it as an allergy. */
   dietary: string | null; dietary_allergy: boolean;
 }
-export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'project_type_id' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones'>>;
+export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'project_type_id' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones' | 'budgeting_enabled'>>;
 
 export type { DayPart, TaskPriority, TaskStatus };
 export interface Task extends TaskRow { tag_ids: string[] }
@@ -92,6 +98,41 @@ export interface Alert {
   id: string; kind: 'journal_shared' | 'task_assigned'; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string; actor: { id: string | null; name: string | null };
   created_at: string; read_at: string | null;
+}
+
+// ---- Budgeting ----
+export type BudgetLevel = 'manager' | 'viewer' | 'submitter';
+export type BudgetTemplateKey = 'feature' | 'indie' | 'commercial' | 'blank';
+export interface BudgetTemplateInfo { key: BudgetTemplateKey; name: string; description: string }
+export interface BudgetSection { id: string; project_id: string; name: string; sort_order: number }
+/** A category (section_id set, no parent) or an account (parent_id = its category). */
+export interface BudgetAccount {
+  id: string; project_id: string; section_id: string | null; parent_id: string | null;
+  number: string | null; name: string; sort_order: number; quick_actual: number | null; notes: string | null;
+}
+export type BudgetAccountInput = Partial<Pick<BudgetAccount, 'section_id' | 'parent_id' | 'number' | 'name' | 'sort_order' | 'quick_actual' | 'notes'>>;
+export type BudgetStatus = 'draft' | 'bid' | 'approved' | 'revised';
+export interface BudgetVersion {
+  id: string; project_id: string; name: string; status: BudgetStatus; is_baseline: boolean; locked: boolean;
+  currency: string; estimate_date: string | null; notes: string | null; created_by: string | null; created_at: string; updated_at: string;
+}
+export type BudgetVersionInput = Partial<Pick<BudgetVersion, 'name' | 'status' | 'is_baseline' | 'locked' | 'currency' | 'estimate_date' | 'notes'>>;
+export type BudgetPhase = 'development' | 'prep' | 'shoot' | 'wrap' | 'post' | 'delivery';
+export interface BudgetLine {
+  id: string; budget_id: string; project_id: string; account_id: string; parent_id: string | null;
+  kind: 'detail' | 'group' | 'note'; description: string; amount: number; unit: string | null; x: number; rate: number;
+  global_id: string | null; phase: BudgetPhase | null; notes: string | null; sort_order: number;
+}
+export type BudgetLineInput = Partial<Pick<BudgetLine, 'account_id' | 'parent_id' | 'kind' | 'description' | 'amount' | 'unit' | 'x' | 'rate' | 'global_id' | 'phase' | 'notes' | 'sort_order'>>;
+export interface BudgetGlobal { id: string; budget_id: string; name: string; value: number; source: 'manual' | 'shoot_days'; sort_order: number }
+export type BudgetGlobalInput = Partial<Pick<BudgetGlobal, 'name' | 'value' | 'source' | 'sort_order'>>;
+export interface BudgetMarkup { id: string; budget_id: string; name: string; percent: number; section_ids: string[]; sort_order: number }
+export type BudgetMarkupInput = Partial<Pick<BudgetMarkup, 'name' | 'percent' | 'section_ids' | 'sort_order'>>;
+export interface ProjectBudget { level: BudgetLevel | null; shoot_days: number; sections: BudgetSection[]; accounts: BudgetAccount[]; versions: BudgetVersion[] }
+export interface BudgetVersionDetail { version: BudgetVersion; lines: BudgetLine[]; globals: BudgetGlobal[]; markups: BudgetMarkup[] }
+export interface BudgetImportRow {
+  category_number?: string | null; category_name?: string | null; number?: string | null; name: string; description?: string | null;
+  amount?: number; unit?: string | null; x?: number; rate?: number; actual?: number | null; notes?: string | null;
 }
 
 export interface Location {
@@ -295,7 +336,7 @@ export const api = {
   companies: () => call<Company[]>('GET', '/companies'),
   createCompany: (b: { name: string; description?: string | null }) => call<Company>('POST', '/companies', b),
   company: (id: string) => call<Company>('GET', `/companies/${enc(id)}`),
-  updateCompany: (id: string, b: { name?: string; description?: string | null }) => call<Company>('PATCH', `/companies/${enc(id)}`, b),
+  updateCompany: (id: string, b: { name?: string; description?: string | null; budgeting_enabled?: boolean }) => call<Company>('PATCH', `/companies/${enc(id)}`, b),
   deleteCompany: (id: string) => call<void>('DELETE', `/companies/${enc(id)}`),
   roles: (companyId: string) => call<RoleWithUsage[]>('GET', `/companies/${enc(companyId)}/roles`),
   createRole: (companyId: string, b: RoleInput & { name: string }) => call<RoleWithUsage>('POST', `/companies/${enc(companyId)}/roles`, b),
@@ -315,6 +356,32 @@ export const api = {
   createProject: (companyId: string, b: ProjectInput & { name: string }) => call<Project>('POST', `/companies/${enc(companyId)}/projects`, b),
   project: (id: string) => call<ProjectDetail>('GET', `/projects/${enc(id)}`),
   updateProject: (id: string, b: ProjectInput) => call<Project>('PATCH', `/projects/${enc(id)}`, b),
+  budgetTemplates: () => call<BudgetTemplateInfo[]>('GET', '/budget-templates'),
+  budget: (projectId: string) => call<ProjectBudget>('GET', `/projects/${enc(projectId)}/budget`),
+  startBudget: (projectId: string, template: BudgetTemplateKey, name?: string) => call<BudgetVersion>('POST', `/projects/${enc(projectId)}/budget/start`, { template, name }),
+  budgetVersion: (id: string) => call<BudgetVersionDetail>('GET', `/budgets/${enc(id)}`),
+  createBudgetVersion: (projectId: string, b: { name: string; copy_from?: string }) => call<BudgetVersion>('POST', `/projects/${enc(projectId)}/budgets`, b),
+  updateBudgetVersion: (id: string, b: BudgetVersionInput) => call<BudgetVersion>('PATCH', `/budgets/${enc(id)}`, b),
+  deleteBudgetVersion: (id: string) => call<void>('DELETE', `/budgets/${enc(id)}`),
+  createBudgetSection: (projectId: string, b: { name: string; sort_order?: number }) => call<BudgetSection>('POST', `/projects/${enc(projectId)}/budget-sections`, b),
+  updateBudgetSection: (id: string, b: { name?: string; sort_order?: number }) => call<BudgetSection>('PATCH', `/budget-sections/${enc(id)}`, b),
+  deleteBudgetSection: (id: string) => call<void>('DELETE', `/budget-sections/${enc(id)}`),
+  createBudgetAccount: (projectId: string, b: BudgetAccountInput & { name: string }) => call<BudgetAccount>('POST', `/projects/${enc(projectId)}/budget-accounts`, b),
+  updateBudgetAccount: (id: string, b: BudgetAccountInput) => call<BudgetAccount>('PATCH', `/budget-accounts/${enc(id)}`, b),
+  deleteBudgetAccount: (id: string) => call<void>('DELETE', `/budget-accounts/${enc(id)}`),
+  createBudgetLine: (budgetId: string, b: BudgetLineInput & { account_id: string }) => call<BudgetLine>('POST', `/budgets/${enc(budgetId)}/lines`, b),
+  updateBudgetLine: (id: string, b: BudgetLineInput) => call<BudgetLine>('PATCH', `/budget-lines/${enc(id)}`, b),
+  deleteBudgetLine: (id: string) => call<void>('DELETE', `/budget-lines/${enc(id)}`),
+  createBudgetGlobal: (budgetId: string, b: BudgetGlobalInput & { name: string }) => call<BudgetGlobal>('POST', `/budgets/${enc(budgetId)}/globals`, b),
+  updateBudgetGlobal: (id: string, b: BudgetGlobalInput) => call<BudgetGlobal>('PATCH', `/budget-globals/${enc(id)}`, b),
+  deleteBudgetGlobal: (id: string) => call<void>('DELETE', `/budget-globals/${enc(id)}`),
+  createBudgetMarkup: (budgetId: string, b: BudgetMarkupInput & { name: string }) => call<BudgetMarkup>('POST', `/budgets/${enc(budgetId)}/markups`, b),
+  updateBudgetMarkup: (id: string, b: BudgetMarkupInput) => call<BudgetMarkup>('PATCH', `/budget-markups/${enc(id)}`, b),
+  deleteBudgetMarkup: (id: string) => call<void>('DELETE', `/budget-markups/${enc(id)}`),
+  budgetAccess: (projectId: string) => call<{ user_id: string; level: BudgetLevel }[]>('GET', `/projects/${enc(projectId)}/budget-access`),
+  setBudgetAccess: (projectId: string, userId: string, level: BudgetLevel | null) =>
+    call<{ user_id: string; level: BudgetLevel }[]>('PUT', `/projects/${enc(projectId)}/budget-access/${enc(userId)}`, { level }),
+  importBudget: (budgetId: string, rows: BudgetImportRow[]) => call<{ categories: number; accounts: number; lines: number }>('POST', `/budgets/${enc(budgetId)}/import`, { rows }),
   projectTypes: (companyId: string) => call<ProjectType[]>('GET', `/companies/${enc(companyId)}/project-types`),
   createProjectType: (companyId: string, name: string) => call<ProjectType>('POST', `/companies/${enc(companyId)}/project-types`, { name }),
   updateProjectType: (id: string, b: { name?: string; sort_order?: number }) => call<ProjectType>('PATCH', `/project-types/${enc(id)}`, b),

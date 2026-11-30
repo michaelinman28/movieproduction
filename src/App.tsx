@@ -13,6 +13,7 @@ import { ProjectTeam } from './pages/project/ProjectTeam';
 import { ProjectScenes } from './pages/project/ProjectScenes';
 import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
+import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectShootDays } from './pages/project/ProjectShootDays';
 import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -106,6 +107,7 @@ export function App() {
             <Route path="team" element={<ProjectTeam />} />
             <Route path="notes" element={<ProjectNotes />} />
             <Route path="journal" element={<ProjectJournal />} />
+            <Route path="budget" element={<ProjectBudget />} />
             <Route path="activity" element={<ProjectActivity />} />
           </Route>
           <Route path="/profile" element={<ProfilePage />} />

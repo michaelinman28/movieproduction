@@ -1,0 +1,607 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../LatticeGrid';
+import { ItemHistory } from '../ItemHistory';
+import { Section } from '../Section';
+import { TableHint } from '../TableHint';
+import { api, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
+import { PHASES, parseMoney, plainNumber } from '../../lib/budgetMath';
+import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/budgetCsv';
+import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
+import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import { ZWSP, type BudgetCtx } from './context';
+
+type Mode = 'simple' | 'detailed';
+const MODE_KEY = 'mp-budget-mode';
+const readMode = (): Mode => { try { return localStorage.getItem(MODE_KEY) === 'detailed' ? 'detailed' : 'simple'; } catch { return 'simple'; } };
+
+const NO_SECTION = 'No section';
+const NO_GLOBAL = 'None';
+const NO_PHASE = 'None';
+
+interface TreeRow {
+  id: string;
+  kind: 'category' | 'account' | 'line';
+  lineKind?: BudgetLine['kind'];
+  path: string[];
+  name: string;
+  number: string;
+  section: string;
+  qty: number | null; unit: string; x: number | null; rate: number | null;
+  global: string; phase: string;
+  estimate: number | null; actual: number | null; variance: number | null;
+  notes: string;
+  /** Simple mode: an account whose units and rate are typed on its row (no lines, or one detail line). */
+  simple?: boolean;
+  /** Simple mode: that one line's id, when it has one. */
+  lineId?: string | null;
+}
+
+const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
+
+/**
+ * The budget itself: categories, their accounts and (in Detailed) each account's lines,
+ * as a tree that's edited in place, with the selected row's form underneath.
+ */
+export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: { id: string; n: number } | null }) {
+  const { data, detail, totals, canEdit, linesEditable, run, fmt, projectId } = ctx;
+  const [mode, setModeState] = useState<Mode>(readMode);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const gridRef = useRef<LatticeGridInstance<TreeRow> | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try { localStorage.setItem(MODE_KEY, m); } catch { /* storage unavailable */ }
+  };
+
+  const sections = useMemo(() => [...data.sections].sort(byOrder), [data.sections]);
+  const sectionName = useMemo(() => new Map(sections.map((s) => [s.id, s.name])), [sections]);
+  const globals = detail.globals;
+  const globalName = useMemo(() => new Map(globals.map((g) => [g.id, g.name])), [globals]);
+  const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
+  const lineById = useMemo(() => new Map(detail.lines.map((l) => [l.id, l])), [detail.lines]);
+
+  const open = (id: string) => { setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); };
+  // The top sheet asks to open a category here.
+  useEffect(() => {
+    if (openRequest && confirmDiscard()) open(openRequest.id);
+  }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+  useOpenFromLink((id) => accountById.has(id) || lineById.has(id), (id) => {
+    if (lineById.has(id) && mode === 'simple') setMode('detailed');
+    open(id);
+  });
+
+  const rows = useMemo<TreeRow[]>(() => {
+    const out: TreeRow[] = [];
+    const used = new Map<string, number>();
+    const seg = (parent: string[], label: string) => {
+      const key = parent.join('\u0001') + '\u0001' + label;
+      const n = used.get(key) ?? 0;
+      used.set(key, n + 1);
+      return [...parent, label + ZWSP.repeat(n)];
+    };
+    const cats = data.accounts.filter((a) => !a.parent_id).sort((a, b) => {
+      const sa = sections.findIndex((s) => s.id === a.section_id);
+      const sb = sections.findIndex((s) => s.id === b.section_id);
+      return (sa < 0 ? 1e6 : sa) - (sb < 0 ? 1e6 : sb) || a.sort_order - b.sort_order;
+    });
+    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '' };
+    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null) => {
+      for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
+        const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
+        const detailLine = l.kind === 'detail';
+        out.push({
+          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section: '',
+          qty: detailLine ? Number(l.amount) : null, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
+          global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
+          estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: l.notes ?? '',
+        });
+        if (l.kind === 'group') lineRows(list, path, l.id);
+      }
+    };
+    for (const c of cats) {
+      const cPath = seg([], c.name);
+      const est = totals.estimate.get(c.id) ?? 0;
+      const act = totals.actual.get(c.id) ?? 0;
+      out.push({
+        ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
+        section: c.section_id ? sectionName.get(c.section_id) ?? NO_SECTION : NO_SECTION,
+        estimate: est, actual: act, variance: est - act, notes: c.notes ?? '',
+      });
+      // Lines kept directly on a category (rare) show under it in Detailed.
+      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null);
+      for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
+        const aPath = seg(cPath, a.name);
+        const lines = totals.linesOf.get(a.id) ?? [];
+        const only = lines.length === 1 && lines[0].kind === 'detail' ? lines[0] : null;
+        const simple = mode === 'simple' && (lines.length === 0 || !!only);
+        const ae = totals.estimate.get(a.id) ?? 0;
+        const aa = a.quick_actual == null ? null : Number(a.quick_actual);
+        out.push({
+          ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: '',
+          ...(simple ? { qty: only ? Number(only.amount) * Number(only.x) : null, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null } : {}),
+          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
+        });
+        if (mode === 'detailed') lineRows(lines, aPath, null);
+      }
+    }
+    return out;
+  }, [data.accounts, sections, sectionName, totals, globalName, mode]);
+
+  const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const rowsRef = useRef(rowById);
+  rowsRef.current = rowById;
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+  const globalsRef = useRef(globals);
+  globalsRef.current = globals;
+  const fmtRef = useRef(fmt);
+  fmtRef.current = fmt;
+
+  const options = useMemo(() => {
+    const detailed = mode === 'detailed';
+    const money = (v: unknown) => (v == null || v === '' ? '' : fmtRef.current(Number(v)));
+    const qtyEditable = (d: TreeRow) => linesEditable && ((d.kind === 'line' && d.lineKind === 'detail') || (d.kind === 'account' && !!d.simple));
+    const lineOnly = (d: TreeRow) => linesEditable && d.kind === 'line' && d.lineKind === 'detail';
+    const strong = ({ data: d }: { data?: TreeRow }) => (d?.kind === 'category' ? 'font-semibold' : d?.kind === 'line' ? 'text-muted' : '');
+    return {
+      rowId: (r: TreeRow) => r.id,
+      treeData: true,
+      getTreePath: (r: TreeRow) => r.path,
+      treeColumnHeader: 'Category, account or line',
+      // The tree column is the row's name and edits it (a local lattice-grid option).
+      treeColumnField: 'name',
+      groupColumnWidth: window.innerWidth < 640 ? 200 : 300,
+      groupDefaultExpanded: detailed ? -1 : 1,
+      groupPanel: false,
+      readOnly: !canEdit,
+      toolbar: { quickFilter: true, expandCollapse: true },
+      statusBar: false,
+      emptyMessage: 'No categories yet. Add one above.',
+      columns: [
+        { field: 'number', header: '#', width: 90, editable: (d: TreeRow) => canEdit && d.kind !== 'line', cellClass: strong },
+        {
+          field: 'section', header: 'Section', width: 170, editor: 'select', editable: (d: TreeRow) => canEdit && d.kind === 'category',
+          editorOptions: () => [...sectionsRef.current.map((s) => s.name), NO_SECTION],
+          render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'category' ? (canEdit ? gridDropdown(gridEsc(value)) : gridEsc(value)) : ''),
+        },
+        { field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, editable: qtyEditable, format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
+        { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
+        ...(detailed ? [
+          { field: 'x', header: 'X', type: 'number', width: 70, editable: lineOnly, format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
+        ] : []),
+        { field: 'rate', header: 'Rate', type: 'number', width: 120, editable: qtyEditable, format: money },
+        ...(detailed ? [
+          {
+            field: 'global', header: 'Global', width: 140, editor: 'select', editable: lineOnly,
+            editorOptions: () => [NO_GLOBAL, ...globalsRef.current.map((g) => g.name)],
+            render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'line' && d.lineKind === 'detail' ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : ''),
+          },
+          {
+            field: 'phase', header: 'Phase', width: 130, editor: 'select', editable: (d: TreeRow) => linesEditable && d.kind === 'line' && d.lineKind !== 'note',
+            editorOptions: [NO_PHASE, ...PHASES.map((p) => p.label)],
+            render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'line' && d.lineKind !== 'note' ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : ''),
+          },
+        ] : []),
+        { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong },
+        {
+          field: 'actual', header: 'Actual', type: 'number', width: 130, format: money, editable: (d: TreeRow) => canEdit && d.kind === 'account',
+          headerTooltip: 'What\'s been spent so far, typed on each account',
+        },
+        {
+          field: 'variance', header: 'Variance', type: 'number', width: 130, format: money,
+          cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
+          headerTooltip: 'Estimate minus actual. Red means over budget',
+        },
+        { field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit) },
+      ],
+    };
+  }, [mode, canEdit, linesEditable]);
+
+  /** Changes the one line behind an account's Units / Rate in Simple mode, adding it when there's none. */
+  async function simpleLine(row: TreeRow, patch: BudgetLineInput) {
+    if (row.lineId) return api.updateBudgetLine(row.lineId, patch);
+    const a = accountById.get(row.id)!;
+    return api.createBudgetLine(detail.version.id, { account_id: a.id, kind: 'detail', description: a.name, amount: 1, x: 1, rate: 0, ...patch, sort_order: 1 });
+  }
+
+  async function onCellChanged(e: { data: TreeRow; column: string; newValue: unknown }) {
+    const row = rowsRef.current.get(e.data.id) ?? e.data;
+    const v = e.newValue == null ? '' : String(e.newValue).trim();
+    const isLine = row.kind === 'line';
+    if ((isLine && !linesEditable) || !canEdit) { await ctx.reload(); return; }
+    const numOr = (fallback: number | null) => parseMoney(v) ?? fallback;
+    switch (e.column) {
+      case '__group': case 'name':
+        if (!v) { await ctx.reload(); return; }
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { description: v }) : api.updateBudgetAccount(row.id, { name: v })));
+        return;
+      case 'number':
+        await run(() => api.updateBudgetAccount(row.id, { number: v || null }));
+        return;
+      case 'section':
+        await run(() => api.updateBudgetAccount(row.id, { section_id: v === NO_SECTION ? null : sections.find((s) => s.name === v)?.id ?? null }));
+        return;
+      case 'notes':
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { notes: v || null }) : api.updateBudgetAccount(row.id, { notes: v || null })));
+        return;
+      case 'actual':
+        await run(() => api.updateBudgetAccount(row.id, { quick_actual: parseMoney(v) }));
+        return;
+      case 'qty': {
+        const n = numOr(0) ?? 0;
+        // Simple mode's Units is amount × X, so it's stored as the amount with X = 1.
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { amount: n }) : simpleLine(row, { amount: n, x: 1 })));
+        return;
+      }
+      case 'x': await run(() => api.updateBudgetLine(row.id, { x: numOr(1) ?? 1 })); return;
+      case 'rate': {
+        const n = numOr(0) ?? 0;
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { rate: n }) : simpleLine(row, { rate: n })));
+        return;
+      }
+      case 'unit':
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { unit: v || null }) : simpleLine(row, { unit: v || null })));
+        return;
+      case 'global':
+        await run(() => api.updateBudgetLine(row.id, { global_id: v === NO_GLOBAL || !v ? null : globals.find((g) => g.name === v)?.id ?? null }));
+        return;
+      case 'phase':
+        await run(() => api.updateBudgetLine(row.id, { phase: v === NO_PHASE || !v ? null : (PHASES.find((p) => p.label === v)?.value ?? null) as BudgetPhase | null }));
+        return;
+      default:
+        await ctx.reload();
+    }
+  }
+
+  // Selecting follows the focused cell, so categories and accounts (tree parents) can be picked too.
+  function onRange(r: { r1: number }) {
+    const g = gridRef.current as unknown as { display?: { node?: { data?: TreeRow } }[] } | null;
+    const id = g?.display?.[r.r1]?.node?.data?.id;
+    if (id && id !== selectedId && confirmDiscard()) setSelectedId(id);
+  }
+
+  // ---- Adding --------------------------------------------------------------------------
+  const [newCat, setNewCat] = useState({ section: sections[0]?.id ?? '', number: '', name: '' });
+  useEffect(() => {
+    if (!newCat.section && sections[0]) setNewCat((c) => ({ ...c, section: sections[0].id }));
+  }, [sections, newCat.section]);
+  async function addCategory(e: FormEvent) {
+    e.preventDefault();
+    const name = newCat.name.trim();
+    if (!name || !confirmDiscard()) return;
+    const order = Math.max(0, ...data.accounts.filter((a) => !a.parent_id).map((a) => a.sort_order)) + 1;
+    let id = '';
+    if (await run(async () => {
+      id = (await api.createBudgetAccount(projectId, { name, number: newCat.number.trim() || null, section_id: newCat.section || null, sort_order: order })).id;
+    }, `Added the ${name} category.`)) {
+      setNewCat({ ...newCat, number: '', name: '' });
+      open(id);
+    }
+  }
+
+  async function addAccount(cat: BudgetAccount) {
+    if (!confirmDiscard()) return;
+    const order = Math.max(0, ...data.accounts.filter((a) => a.parent_id === cat.id).map((a) => a.sort_order)) + 1;
+    let id = '';
+    if (await run(async () => { id = (await api.createBudgetAccount(projectId, { name: 'New account', parent_id: cat.id, sort_order: order })).id; }, `Added an account to ${cat.name}. Name it below.`)) open(id);
+  }
+
+  async function addLine(accountId: string, kind: BudgetLine['kind'], parentLine: string | null = null) {
+    if (!confirmDiscard()) return;
+    const siblings = (totals.linesOf.get(accountId) ?? []).filter((l) => l.parent_id === parentLine);
+    const order = Math.max(0, ...siblings.map((l) => l.sort_order)) + 1;
+    const description = kind === 'note' ? 'Note' : kind === 'group' ? 'New group' : 'New line';
+    let id = '';
+    if (await run(async () => {
+      id = (await api.createBudgetLine(detail.version.id, { account_id: accountId, parent_id: parentLine, kind, description, amount: 1, x: 1, rate: 0, sort_order: order })).id;
+    }, `Added a ${kind === 'detail' ? 'line' : kind}. Fill it in below.`)) {
+      if (mode === 'simple') setMode('detailed');
+      open(id);
+    }
+  }
+
+  // ---- CSV -------------------------------------------------------------------------------
+  function exportCsv() {
+    const csv = toCsv(budgetCsvRows({ sections, accounts: data.accounts, lines: detail.lines, totals, globalName: (id) => (id ? globalName.get(id) ?? '' : '') }));
+    const safe = (s: string) => s.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, ' ') || 'Budget';
+    downloadText(`${safe(detail.version.name)}.csv`, csv);
+  }
+  async function importCsv(file: File) {
+    setError(null);
+    setNotice(null);
+    const parsed = readBudgetCsv(await file.text());
+    if (parsed.problem) { setError(parsed.problem); return; }
+    if (!parsed.rows.length) { setError('That file has no budget rows to import.'); return; }
+    if (!window.confirm(`Import ${parsed.rows.length} row${parsed.rows.length === 1 ? '' : 's'} into ${detail.version.name}? Categories and accounts it doesn't have yet are added; each row with an amount adds a line.`)) return;
+    let result = { categories: 0, accounts: 0, lines: 0 };
+    await run(async () => { result = await api.importBudget(detail.version.id, parsed.rows); },
+      `Imported ${result.lines} line${result.lines === 1 ? '' : 's'}: ${result.categories} new categor${result.categories === 1 ? 'y' : 'ies'}, ${result.accounts} new account${result.accounts === 1 ? '' : 's'}${parsed.skipped ? `, skipped ${parsed.skipped} total or blank rows` : ''}.`);
+    // run() shows the notice before result is known; show the real counts.
+    setNotice(`Imported ${result.lines} line${result.lines === 1 ? '' : 's'}: ${result.categories} new categor${result.categories === 1 ? 'y' : 'ies'}, ${result.accounts} new account${result.accounts === 1 ? '' : 's'}${parsed.skipped ? `; skipped ${parsed.skipped} total or blank rows` : ''}.`);
+  }
+
+  const selected = selectedId ? rowById.get(selectedId) ?? null : null;
+  const counts = `${data.accounts.filter((a) => !a.parent_id).length} categories, ${data.accounts.filter((a) => a.parent_id).length} accounts`;
+
+  return (
+    <Section id="budget.detail" title="Budget detail" summary={counts} bodyClassName="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="How much detail to show" className="inline-flex overflow-hidden rounded-md border border-field-line">
+          {(['simple', 'detailed'] as Mode[]).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m}
+              className={`min-h-11 px-4 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
+              onClick={() => { if (m !== mode && confirmDiscard()) { setSelectedId(null); setMode(m); } }}>
+              {m === 'simple' ? 'Simple' : 'Detailed'}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={exportCsv}>Export CSV</button>
+        {linesEditable && (
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => fileRef.current?.click()}>Import CSV</button>
+            <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
+          </>
+        )}
+      </div>
+      {canEdit && (
+        <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={addCategory}>
+          <label className="label">Section
+            <select className="field" value={newCat.section} onChange={(e) => setNewCat({ ...newCat, section: e.target.value })}>
+              {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value="">{NO_SECTION}</option>
+            </select>
+          </label>
+          <label className="label">Number
+            <input className="field" value={newCat.number} maxLength={20} placeholder="e.g. 37-00" onChange={(e) => setNewCat({ ...newCat, number: e.target.value })} />
+          </label>
+          <label className="label">New category
+            <input className="field" value={newCat.name} maxLength={120} required placeholder="e.g. Camera" onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} />
+          </label>
+          <button type="submit" className="btn" data-pin>Add category</button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+      <TableHint more={<>
+        <p><strong>Simple</strong> shows categories and accounts, with Units × Rate typed on each account. <strong>Detailed</strong> shows each account's lines, with Amount × X × Rate (for example 5 days × 2 cameras × $650), an optional Global such as Shoot weeks in place of the amount, and the Phase the money is spent in.</p>
+        <p>Actual is what's been spent on each account so far. Variance is Estimate minus Actual, and shows red when an account is over.</p>
+        {!linesEditable && canEdit && <p>This version is locked, so its lines can't change. Unlock it in Version above.</p>}
+      </>}>
+        {canEdit ? 'Tap a row to open its form below. Double-tap (or double-click) a cell to change it.' : 'Tap a row to see its details below.'}
+      </TableHint>
+      <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} rows={rows} reveal={reveal}
+        height={gridHeight(110, rows.length, 640)}
+        onReady={(g) => { gridRef.current = g; }}
+        on={{ cellValueChanged: onCellChanged, rangeChanged: onRange }} />
+      {selected && (
+        <RowForm key={selected.id} ctx={ctx} row={selected} mode={mode}
+          onAddAccount={addAccount} onAddLine={addLine}
+          onDeleted={() => setSelectedId(null)} />
+      )}
+    </Section>
+  );
+}
+
+/** The form for the selected category, account or line. */
+function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted }: {
+  ctx: BudgetCtx; row: TreeRow; mode: Mode;
+  onAddAccount: (cat: BudgetAccount) => void;
+  onAddLine: (accountId: string, kind: BudgetLine['kind'], parentLine?: string | null) => void;
+  onDeleted: () => void;
+}) {
+  const { data, detail, isAdmin, companyId, totals, fmt } = ctx;
+  if (row.kind === 'line') {
+    const line = detail.lines.find((l) => l.id === row.id);
+    return line ? <LineForm ctx={ctx} line={line} onAddLine={onAddLine} onDeleted={onDeleted} /> : null;
+  }
+  const account = data.accounts.find((a) => a.id === row.id);
+  if (!account) return null;
+  const est = totals.estimate.get(account.id) ?? 0;
+  const act = totals.actual.get(account.id) ?? 0;
+  const label = `${account.number ? account.number + ' ' : ''}${account.name}`;
+  return (
+    <aside data-pin-scope data-form-for={account.id} data-form-label={label} className="card gap-2">
+      <h3>{label}</h3>
+      <p className="hint">
+        {row.kind === 'category' ? 'Category' : 'Account'}: estimate {fmt(est)}, actual {fmt(act)}, variance <span className={est - act < 0 ? 'budget-over' : ''}>{fmt(est - act)}</span>.
+        {row.kind === 'account' && mode === 'simple' && !row.simple && ' This account has several lines; switch to Detailed to change them.'}
+      </p>
+      <AccountForm ctx={ctx} account={account} />
+      {ctx.canEdit && (
+        <div className="flex flex-wrap gap-2">
+          {row.kind === 'category' && <button type="button" className="btn btn-secondary" onClick={() => onAddAccount(account)}>Add account</button>}
+          {row.kind === 'account' && ctx.linesEditable && (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => onAddLine(account.id, 'detail')}>Add line</button>
+              <button type="button" className="btn btn-secondary" onClick={() => onAddLine(account.id, 'group')}>Add group</button>
+              <button type="button" className="btn btn-secondary" onClick={() => onAddLine(account.id, 'note')}>Add note</button>
+            </>
+          )}
+        </div>
+      )}
+      {isAdmin && <ItemHistory companyId={companyId} kind="budget_accounts" id={account.id} refresh={JSON.stringify(account)} />}
+      {ctx.canEdit && <DeleteAccount ctx={ctx} account={account} onDeleted={onDeleted} />}
+    </aside>
+  );
+}
+
+function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount }) {
+  const { data, canEdit, run } = ctx;
+  const isCategory = !account.parent_id;
+  const initial = useMemo(() => ({
+    number: account.number ?? '', name: account.name, section: account.section_id ?? '',
+    actual: account.quick_actual == null ? '' : String(account.quick_actual), notes: account.notes ?? '',
+  }), [account]);
+  const [draft, setDraft] = useState(initial);
+  const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!draft.name.trim()) return;
+    await run(() => api.updateBudgetAccount(account.id, {
+      number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
+      ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
+    }), `Saved ${draft.name.trim()}.`);
+  }
+
+  return (
+    <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
+      <label className="label">Number
+        <input className="field" value={draft.number} maxLength={20} disabled={!canEdit} onChange={set('number')} />
+      </label>
+      <label className="label">Name
+        <input className="field" value={draft.name} maxLength={120} required disabled={!canEdit} onChange={set('name')} />
+      </label>
+      {isCategory ? (
+        <label className="label">Section
+          <select className="field" value={draft.section} disabled={!canEdit} onChange={set('section')}>
+            {[...data.sections].sort(byOrder).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <option value="">{NO_SECTION}</option>
+          </select>
+        </label>
+      ) : (
+        <label className="label">Actual so far
+          <input className="field" inputMode="decimal" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
+        </label>
+      )}
+      <label className="label md:col-span-2">Notes
+        <textarea className="field" rows={2} value={draft.notes} maxLength={2000} disabled={!canEdit} onChange={set('notes')} />
+      </label>
+      {canEdit && (
+        <>
+          <div className="flex gap-2 md:col-span-2">
+            <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
+            <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+          </div>
+          {changed && <p className="hint md:col-span-2">Unsaved changes.</p>}
+        </>
+      )}
+    </form>
+  );
+}
+
+function DeleteAccount({ ctx, account, onDeleted }: { ctx: BudgetCtx; account: BudgetAccount; onDeleted: () => void }) {
+  const isCategory = !account.parent_id;
+  const kids = ctx.data.accounts.filter((a) => a.parent_id === account.id).length;
+  async function remove() {
+    const what = isCategory
+      ? `Delete the ${account.name} category${kids ? ` and its ${kids} account${kids === 1 ? '' : 's'}` : ''}?`
+      : `Delete the ${account.name} account?`;
+    if (window.confirm(`${what} Its lines are deleted from every version of this budget.`)
+      && await ctx.run(() => api.deleteBudgetAccount(account.id), `Deleted ${account.name}.`)) onDeleted();
+  }
+  return <button type="button" className="btn btn-danger sm:self-start" onClick={remove}>Delete {isCategory ? 'category' : 'account'}</button>;
+}
+
+function LineForm({ ctx, line, onAddLine, onDeleted }: {
+  ctx: BudgetCtx; line: BudgetLine;
+  onAddLine: (accountId: string, kind: BudgetLine['kind'], parentLine?: string | null) => void;
+  onDeleted: () => void;
+}) {
+  const { detail, linesEditable, run, fmt, isAdmin, companyId, totals } = ctx;
+  const initial = useMemo(() => ({
+    description: line.description, amount: String(line.amount ?? ''), unit: line.unit ?? '', x: String(line.x ?? ''), rate: String(line.rate ?? ''),
+    global: line.global_id ?? '', phase: line.phase ?? '', notes: line.notes ?? '',
+  }), [line]);
+  const [draft, setDraft] = useState(initial);
+  const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  const isDetail = line.kind === 'detail';
+  const kindName = isDetail ? 'Line' : line.kind === 'group' ? 'Group' : 'Note';
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const patch: BudgetLineInput = { description: draft.description.trim(), notes: draft.notes.trim() || null };
+    if (line.kind !== 'note') patch.phase = (draft.phase || null) as BudgetPhase | null;
+    if (isDetail) {
+      patch.amount = parseMoney(draft.amount) ?? 0;
+      patch.unit = draft.unit.trim() || null;
+      patch.x = parseMoney(draft.x) ?? 1;
+      patch.rate = parseMoney(draft.rate) ?? 0;
+      patch.global_id = draft.global || null;
+    }
+    await run(() => api.updateBudgetLine(line.id, patch), patch.description ? `Saved ${patch.description}.` : 'Saved.');
+  }
+  async function remove() {
+    const inside = line.kind === 'group' ? detail.lines.filter((l) => l.parent_id === line.id).length : 0;
+    if (window.confirm(`Delete ${line.description || 'this ' + kindName.toLowerCase()}${inside ? ` and the ${inside} line${inside === 1 ? '' : 's'} in it` : ''}?`)
+      && await run(() => api.deleteBudgetLine(line.id), `Deleted ${line.description || kindName.toLowerCase()}.`)) onDeleted();
+  }
+
+  const global = detail.globals.find((g) => g.id === draft.global);
+  const total = totals.line.get(line.id) ?? 0;
+  const label = line.description || kindName;
+  return (
+    <aside data-pin-scope data-form-for={line.id} data-form-label={label} className="card gap-2">
+      <h3>{kindName}: {label}</h3>
+      {line.kind !== 'note' && <p className="hint">Total {fmt(total)}{isDetail ? `: ${global ? `${global.name} (${global.source === 'shoot_days' ? ctx.data.shoot_days : global.value})` : line.amount} × ${line.x} × ${fmt(Number(line.rate))}` : ', the sum of the lines in it'}.</p>}
+      {!linesEditable && <p className="hint">This version is locked{ctx.canEdit ? '; unlock it in Version above to change its lines' : ''}.</p>}
+      <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" onSubmit={save}>
+        <label className="label md:col-span-2 lg:col-span-4">Description
+          <input className="field" value={draft.description} maxLength={200} disabled={!linesEditable} onChange={set('description')} />
+        </label>
+        {isDetail && (
+          <>
+            <label className="label">Amount
+              <input className="field" inputMode="decimal" value={draft.amount} disabled={!linesEditable || !!draft.global} onChange={set('amount')} />
+            </label>
+            <label className="label">Unit type
+              <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
+            </label>
+            <label className="label">X (times)
+              <input className="field" inputMode="decimal" value={draft.x} disabled={!linesEditable} onChange={set('x')} />
+            </label>
+            <label className="label">Rate
+              <input className="field" inputMode="decimal" value={draft.rate} disabled={!linesEditable} onChange={set('rate')} />
+            </label>
+            <label className="label md:col-span-2">Global (used in place of the amount)
+              <select className="field" value={draft.global} disabled={!linesEditable} onChange={set('global')}>
+                <option value="">None</option>
+                {detail.globals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+        {line.kind !== 'note' && (
+          <label className="label md:col-span-2">Phase
+            <select className="field" value={draft.phase} disabled={!linesEditable} onChange={set('phase')}>
+              <option value="">None</option>
+              {PHASES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="label md:col-span-2 lg:col-span-4">Notes
+          <textarea className="field" rows={2} value={draft.notes} maxLength={2000} disabled={!linesEditable} onChange={set('notes')} />
+        </label>
+        {linesEditable && (
+          <>
+            <div className="flex gap-2 md:col-span-2 lg:col-span-4">
+              <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
+              <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+            </div>
+            {changed && <p className="hint md:col-span-2 lg:col-span-4">Unsaved changes.</p>}
+          </>
+        )}
+      </form>
+      {linesEditable && line.kind === 'group' && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" onClick={() => onAddLine(line.account_id, 'detail', line.id)}>Add line to group</button>
+          <button type="button" className="btn btn-secondary" onClick={() => onAddLine(line.account_id, 'note', line.id)}>Add note to group</button>
+        </div>
+      )}
+      {isAdmin && <ItemHistory companyId={companyId} kind="budget_lines" id={line.id} refresh={JSON.stringify(line)} />}
+      {linesEditable && <button type="button" className="btn btn-danger sm:self-start" onClick={remove}>Delete {kindName.toLowerCase()}</button>}
+    </aside>
+  );
+}

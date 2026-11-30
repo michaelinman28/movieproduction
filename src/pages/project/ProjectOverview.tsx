@@ -43,6 +43,7 @@ export function ProjectOverview() {
     status: project.status as ProjectStatus, project_type_id: project.project_type_id ?? '', start_date: project.start_date ?? '', end_date: project.end_date ?? '',
     call_sheet_layout: (project.call_sheet_layout ?? 'modern') as CallSheetLayout,
     call_sheet_phones: Boolean(project.call_sheet_phones),
+    budgeting_enabled: Boolean(project.budgeting_enabled),
   }), [project]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(initial);
@@ -66,6 +67,7 @@ export function ProjectOverview() {
         name: draft.name.trim(), logline: draft.logline.trim() || null, description: draft.description.trim() || null,
         status: draft.status, start_date: draft.start_date || null, end_date: draft.end_date || null,
         call_sheet_layout: draft.call_sheet_layout, call_sheet_phones: draft.call_sheet_phones,
+        budgeting_enabled: draft.budgeting_enabled,
         ...(draft.project_type_id !== initial.project_type_id ? { project_type_id: draft.project_type_id || null } : {}),
       });
     } catch (err) { setError(errorText(err)); return; }
@@ -140,6 +142,16 @@ export function ProjectOverview() {
                 <span className="hint block">On the project's call sheet, everyone's personal link (My call adds Key contacts with their phones), the shared link, and both printed layouts.</span>
               </span>
             </label>
+            {project.company.budgeting_enabled ? (
+              <label className="flex min-h-11 items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={draft.budgeting_enabled} onChange={(e) => setDraft({ ...draft, budgeting_enabled: e.target.checked })} />
+                <span>Use budgeting
+                  <span className="hint block">Adds a Budget page for company admins and the people you give access. Turning it off hides the budget but keeps it.</span>
+                </span>
+              </label>
+            ) : (
+              <p className="hint m-0">Budgeting is off for {project.company.name}. A company admin can turn it on in the company's details.</p>
+            )}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <button type="submit" className="btn" disabled={!changed} data-pin="2">Save</button>
               <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>Cancel</button>

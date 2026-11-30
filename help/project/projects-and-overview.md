@@ -26,6 +26,7 @@ Only company admins create projects.
 | Logline | The story in one sentence |
 | Description | Anything else worth knowing |
 | Call sheet print | How call sheets print: **Modern**, **One page** or **Both**. See [Call sheets](/help/project/call-sheets) |
+| Use budgeting | Shows the project's [Budget](/help/project/budget). Only offered once the company uses budgeting |
 | Show phone numbers on all call sheets | Phone numbers on every call sheet, link and printout. See [Call sheets](/help/project/call-sheets#show-phone-numbers-on-all-call-sheets) |
 
 Admins change them with **Edit project** on the Overview, or in the Projects table on the company page (tap a type or status to pick one).

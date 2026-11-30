@@ -650,3 +650,10 @@ a.mention:hover { text-decoration: underline; }
 .mention-choice { display: flex; width: 100%; min-height: 2.5rem; flex-direction: column; align-items: flex-start; justify-content: center; border-radius: 0.375rem; padding: 0.25rem 0.75rem; text-align: left; color: var(--color-fg); cursor: pointer; }
 .mention-choice:hover, .mention-choice-active { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .mention-choice { min-height: 44px; } }
+
+/* Budget: over budget in red; the top sheet's section, subtotal and total rows stand out. */
+.budget-over { color: var(--color-danger); font-weight: 600; }
+.budget-top-section { font-weight: 700; color: var(--color-accent-strong); }
+.budget-top-subtotal { font-weight: 600; background: color-mix(in srgb, var(--color-accent-soft) 45%, transparent); }
+.budget-top-markup { font-style: italic; }
+.budget-top-total { font-weight: 800; background: var(--color-accent-soft); color: var(--color-accent-strong); }
