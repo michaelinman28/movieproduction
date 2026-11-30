@@ -1642,7 +1642,9 @@
       }
 
       const val = this._cellValue(col, n);
-      const isAgg = total || e.kind === 'group';
+      // movieproduction patch: a tree parent that is a row of its own (n.data) renders like any row
+      // (render, cellClass), instead of as a group's aggregate.
+      const isAgg = total || (e.kind === 'group' && !(n.tree && n.data));
       const span = el('span', 'lg-txt');
       if (this._isWrap(col)) {
         d.classList.add('lg-wrap');

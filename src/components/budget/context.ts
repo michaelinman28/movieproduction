@@ -1,4 +1,5 @@
-import type { BudgetVersionDetail, ProjectBudget } from '../../lib/api';
+import type { BudgetVersionDetail, ProjectBudget, ProjectMember } from '../../lib/api';
+import type { Role } from '../../lib/database.types';
 import type { BudgetTotals } from '../../lib/budgetMath';
 
 /** What each part of the Budget page gets from the page. */
@@ -17,6 +18,10 @@ export interface BudgetCtx {
   /** Runs a change, shows any error (or `ok`), then reloads the budget. */
   run: (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
   reload: () => Promise<void>;
+  /** The company's roles (standard and its own), for a line's Role. */
+  roles: Role[];
+  /** The project team, for who fills each line's role. */
+  team: ProjectMember[];
   /** Money in this version's currency. */
   fmt: (n: number | null | undefined) => string;
 }

@@ -36,23 +36,41 @@ Every version shares the same sections, categories and accounts. Each version ha
 
 ## The top sheet
 
-The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to open it in **Budget detail**.
+The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
 
 ## Fill in the budget
 
+The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
+
 1. In **Budget detail**, choose **Simple** or **Detailed**. The page remembers your choice on this device.
 2. To add a category, pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**.
-3. Tap the category, then **Add account** in its form under the table. Name the account and tap **Save**.
-4. Give the account its budget: tap the account and type **Units**, **Unit type** and **Rate** in its form under the table, then tap **Save**. Its **Estimate** is Units × Rate, and the form shows it as you type. In **Simple** you can also double-tap (or double-click) the Units or Rate cell in the table. For a flat amount, use Units 1 and Rate = the amount.
-   - An account with several lines shows its total; switch to Detailed to change them.
-   - When the account's line uses a global such as Shoot days, Units comes from the global and only Rate is typed.
-5. In **Detailed**, tap an account and then **Add line**, **Add group** or **Add note**. Fill in the line's form and tap **Save**, or change its cells right in the table.
+3. Tap the **+** on a row to add below it:
+   - On a category: **Account in this category**.
+   - On an account: **Line**, **Group of lines** or **Note**.
+   - On a group: **Line in this group** or **Note in this group**.
+   - On a line: another **Line** or **Note** beside it.
 
-Account numbers can't repeat within a project's budget.
+   The new row appears and you type its name straight away.
+4. In **Simple**, type an account's **Units** and **Rate** in its row. Its **Estimate** is Units × Rate. For a flat amount, use Units 1 and Rate = the amount.
+5. In **Detailed**, type each line's **Amount**, **X** and **Rate** (for example 5 days × 2 cameras × $650), and pick a **Global** or **Phase** if you need one.
+
+Account numbers can't repeat within a project's budget. An account with several lines shows its total in Simple; switch to Detailed to change the lines. When a line uses a global such as Shoot days, its units come from the global.
+
+## Details form
+
+Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap the **Details** button at the start of a row to open its form under the table. Tap **Save** to keep changes, and **Close** to go back to the row in the table.
+
+An account's form keeps the two kinds of numbers apart: **Budget (in this version)** holds Units, Unit type, Rate, Role and the Estimate, and **Spent so far** holds the actual.
+
+## Roles: who a line pays for
+
+A line can name the **Role** it pays for, such as 1st Assistant Director or Gaffer. Pick it in the line's **Role** cell or in its form.
+
+**Filled by** shows who on the project's [Team](/help/project/team) holds that role, and links to them. It reads **Unfilled** when no one does yet, which helps when you're crewing up. Who holds a role is set on the Team page, not in the budget, so it's never entered twice. Naming a role doesn't let that person see the budget.
 
 ## Actuals
 
-An account's form keeps the two apart: **Budget (in this version)** holds Units, Rate and the Estimate, and **Spent so far** holds what's been spent. Type the spending in **Actual so far** in the form, or in the account's **Actual** cell in the table. (Logging each expense with its receipt comes in a later phase; for now Actual is one running total per account.) Categories, sections and the top sheet add them up, and **Variance** shows what's left.
+Type the spending in **Actual so far** in the form, or in the account's **Actual** cell in the table. (Logging each expense with its receipt comes in a later phase; for now Actual is one running total per account.) Categories, sections and the top sheet add them up, and **Variance** shows what's left.
 
 ## Globals
 

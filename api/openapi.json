@@ -6031,6 +6031,15 @@
           },
           "sort_order": {
             "type": "integer"
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The role this line pays for; who fills it comes from the project team"
           }
         },
         "required": [
@@ -6048,7 +6057,8 @@
           "global_id",
           "phase",
           "notes",
-          "sort_order"
+          "sort_order",
+          "role_id"
         ]
       },
       "BudgetPhase": {
@@ -6332,6 +6342,14 @@
           },
           "sort_order": {
             "type": "integer"
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
           }
         }
       },
@@ -16819,6 +16837,14 @@
                   },
                   "sort_order": {
                     "type": "integer"
+                  },
+                  "role_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
                   }
                 },
                 "required": [

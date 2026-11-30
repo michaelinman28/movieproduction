@@ -22,7 +22,7 @@ const statusLabel = (s: BudgetStatus) => BUDGET_STATUSES.find((x) => x.value ===
  * the top sheet's sections, and who can see it.
  */
 export function ProjectBudget() {
-  const { project, projectId, isAdmin, team, companyMembers } = useProject();
+  const { project, projectId, isAdmin, team, companyMembers, roles } = useProject();
   const [data, setData] = useState<Budget | null>(null);
   const [detail, setDetail] = useState<BudgetVersionDetail | null>(null);
   const [versionId, setVersionId] = useState<string | null>(() => readVersion(projectId));
@@ -98,7 +98,7 @@ export function ProjectBudget() {
   const version = detail.version;
   const ctx: BudgetCtx = {
     projectId, companyId: project.company_id, isAdmin, data, detail, totals, canEdit,
-    linesEditable: canEdit && !version.locked, run, reload: load,
+    linesEditable: canEdit && !version.locked, run, reload: load, roles, team,
     fmt: (n) => money(n, version.currency),
   };
   const admins = new Set(companyMembers.filter((m) => m.is_admin).map((m) => m.user_id));

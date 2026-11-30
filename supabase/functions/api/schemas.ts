@@ -1011,12 +1011,13 @@ export const BudgetLine = z.object({
   amount: z.number(), unit: nullableText.openapi({ example: 'Weeks' }), x: z.number(), rate: money,
   global_id: Uuid.nullable().openapi({ description: 'The amount follows this global' }),
   phase: BudgetPhase.nullable(), notes: nullableText, sort_order: z.number().int(),
+  role_id: Uuid.nullable().openapi({ description: 'The role this line pays for; who fills it comes from the project team' }),
 }).openapi('BudgetLine');
 export const BudgetLineInput = z.object({
   account_id: Uuid.optional(), parent_id: Uuid.nullable().optional(), kind: z.enum(['detail', 'group', 'note']).optional(),
   description: z.string().max(200).optional(), amount: z.number().optional(), unit: z.string().trim().max(20).nullable().optional(),
   x: z.number().optional(), rate: z.number().optional(), global_id: Uuid.nullable().optional(), phase: BudgetPhase.nullable().optional(),
-  notes: z.string().max(500).nullable().optional(), sort_order: z.number().int().optional(),
+  notes: z.string().max(500).nullable().optional(), sort_order: z.number().int().optional(), role_id: Uuid.nullable().optional(),
 }).openapi('BudgetLineInput');
 export const BudgetGlobal = z.object({
   id: Uuid, budget_id: Uuid, name: z.string().openapi({ example: 'Shoot weeks' }), value: z.number(),

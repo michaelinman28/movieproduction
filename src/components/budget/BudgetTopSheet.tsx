@@ -92,7 +92,7 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
   return (
     <Section id="budget.topSheet" title="Top sheet" summary={fmt(totals.grandTotal)} bodyClassName="flex flex-col gap-2">
       <TableHint more="Each category's estimate is the sum of its accounts. Markups (such as contingency) are a percent of the sections they're set on, in Markups below. Categories without a section aren't counted in the total.">
-        The budget at a glance. Tap a category to open it in Budget detail.
+        The budget at a glance. Tap a category to find it in Budget detail.
       </TableHint>
       <LatticeGrid stateId="budget.topSheet" options={options} rows={rows} height={gridHeight(50, rows.length, 900)}
         onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange }} />

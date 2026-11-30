@@ -951,6 +951,19 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('budget changes are audited', () => db.query(`select count(*)::int n from audit_log where table_name='budget_lines' and project_id=$1`, [bp.id]).then((r) => r.rows[0].n), (n) => n >= 3);
   await expect('shoot day count for readers', () => as(U.b, `select budget_shoot_day_count($1) n`, [bp.id]), (r) => r[0].n === 0);
   await expect('no shoot day count for others', () => as(U.d, `select budget_shoot_day_count($1) n`, [bp.id]), (r) => r[0].n === null);
+  // A line can name the role it pays for: a standard role or the company's own, not another company's.
+  const [std] = await db.query(`select id from roles where company_id is null order by sort_order limit 1`).then((r) => r.rows);
+  const [oc] = await as(U.d, `insert into companies (name) values ('Other Budget Co') returning id`);
+  const [other] = await as(U.d, `insert into roles (company_id,name) values ($1,'Other Co role') returning id`, [oc.id]);
+  const [mine] = await as(U.a, `insert into roles (company_id,name) values ($1,'Budget Co role') returning id`, [bc.id]);
+  const [rl] = await as(U.a, `insert into budget_lines (budget_id,account_id,description,role_id) values ($1,$2,'1st AD',$3) returning id, role_id, project_id`, [v1.id, acc.id, std.id]);
+  await expect('a line takes a standard role (project filled in first)', () => Promise.resolve([rl]), (r) => r[0].role_id === std.id && r[0].project_id === bp.id);
+  await expect('and the company\'s own role', () => as(U.a, `update budget_lines set role_id=$2 where id=$1 returning id`, [rl.id, mine.id]), len(1));
+  await expect('but not another company\'s role', () => as(U.a, `update budget_lines set role_id=$2 where id=$1`, [rl.id, other.id]), isErr);
+  const [copy2] = await as(U.a, `select copy_budget($1,'With roles') id`, [v1.id]);
+  await expect('copying a version keeps line roles', () => as(U.a, `select role_id from budget_lines where budget_id=$1 and description='1st AD'`, [copy2.id]), (r) => r[0]?.role_id === mine.id);
+  await as(U.a, `delete from roles where id=$1`, [mine.id]);
+  await expect('deleting a role leaves its lines without one', () => as(U.a, `select role_id from budget_lines where id=$1`, [rl.id]), (r) => r[0].role_id === null);
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
