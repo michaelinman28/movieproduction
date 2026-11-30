@@ -51,6 +51,8 @@ interface TreeRow {
   lineId?: string | null;
   /** Simple mode: an account with several lines, which are changed in Detailed. */
   lineCount?: number;
+  /** The category and account ids the row sits under (and its own), comma-separated, for the name filter. */
+  under: string;
 }
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
@@ -141,12 +143,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
     // Accounts and lines carry their category's section (shown only on the category), so
     // filtering on Section keeps everything under the categories in it.
-    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string) => {
+    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string) => {
       for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
         const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
         const detailLine = l.kind === 'detail';
         out.push({
-          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section,
+          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section, under,
           // With a global, the amount is the global's value (Shoot days: 3), shown but not typed.
           qty: detailLine ? (l.global_id && gvalue.has(l.global_id) ? gvalue.get(l.global_id)! : Number(l.amount)) : null, globalUnits: detailLine && !!l.global_id, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
@@ -154,7 +156,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
-        if (l.kind === 'group') lineRows(list, path, l.id, section);
+        if (l.kind === 'group') lineRows(list, path, l.id, section, under);
       }
     };
     for (const c of cats) {
@@ -164,11 +166,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       const act = totals.actual.get(c.id) ?? 0;
       out.push({
         ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
-        section: cSection,
+        section: cSection, under: c.id,
         estimate: est, actual: act, variance: est - act, notes: c.notes ?? '',
       });
       // Lines kept directly on a category (rare) show under it in Detailed.
-      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection);
+      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id);
       for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
         const aPath = seg(cPath, a.name);
         const lines = totals.linesOf.get(a.id) ?? [];
@@ -177,12 +179,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const ae = totals.estimate.get(a.id) ?? 0;
         const aa = a.quick_actual == null ? null : Number(a.quick_actual);
         out.push({
-          ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection,
+          ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
           ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
           estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
-        if (mode === 'detailed') lineRows(lines, aPath, null, cSection);
+        if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`);
       }
     }
     return out;
@@ -225,6 +227,19 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       treeData: true,
       getTreePath: (r: TreeRow) => r.path,
       treeColumnHeader: 'Category, account or line',
+      // The name filter is a dropdown of categories and accounts (in budget order); picking one
+      // keeps everything under it.
+      treeColumnFilter: {
+        value: (r: TreeRow) => r.under,
+        setValues: () => {
+          const all = [...rowsRef.current.values()];
+          return all.filter((r) => r.kind !== 'line').map((r) => ({
+            key: r.id,
+            label: `${r.kind === 'account' ? '\u2003' : ''}${r.number ? `${r.number} ` : ''}${r.name}`,
+            count: all.filter((x) => x.under.split(',').includes(r.id)).length,
+          }));
+        },
+      },
       totalsRow: true,
       totalsLabel: hasMarkups ? 'Total before markups' : 'Total',
       // The tree column is the row's name and edits it (a local lattice-grid option).

@@ -65,6 +65,8 @@ To delete one, tap **+** on its row and then **Delete this account** (or **Delet
 
 To see one part of the budget, tap the **Section** filter at the top of the table and tick the sections you want. Each category shows with all of its accounts and lines, since they belong to the category's section.
 
+To see one category or account, tap the filter under **Category, account or line**. Untick **(Select all)**, then tick the categories or accounts you want (type in **Search values** to find one). Each shows with everything under it. Tap **Clear** to see the whole budget again.
+
 Account numbers can't repeat within a project's budget. In **Simple**, an account whose amount comes from lines added in **Detailed** shows **1 line ›** or **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. Units and Rate you type in **Simple** stay editable there, even after you rename the account. When a line uses a global such as Shoot days, its **Amount** shows the global's value in grey italics and can't be typed; change the global instead. **X** is a separate multiplier on top (for example 2 cameras) and is usually 1.
 
 ## Totals row

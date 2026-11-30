@@ -491,6 +491,13 @@
       // movieproduction patch: with treeData, `treeColumnField` makes the tree column
       // editable as that field of each row (e.g. a task's title).
       if (this.o.treeData && this.o.treeColumnField) { this._groupCol.field = this.o.treeColumnField; this._groupCol.def = { editable: true }; this._groupCol.filterType = 'text'; }
+      // movieproduction patch: `treeColumnFilter: { value(row), setValues(), split }` makes the tree
+      // column's filter a dropdown of choices; value(row) lists the choices a row belongs to.
+      if (this.o.treeData && this.o.treeColumnField && this.o.treeColumnFilter) {
+        const f = this.o.treeColumnFilter;
+        this._groupCol.filterType = 'set';
+        Object.assign(this._groupCol.def, { filterValue: f.value, setValues: f.setValues, filterSplit: f.split || ',' });
+      }
       // movieproduction patch: ...and filterable by typing; a match keeps its parent rows.
 
       this._initColumns(this.o.columns);
@@ -831,7 +838,7 @@
       if (this.o.serverSide) return true; // movieproduction patch: the server already filtered
       for (const [id, m] of this.filters) {
         const c = this._colById(id); // movieproduction patch: includes the tree column
-        if (c && !this._matchFilter(c, m, this._val(c, n.data))) return false;
+        if (c && !this._matchFilter(c, m, c.def && c.def.filterValue ? c.def.filterValue(n.data) : this._val(c, n.data))) return false;
       }
       if (this.o.externalFilter && !this.o.externalFilter(n.data)) return false;
       if (this.quickFilter) {
