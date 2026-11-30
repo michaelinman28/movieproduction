@@ -143,12 +143,15 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
     // Accounts and lines carry their category's section (shown only on the category), so
     // filtering on Section keeps everything under the categories in it.
-    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string) => {
+    // Lines are numbered from their account's number by position (23.1, 23.2 … 23.101), counting
+    // lines inside groups too and skipping notes; numbers follow the order, so they never go stale.
+    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string, num: { prefix: string; n: number }) => {
       for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
         const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
         const detailLine = l.kind === 'detail';
         out.push({
-          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section, under,
+          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, section, under,
+          number: l.kind !== 'note' && num.prefix ? `${num.prefix}.${++num.n}` : '',
           // With a global, the amount is the global's value (Shoot days: 3), shown but not typed.
           qty: detailLine ? (l.global_id && gvalue.has(l.global_id) ? gvalue.get(l.global_id)! : Number(l.amount)) : null, globalUnits: detailLine && !!l.global_id, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
@@ -156,7 +159,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
-        if (l.kind === 'group') lineRows(list, path, l.id, section, under);
+        if (l.kind === 'group') lineRows(list, path, l.id, section, under, num);
       }
     };
     for (const c of cats) {
@@ -170,7 +173,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         estimate: est, actual: act, variance: est - act, notes: c.notes ?? '',
       });
       // Lines kept directly on a category (rare) show under it in Detailed.
-      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id);
+      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id, { prefix: (c.number ?? '').trim(), n: 0 });
       for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
         const aPath = seg(cPath, a.name);
         const lines = totals.linesOf.get(a.id) ?? [];
@@ -184,7 +187,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
-        if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`);
+        if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 });
       }
     }
     return out;
@@ -261,7 +264,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           render: ({ data: d }: { data: TreeRow }) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-details" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
             canAdd(d) ? `<button type="button" class="budget-details" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">+</button>` : ''}</span>`,
         }]),
-        { field: 'number', header: '#', width: 90, editable: (d: TreeRow) => canEdit && d.kind !== 'line', cellClass: strong },
+        {
+          field: 'number', header: '#', width: 90, editable: (d: TreeRow) => canEdit && d.kind !== 'line', cellClass: strong,
+          headerTooltip: 'Category and account numbers are typed. Lines are numbered from their account (23.1, 23.2) in order',
+        },
         {
           field: 'section', header: 'Section', width: 170, editor: 'select', editable: (d: TreeRow) => canEdit && d.kind === 'category',
           editorOptions: () => [...sectionsRef.current.map((s) => s.name), NO_SECTION],
