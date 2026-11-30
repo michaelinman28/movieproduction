@@ -663,3 +663,7 @@ a.mention:hover { text-decoration: underline; }
 @media (pointer: coarse) { .budget-details { width: 2.75rem; height: 2.5rem; } }
 .budget-row-actions { display: inline-flex; gap: 0.25rem; align-items: center; }
 button.budget-details { font-size: 1.125rem; font-weight: 600; line-height: 1; }
+/* Budget, Simple view: an account with several lines ("3 lines ›") opens them in Detailed. */
+.budget-lines-chip { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--color-field-line); background: var(--color-surface); color: var(--color-accent-strong); font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
+.budget-lines-chip:hover { background: var(--color-accent-soft); }
+@media (pointer: coarse) { .budget-lines-chip { min-height: 2.25rem; } }

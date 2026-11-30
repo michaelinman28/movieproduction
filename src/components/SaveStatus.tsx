@@ -55,7 +55,7 @@ export function SaveStatus() {
   }, []);
 
   return (
-    <div className="no-print pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4"
+    <div className="no-print pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4"
       style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}>
       <div role="status" aria-live="polite"
         className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg transition-opacity duration-150 ${

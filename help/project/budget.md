@@ -50,11 +50,20 @@ The table is where you build the budget. Double-tap (or double-click) a cell to 
    - On a group: **Line in this group** or **Note in this group**.
    - On a line: another **Line** or **Note** beside it.
 
-   The new row appears and you type its name straight away.
+   The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form.
 4. In **Simple**, type an account's **Units** and **Rate** in its row. Its **Estimate** is Units × Rate. For a flat amount, use Units 1 and Rate = the amount.
 5. In **Detailed**, type each line's **Amount**, **X** and **Rate** (for example 5 days × 2 cameras × $650), and pick a **Global** or **Phase** if you need one.
 
-Account numbers can't repeat within a project's budget. An account with several lines shows its total in Simple; switch to Detailed to change the lines. When a line uses a global such as Shoot days, its units come from the global.
+Account numbers can't repeat within a project's budget. In **Simple**, an account with more than one line shows **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. When a line uses a global such as Shoot days, its units come from the global.
+
+## Full screen
+
+To work on just the table:
+
+1. In **Budget detail**, tap **Full screen**. The table fills the screen, with the version's name and total at the top.
+2. Switch between **Simple** and **Detailed** at the top, as on the page.
+3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
+4. Tap **Exit full screen** (or press Escape on a keyboard) to go back to the page.
 
 ## Details form
 
