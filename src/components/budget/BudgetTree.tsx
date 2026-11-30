@@ -4,7 +4,7 @@ import { ItemHistory } from '../ItemHistory';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
-import { PHASES, parseMoney, plainNumber } from '../../lib/budgetMath';
+import { PHASES, globalValue, parseMoney, plainNumber } from '../../lib/budgetMath';
 import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/budgetCsv';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
@@ -33,6 +33,8 @@ interface TreeRow {
   notes: string;
   /** Simple mode: an account whose units and rate are typed on its row (no lines, or one detail line). */
   simple?: boolean;
+  /** Simple mode: that one line takes its units from a global, so Units isn't typed. */
+  globalUnits?: boolean;
   /** Simple mode: that one line's id, when it has one. */
   lineId?: string | null;
 }
@@ -62,6 +64,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const sectionName = useMemo(() => new Map(sections.map((s) => [s.id, s.name])), [sections]);
   const globals = detail.globals;
   const globalName = useMemo(() => new Map(globals.map((g) => [g.id, g.name])), [globals]);
+  const gvalue = useMemo(() => new Map(globals.map((g) => [g.id, globalValue(g, data.shoot_days)])), [globals, data.shoot_days]);
   const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
   const lineById = useMemo(() => new Map(detail.lines.map((l) => [l.id, l])), [detail.lines]);
 
@@ -123,14 +126,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const aa = a.quick_actual == null ? null : Number(a.quick_actual);
         out.push({
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: '',
-          ...(simple ? { qty: only ? Number(only.amount) * Number(only.x) : null, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null } : {}),
+          ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null } : {}),
           estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
         });
         if (mode === 'detailed') lineRows(lines, aPath, null);
       }
     }
     return out;
-  }, [data.accounts, sections, sectionName, totals, globalName, mode]);
+  }, [data.accounts, sections, sectionName, totals, globalName, gvalue, mode]);
 
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const rowsRef = useRef(rowById);
@@ -169,7 +172,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           editorOptions: () => [...sectionsRef.current.map((s) => s.name), NO_SECTION],
           render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'category' ? (canEdit ? gridDropdown(gridEsc(value)) : gridEsc(value)) : ''),
         },
-        { field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, editable: qtyEditable, format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
+        { field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, editable: (d: TreeRow) => qtyEditable(d) && !d.globalUnits, format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
         { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
         ...(detailed ? [
           { field: 'x', header: 'X', type: 'number', width: 70, editable: lineOnly, format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
@@ -432,12 +435,21 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted }: {
 }
 
 function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount }) {
-  const { data, canEdit, run } = ctx;
+  const { data, detail, canEdit, linesEditable, run, totals, fmt } = ctx;
   const isCategory = !account.parent_id;
+  // An account with no lines, or one plain line, takes Units × Rate right here (as in Simple);
+  // one with more lines is changed line by line in Detailed.
+  const lines = totals.linesOf.get(account.id) ?? [];
+  const only = lines.length === 1 && lines[0].kind === 'detail' ? lines[0] : null;
+  // A line using a global (e.g. Shoot days) takes its units from the global.
+  const global = only?.global_id ? detail.globals.find((g) => g.id === only.global_id) ?? null : null;
+  const globalUnits = global ? globalValue(global, data.shoot_days) * Number(only!.x) : null;
+  const simple = !isCategory && (lines.length === 0 || !!only);
   const initial = useMemo(() => ({
     number: account.number ?? '', name: account.name, section: account.section_id ?? '',
     actual: account.quick_actual == null ? '' : String(account.quick_actual), notes: account.notes ?? '',
-  }), [account]);
+    units: only ? String(globalUnits ?? Number(only.amount) * Number(only.x)) : '', unit: only?.unit ?? '', rate: only ? String(Number(only.rate)) : '',
+  }), [account, only, globalUnits]);
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
   useUnsaved(changed);
@@ -447,11 +459,20 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!draft.name.trim()) return;
-    await run(() => api.updateBudgetAccount(account.id, {
-      number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
-      ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
-    }), `Saved ${draft.name.trim()}.`);
+    const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate'] as const).some((k) => draft[k].trim() !== initial[k].trim());
+    await run(async () => {
+      await api.updateBudgetAccount(account.id, {
+        number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
+        ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
+      });
+      if (!moneyChanged) return;
+      const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0 };
+      if (only) await api.updateBudgetLine(only.id, patch);
+      else await api.createBudgetLine(detail.version.id, { account_id: account.id, kind: 'detail', description: draft.name.trim(), sort_order: 1, ...patch });
+    }, `Saved ${draft.name.trim()}.`);
   }
+  // What the estimate will be once saved, while Units or Rate are being typed.
+  const preview = simple ? (parseMoney(draft.units) ?? 0) * (parseMoney(draft.rate) ?? 0) : totals.estimate.get(account.id) ?? 0;
 
   return (
     <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
@@ -469,6 +490,32 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
           </select>
         </label>
       ) : (
+        <>
+          <h4 className="mt-2 font-semibold md:col-span-2">Budget (in this version)</h4>
+          {simple ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-x-4 md:col-span-2">
+              <label className="label">Units
+                <input className="field" inputMode="decimal" value={draft.units} placeholder="0" disabled={!linesEditable || !!global} onChange={set('units')} />
+                {global && <span className="hint font-normal">From the {global.name} global.</span>}
+              </label>
+              <label className="label">Unit type
+                <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
+              </label>
+              <label className="label">Rate
+                <input className="field" inputMode="decimal" value={draft.rate} placeholder="0.00" disabled={!linesEditable} onChange={set('rate')} />
+              </label>
+            </div>
+          ) : null}
+          <p className="label md:col-span-2">Estimate
+            <span className="text-lg font-semibold">{fmt(preview)}</span>
+            <span className="hint font-normal">{simple
+              ? 'Units × Rate.'
+              : `The sum of its ${lines.length} lines. Switch to Detailed and tap a line to change it.`}</span>
+          </p>
+        </>
+      )}
+      {!isCategory && <h4 className="mt-2 font-semibold md:col-span-2">Spent so far</h4>}
+      {!isCategory && (
         <label className="label">Actual so far
           <input className="field" inputMode="decimal" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
         </label>

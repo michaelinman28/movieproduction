@@ -43,14 +43,16 @@ The **Top sheet** shows each section's categories with their **Estimate**, **Act
 1. In **Budget detail**, choose **Simple** or **Detailed**. The page remembers your choice on this device.
 2. To add a category, pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**.
 3. Tap the category, then **Add account** in its form under the table. Name the account and tap **Save**.
-4. In **Simple**, double-tap (or double-click) an account's **Units** or **Rate** to type them. An account with several lines shows its total; switch to Detailed to change them.
+4. Give the account its budget: tap the account and type **Units**, **Unit type** and **Rate** in its form under the table, then tap **Save**. Its **Estimate** is Units × Rate, and the form shows it as you type. In **Simple** you can also double-tap (or double-click) the Units or Rate cell in the table. For a flat amount, use Units 1 and Rate = the amount.
+   - An account with several lines shows its total; switch to Detailed to change them.
+   - When the account's line uses a global such as Shoot days, Units comes from the global and only Rate is typed.
 5. In **Detailed**, tap an account and then **Add line**, **Add group** or **Add note**. Fill in the line's form and tap **Save**, or change its cells right in the table.
 
 Account numbers can't repeat within a project's budget.
 
 ## Actuals
 
-Type what's been spent so far in an account's **Actual** cell, or in **Actual so far** in its form. Categories, sections and the top sheet add them up, and **Variance** shows what's left.
+An account's form keeps the two apart: **Budget (in this version)** holds Units, Rate and the Estimate, and **Spent so far** holds what's been spent. Type the spending in **Actual so far** in the form, or in the account's **Actual** cell in the table. (Logging each expense with its receipt comes in a later phase; for now Actual is one running total per account.) Categories, sections and the top sheet add them up, and **Variance** shows what's left.
 
 ## Globals
 
