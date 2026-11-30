@@ -78,6 +78,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(0);
+  // Full screen: space above the grid itself in its box (padding and the Columns button).
+  const [gridTop, setGridTop] = useState(56);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -198,6 +200,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const fmtRef = useRef(fmt);
   fmtRef.current = fmt;
 
+  const hasMarkups = detail.markups.length > 0;
   const options = useMemo(() => {
     const detailed = mode === 'detailed';
     const money = (v: unknown) => (v == null || v === '' ? '' : fmtRef.current(Number(v)));
@@ -206,11 +209,24 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     // Rows that take a + (categories while the chart can change; accounts and lines while the version is unlocked).
     const canAdd = (d: TreeRow) => (d.kind === 'category' ? canEdit : linesEditable);
     const strong = ({ data: d }: { data?: TreeRow }) => (d?.kind === 'category' ? 'font-semibold' : d?.kind === 'line' ? 'text-muted' : '');
+    // The totals row adds up the top-most rows the filters keep (a category, or an account or line
+    // shown without its category), so nothing is counted twice.
+    const sumOf = (field: 'estimate' | 'actual' | 'variance') => (shown: TreeRow[]) => {
+      const keys = new Set(shown.map((r) => r.path.join('\u0001')));
+      let sum = 0;
+      for (const r of shown) {
+        if (r.path.some((_, i) => i > 0 && keys.has(r.path.slice(0, i).join('\u0001')))) continue;
+        sum += Number(r[field] ?? 0);
+      }
+      return sum;
+    };
     return {
       rowId: (r: TreeRow) => r.id,
       treeData: true,
       getTreePath: (r: TreeRow) => r.path,
       treeColumnHeader: 'Category, account or line',
+      totalsRow: true,
+      totalsLabel: hasMarkups ? 'Total before markups' : 'Total',
       // The tree column is the row's name and edits it (a local lattice-grid option).
       treeColumnField: 'name',
       groupColumnWidth: window.innerWidth < 640 ? 200 : 300,
@@ -290,20 +306,20 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           },
           headerTooltip: 'Who on the Team page holds the line\'s role; pick one when more than one does',
         },
-        { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong },
+        { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong, totalValue: sumOf('estimate') },
         {
-          field: 'actual', header: 'Actual', type: 'number', width: 130, format: money, editable: (d: TreeRow) => canEdit && d.kind === 'account',
+          field: 'actual', header: 'Actual', type: 'number', width: 130, format: money, totalValue: sumOf('actual'), editable: (d: TreeRow) => canEdit && d.kind === 'account',
           headerTooltip: 'What\'s been spent so far, typed on each account',
         },
         {
-          field: 'variance', header: 'Variance', type: 'number', width: 130, format: money,
+          field: 'variance', header: 'Variance', type: 'number', width: 130, format: money, totalValue: sumOf('variance'),
           cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
           headerTooltip: 'Estimate minus actual. Red means over budget',
         },
         { field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit) },
       ],
     };
-  }, [full, mode, canEdit, linesEditable]);
+  }, [full, mode, canEdit, linesEditable, hasMarkups]);
 
   /** Changes the one line behind an account's Units / Rate in Simple mode, adding it when there's none. */
   async function simpleLine(row: TreeRow, patch: BudgetLineInput) {
@@ -433,7 +449,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     };
   }, [full]);
   useLayoutEffect(() => {
-    if (full) setBarH(barRef.current?.offsetHeight ?? 0);
+    if (!full) return;
+    setBarH(barRef.current?.offsetHeight ?? 0);
+    const box = tableRef.current, grid = box?.querySelector('.lg-root');
+    if (box && grid) setGridTop(Math.round(grid.getBoundingClientRect().top - box.getBoundingClientRect().top));
   }, [full, screenH, error, notice]);
   function enterFull() {
     if (!confirmDiscard()) return;
@@ -661,7 +680,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       </TableHint>}
       <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-budget-open],[data-budget-add]')) e.preventDefault(); }}>
         <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} rows={rows} reveal={reveal}
-          height={full ? Math.max(240, screenH - barH - 24) : gridHeight(110, rows.length, 640)}
+          height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
           onReady={(g) => { gridRef.current = g; }}
           on={{ cellValueChanged: onCellChanged }} />
       </div>

@@ -608,6 +608,9 @@
       if (col.generated) return n.agg ? n.agg[col.aggKey] : null;
       if (col.special === 'group') return n.group || n.tree ? n.key : null;
       if (col.special) return null;
+      // movieproduction patch: the totals row asks the column for its total (`totalValue`, given the
+      // rows passing the filters) instead of summing every row, which double counts a tree's parents.
+      if (n === this.root && col.def && col.def.totalValue) return col.def.totalValue(n.leafs.map((l) => l.data));
       if (n.group) {
         if (col.agg && n.agg && col.id in n.agg) return n.agg[col.id];
         if (n.col && n.col.id === col.id) return n.key;
@@ -632,7 +635,7 @@
       const n = e.node;
       if (this._isUtil(col)) return '';
       if (col.special === 'group') {
-        if (e.kind === 'total') return 'Total';
+        if (e.kind === 'total') return this.o.totalsLabel || 'Total';
         return (n.group || n.tree) && n.keyText != null ? n.keyText : '';
       }
       const v = this._cellValue(col, n);
@@ -1614,7 +1617,7 @@
         const wrap = el('div', 'lg-gcell');
         wrap.style.paddingLeft = (total ? 0 : e.level * 18) + 'px';
         if (total) {
-          wrap.appendChild(el('span', 'lg-gkey', 'Total'));
+          wrap.appendChild(el('span', 'lg-gkey', o.totalsLabel || 'Total'));
         } else {
           const expandable = this._isGroupLike(n) && n.children.length > 0;
           if (expandable) {
@@ -1673,7 +1676,7 @@
         d.appendChild(ch);
       }
       d.appendChild(span);
-      if (!isAgg && col.def.cellClass) {
+      if ((!isAgg || (total && col.def.totalValue)) && col.def.cellClass) { // movieproduction patch: totalValue cells take cellClass too
         const cc = typeof col.def.cellClass === 'function' ? col.def.cellClass({ value: val, data: n.data }) : col.def.cellClass;
         if (cc) String(cc).split(/\s+/).filter(Boolean).forEach((c) => d.classList.add(c));
       }

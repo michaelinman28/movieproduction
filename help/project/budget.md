@@ -67,6 +67,10 @@ To see one part of the budget, tap the **Section** filter at the top of the tabl
 
 Account numbers can't repeat within a project's budget. In **Simple**, an account whose amount comes from lines added in **Detailed** shows **1 line ›** or **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. Units and Rate you type in **Simple** stay editable there, even after you rename the account. When a line uses a global such as Shoot days, its **Amount** shows the global's value in grey italics and can't be typed; change the global instead. **X** is a separate multiplier on top (for example 2 cameras) and is usually 1.
 
+## Totals row
+
+The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.
+
 ## Full screen
 
 To work on just the table:
