@@ -667,3 +667,5 @@ button.budget-details { font-size: 1.125rem; font-weight: 600; line-height: 1; }
 .budget-lines-chip { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--color-field-line); background: var(--color-surface); color: var(--color-accent-strong); font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
 .budget-lines-chip:hover { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .budget-lines-chip { min-height: 2.25rem; } }
+/* Budget: an amount that comes from a global (Shoot days…), not typed. */
+.budget-from-global { color: var(--color-muted); font-style: italic; }

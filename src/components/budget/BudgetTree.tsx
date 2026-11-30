@@ -134,7 +134,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const detailLine = l.kind === 'detail';
         out.push({
           id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, number: '', section,
-          qty: detailLine ? Number(l.amount) : null, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
+          // With a global, the amount is the global's value (Shoot days: 3), shown but not typed.
+          qty: detailLine ? (l.global_id && gvalue.has(l.global_id) ? gvalue.get(l.global_id)! : Number(l.amount)) : null, globalUnits: detailLine && !!l.global_id, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
           estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
@@ -225,6 +226,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         {
           field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, editable: (d: TreeRow) => qtyEditable(d) && !d.globalUnits,
           format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))),
+          cellClass: ({ data: d }: { data?: TreeRow }) => (d?.globalUnits ? 'budget-from-global' : ''),
+          headerTooltip: detailed ? 'How many (days, weeks…). With a Global picked, it\'s the global\'s value' : 'How many (days, weeks…)',
           // Simple: an account with several lines says so, and opens them in Detailed.
           render: ({ value, data: d }: { value: unknown; data: TreeRow }) => (d.lineCount
             ? `<button type="button" class="budget-lines-chip" data-budget-lines="${gridEsc(d.id)}" title="Show its lines in Detailed">${d.lineCount} lines ›</button>`
@@ -232,7 +235,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         },
         { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
         ...(detailed ? [
-          { field: 'x', header: 'X', type: 'number', width: 70, editable: lineOnly, format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
+          { field: 'x', header: 'X', type: 'number', width: 70, editable: lineOnly, headerTooltip: 'Times: a multiplier on top of the amount, e.g. 2 cameras. Usually 1', format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
         ] : []),
         { field: 'rate', header: 'Rate', type: 'number', width: 120, editable: qtyEditable, format: money },
         ...(detailed ? [
@@ -876,13 +879,16 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
         {isDetail && (
           <>
             <label className="label">Amount
-              <input className="field" inputMode="decimal" value={draft.amount} disabled={!linesEditable || !!draft.global} onChange={set('amount')} />
+              <input className="field" inputMode="decimal" value={global ? String(globalValue(global, ctx.data.shoot_days)) : draft.amount} disabled={!linesEditable || !!global} onChange={set('amount')} />
+              {global && <span className="hint font-normal">From the {global.name} global.</span>}
             </label>
+            {/* X multiplies the amount (2 cameras); it's separate from the global. */}
             <label className="label">Unit type
               <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
             </label>
             <label className="label">X (times)
               <input className="field" inputMode="decimal" value={draft.x} disabled={!linesEditable} onChange={set('x')} />
+              <span className="hint font-normal">Multiplies the amount, e.g. 2 cameras. Usually 1.</span>
             </label>
             <label className="label">Rate
               <input className="field" inputMode="decimal" value={draft.rate} disabled={!linesEditable} onChange={set('rate')} />

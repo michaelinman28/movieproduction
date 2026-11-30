@@ -65,7 +65,7 @@ To delete one, tap **+** on its row and then **Delete this account** (or **Delet
 
 To see one part of the budget, tap the **Section** filter at the top of the table and tick the sections you want. Each category shows with all of its accounts and lines, since they belong to the category's section.
 
-Account numbers can't repeat within a project's budget. In **Simple**, an account with more than one line shows **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. When a line uses a global such as Shoot days, its units come from the global.
+Account numbers can't repeat within a project's budget. In **Simple**, an account with more than one line shows **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. When a line uses a global such as Shoot days, its **Amount** shows the global's value in grey italics and can't be typed; change the global instead. **X** is a separate multiplier on top (for example 2 cameras) and is usually 1.
 
 ## Full screen
 
