@@ -296,7 +296,7 @@ day to day.
 
 - **Bell:** `AlertBell` in the header (every page) links to `/alerts` (`src/pages/AlertsPage.tsx`) with the unread count; it refreshes on page changes, after any save, when the app comes back into view and once a minute.
 - **Table `alerts`** (migration `20261129010000_alerts.sql`): one row per person per thing (`kind`, `item_id`, `project_id`, `actor_id`, `read_at`). The database makes them: sharing a journal entry with someone who has an account alerts them (`kind = journal_shared`). Unsharing, making the entry only the author's again, or deleting it removes the alert; making it public keeps it. People see only their own alerts and can change only `read_at`.
-- **API:** `GET /alerts` (`?unread=true`), `GET /alerts/count`, `PATCH /alerts/{id}` (`{ read }`), `POST /alerts/read-all`. Alerts whose item the person can no longer read are left out.
+- **API:** `GET /alerts` (`?unread=true&offset=&limit=`, returns `{ alerts, total }`; the page shows 5 at a time with **Show more**, and opens on Unread when there are any), `GET /alerts/count` (`{ unread, total }`), `PATCH /alerts/{id}` (`{ read }`), `POST /alerts/read-all`. Alerts whose item the person can no longer read are left out.
 - **Not in the activity log:** an alert is only a copy of something that is (the share) plus a personal read mark, so it's the one table without the audit trigger.
 - New kinds of alert (a task assigned to you…) add a `kind`, a trigger that makes them, and a sentence and link in `AlertsPage`.
 

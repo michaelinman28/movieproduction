@@ -437,8 +437,9 @@ export const api = {
   createJournalEntry: (projectId: string, b: JournalEntryInput) => call<JournalEntry>('POST', `/projects/${enc(projectId)}/journal`, b),
   updateJournalEntry: (id: string, b: JournalEntryInput) => call<JournalEntry>('PATCH', `/journal/${enc(id)}`, b),
   deleteJournalEntry: (id: string) => call<void>('DELETE', `/journal/${enc(id)}`),
-  alerts: (unread = false) => call<Alert[]>('GET', `/alerts${unread ? '?unread=true' : ''}`),
-  alertCount: () => call<{ unread: number }>('GET', '/alerts/count'),
+  alerts: (o: { unread?: boolean; offset?: number; limit?: number } = {}) =>
+    call<{ alerts: Alert[]; total: number }>('GET', `/alerts?${new URLSearchParams({ ...(o.unread ? { unread: 'true' } : {}), offset: String(o.offset ?? 0), limit: String(o.limit ?? 5) })}`),
+  alertCount: () => call<{ unread: number; total: number }>('GET', '/alerts/count'),
   markAlert: (id: string, read: boolean) => call<void>('PATCH', `/alerts/${enc(id)}`, { read }),
   markAllAlertsRead: () => call<void>('POST', '/alerts/read-all'),
   openedCallSheet: (dayId: string) => call<void>('POST', `/shoot-days/${enc(dayId)}/opened`),

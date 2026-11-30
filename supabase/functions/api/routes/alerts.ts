@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
-import { Alert, AlertCount, AlertQuery, AlertUpdate, IdParam } from '../schemas.ts';
+import { Alert, AlertCount, AlertPage, AlertQuery, AlertUpdate, IdParam } from '../schemas.ts';
 import { body, errors, ok, profileFields, router, secured, send } from './common.ts';
 
 // Your alerts: things that need your attention, such as a journal entry shared with
@@ -44,25 +44,31 @@ async function present(db: Db, rows: Row[]) {
 
 alerts.openapi(createRoute({
   method: 'get', path: '/alerts', tags, security: secured,
-  summary: 'Your alerts, newest first',
+  summary: 'Your alerts, newest first, a page at a time',
   request: { query: AlertQuery },
-  responses: { 200: ok(z.array(Alert)), 401: errors[401] },
+  responses: { 200: ok(z.union([AlertPage, z.array(Alert)])), 401: errors[401] },
 }), async (c) => {
   const { db } = await authed(c);
-  let q = db.from('alerts').select('*').order('created_at', { ascending: false }).limit(500);
-  if (c.req.valid('query').unread === 'true') q = q.is('read_at', null);
-  return send(c, await present(db, must<Row[]>(await q)), 200);
+  const { unread, offset, limit } = c.req.valid('query');
+  let q = db.from('alerts').select('*').order('created_at', { ascending: false }).order('id').limit(500);
+  if (unread === 'true') q = q.is('read_at', null);
+  // Paged after leaving out alerts you can no longer open, so pages and the total agree.
+  const all = await present(db, must<Row[]>(await q));
+  // Without offset or limit: the plain list, for older copies of the app.
+  if (offset === undefined && limit === undefined) return send(c, all, 200);
+  const from = offset ?? 0;
+  return send(c, { alerts: all.slice(from, from + (limit ?? 5)), total: all.length }, 200);
 });
 
 alerts.openapi(createRoute({
   method: 'get', path: '/alerts/count', tags, security: secured,
-  summary: 'How many of your alerts are unread',
+  summary: 'How many of your alerts are unread, and in all',
   responses: { 200: ok(AlertCount), 401: errors[401] },
 }), async (c) => {
   const { db } = await authed(c);
   // Counted the same way as the list, so the bell and the page always agree.
-  const rows = must<Row[]>(await db.from('alerts').select('*').is('read_at', null).limit(500));
-  return send(c, { unread: (await present(db, rows)).length }, 200);
+  const rows = await present(db, must<Row[]>(await db.from('alerts').select('*').order('created_at', { ascending: false }).limit(500)));
+  return send(c, { unread: rows.filter((r) => !r.read_at).length, total: rows.length }, 200);
 });
 
 alerts.openapi(createRoute({
