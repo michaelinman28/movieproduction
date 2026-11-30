@@ -22,7 +22,7 @@ To add a sub-task, open the parent task's form and add it under **Sub-tasks**, o
 | Task | Its name |
 | Status | To do, In progress, Blocked or Done |
 | Priority | Low, Medium, High or Urgent |
-| Assigned to | Someone on the team |
+| Assigned to | Someone on the team. They get an [alert](/help/working/alerts) (unless they assigned it to themselves). |
 | Start and due date | Each with a time of day (Any time, Morning, Afternoon, Evening) or an exact time |
 | Category | One of the company's categories |
 | Tags | Any number of the company's tags |

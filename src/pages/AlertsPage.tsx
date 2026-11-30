@@ -14,8 +14,10 @@ const PAGE = 5;
 const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 
 /** Where an alert takes you. */
-const pathOf = (a: Alert) => (a.project_id ? itemPath.journal(a.project_id, a.item_id) : '/');
-const sentence = (a: Alert) => `${a.actor.name ?? 'Someone'} shared a journal entry with you`;
+const pathOf = (a: Alert) => (!a.project_id ? '/' : a.kind === 'task_assigned' ? itemPath.task(a.project_id, a.item_id) : itemPath.journal(a.project_id, a.item_id));
+const sentence = (a: Alert) => (a.kind === 'task_assigned'
+  ? `${a.actor.name ?? 'Someone'} assigned you a task`
+  : `${a.actor.name ?? 'Someone'} shared a journal entry with you`);
 
 /**
  * Your alerts, newest first: open one to go to what it's about (which marks it read),
@@ -97,7 +99,7 @@ export function AlertsPage() {
     <section className="flex flex-col gap-6" data-page-label="Alerts">
       <header>
         <h1>Alerts</h1>
-        <p className="mt-1 text-muted">Things that need your attention, such as a journal entry someone shared with you.</p>
+        <p className="mt-1 text-muted">Things that need your attention, such as a task assigned to you or a journal entry someone shared with you.</p>
       </header>
       <Section id="alerts.list" title="Your alerts" summary={counts ? `${unread} unread` : undefined} bodyClassName="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -113,7 +115,7 @@ export function AlertsPage() {
         </div>
         {error && <p className="error">{error}</p>}
         {alerts === null ? <p className="hint">Loading…</p>
-          : !shown.length ? <p className="hint">{onlyUnread ? 'No unread alerts.' : 'No alerts yet. You get one when someone shares a journal entry with you.'}</p>
+          : !shown.length ? <p className="hint">{onlyUnread ? 'No unread alerts.' : 'No alerts yet. You get one when someone assigns you a task or shares a journal entry with you.'}</p>
           : (
             <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
               {shown.map((a) => (

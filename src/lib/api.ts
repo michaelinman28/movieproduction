@@ -87,9 +87,9 @@ export interface JournalEntry {
 }
 export type JournalEntryInput = Partial<Pick<JournalEntry, 'title' | 'body' | 'visibility' | 'entry_date' | 'tag_ids' | 'shared_with'>>;
 
-/** One of your alerts: for now, a journal entry someone shared with you. */
+/** One of your alerts: a journal entry someone shared with you, or a task given to you. */
 export interface Alert {
-  id: string; kind: 'journal_shared'; project_id: string | null; project_name: string | null;
+  id: string; kind: 'journal_shared' | 'task_assigned'; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string; actor: { id: string | null; name: string | null };
   created_at: string; read_at: string | null;
 }

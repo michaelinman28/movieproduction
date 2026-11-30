@@ -935,11 +935,11 @@ export const JournalQuery = z.object({
 
 export const Alert = z.object({
   id: Uuid,
-  kind: z.enum(['journal_shared']).openapi({ description: 'journal_shared: someone shared a journal entry with you' }),
+  kind: z.enum(['journal_shared', 'task_assigned']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task' }),
   project_id: Uuid.nullable(),
   project_name: nullableText,
-  item_id: Uuid.openapi({ description: 'What it\'s about (for journal_shared, the journal entry)' }),
-  item_label: z.string().openapi({ example: 'Day 1 wrap' }),
+  item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, or the task' }),
+  item_label: z.string().openapi({ description: 'The entry\'s or task\'s name', example: 'Day 1 wrap' }),
   actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
   created_at: z.string(),
   read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),

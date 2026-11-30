@@ -4,7 +4,7 @@ import { Alert, AlertCount, AlertPage, AlertQuery, AlertUpdate, IdParam } from '
 import { body, errors, ok, profileFields, router, secured, send } from './common.ts';
 
 // Your alerts: things that need your attention, such as a journal entry shared with
-// you. The database makes them; you only see your own and mark them read or unread.
+// you or a task given to you. The database makes them; you only see your own and mark them read or unread.
 export const alerts = router();
 const tags = ['Alerts'];
 
@@ -15,18 +15,21 @@ type Db = any;
 
 const personName = (p: Row) => (p ? (p.full_name?.trim() || p.email || null) : null);
 
-/** Name each alert from what it points to. An alert whose entry you can no longer read is left out. */
+/** Name each alert from what it points to. An alert whose item you can no longer see is left out. */
 async function present(db: Db, rows: Row[]) {
   if (!rows.length) return [];
   const entryIds = [...new Set(rows.filter((r) => r.kind === 'journal_shared').map((r) => r.item_id))];
+  const taskIds = [...new Set(rows.filter((r) => r.kind === 'task_assigned').map((r) => r.item_id))];
   const projectIds = [...new Set(rows.map((r) => r.project_id).filter(Boolean))];
   const actorIds = [...new Set(rows.map((r) => r.actor_id).filter(Boolean))];
-  const [entries, projects, people] = await Promise.all([
+  const [entries, tasks, projects, people] = await Promise.all([
     entryIds.length ? db.from('journal_entries').select('id, title, body').in('id', entryIds) : { data: [], error: null },
+    taskIds.length ? db.from('tasks').select('id, title').in('id', taskIds) : { data: [], error: null },
     projectIds.length ? db.from('projects').select('id, name').in('id', projectIds) : { data: [], error: null },
     actorIds.length ? db.from('profiles').select(profileFields).in('id', actorIds) : { data: [], error: null },
   ]);
   const entry = new Map(must<Row[]>(entries).map((e) => [e.id, e]));
+  const task = new Map(must<Row[]>(tasks).map((t) => [t.id, t.title as string]));
   const project = new Map(must<Row[]>(projects).map((p) => [p.id, p.name]));
   const person = new Map(must<Row[]>(people).map((p) => [p.id, p]));
   const label = (e: Row) => {
@@ -34,9 +37,12 @@ async function present(db: Db, rows: Row[]) {
     const text = String(e.body ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
     return text ? (text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text) : 'Untitled entry';
   };
-  return rows.filter((r) => entry.has(r.item_id)).map((r) => ({
+  const itemLabel = (r: Row): string | null => (r.kind === 'task_assigned'
+    ? task.get(r.item_id) ?? null
+    : entry.has(r.item_id) ? label(entry.get(r.item_id)) : null);
+  return rows.filter((r) => itemLabel(r) !== null).map((r) => ({
     id: r.id, kind: r.kind, project_id: r.project_id, project_name: project.get(r.project_id) ?? null,
-    item_id: r.item_id, item_label: label(entry.get(r.item_id)),
+    item_id: r.item_id, item_label: itemLabel(r)!,
     actor: { id: r.actor_id, name: personName(person.get(r.actor_id)) },
     created_at: r.created_at, read_at: r.read_at,
   }));

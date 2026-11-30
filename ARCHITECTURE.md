@@ -295,10 +295,10 @@ day to day.
 ### Alerts
 
 - **Bell:** `AlertBell` in the header (every page) links to `/alerts` (`src/pages/AlertsPage.tsx`) with the unread count; it refreshes on page changes, after any save, when the app comes back into view and once a minute.
-- **Table `alerts`** (migration `20261129010000_alerts.sql`): one row per person per thing (`kind`, `item_id`, `project_id`, `actor_id`, `read_at`). The database makes them: sharing a journal entry with someone who has an account alerts them (`kind = journal_shared`). Unsharing, making the entry only the author's again, or deleting it removes the alert; making it public keeps it. People see only their own alerts and can change only `read_at`.
+- **Table `alerts`** (migration `20261129010000_alerts.sql`): one row per person per thing (`kind`, `item_id`, `project_id`, `actor_id`, `read_at`). The database makes them: sharing a journal entry with someone who has an account alerts them (`kind = journal_shared`); unsharing, making the entry only the author's again, or deleting it removes the alert, and making it public keeps it. Assigning a task to someone else who has an account alerts them (`kind = task_assigned`, migration `20261130000000_task_alerts.sql`); reassigning moves the alert to the new person, and unassigning or deleting the task removes it. People see only their own alerts and can change only `read_at`.
 - **API:** `GET /alerts` (`?unread=true&offset=&limit=`, returns `{ alerts, total }`; the page shows 5 at a time with **Show more**, and opens on Unread when there are any), `GET /alerts/count` (`{ unread, total }`), `PATCH /alerts/{id}` (`{ read }`), `POST /alerts/read-all`. Alerts whose item the person can no longer read are left out.
 - **Not in the activity log:** an alert is only a copy of something that is (the share) plus a personal read mark, so it's the one table without the audit trigger.
-- New kinds of alert (a task assigned to you…) add a `kind`, a trigger that makes them, and a sentence and link in `AlertsPage`.
+- New kinds of alert add a `kind` (in the table's check and the API's `Alert` schema), a trigger that makes them, and a sentence and link in `AlertsPage`.
 
 
 ### How people join
@@ -497,7 +497,7 @@ There are three layers, and each one can be run and tested by itself.
 | `scene_elements` | Which elements are in which scenes, with a note per scene |
 | `character_notes` | Notes on a character (same rules as scene notes) |
 | `team_note_types`, `team_notes` | Each company's team note types, and notes about people on a project (admins and the person only) |
-| `alerts` | Each person's alerts (a journal entry shared with them), read or unread |
+| `alerts` | Each person's alerts (a task assigned to them, a journal entry shared with them), read or unread |
 | `journal_entries`, `journal_entry_shares`, `journal_entry_tags` | The project journal, who private entries are shared with, and their tags (from `task_tags`) |
 
 ## Technologies

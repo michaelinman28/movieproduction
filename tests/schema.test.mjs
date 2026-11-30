@@ -878,6 +878,26 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [e1.id, U.c]);
   await as(U.b, `delete from journal_entries where id=$1`, [e1.id]);
   await expect('deleting the entry takes its alerts away', () => as(U.c, `select * from alerts where project_id=$1`, [ap.id]), len(0));
+  // Task assignments.
+  const taskAlerts = (u) => as(u, `select kind, item_id, actor_id, read_at from alerts where project_id=$1 and kind='task_assigned'`, [ap.id]);
+  const [t1] = await as(U.b, `insert into tasks (project_id,title,assignee_id) values ($1,'Rent drone',$2) returning id`, [ap.id, U.c]);
+  await expect('a new task given to someone alerts them', () => taskAlerts(U.c), (r) => r.length === 1 && r[0].item_id === t1.id && r[0].actor_id === U.b && r[0].read_at === null);
+  await as(U.b, `insert into tasks (project_id,title,assignee_id) values ($1,'My own',$2)`, [ap.id, U.b]);
+  await expect('assigning yourself doesn\'t alert you', () => taskAlerts(U.b), len(0));
+  await as(U.c, `update alerts set read_at=now() where kind='task_assigned'`);
+  await as(U.b, `update tasks set title='Rent the drone' where id=$1`, [t1.id]);
+  await expect('other changes don\'t alert again', () => taskAlerts(U.c), (r) => r.length === 1 && r[0].read_at);
+  await as(U.b, `update tasks set assignee_id=$2 where id=$1`, [t1.id, U.d]);
+  await expect('reassigning alerts the new person', () => taskAlerts(U.d), len(1));
+  await expect('and takes the old person\'s alert away', () => taskAlerts(U.c), len(0));
+  await as(U.b, `update tasks set assignee_id=$2 where id=$1`, [t1.id, ghost.id]);
+  await expect('no task alert for someone without an account', () => db.query(`select * from alerts where user_id=$1`, [ghost.id]).then((r) => r.rows), len(0));
+  await as(U.b, `update tasks set assignee_id=$2 where id=$1`, [t1.id, U.c]);
+  await as(U.b, `update tasks set assignee_id=null where id=$1`, [t1.id]);
+  await expect('unassigning takes the alert away', () => taskAlerts(U.c), len(0));
+  await as(U.b, `update tasks set assignee_id=$2 where id=$1`, [t1.id, U.c]);
+  await as(U.b, `delete from tasks where id=$1`, [t1.id]);
+  await expect('deleting the task takes its alert away', () => taskAlerts(U.c), len(0));
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
