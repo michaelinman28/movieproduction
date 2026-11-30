@@ -214,6 +214,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         ...(full && !canEdit ? [] : [{
           field: 'details', header: '', width: full ? 64 : canEdit ? 116 : 64, sortable: false, filter: false, resizable: false,
           headerTooltip: full ? 'Add or delete rows' : 'Open the row\'s details below',
+          // Little side padding: the 44px tap-size buttons must fit whole on an iPad.
+          cellClass: 'budget-actions-cell',
           render: ({ data: d }: { data: TreeRow }) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-details" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
             canAdd(d) ? `<button type="button" class="budget-details" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">+</button>` : ''}</span>`,
         }]),
