@@ -55,6 +55,17 @@ interface TreeRow {
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
+/** The account's own figure: its one plain line, the kind Simple makes (same name as the account, X = 1,
+ *  no global, phase or line notes). Simple and the account form change it in place; any other line,
+ *  even a single one, holds detail only Detailed shows, so it's changed there. */
+function ownLine(account: { name: string }, lines: BudgetLine[]): BudgetLine | null {
+  if (lines.length !== 1) return null;
+  const l = lines[0];
+  const desc = l.description.trim().toLowerCase();
+  const plain = l.kind === 'detail' && !l.global_id && !l.phase && !l.notes?.trim() && Number(l.x) === 1;
+  return plain && (!desc || desc === account.name.trim().toLowerCase()) ? l : null;
+}
+
 /**
  * The budget itself: categories, their accounts and (in Detailed) each account's lines,
  * as a tree that's edited in place, with the selected row's form underneath.
@@ -159,7 +170,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
         const aPath = seg(cPath, a.name);
         const lines = totals.linesOf.get(a.id) ?? [];
-        const only = lines.length === 1 && lines[0].kind === 'detail' ? lines[0] : null;
+        const only = ownLine(a, lines);
         const simple = mode === 'simple' && (lines.length === 0 || !!only);
         const ae = totals.estimate.get(a.id) ?? 0;
         const aa = a.quick_actual == null ? null : Number(a.quick_actual);
@@ -232,7 +243,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           headerTooltip: detailed ? 'How many (days, weeks…). With a Global picked, it\'s the global\'s value' : 'How many (days, weeks…)',
           // Simple: an account with several lines says so, and opens them in Detailed.
           render: ({ value, data: d }: { value: unknown; data: TreeRow }) => (d.lineCount
-            ? `<button type="button" class="budget-lines-chip" data-budget-lines="${gridEsc(d.id)}" title="Show its lines in Detailed">${d.lineCount} lines ›</button>`
+            ? `<button type="button" class="budget-lines-chip" data-budget-lines="${gridEsc(d.id)}" title="Show its lines in Detailed">${d.lineCount} line${d.lineCount === 1 ? '' : 's'} ›</button>`
             : value == null ? '' : gridEsc(plainNumber(Number(value)))),
         },
         { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
@@ -310,7 +321,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     switch (e.column) {
       case '__group': case 'name':
         if (!v) { await ctx.reload(); return; }
-        await run(() => (isLine ? api.updateBudgetLine(row.id, { description: v }) : api.updateBudgetAccount(row.id, { name: v })));
+        await run(async () => {
+          if (isLine) return api.updateBudgetLine(row.id, { description: v });
+          await api.updateBudgetAccount(row.id, { name: v });
+          // The account's own line keeps its name, so it stays the account's own figure.
+          if (row.lineId) await api.updateBudgetLine(row.lineId, { description: v });
+        });
         return;
       case 'number':
         await run(() => api.updateBudgetAccount(row.id, { number: v || null }));
@@ -711,7 +727,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   // An account with no lines, or one plain line, takes Units × Rate right here (as in Simple);
   // one with more lines is changed line by line in Detailed.
   const lines = totals.linesOf.get(account.id) ?? [];
-  const only = lines.length === 1 && lines[0].kind === 'detail' ? lines[0] : null;
+  const only = ownLine(account, lines);
   // A line using a global (e.g. Shoot days) takes its units from the global.
   const global = only?.global_id ? detail.globals.find((g) => g.id === only.global_id) ?? null : null;
   const globalUnits = global ? globalValue(global, data.shoot_days) * Number(only!.x) : null;
@@ -737,9 +753,11 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
         number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
         ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
       });
+      const renamed = draft.name.trim() !== account.name;
+      if (only && renamed && !moneyChanged) await api.updateBudgetLine(only.id, { description: draft.name.trim() });
       if (!moneyChanged) return;
       const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0, role_id: draft.role || null, person_id: (draft.role && draft.person) || null };
-      if (only) await api.updateBudgetLine(only.id, patch);
+      if (only) await api.updateBudgetLine(only.id, { ...patch, ...(renamed ? { description: draft.name.trim() } : {}) });
       else await api.createBudgetLine(detail.version.id, { account_id: account.id, kind: 'detail', description: draft.name.trim(), sort_order: 1, ...patch });
     }, `Saved ${draft.name.trim()}.`);
   }
@@ -783,7 +801,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
             <span className="text-lg font-semibold">{fmt(preview)}</span>
             <span className="hint font-normal">{simple
               ? 'Units × Rate.'
-              : `The sum of its ${lines.length} lines. Switch to Detailed and tap a line to change it.`}</span>
+              : lines.length === 1 ? 'From its line. Switch to Detailed and tap the line to change it.' : `The sum of its ${lines.length} lines. Switch to Detailed and tap a line to change it.`}</span>
           </p>
         </>
       )}
