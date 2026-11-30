@@ -233,6 +233,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       treeData: true,
       getTreePath: (r: TreeRow) => r.path,
       treeColumnHeader: 'Category, account or line',
+      // The drag grip sits at the start of the name, lined up on every row.
+      treeCellStart: (d: TreeRow) => (canMove(d) ? `<button type="button" class="budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''),
       // The name filter is a dropdown of categories and accounts (in budget order); picking one
       // keeps everything under it.
       treeColumnFilter: {
@@ -260,12 +262,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       columns: [
         // Details opens the row's form below; full screen has no forms, so only the + stays.
         ...(full && !canEdit ? [] : [{
-          field: 'details', header: '', width: full ? 104 : canEdit ? 152 : 64, sortable: false, filter: false, resizable: false,
-          headerTooltip: full ? 'Drag to move a row; + to add or delete rows' : 'Open the row\'s details below, drag to move it, or + to add or delete',
+          field: 'details', header: '', width: full ? 64 : canEdit ? 116 : 64, sortable: false, filter: false, resizable: false,
+          headerTooltip: full ? 'Add or delete rows' : 'Open the row\'s details below, or + to add or delete rows',
           // Little side padding: the 44px tap-size buttons must fit whole on an iPad.
           cellClass: 'budget-actions-cell',
           render: ({ data: d }: { data: TreeRow }) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-details" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
-            canMove(d) ? `<button type="button" class="budget-details budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''}${
             canAdd(d) ? `<button type="button" class="budget-details" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">+</button>` : ''}</span>`,
         }]),
         {

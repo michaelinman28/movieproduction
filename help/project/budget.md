@@ -71,7 +71,7 @@ Account numbers can't repeat within a project's budget. Lines don't need typing:
 
 ## Moving rows
 
-Each row has a grip (six dots) beside its **+**. To move a row:
+Each row has a grip (six dots) at the left of its name. To move a row:
 
 1. Press and hold the grip, then drag up or down. A label beside your finger says where the row will go, such as **Before Our home** or **First in Camera**.
 2. Let go to drop it there. Near the top or bottom of the table, it scrolls for you.

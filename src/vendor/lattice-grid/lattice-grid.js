@@ -1647,6 +1647,12 @@
             if (n.group || n.children.length) wrap.appendChild(el('span', 'lg-gcount', '(' + intFmt.format(n.leafs.length) + ')'));
           }
         }
+        // movieproduction patch: `treeCellStart(row)` puts HTML (e.g. a drag grip) at the start of
+        // the tree cell, before the indent, so it lines up on every row.
+        if (!total && o.treeCellStart && n.data) {
+          const html = o.treeCellStart(n.data);
+          if (html) { const st = el('span', 'lg-tree-start'); st.innerHTML = html; d.appendChild(st); }
+        }
         d.appendChild(wrap);
         return d;
       }
