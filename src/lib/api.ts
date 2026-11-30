@@ -139,6 +139,8 @@ export interface BudgetSection { id: string; project_id: string; name: string; s
 export interface BudgetAccount {
   id: string; project_id: string; section_id: string | null; parent_id: string | null;
   number: string | null; name: string; sort_order: number; quick_actual: number | null; notes: string | null;
+  /** Lines in every version (from the project budget); it deletes only with none and no actual. */
+  line_count?: number;
 }
 export type BudgetAccountInput = Partial<Pick<BudgetAccount, 'section_id' | 'parent_id' | 'number' | 'name' | 'sort_order' | 'quick_actual' | 'notes'>>;
 export type BudgetStatus = 'draft' | 'bid' | 'approved' | 'revised';

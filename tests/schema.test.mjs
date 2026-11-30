@@ -951,6 +951,17 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('budget changes are audited', () => db.query(`select count(*)::int n from audit_log where table_name='budget_lines' and project_id=$1`, [bp.id]).then((r) => r.rows[0].n), (n) => n >= 3);
   await expect('shoot day count for readers', () => as(U.b, `select budget_shoot_day_count($1) n`, [bp.id]), (r) => r[0].n === 0);
   await expect('no shoot day count for others', () => as(U.d, `select budget_shoot_day_count($1) n`, [bp.id]), (r) => r[0].n === null);
+  // Categories and accounts delete only while empty: no lines in any version, no actual.
+  const [gc] = await as(U.a, `insert into budget_accounts (project_id,section_id,name) values ($1,$2,'Guard cat') returning id`, [bp.id, sec.id]);
+  const [ga] = await as(U.a, `insert into budget_accounts (project_id,parent_id,name,quick_actual) values ($1,$2,'Guard acct',10) returning id`, [bp.id, gc.id]);
+  await expect('an account with an actual cannot be deleted', () => as(U.a, `delete from budget_accounts where id=$1`, [ga.id]), isErr);
+  await as(U.a, `update budget_accounts set quick_actual=null where id=$1`, [ga.id]);
+  const [gl] = await as(U.a, `insert into budget_lines (budget_id,account_id,description) values ($1,$2,'Guard line') returning id`, [copy.id, ga.id]);
+  await expect('an account with lines in any version cannot be deleted', () => as(U.a, `delete from budget_accounts where id=$1`, [ga.id]), (e) => isErr(e) && /line/.test(e.message));
+  await expect('nor its category', () => as(U.a, `delete from budget_accounts where id=$1`, [gc.id]), isErr);
+  await expect('line counts span every version', () => as(U.a, `select n from budget_line_counts($1) where account_id=$2`, [bp.id, ga.id]), (r) => r[0]?.n === 1);
+  await as(U.a, `delete from budget_lines where id=$1`, [gl.id]);
+  await expect('once empty, the category (and its accounts) delete', () => as(U.a, `delete from budget_accounts where id=$1 returning id`, [gc.id]), len(1));
   // A line can name the role it pays for: a standard role or the company's own, not another company's.
   const [std] = await db.query(`select id from roles where company_id is null order by sort_order limit 1`).then((r) => r.rows);
   const [oc] = await as(U.d, `insert into companies (name) values ('Other Budget Co') returning id`);
@@ -972,6 +983,7 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('deleting a role leaves its lines without one', () => as(U.a, `select role_id from budget_lines where id=$1`, [rl.id]), (r) => r[0].role_id === null);
   await db.query(`delete from project_members where project_id=$1 and user_id=$2`, [bp.id, onTeam.user_id]);
   await expect('leaving the team clears the person, keeps the line', () => db.query(`select person_id from budget_lines where id=$1`, [rl.id]).then((r) => r.rows), (r) => r.length === 1 && r[0].person_id === null);
+  await expect('deleting the project still clears a budget with lines', () => as(U.a, `delete from projects where id=$1 returning id`, [bp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

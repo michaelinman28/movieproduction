@@ -499,12 +499,16 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
 
   // ---- The + menu on each row ------------------------------------------------------------
   const [menu, setMenu] = useState<{ id: string; rect: DOMRect } | null>(null);
-  type MenuItem = { label: string; go: () => void; danger?: boolean };
+  type MenuItem = { label: string; go: () => void; danger?: boolean; note?: string };
+  const delAccount = (a: BudgetAccount): MenuItem => {
+    const block = deleteBlock(a, data.accounts);
+    return { label: `Delete this ${a.parent_id ? 'account' : 'category'}`, go: () => removeAccount(a), danger: true, note: block ?? undefined };
+  };
   const menuItems = (row: TreeRow): MenuItem[] => {
     if (!canEdit) return [];
     if (row.kind === 'category') {
       const cat = accountById.get(row.id)!;
-      return [{ label: 'Account in this category', go: () => addAccount(cat, 'table') }, { label: 'Delete this category', go: () => removeAccount(cat), danger: true }];
+      return [{ label: 'Account in this category', go: () => addAccount(cat, 'table') }, delAccount(cat)];
     }
     if (row.kind === 'account') {
       const acc = accountById.get(row.id)!;
@@ -514,7 +518,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           { label: 'Group of lines', go: () => addLine(row.id, 'group', null, 'table') },
           { label: 'Note', go: () => addLine(row.id, 'note', null, 'table') },
         ] : []),
-        { label: 'Delete this account', go: () => removeAccount(acc), danger: true },
+        delAccount(acc),
       ];
     }
     if (!linesEditable) return [];
@@ -539,7 +543,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   async function removeAccount(a: BudgetAccount) {
     const kids = data.accounts.filter((x) => x.parent_id === a.id).length;
     const what = a.parent_id ? `Delete the ${a.name} account?` : `Delete the ${a.name} category${kids ? ` and its ${kids} account${kids === 1 ? '' : 's'}` : ''}?`;
-    if (!window.confirm(`${what} Its lines are deleted from every version of this budget.`)) return;
+    if (!window.confirm(what)) return;
     if (await run(() => api.deleteBudgetAccount(a.id), `Deleted ${a.name}.`) && selectedId === a.id) setSelectedId(null);
   }
   async function removeLine(l: BudgetLine) {
@@ -800,14 +804,19 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
 function DeleteAccount({ ctx, account, onDeleted }: { ctx: BudgetCtx; account: BudgetAccount; onDeleted: () => void }) {
   const isCategory = !account.parent_id;
   const kids = ctx.data.accounts.filter((a) => a.parent_id === account.id).length;
+  const block = deleteBlock(account, ctx.data.accounts);
   async function remove() {
     const what = isCategory
-      ? `Delete the ${account.name} category${kids ? ` and its ${kids} account${kids === 1 ? '' : 's'}` : ''}?`
+      ? `Delete the ${account.name} category${kids ? ` and its ${kids} empty account${kids === 1 ? '' : 's'}` : ''}?`
       : `Delete the ${account.name} account?`;
-    if (window.confirm(`${what} Its lines are deleted from every version of this budget.`)
-      && await ctx.run(() => api.deleteBudgetAccount(account.id), `Deleted ${account.name}.`)) onDeleted();
+    if (window.confirm(what) && await ctx.run(() => api.deleteBudgetAccount(account.id), `Deleted ${account.name}.`)) onDeleted();
   }
-  return <button type="button" className="btn btn-danger sm:self-start" onClick={remove}>Delete {isCategory ? 'category' : 'account'}</button>;
+  return (
+    <div className="flex flex-col gap-1 sm:self-start">
+      <button type="button" className="btn btn-danger" disabled={!!block} onClick={remove}>Delete {isCategory ? 'category' : 'account'}</button>
+      {block && <p className="hint">{block}</p>}
+    </div>
+  );
 }
 
 function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
@@ -928,6 +937,22 @@ function FormTitle({ children, onClose }: { children: React.ReactNode; onClose: 
 }
 
 /** A line's Role, with who holds it on the project (from the Team page) under it. */
+/**
+ * Why a category or account can't be deleted yet, or null when it can: it mustn't have
+ * lines in any version or an actual (the database enforces the same rule).
+ */
+function deleteBlock(a: BudgetAccount, accounts: BudgetAccount[]): string | null {
+  const own = (x: BudgetAccount) => (x.line_count ?? 0) > 0 || Number(x.quick_actual ?? 0) !== 0;
+  const n = a.line_count ?? 0;
+  if (n) return `It has ${n} line${n === 1 ? '' : 's'} (counting every version). Delete ${n === 1 ? 'it' : 'them'} in Detailed first.`;
+  if (own(a)) return 'It has an actual. Clear its Actual first.';
+  if (!a.parent_id) {
+    const busy = accounts.filter((x) => x.parent_id === a.id && own(x));
+    if (busy.length) return `${busy.length === 1 ? `Its account ${busy[0].name} has` : `${busy.length} of its accounts have`} lines or an actual. Delete those first.`;
+  }
+  return null;
+}
+
 function RolePicker({ ctx, value, person, disabled, onChange, className = 'md:col-span-2' }: {
   ctx: BudgetCtx; value: string; person: string; disabled: boolean;
   /** A new role clears the person, since they're picked from that role's holders. */
@@ -971,7 +996,7 @@ function RolePicker({ ctx, value, person, disabled, onChange, className = 'md:co
 }
 
 /** The + menu on a row: what can be added there. Closes on a pick, Escape or a tap elsewhere. */
-function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: string; go: () => void; danger?: boolean }[]; onClose: () => void }) {
+function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: string; go: () => void; danger?: boolean; note?: string }[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -996,9 +1021,12 @@ function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: stri
     <div ref={ref} role="menu" aria-label="Add or delete" className="tag-menu w-56" style={{ left, top }}>
       {items.some((i) => !i.danger) && <p className="px-3 pt-1 text-xs font-semibold uppercase text-muted">Add</p>}
       {items.map((i, n) => (
-        <button key={i.label} type="button" role="menuitem"
-          className={`tag-option block min-h-11 w-full text-left ${i.danger ? 'text-danger' : ''} ${i.danger && n > 0 ? 'border-t border-line' : ''}`}
-          onClick={() => { onClose(); i.go(); }}>{i.label}</button>
+        <button key={i.label} type="button" role="menuitem" disabled={!!i.note} aria-disabled={!!i.note}
+          className={`tag-option block min-h-11 w-full text-left ${i.danger && !i.note ? 'text-danger' : ''} ${i.note ? 'cursor-not-allowed text-muted' : ''} ${i.danger && n > 0 ? 'border-t border-line' : ''}`}
+          onClick={() => { onClose(); i.go(); }}>
+          {i.label}
+          {i.note && <span className="block text-xs font-normal">{i.note}</span>}
+        </button>
       ))}
     </div>
   );

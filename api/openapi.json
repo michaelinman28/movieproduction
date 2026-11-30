@@ -5798,6 +5798,10 @@
               "string",
               "null"
             ]
+          },
+          "line_count": {
+            "type": "integer",
+            "description": "Lines in every version of the budget (in the project budget only); a category or account deletes only with none and no actual"
           }
         },
         "required": [

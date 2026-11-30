@@ -982,6 +982,7 @@ export const BudgetAccount = z.object({
   sort_order: z.number().int(),
   quick_actual: money.nullable().openapi({ description: 'An actual typed straight into the account' }),
   notes: nullableText,
+  line_count: z.number().int().optional().openapi({ description: 'Lines in every version of the budget (in the project budget only); a category or account deletes only with none and no actual' }),
 }).openapi('BudgetAccount');
 export const BudgetAccountInput = z.object({
   section_id: Uuid.nullable().optional(), parent_id: Uuid.nullable().optional(),

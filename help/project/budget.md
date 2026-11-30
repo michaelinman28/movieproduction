@@ -51,6 +51,15 @@ The table is where you build the budget. Double-tap (or double-click) a cell to 
    - On a line: another **Line** or **Note** beside it.
 
    The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form.
+
+### Deleting a category or account
+
+A category or account can only be deleted while it's empty, so money is never lost by accident:
+
+- An **account** can't have any lines in any version of the budget (a locked or baseline version included), and its **Actual** must be blank or zero.
+- A **category** can't have any accounts that still have lines or an actual. Its empty accounts are deleted with it.
+
+To delete one, tap **+** on its row and then **Delete this account** (or **Delete this category**), or use **Delete** at the bottom of its Details form. If it isn't empty yet, the option is greyed out and says why, for example "It has 2 lines". Delete those lines in **Detailed** first (in every version that has them), or clear the Actual.
 4. In **Simple**, type an account's **Units** and **Rate** in its row. Its **Estimate** is Units × Rate. For a flat amount, use Units 1 and Rate = the amount.
 5. In **Detailed**, type each line's **Amount**, **X** and **Rate** (for example 5 days × 2 cameras × $650), and pick a **Global** or **Phase** if you need one.
 

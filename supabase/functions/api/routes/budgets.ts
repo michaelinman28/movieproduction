@@ -36,16 +36,21 @@ budgets.openapi(createRoute({
 });
 
 async function projectBudget(db: Db, pid: string) {
-  const [level, days, sections, accounts, versions] = await Promise.all([
+  const [level, days, sections, accounts, versions, lineRefs] = await Promise.all([
     db.rpc('budget_level', { pid }),
     db.rpc('budget_shoot_day_count', { pid }),
     db.from('budget_sections').select('*').eq('project_id', pid).order('sort_order'),
     db.from('budget_accounts').select('id, project_id, section_id, parent_id, number, name, sort_order, quick_actual, notes').eq('project_id', pid).order('sort_order'),
     db.from('budgets').select('*').eq('project_id', pid).order('created_at'),
+    db.rpc('budget_line_counts', { pid }),
   ]);
+  // How many lines each account has across every version: one with lines can't be deleted.
+  const counts = new Map<string, number>();
+  for (const r of must<{ account_id: string; n: number }[] | null>(lineRefs) ?? []) counts.set(r.account_id, r.n);
   return {
     level: must<string | null>(level) ?? null, shoot_days: must<number | null>(days) ?? 0,
-    sections: must(sections), accounts: must(accounts), versions: must(versions),
+    sections: must(sections), versions: must(versions),
+    accounts: must<{ id: string }[]>(accounts).map((a) => ({ ...a, line_count: counts.get(a.id) ?? 0 })),
   };
 }
 
