@@ -5456,6 +5456,25 @@
           }
         }
       },
+      "AlertPage": {
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many alerts match, in all"
+          }
+        },
+        "required": [
+          "alerts",
+          "total"
+        ]
+      },
       "Alert": {
         "type": "object",
         "properties": {
@@ -5547,10 +5566,15 @@
         "properties": {
           "unread": {
             "type": "integer"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Read and unread"
           }
         },
         "required": [
-          "unread"
+          "unread",
+          "total"
         ]
       },
       "AlertUpdate": {
@@ -14641,7 +14665,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Your alerts, newest first",
+        "summary": "Your alerts, newest first, a page at a time",
         "parameters": [
           {
             "schema": {
@@ -14656,6 +14680,32 @@
             "description": "true for only unread alerts",
             "name": "unread",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Skip this many (newest first)"
+            },
+            "required": false,
+            "description": "Skip this many (newest first)",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "At most this many. Without offset or limit, the answer is the plain list of up to 500 (as before)"
+            },
+            "required": false,
+            "description": "At most this many. Without offset or limit, the answer is the plain list of up to 500 (as before)",
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
@@ -14664,10 +14714,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Alert"
-                  }
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AlertPage"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Alert"
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -14695,7 +14752,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "How many of your alerts are unread",
+        "summary": "How many of your alerts are unread, and in all",
         "responses": {
           "200": {
             "description": "OK",

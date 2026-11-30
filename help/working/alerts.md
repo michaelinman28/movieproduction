@@ -23,5 +23,6 @@ Unread alerts are bold, with a green dot.
 ## Read and unread
 
 - **Unread** shows only alerts you haven't read; **All** shows every alert. The page opens on **Unread** when you have any, and on **All** when you don't.
+- Alerts show 5 at a time. Tap **Show more** under the list for the next 5.
 - **Mark as read** or **Mark as unread** beside an alert changes it, so you can keep one in view as a reminder.
 - **Mark all as read** clears the count on the bell.

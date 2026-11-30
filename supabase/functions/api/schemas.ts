@@ -947,6 +947,12 @@ export const Alert = z.object({
 
 export const AlertQuery = z.object({
   unread: z.enum(['true', 'false']).optional().openapi({ description: 'true for only unread alerts' }),
+  offset: z.coerce.number().int().min(0).optional().openapi({ description: 'Skip this many (newest first)' }),
+  limit: z.coerce.number().int().min(1).max(100).optional().openapi({ description: 'At most this many. Without offset or limit, the answer is the plain list of up to 500 (as before)' }),
 });
+export const AlertPage = z.object({
+  alerts: z.array(Alert),
+  total: z.number().int().openapi({ description: 'How many alerts match, in all' }),
+}).openapi('AlertPage');
 export const AlertUpdate = z.object({ read: z.boolean() }).openapi('AlertUpdate');
-export const AlertCount = z.object({ unread: z.number().int() }).openapi('AlertCount');
+export const AlertCount = z.object({ unread: z.number().int(), total: z.number().int().openapi({ description: 'Read and unread' }) }).openapi('AlertCount');

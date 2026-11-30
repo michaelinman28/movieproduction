@@ -8,6 +8,9 @@ import { errorText } from '../lib/format';
 import { itemPath } from '../lib/links';
 import { linkOut } from '../lib/backLink';
 
+/** Alerts are shown this many at a time; Show more loads the next ones. */
+const PAGE = 5;
+
 const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 
 /** Where an alert takes you. */
@@ -17,29 +20,64 @@ const sentence = (a: Alert) => `${a.actor.name ?? 'Someone'} shared a journal en
 /**
  * Your alerts, newest first: open one to go to what it's about (which marks it read),
  * mark any read or unread again, or mark them all read. Opens on Unread when there are
- * any, else on All.
+ * any, else on All. Shows 5 at a time, with Show more for the next 5.
  */
 export function AlertsPage() {
-  const [alerts, setAlerts] = useState<Alert[] | null>(null);
-  // null until the first load picks: Unread if there are any, else All.
+  // How many there are: unread, and in all (for the buttons and the first choice).
+  const [counts, setCounts] = useState<{ unread: number; total: number } | null>(null);
+  // null until the counts pick: Unread if there are any, else All.
   const [pick, setOnlyUnread] = useState<boolean | null>(null);
+  // The alerts loaded so far (5 at a time), and how many match the filter in all.
+  const [alerts, setAlerts] = useState<Alert[] | null>(null);
+  const [matching, setMatching] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const onlyUnread = pick ?? false;
 
-  const load = useCallback(async () => {
+  const loadCounts = useCallback(async () => {
     try {
-      const list = await api.alerts();
-      setAlerts(list);
-      setOnlyUnread((cur) => cur ?? list.some((a) => !a.read_at));
-    } catch (e) { setError(errorText(e)); setAlerts([]); }
+      const c = await api.alertCount();
+      setCounts(c);
+      setOnlyUnread((cur) => cur ?? c.unread > 0);
+    } catch (e) { setError(errorText(e)); setOnlyUnread((cur) => cur ?? false); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
+
+  /** The first page for the filter shown. */
+  const loadFirst = useCallback(async (unread: boolean) => {
+    setAlerts(null);
+    try {
+      const page = await api.alerts({ unread, offset: 0, limit: PAGE });
+      setAlerts(page.alerts);
+      setMatching(page.total);
+    } catch (e) { setError(errorText(e)); setAlerts([]); setMatching(0); }
+  }, []);
+  useEffect(() => { if (pick !== null) loadFirst(pick); }, [pick, loadFirst]);
+
+  // How many of those loaded still match the filter on the server: the next page starts
+  // after them. (Under Unread, one marked read here has left the server's list.)
+  const loaded = (alerts ?? []).filter((a) => !onlyUnread || !a.read_at).length;
+  async function more() {
+    setError(null);
+    setLoadingMore(true);
+    try {
+      const page = await api.alerts({ unread: onlyUnread, offset: loaded, limit: PAGE });
+      setAlerts((list) => {
+        const have = new Set((list ?? []).map((a) => a.id));
+        return [...(list ?? []), ...page.alerts.filter((a) => !have.has(a.id))];
+      });
+      setMatching(page.total);
+    } catch (e) { setError(errorText(e)); } finally { setLoadingMore(false); }
+  }
 
   async function mark(a: Alert, read: boolean) {
     setError(null);
     // Show it straight away; put it back if the save fails.
     setAlerts((list) => list?.map((x) => (x.id === a.id ? { ...x, read_at: read ? new Date().toISOString() : null } : x)) ?? null);
-    try { await api.markAlert(a.id, read); changed(); } catch (e) { setError(errorText(e)); await load(); }
+    setCounts((c) => c && { ...c, unread: c.unread + (read ? -1 : 1) });
+    if (onlyUnread) setMatching((n) => n + (read ? -1 : 1));
+    try { await api.markAlert(a.id, read); changed(); } catch (e) { setError(errorText(e)); await loadCounts(); await loadFirst(onlyUnread); }
   }
   async function open(a: Alert, from: HTMLElement) {
     if (!a.read_at) { try { await api.markAlert(a.id, true); changed(); } catch { /* still open it */ } }
@@ -48,12 +86,12 @@ export function AlertsPage() {
   }
   async function readAll() {
     setError(null);
-    try { await api.markAllAlertsRead(); changed(); await load(); } catch (e) { setError(errorText(e)); }
+    try { await api.markAllAlertsRead(); changed(); await loadCounts(); await loadFirst(onlyUnread); } catch (e) { setError(errorText(e)); }
   }
 
-  const onlyUnread = pick ?? false;
-  const unread = alerts?.filter((a) => !a.read_at).length ?? 0;
-  const shown = (alerts ?? []).filter((a) => !onlyUnread || !a.read_at);
+  const unread = counts?.unread ?? 0;
+  // Under Unread, one just marked read stays in view (so it can be marked unread again).
+  const shown = alerts ?? [];
 
   return (
     <section className="flex flex-col gap-6" data-page-label="Alerts">
@@ -61,14 +99,14 @@ export function AlertsPage() {
         <h1>Alerts</h1>
         <p className="mt-1 text-muted">Things that need your attention, such as a journal entry someone shared with you.</p>
       </header>
-      <Section id="alerts.list" title="Your alerts" summary={alerts ? `${unread} unread` : undefined} bodyClassName="flex flex-col gap-3">
+      <Section id="alerts.list" title="Your alerts" summary={counts ? `${unread} unread` : undefined} bodyClassName="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1" role="group" aria-label="Show">
-            <button type="button" className={`rt-btn ${onlyUnread ? 'rt-btn-on' : ''}`} aria-pressed={onlyUnread} onClick={() => setOnlyUnread(true)}>
+            <button type="button" className={`rt-btn ${onlyUnread ? 'rt-btn-on' : ''}`} aria-pressed={onlyUnread} onClick={() => { if (!onlyUnread) setOnlyUnread(true); }}>
               Unread <span className="ml-1 text-muted">{unread}</span>
             </button>
-            <button type="button" className={`rt-btn ${!onlyUnread ? 'rt-btn-on' : ''}`} aria-pressed={!onlyUnread} onClick={() => setOnlyUnread(false)}>
-              All <span className="ml-1 text-muted">{alerts?.length ?? 0}</span>
+            <button type="button" className={`rt-btn ${!onlyUnread ? 'rt-btn-on' : ''}`} aria-pressed={!onlyUnread} onClick={() => { if (onlyUnread || pick === null) setOnlyUnread(false); }}>
+              All <span className="ml-1 text-muted">{counts?.total ?? 0}</span>
             </button>
           </div>
           <button type="button" className="btn btn-secondary sm:ml-auto" disabled={!unread} onClick={readAll}>Mark all as read</button>
@@ -97,6 +135,14 @@ export function AlertsPage() {
               ))}
             </ul>
           )}
+        {alerts && loaded < matching && (
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+            <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={more}>
+              {loadingMore ? 'Loading…' : 'Show more'}
+            </button>
+            <span className="text-sm text-muted">Showing {loaded} of {matching}</span>
+          </div>
+        )}
       </Section>
     </section>
   );
