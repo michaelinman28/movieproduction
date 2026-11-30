@@ -16,17 +16,47 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const headers: Record<string, string> = {};
   if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const done = method === 'GET' ? null : startWork(method === 'DELETE' ? 'delete' : 'save');
   let res: Response;
   try {
     res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
+    done?.(false);
     throw new ApiError(`Can't reach the API at ${BASE}. Is it running?`, 0);
   }
   if (res.ok && method !== 'GET') announceChange();
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) { done?.(true); return undefined as T; }
   const json = await res.json().catch(() => ({}));
+  done?.(res.ok);
   if (!res.ok) throw new ApiError(json.error ?? `Request failed (${res.status})`, res.status);
   return json as T;
+}
+
+/**
+ * Saves and deletes in progress, for the app-wide "Saving…" status (`SaveStatus`).
+ * Every change goes through `call()`, so every page gets it without doing anything.
+ */
+export interface WorkState { saving: number; deleting: number; /** How the last change ended, and when. */ last: { ok: boolean; kind: 'save' | 'delete'; at: number } | null }
+let work: WorkState = { saving: 0, deleting: 0, last: null };
+const workListeners = new Set<(w: WorkState) => void>();
+function setWork(next: WorkState) {
+  work = next;
+  workListeners.forEach((f) => f(work));
+}
+function startWork(kind: 'save' | 'delete'): (ok: boolean) => void {
+  const key = kind === 'delete' ? 'deleting' : 'saving';
+  setWork({ ...work, [key]: work[key] + 1 });
+  let ended = false;
+  return (ok) => {
+    if (ended) return;
+    ended = true;
+    setWork({ ...work, [key]: Math.max(0, work[key] - 1), last: { ok, kind, at: Date.now() } });
+  };
+}
+export function watchWork(f: (w: WorkState) => void): () => void {
+  workListeners.add(f);
+  f(work);
+  return () => { workListeners.delete(f); };
 }
 
 /** Fired on window after any change the API accepts (a save, add, delete…), e.g. so an open History reloads. */

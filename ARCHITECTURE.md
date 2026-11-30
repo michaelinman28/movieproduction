@@ -379,6 +379,14 @@ cascade, a personal call sheet link, or a fix made straight in the database). Mi
   History reloads after every change the API accepts: `src/lib/api.ts` fires
   `DATA_CHANGED` on window after each successful non-GET call.
 
+### Saving status
+
+`call()` in `src/lib/api.ts` counts the saves and deletes in flight (`watchWork`), and
+`src/components/SaveStatus.tsx` (mounted once in `App.tsx`) shows a non-blocking pill at
+the bottom of the screen: "Saving…"/"Deleting…" once a change has run 250ms, then
+"Saved"/"Deleted" (or "Couldn't save" in red) briefly. Every page gets it without code
+of its own; don't add per-page spinners for saves. Reads (GET) don't show it.
+
 ### Help
 
 - **Where:** `/help` and `/help/<section>/<page>`, public: it opens with or without signing in (`App.tsx` sends any `/help` path to `src/help/HelpApp.tsx`, loaded only when opened).

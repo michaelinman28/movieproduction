@@ -21,6 +21,12 @@ While a form is open, its Save button stays pinned under the page header as you 
 
 When no form is open, the page's main Add button pins there instead.
 
+## Saving… and Saved
+
+When a save or a delete takes more than a moment, a small **Saving…** (or **Deleting…**) note with a spinner shows at the bottom of the screen, then **Saved** (or **Deleted**) with a tick once it's done. This works the same everywhere: forms, table cells you change, adds and deletes. You can keep working while it shows.
+
+If something goes wrong, it says **Couldn't save** (or **Couldn't delete**) in red, and the page tells you why. Quick saves show nothing, so the screen doesn't flicker.
+
 ## You won't lose your work
 
 If you try to select another row, add something new or leave the page with unsaved changes, the app asks first.

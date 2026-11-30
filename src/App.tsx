@@ -31,6 +31,7 @@ import { PinnedAction } from './components/PinnedAction';
 import { FormScroller } from './components/FormScroller';
 import { UnsavedGuard } from './components/UnsavedGuard';
 import { PreviewBanner } from './components/PreviewBanner';
+import { SaveStatus } from './components/SaveStatus';
 import { BackLink, LinkOutTracker } from './components/BackLink';
 import { HelpLink } from './components/HelpLink';
 
@@ -87,6 +88,7 @@ export function App() {
       <PinnedAction />
       <FormScroller />
       <UnsavedGuard />
+      <SaveStatus />
       <LinkOutTracker />
       <main className="mx-auto w-full max-w-screen-2xl px-4 py-6 md:py-8">
         <BackLink />
