@@ -16,16 +16,22 @@ const sentence = (a: Alert) => `${a.actor.name ?? 'Someone'} shared a journal en
 
 /**
  * Your alerts, newest first: open one to go to what it's about (which marks it read),
- * mark any read or unread again, or mark them all read.
+ * mark any read or unread again, or mark them all read. Opens on Unread when there are
+ * any, else on All.
  */
 export function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  // null until the first load picks: Unread if there are any, else All.
+  const [pick, setOnlyUnread] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
-    try { setAlerts(await api.alerts()); } catch (e) { setError(errorText(e)); setAlerts([]); }
+    try {
+      const list = await api.alerts();
+      setAlerts(list);
+      setOnlyUnread((cur) => cur ?? list.some((a) => !a.read_at));
+    } catch (e) { setError(errorText(e)); setAlerts([]); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -45,6 +51,7 @@ export function AlertsPage() {
     try { await api.markAllAlertsRead(); changed(); await load(); } catch (e) { setError(errorText(e)); }
   }
 
+  const onlyUnread = pick ?? false;
   const unread = alerts?.filter((a) => !a.read_at).length ?? 0;
   const shown = (alerts ?? []).filter((a) => !onlyUnread || !a.read_at);
 
