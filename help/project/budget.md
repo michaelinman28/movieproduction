@@ -69,6 +69,16 @@ To see one category or account, tap the filter under **Category, account or line
 
 Account numbers can't repeat within a project's budget. Lines don't need typing: in **Detailed** each line gets its account's number plus its place, so the lines under account 23 are 23.1, 23.2 and so on (23.101 after 23.100). Move or delete a line and the numbers follow. Notes aren't numbered. In **Simple**, an account whose amount comes from lines added in **Detailed** shows **1 line ›** or **2 lines ›** (or however many) in its Units cell, with its total in Estimate. Tap it to switch to **Detailed** with that account in view, where you change each line. Units and Rate you type in **Simple** stay editable there, even after you rename the account. When a line uses a global such as Shoot days, its **Amount** shows the global's value in grey italics and can't be typed; change the global instead. **X** is a separate multiplier on top (for example 2 cameras) and is usually 1.
 
+## Moving rows
+
+Each row has a grip (six dots) beside its **+**. To move a row:
+
+1. Press and hold the grip, then drag up or down. A label beside your finger says where the row will go, such as **Before Our home** or **First in Camera**.
+2. Let go to drop it there. Near the top or bottom of the table, it scrolls for you.
+3. To cancel, drag back to where the row started, or press Escape on a keyboard.
+
+A category moves among categories, and takes the section of the category it lands next to. An account can move to any category, and a line to any account; drop it on an account's row to make it that account's first line. Line numbers follow the new order. Account numbers don't change by themselves, so retype one if it moves to another category. If the table is sorted by a column, clear the sort first.
+
 ## Totals row
 
 The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.

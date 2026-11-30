@@ -25,6 +25,7 @@ const NO_PHASE = 'None';
 const NO_ROLE = 'None';
 /** Filled by: no one picked, so the line is for anyone holding its role. */
 const ANYONE = 'Anyone in the role';
+const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
@@ -213,6 +214,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const lineOnly = (d: TreeRow) => linesEditable && d.kind === 'line' && d.lineKind === 'detail';
     // Rows that take a + (categories while the chart can change; accounts and lines while the version is unlocked).
     const canAdd = (d: TreeRow) => (d.kind === 'category' ? canEdit : linesEditable);
+    // Rows that can be dragged (the chart while it can change; lines while the version is unlocked).
+    const canMove = (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit);
     const strong = ({ data: d }: { data?: TreeRow }) => (d?.kind === 'category' ? 'font-semibold' : d?.kind === 'line' ? 'text-muted' : '');
     // The totals row adds up the top-most rows the filters keep (a category, or an account or line
     // shown without its category), so nothing is counted twice.
@@ -257,11 +260,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       columns: [
         // Details opens the row's form below; full screen has no forms, so only the + stays.
         ...(full && !canEdit ? [] : [{
-          field: 'details', header: '', width: full ? 64 : canEdit ? 116 : 64, sortable: false, filter: false, resizable: false,
-          headerTooltip: full ? 'Add or delete rows' : 'Open the row\'s details below',
+          field: 'details', header: '', width: full ? 104 : canEdit ? 152 : 64, sortable: false, filter: false, resizable: false,
+          headerTooltip: full ? 'Drag to move a row; + to add or delete rows' : 'Open the row\'s details below, drag to move it, or + to add or delete',
           // Little side padding: the 44px tap-size buttons must fit whole on an iPad.
           cellClass: 'budget-actions-cell',
           render: ({ data: d }: { data: TreeRow }) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-details" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
+            canMove(d) ? `<button type="button" class="budget-details budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''}${
             canAdd(d) ? `<button type="button" class="budget-details" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">+</button>` : ''}</span>`,
         }]),
         {
@@ -447,6 +451,142 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     setSelectedId(null);
     setMode('detailed');
     setTimeout(() => setReveal({ id, n: Date.now() }), 60);
+  }
+
+  // ---- Dragging rows --------------------------------------------------------------------
+  // A row's grip moves it among rows of its kind: a category among categories (taking the
+  // section of the one it lands by), an account to any category, a line to any account.
+  const [drag, setDrag] = useState<{ name: string; x: number; y: number; text: string | null; mark: { top: number; left: number; width: number; height: number } | null } | null>(null);
+  type Plan = { text: string; edge: 'before' | 'after' | 'into'; apply: () => Promise<unknown> };
+  /** New sort orders for siblings with `id` placed at `at`: only the ones that change. */
+  function order<T extends { id: string; sort_order: number }>(sibs: T[], id: string, at: number) {
+    const ids = sibs.map((x) => x.id);
+    ids.splice(at, 0, id);
+    const was = new Map(sibs.map((x) => [x.id, x.sort_order]));
+    return ids.map((x, i) => ({ id: x, sort_order: i + 1 })).filter((x) => x.id === id || was.get(x.id) !== x.sort_order);
+  }
+  function planDrop(d: TreeRow, t: TreeRow, after: boolean): Plan | null {
+    if (t.id === d.id) return null;
+    const [catId, acctId] = t.under.split(',');
+    if (d.kind === 'category') {
+      const x = accountById.get(catId);
+      const me = accountById.get(d.id);
+      if (!x || !me || x.id === me.id) return null;
+      const before = t.kind === 'category' && !after;
+      const sibs = data.accounts.filter((a) => !a.parent_id && a.section_id === x.section_id && a.id !== me.id).sort(byOrder);
+      const at = sibs.findIndex((a) => a.id === x.id) + (before ? 0 : 1);
+      const ups = order(sibs, me.id, at);
+      return {
+        text: `${before ? 'Before' : 'After'} ${x.name}`, edge: before ? 'before' : 'after',
+        apply: () => Promise.all(ups.map((u) => api.updateBudgetAccount(u.id, { sort_order: u.sort_order, ...(u.id === me.id && me.section_id !== x.section_id ? { section_id: x.section_id } : {}) }))),
+      };
+    }
+    if (d.kind === 'account') {
+      const me = accountById.get(d.id);
+      if (!me) return null;
+      let parent: string, at: number, text: string, edge: Plan['edge'];
+      if (t.kind === 'account' || (t.kind === 'line' && acctId)) {
+        const x = accountById.get(t.kind === 'account' ? t.id : acctId);
+        if (!x || !x.parent_id || x.id === me.id) return null;
+        const before = t.kind === 'account' && !after;
+        parent = x.parent_id;
+        const sibs = data.accounts.filter((a) => a.parent_id === parent && a.id !== me.id).sort(byOrder);
+        at = sibs.findIndex((a) => a.id === x.id) + (before ? 0 : 1);
+        text = `${before ? 'Before' : 'After'} ${x.name}`;
+        edge = before ? 'before' : 'after';
+      } else {
+        const c = accountById.get(catId);
+        if (!c) return null;
+        parent = c.id; at = 0; text = `First in ${c.name}`; edge = 'into';
+      }
+      const sibs = data.accounts.filter((a) => a.parent_id === parent && a.id !== me.id).sort(byOrder);
+      const ups = order(sibs, me.id, at);
+      return { text, edge, apply: () => Promise.all(ups.map((u) => api.updateBudgetAccount(u.id, { sort_order: u.sort_order, ...(u.id === me.id && me.parent_id !== parent ? { parent_id: parent } : {}) }))) };
+    }
+    const me = lineById.get(d.id);
+    if (!me) return null;
+    let account: string, parent: string | null, at: number, text: string, edge: Plan['edge'];
+    if (t.kind === 'line') {
+      const x = lineById.get(t.id);
+      if (!x) return null;
+      // Not into itself (a group's own lines).
+      for (let p = x.parent_id; p; p = lineById.get(p)?.parent_id ?? null) if (p === me.id) return null;
+      account = x.account_id; parent = x.parent_id;
+      const sibs = detail.lines.filter((l) => l.account_id === account && l.parent_id === parent && l.id !== me.id).sort(byOrder);
+      at = sibs.findIndex((l) => l.id === x.id) + (after ? 1 : 0);
+      text = `${after ? 'After' : 'Before'} ${x.description || 'the line'}`;
+      edge = after ? 'after' : 'before';
+    } else if (t.kind === 'account') {
+      account = t.id; parent = null; at = 0; text = `First in ${t.name}`; edge = 'into';
+    } else return null;
+    const sibs = detail.lines.filter((l) => l.account_id === account && l.parent_id === parent && l.id !== me.id).sort(byOrder);
+    const ups = order(sibs, me.id, at);
+    return {
+      text, edge,
+      apply: () => Promise.all(ups.map((u) => api.updateBudgetLine(u.id, { sort_order: u.sort_order, ...(u.id === me.id && (me.account_id !== account || me.parent_id !== parent) ? { account_id: account, parent_id: parent } : {}) }))),
+    };
+  }
+  function onDragDown(e: React.PointerEvent) {
+    const handle = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-drag]');
+    if (!handle || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const d = rowsRef.current.get(handle.dataset.budgetDrag!);
+    const g = gridRef.current as unknown as { sorts?: unknown[]; display?: { node?: { data?: TreeRow } }[] } | null;
+    if (!d) return;
+    if (g?.sorts?.length) { setNotice('Clear the sort (tap the column heading) to drag rows into place.'); return; }
+    const viewport = tableRef.current?.querySelector<HTMLElement>('.lg-viewport');
+    let plan: Plan | null = null;
+    let last = { x: e.clientX, y: e.clientY };
+    let started = false;
+    const at = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.lg-body .lg-row');
+      const t = el ? g?.display?.[Number(el.dataset.r)]?.node?.data : undefined;
+      if (!el || !t) { plan = null; return null; }
+      const r = el.getBoundingClientRect();
+      plan = planDrop(d, t, y > r.top + r.height / 2);
+      const v = viewport?.getBoundingClientRect() ?? r;
+      if (!plan) return null;
+      return plan.edge === 'into' ? { top: r.top, left: v.left, width: v.width, height: r.height }
+        : { top: (plan.edge === 'before' ? r.top : r.bottom) - 2, left: v.left, width: v.width, height: 4 };
+    };
+    const show = () => {
+      const mark = at(last.x, last.y);
+      setDrag({ name: d.name || 'row', x: last.x, y: last.y, text: plan?.text ?? null, mark });
+    };
+    const move = (ev: PointerEvent) => {
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!started && Math.abs(ev.clientY - e.clientY) < 4 && Math.abs(ev.clientX - e.clientX) < 4) return;
+      started = true;
+      ev.preventDefault();
+      show();
+    };
+    // Near the top or bottom of the table, scroll it.
+    const timer = window.setInterval(() => {
+      if (!started || !viewport) return;
+      const r = viewport.getBoundingClientRect();
+      const dy = last.y < r.top + 90 ? -12 : last.y > r.bottom - 60 ? 12 : 0;
+      if (dy) { viewport.scrollTop += dy; show(); }
+    }, 30);
+    const end = (drop: boolean) => {
+      window.clearInterval(timer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', key, true);
+      setDrag(null);
+      const p = plan;
+      if (drop && started && p) {
+        void run(p.apply).then((ok) => { if (ok) setTimeout(() => setReveal({ id: d.id, n: Date.now() }), 60); });
+      }
+    };
+    const up = () => end(true);
+    const cancel = () => end(false);
+    const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(false); } };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', key, true);
   }
 
   // ---- Full screen -----------------------------------------------------------------------
@@ -699,13 +839,22 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       </>}>
         {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap a row\'s Details button for its full form below.' : 'Tap a row\'s Details button to see everything about it below.'}
       </TableHint>}
-      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-budget-open],[data-budget-add]')) e.preventDefault(); }}>
+      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-budget-open],[data-budget-add]')) e.preventDefault(); }}>
         <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
           onReady={(g) => { gridRef.current = g; }}
           on={{ cellValueChanged: onCellChanged }} />
       </div>
       </div>
+      {drag && (
+        <div className="pointer-events-none fixed inset-0 z-50" aria-hidden="true">
+          {drag.mark && <div className={drag.mark.height > 4 ? 'budget-drop-into' : 'budget-drop-line'} style={drag.mark} />}
+          <div className="budget-drag-ghost" style={{ left: Math.min(drag.x + 14, window.innerWidth - 220), top: drag.y + 14 }}>
+            <strong>{drag.name}</strong>
+            <span>{drag.text ?? 'Can\'t go here'}</span>
+          </div>
+        </div>
+      )}
       {menu && rowById.get(menu.id) && (
         <AddMenu rect={menu.rect} items={menuItems(rowById.get(menu.id)!)} onClose={() => setMenu(null)} />
       )}

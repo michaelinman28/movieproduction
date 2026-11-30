@@ -662,6 +662,12 @@ a.mention:hover { text-decoration: underline; }
 .budget-details:hover { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .budget-details { width: 2.75rem; height: 2.5rem; } }
 .budget-row-actions { display: inline-flex; gap: 0.25rem; align-items: center; }
+.budget-drag { cursor: grab; touch-action: none; color: var(--color-muted); }
+.budget-drop-line { position: fixed; background: var(--color-accent); border-radius: 2px; }
+.budget-drop-into { position: fixed; border: 2px solid var(--color-accent); border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.budget-drag-ghost { position: fixed; display: flex; flex-direction: column; max-width: 210px; padding: 0.375rem 0.625rem; border-radius: 0.5rem; border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-fg); font-size: 0.8125rem; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.budget-drag-ghost strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-drag-ghost span { color: var(--color-muted); }
 .lg-cell.budget-actions-cell { padding: 0 4px; justify-content: center; text-overflow: clip; }
 button.budget-details { font-size: 1.125rem; font-weight: 600; line-height: 1; }
 /* Budget, Simple view: an account with several lines ("3 lines ›") opens them in Detailed. */
