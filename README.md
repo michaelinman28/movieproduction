@@ -5,7 +5,7 @@ its film projects, brings its people on board, and runs each project day to day 
 tasks, sub-tasks and (next) a project journal.
 
 - **App:** https://movie-prod.netlify.app/ (every pull request also gets its own Deploy Preview)
-- **API docs (Swagger):** https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api/docs
+- **API docs (Swagger):** https://movie-prod.netlify.app/api-docs/ (reads the live spec at https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api/openapi.json)
 - **Architecture and technology overview:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## What you can do

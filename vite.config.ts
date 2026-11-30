@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { execSync } from 'node:child_process';
+import { resolve } from 'node:path';
 
 /**
  * The app's version: the number of the pull request whose merge was published. Production
@@ -33,5 +34,11 @@ export default defineConfig(({ mode }) => ({
     __DEPLOY_CONTEXT__: JSON.stringify(process.env.CONTEXT ?? ''),
     __REVIEW_ID__: JSON.stringify(process.env.REVIEW_ID ?? ''),
     __APP_VERSION__: JSON.stringify(appVersion()),
+  },
+  // Two pages: the app, and the API's Swagger UI at /api-docs/ (see api-docs/index.html).
+  build: {
+    rollupOptions: {
+      input: { main: resolve(__dirname, 'index.html'), apiDocs: resolve(__dirname, 'api-docs/index.html') },
+    },
   },
 }));

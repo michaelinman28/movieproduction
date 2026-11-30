@@ -16,6 +16,12 @@
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_BquGY3OdzY50DT65X0Vyzw_uzPowxQM"
   VITE_API_URL = "https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api"
 
+# Swagger UI for the API (api-docs/index.html, built as a second page).
+[[redirects]]
+  from = "/api-docs"
+  to = "/api-docs/"
+  status = 301
+
 # The app routes in the browser, so every path (deep links, /sheet/<token>,
 # /call-sheet/<token>) serves index.html. Real files are served first.
 [[redirects]]
