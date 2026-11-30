@@ -39,7 +39,7 @@ const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admi
 ];
 
 /** The Budget area shows while budgeting is on and the person may see the budget. */
-const showBudget = (p: ProjectDetail) =>
+export const showBudget = (p: ProjectDetail) =>
   !!p.company.budgeting_enabled && !!p.budgeting_enabled && (p.budget_level === 'manager' || p.budget_level === 'viewer');
 
 // (The nav sits at z 8: its minimized names show over the page, under the pinned bar at 9 and the header at 10.)

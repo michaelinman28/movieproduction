@@ -34,7 +34,7 @@ Admins change them with **Edit project** on the Overview, or in the Projects tab
 ## The Overview page
 
 - **Details**: the logline, type, dates and description.
-- **At a glance**: counts of open and overdue tasks, locations and people, each linking to its page.
+- **At a glance**: counts of open and overdue tasks, scenes, shoot days, locations and people, each linking to its page. If you can see the project's [budget](/help/project/budget), a **Budget** box shows the baseline version's grand total, how much has been spent (in red when it's over) and how much is left.
 - **Scenes and shots**: scenes, pages and shots done so far.
 - **Shoot days**: the next shoot day (or "Shooting today") with its crew call, shooting call, lunch and scenes, and a link to its call sheet. It warns when that day's call sheet hasn't been sent.
 - **Coming up**: the next tasks due.

@@ -9,7 +9,8 @@ import { CALL_SHEET_LAYOUTS, PROJECT_STATUSES, clockLabel, dateRange, displayNam
 import type { ProjectStatus } from '../../lib/database.types';
 import { useUnsaved } from '../../lib/unsaved';
 import { itemPath } from '../../lib/links';
-import { useProject } from './ProjectLayout';
+import { showBudget, useProject } from './ProjectLayout';
+import { budgetTotals, money } from '../../lib/budgetMath';
 import { audienceFor, entryName, plainText } from '../../lib/journal';
 import { useAuth } from '../../lib/auth';
 
@@ -36,6 +37,22 @@ export function ProjectOverview() {
     api.shootDays(projectId).then(setDays, () => setDays([]));
     api.journal(projectId, { limit: 5 }).then(setJournal, () => setJournal([]));
   }, [projectId]);
+  // The budget at a glance, for people who can see it: the baseline version (or the first).
+  const seesBudget = showBudget(project);
+  const [budget, setBudget] = useState<{ name: string; baseline: boolean; currency: string; estimate: number; actual: number } | null | undefined>(undefined);
+  useEffect(() => {
+    if (!seesBudget) { setBudget(undefined); return; }
+    let live = true;
+    (async () => {
+      const b = await api.budget(projectId);
+      const v = b.versions.find((x) => x.is_baseline) ?? b.versions[0];
+      if (!v) { if (live) setBudget(null); return; }
+      const d = await api.budgetVersion(v.id);
+      const t = budgetTotals({ sections: b.sections, accounts: b.accounts, lines: d.lines, globals: d.globals, markups: d.markups, shootDays: b.shoot_days });
+      if (live) setBudget({ name: v.name, baseline: v.is_baseline, currency: v.currency, estimate: t.grandTotal, actual: t.actualTotal });
+    })().catch(() => { if (live) setBudget(null); });
+    return () => { live = false; };
+  }, [projectId, seesBudget]);
 
   // ---- Details form (held until Save) ---------------------------------------
   const initial = useMemo(() => ({
@@ -207,6 +224,26 @@ export function ProjectOverview() {
             <span className="text-2xl font-bold">{inUse.length} in use</span>
             <span className="hint">{confirmed} confirmed</span>
           </Link>
+          {seesBudget && (
+            <Link to={`${base}/budget`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+              <span className="text-sm font-semibold text-muted">Budget</span>
+              {budget === undefined ? <span className="text-muted">Loading…</span> : budget === null ? (
+                <>
+                  <span className="text-2xl font-bold">Not started</span>
+                  <span className="hint">Start a budget on the Budget page</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-2xl font-bold">{money(budget.estimate, budget.currency)}</span>
+                  <span className={budget.actual > budget.estimate ? 'budget-over' : 'hint'}>
+                    {money(budget.actual, budget.currency)} spent{budget.estimate ? ` (${Math.round((budget.actual / budget.estimate) * 100)}%)` : ''}
+                    {budget.actual > budget.estimate ? `, ${money(budget.actual - budget.estimate, budget.currency)} over` : `, ${money(budget.estimate - budget.actual, budget.currency)} left`}
+                  </span>
+                  <span className="hint">{budget.name}{budget.baseline ? ' (baseline)' : ''}</span>
+                </>
+              )}
+            </Link>
+          )}
           <Link to={`${base}/team`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
             <span className="text-sm font-semibold text-muted">Team</span>
             <span className="text-2xl font-bold">{team.length} {team.length === 1 ? 'person' : 'people'}</span>
