@@ -1,0 +1,1315 @@
+import type React from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../LatticeGrid';
+import { ItemHistory } from '../ItemHistory';
+import { Section } from '../Section';
+import { TableHint } from '../TableHint';
+import { api, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
+import { PHASES, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
+import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/budgetCsv';
+import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { displayName } from '../../lib/format';
+import { itemPath } from '../../lib/links';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { NoteBox } from '../NoteBox';
+import { NoteText } from '../NoteText';
+import { OpenLink } from '../OpenLink';
+import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
+import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import { ZWSP, type BudgetCtx } from './context';
+
+type Mode = 'simple' | 'detailed';
+const MODE_KEY = 'mp-budget-mode';
+const readMode = (): Mode => { try { return localStorage.getItem(MODE_KEY) === 'detailed' ? 'detailed' : 'simple'; } catch { return 'simple'; } };
+
+const NO_SECTION = 'No section';
+const NO_GLOBAL = 'None';
+const NO_PHASE = 'None';
+const NO_ROLE = 'None';
+/** Filled by: no one picked, so the line is for anyone holding its role. */
+const ANYONE = 'Anyone in the role';
+const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
+
+interface TreeRow {
+  id: string;
+  kind: 'category' | 'account' | 'line';
+  lineKind?: BudgetLine['kind'];
+  path: string[];
+  name: string;
+  number: string;
+  section: string;
+  qty: number | null; unit: string; x: number | null; rate: number | null;
+  global: string; phase: string;
+  /** The role the line pays for, and who on the team holds it. */
+  role: string; filledBy: { id: string; name: string }[];
+  /** Who the line pays, picked when more than one person holds its role (null: anyone in the role). */
+  person: { id: string; name: string; inRole: boolean } | null;
+  estimate: number | null; actual: number | null; variance: number | null;
+  /** Notes as plain words (for filters and editing), and as stored, with @ mentions. */
+  notes: string; notesRaw: string;
+  /** Simple mode: an account whose units and rate are typed on its row (no lines, or one detail line). */
+  simple?: boolean;
+  /** Simple mode: that one line takes its units from a global, so Units isn't typed. */
+  globalUnits?: boolean;
+  /** Simple mode: that one line's id, when it has one. */
+  lineId?: string | null;
+  /** Simple mode: an account with several lines, which are changed in Detailed. */
+  lineCount?: number;
+  /** The category and account ids the row sits under (and its own), comma-separated, for the name filter. */
+  under: string;
+}
+
+const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
+
+/** The next free account number in a category, following its accounts' pattern (C1, C2 → C3;
+ *  31-01, 31-02 → 31-03), or from the category's own number when it has none (C → C1, 31-00 → 31-01). */
+function suggestNumber(catNumber: string | null, siblings: string[], taken: Set<string>): string | null {
+  let prefix: string | null = null, width = 1, n = 0;
+  for (const s of siblings) {
+    const m = /^(.*?)(\d+)$/.exec(s.trim());
+    if (!m) continue;
+    if (prefix === null) prefix = m[1];
+    if (m[1] !== prefix) continue;
+    width = Math.max(width, m[2].length);
+    n = Math.max(n, Number(m[2]));
+  }
+  if (prefix === null) {
+    const c = (catNumber ?? '').trim();
+    if (!c) return null;
+    const m = /^(.*?)(\d+)([-.])0+$/.exec(c);
+    if (m) { prefix = `${m[1]}${m[2]}${m[3]}`; width = c.length - prefix.length; } else prefix = c;
+  }
+  for (let i = n + 1; i < n + 1000; i++) {
+    const s = `${prefix}${String(i).padStart(width, '0')}`;
+    if (!taken.has(s)) return s;
+  }
+  return null;
+}
+
+/** The account's own figure: its one plain line, the kind Simple makes (same name as the account, X = 1,
+ *  no global, phase or line notes). Simple and the account form change it in place; any other line,
+ *  even a single one, holds detail only Detailed shows, so it's changed there. */
+function ownLine(account: { name: string }, lines: BudgetLine[]): BudgetLine | null {
+  if (lines.length !== 1) return null;
+  const l = lines[0];
+  const desc = l.description.trim().toLowerCase();
+  const plain = l.kind === 'detail' && !l.global_id && !l.phase && !l.notes?.trim() && Number(l.x) === 1;
+  return plain && (!desc || desc === account.name.trim().toLowerCase()) ? l : null;
+}
+
+/**
+ * The budget itself: categories, their accounts and (in Detailed) each account's lines,
+ * as a tree that's edited in place, with the selected row's form underneath.
+ */
+export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: { id: string; n: number } | null }) {
+  const { data, detail, totals, canEdit, linesEditable, run, fmt, projectId } = ctx;
+  const [mode, setModeState] = useState<Mode>(readMode);
+  /** Full screen: just the table, filling the screen, edited in place (no forms). */
+  const [full, setFull] = useState(false);
+  const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(0);
+  // Full screen: space above the grid itself in its box (padding and the Columns button).
+  const [gridTop, setGridTop] = useState(56);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const gridRef = useRef<LatticeGridInstance<TreeRow> | null>(null);
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try { localStorage.setItem(MODE_KEY, m); } catch { /* storage unavailable */ }
+  };
+
+  const sections = useMemo(() => [...data.sections].sort(byOrder), [data.sections]);
+  const sectionName = useMemo(() => new Map(sections.map((s) => [s.id, s.name])), [sections]);
+  const globals = detail.globals;
+  const globalName = useMemo(() => new Map(globals.map((g) => [g.id, g.name])), [globals]);
+  const gvalue = useMemo(() => new Map(globals.map((g) => [g.id, globalValue(g, data.shoot_days)])), [globals, data.shoot_days]);
+  const roles = useMemo(() => [...ctx.roles].sort((a, b) => a.name.localeCompare(b.name)), [ctx.roles]);
+  const roleName = useMemo(() => new Map(roles.map((r) => [r.id, r.name])), [roles]);
+  /** Who on the project holds a role (from the Team page; never stored on the line). */
+  const holders = useCallback((roleId: string | null | undefined) => (roleId
+    ? ctx.team.filter((m) => m.role_ids.includes(roleId)).map((m) => ({ id: m.user_id, name: displayName(m.profile) }))
+    : []), [ctx.team]);
+  /** The person a line names, and whether they still hold its role. */
+  const personOf = useCallback((personId: string | null | undefined, roleId: string | null | undefined) => {
+    const m = personId ? ctx.team.find((t) => t.user_id === personId) : null;
+    return m ? { id: m.user_id, name: displayName(m.profile), inRole: !!roleId && m.role_ids.includes(roleId) } : null;
+  }, [ctx.team]);
+  const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
+  const lineById = useMemo(() => new Map(detail.lines.map((l) => [l.id, l])), [detail.lines]);
+
+  const open = (id: string) => { setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); };
+  // The top sheet asks to open a category here.
+  useEffect(() => {
+    if (!openRequest) return;
+    setReveal({ id: openRequest.id, n: Date.now() });
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+  useOpenFromLink((id) => accountById.has(id) || lineById.has(id), (id) => {
+    if (lineById.has(id) && mode === 'simple') setMode('detailed');
+    open(id);
+  });
+
+  const rows = useMemo<TreeRow[]>(() => {
+    const out: TreeRow[] = [];
+    const used = new Map<string, number>();
+    const seg = (parent: string[], label: string) => {
+      const key = parent.join('\u0001') + '\u0001' + label;
+      const n = used.get(key) ?? 0;
+      used.set(key, n + 1);
+      return [...parent, label + ZWSP.repeat(n)];
+    };
+    const cats = data.accounts.filter((a) => !a.parent_id).sort((a, b) => {
+      const sa = sections.findIndex((s) => s.id === a.section_id);
+      const sb = sections.findIndex((s) => s.id === b.section_id);
+      return (sa < 0 ? 1e6 : sa) - (sb < 0 ? 1e6 : sb) || a.sort_order - b.sort_order;
+    });
+    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', notesRaw: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
+    // Accounts and lines carry their category's section (shown only on the category), so
+    // filtering on Section keeps everything under the categories in it.
+    // Lines are numbered from their account's number by position (23.1, 23.2 … 23.101), counting
+    // lines inside groups too and skipping notes; numbers follow the order, so they never go stale.
+    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string, num: { prefix: string; n: number }) => {
+      for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
+        const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
+        const detailLine = l.kind === 'detail';
+        out.push({
+          id: l.id, kind: 'line', lineKind: l.kind, path, name: l.description, section, under,
+          number: l.kind !== 'note' && num.prefix ? `${num.prefix}.${++num.n}` : '',
+          // With a global, the amount is the global's value (Shoot days: 3), shown but not typed.
+          qty: detailLine ? (l.global_id && gvalue.has(l.global_id) ? gvalue.get(l.global_id)! : Number(l.amount)) : null, globalUnits: detailLine && !!l.global_id, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
+          global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
+          estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: notePlain(l.notes), notesRaw: l.notes ?? '',
+          role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
+          person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
+        });
+        if (l.kind === 'group') lineRows(list, path, l.id, section, under, num);
+      }
+    };
+    for (const c of cats) {
+      const cPath = seg([], c.name);
+      const cSection = c.section_id ? sectionName.get(c.section_id) ?? NO_SECTION : NO_SECTION;
+      const est = totals.estimate.get(c.id) ?? 0;
+      const act = totals.actual.get(c.id) ?? 0;
+      out.push({
+        ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
+        section: cSection, under: c.id,
+        estimate: est, actual: act, variance: est - act, notes: notePlain(c.notes), notesRaw: c.notes ?? '',
+      });
+      // Lines kept directly on a category (rare) show under it in Detailed.
+      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id, { prefix: (c.number ?? '').trim(), n: 0 });
+      for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
+        const aPath = seg(cPath, a.name);
+        const lines = totals.linesOf.get(a.id) ?? [];
+        const only = ownLine(a, lines);
+        const simple = mode === 'simple' && (lines.length === 0 || !!only);
+        const ae = totals.estimate.get(a.id) ?? 0;
+        const aa = a.quick_actual == null ? null : Number(a.quick_actual);
+        out.push({
+          ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
+          ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
+          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null,
+          lineCount: mode === 'simple' && !simple ? lines.length : undefined,
+        });
+        if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 });
+      }
+    }
+    return out;
+  }, [data.accounts, sections, sectionName, totals, globalName, gvalue, mode, roleName, holders, personOf]);
+
+  const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const rowsRef = useRef(rowById);
+  rowsRef.current = rowById;
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+  const rolesRef = useRef(roles);
+  rolesRef.current = roles;
+  const globalsRef = useRef(globals);
+  globalsRef.current = globals;
+  const fmtRef = useRef(fmt);
+  fmtRef.current = fmt;
+
+  const hasMarkups = detail.markups.length > 0;
+  const options = useMemo(() => {
+    const detailed = mode === 'detailed';
+    const money = (v: unknown) => (v == null || v === '' ? '' : fmtRef.current(Number(v)));
+    const qtyEditable = (d: TreeRow) => linesEditable && ((d.kind === 'line' && d.lineKind === 'detail') || (d.kind === 'account' && !!d.simple));
+    const lineOnly = (d: TreeRow) => linesEditable && d.kind === 'line' && d.lineKind === 'detail';
+    // Rows that take a + (categories while the chart can change; accounts and lines while the version is unlocked).
+    const canAdd = (d: TreeRow) => (d.kind === 'category' ? canEdit : linesEditable);
+    // Rows that can be dragged (the chart while it can change; lines while the version is unlocked).
+    const canMove = (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit);
+    const strong = ({ data: d }: { data?: TreeRow }) => (d?.kind === 'category' ? 'font-semibold' : d?.kind === 'line' ? 'text-muted' : '');
+    // The totals row adds up the top-most rows the filters keep (a category, or an account or line
+    // shown without its category), so nothing is counted twice.
+    const sumOf = (field: 'estimate' | 'actual' | 'variance') => (shown: TreeRow[]) => {
+      const keys = new Set(shown.map((r) => r.path.join('\u0001')));
+      let sum = 0;
+      for (const r of shown) {
+        if (r.path.some((_, i) => i > 0 && keys.has(r.path.slice(0, i).join('\u0001')))) continue;
+        sum += Number(r[field] ?? 0);
+      }
+      return sum;
+    };
+    return {
+      rowId: (r: TreeRow) => r.id,
+      treeData: true,
+      getTreePath: (r: TreeRow) => r.path,
+      treeColumnHeader: 'Category, account or line',
+      // The drag grip sits at the start of the name, lined up on every row.
+      treeCellStart: (d: TreeRow) => (canMove(d) ? `<button type="button" class="budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''),
+      // The name filter is a dropdown of categories and accounts (in budget order); picking one
+      // keeps everything under it.
+      treeColumnFilter: {
+        value: (r: TreeRow) => r.under,
+        setValues: () => {
+          const all = [...rowsRef.current.values()];
+          return all.filter((r) => r.kind !== 'line').map((r) => ({
+            key: r.id,
+            label: `${r.kind === 'account' ? '\u2003' : ''}${r.number ? `${r.number} ` : ''}${r.name}`,
+            count: all.filter((x) => x.under.split(',').includes(r.id)).length,
+          }));
+        },
+      },
+      totalsRow: true,
+      totalsLabel: hasMarkups ? 'Total before markups' : 'Total',
+      // The tree column is the row's name and edits it (a local lattice-grid option).
+      treeColumnField: 'name',
+      groupColumnWidth: window.innerWidth < 640 ? 200 : 300,
+      groupDefaultExpanded: detailed ? -1 : 1,
+      groupPanel: false,
+      readOnly: !canEdit,
+      toolbar: { quickFilter: true, expandCollapse: true },
+      statusBar: false,
+      emptyMessage: 'No categories yet. Add one above.',
+      columns: [
+        // Details opens the row's form below; full screen has no forms, so only the + stays.
+        ...(full && !canEdit ? [] : [{
+          field: 'details', header: '', width: full ? 64 : canEdit ? 116 : 64, sortable: false, filter: false, resizable: false,
+          headerTooltip: full ? 'Add or delete rows' : 'Open the row\'s details below, or + to add or delete rows',
+          // Little side padding: the 44px tap-size buttons must fit whole on an iPad.
+          cellClass: 'budget-actions-cell',
+          render: ({ data: d }: { data: TreeRow }) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-details" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
+            canAdd(d) ? `<button type="button" class="budget-details" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">+</button>` : ''}</span>`,
+        }]),
+        {
+          field: 'number', header: '#', width: 90, editable: (d: TreeRow) => canEdit && d.kind !== 'line', cellClass: strong,
+          headerTooltip: 'Category and account numbers are typed. Lines are numbered from their account (23.1, 23.2) in order',
+        },
+        {
+          field: 'section', header: 'Section', width: 170, editor: 'select', editable: (d: TreeRow) => canEdit && d.kind === 'category',
+          editorOptions: () => [...sectionsRef.current.map((s) => s.name), NO_SECTION],
+          render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'category' ? (canEdit ? gridDropdown(gridEsc(value)) : gridEsc(value)) : ''),
+        },
+        {
+          field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, parse: parseCell, inputMode: 'text', editable: (d: TreeRow) => qtyEditable(d) && !d.globalUnits,
+          format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))),
+          cellClass: ({ data: d }: { data?: TreeRow }) => (d?.globalUnits ? 'budget-from-global' : ''),
+          headerTooltip: detailed ? 'How many (days, weeks…). With a Global picked, it\'s the global\'s value' : 'How many (days, weeks…)',
+          // Simple: an account with several lines says so, and opens them in Detailed.
+          render: ({ value, data: d }: { value: unknown; data: TreeRow }) => (d.lineCount
+            ? `<button type="button" class="budget-lines-chip" data-budget-lines="${gridEsc(d.id)}" title="Show its lines in Detailed">${d.lineCount} line${d.lineCount === 1 ? '' : 's'} ›</button>`
+            : value == null ? '' : gridEsc(plainNumber(Number(value)))),
+        },
+        { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
+        ...(detailed ? [
+          { field: 'x', header: 'X', type: 'number', width: 70, parse: parseCell, inputMode: 'text', editable: lineOnly, headerTooltip: 'Times: a multiplier on top of the amount, e.g. 2 cameras. Usually 1', format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
+        ] : []),
+        { field: 'rate', header: 'Rate', type: 'number', width: 120, parse: parseCell, inputMode: 'text', editable: qtyEditable, format: money },
+        ...(detailed ? [
+          {
+            field: 'global', header: 'Global', width: 140, editor: 'select', editable: lineOnly,
+            editorOptions: () => [NO_GLOBAL, ...globalsRef.current.map((g) => g.name)],
+            render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'line' && d.lineKind === 'detail' ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : ''),
+          },
+          {
+            field: 'phase', header: 'Phase', width: 130, editor: 'select', editable: (d: TreeRow) => linesEditable && d.kind === 'line' && d.lineKind !== 'note',
+            editorOptions: [NO_PHASE, ...PHASES.map((p) => p.label)],
+            render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'line' && d.lineKind !== 'note' ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : ''),
+          },
+        ] : []),
+        {
+          // The role a line pays for (1st Assistant Director…); Filled by reads the Team page.
+          field: 'role', header: 'Role', width: 190, editor: 'select', editable: qtyEditable,
+          editorOptions: () => [NO_ROLE, ...rolesRef.current.map((r) => r.name)],
+          render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'line' && d.lineKind === 'detail') || (d.kind === 'account' && d.simple)
+            ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : '',
+        },
+        {
+          // Who holds the role (from the Team page). With more than one, pick who this line pays.
+          field: 'filled', header: 'Filled by', width: 190, filter: 'set', filterSplit: ',', editor: 'select',
+          editable: (d: TreeRow) => qtyEditable(d) && !!d.role && (d.filledBy.length > 1 || (!!d.person && !d.person.inRole)),
+          editorOptions: (d: TreeRow) => [ANYONE, ...d.filledBy.map((p) => p.name), ...(d.person && !d.person.inRole ? [d.person.name] : [])],
+          getValue: (d: TreeRow) => (!d.role ? '' : d.person ? d.person.name : d.filledBy.map((p) => p.name).join(', ') || 'Unfilled'),
+          render: ({ data: d }: { data: TreeRow }) => {
+            if (!d.role) return '';
+            const link = (p: { id: string; name: string }) => ({ to: itemPath.teamMember(projectId, p.id), title: `Open ${p.name} on the Team page` });
+            const pickable = qtyEditable(d) && (d.filledBy.length > 1 || (!!d.person && !d.person.inRole));
+            if (d.person) {
+              const text = gridEsc(d.person.name) + (d.person.inRole ? '' : ' <span class="budget-over">(no longer in role)</span>');
+              return pickable ? gridDropdown(text, link(d.person)) : gridLinkList([{ text: d.person.name, ...link(d.person) }]);
+            }
+            if (!d.filledBy.length) return '<span class="text-muted">Unfilled</span>';
+            if (pickable) return gridDropdown(`<span class="text-muted">Anyone:</span> ${gridEsc(d.filledBy.map((p) => p.name).join(', '))}`);
+            return gridLinkList(d.filledBy.map((p) => ({ text: p.name, ...link(p) })));
+          },
+          headerTooltip: 'Who on the Team page holds the line\'s role; pick one when more than one does',
+        },
+        { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong, totalValue: sumOf('estimate') },
+        {
+          field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'), editable: (d: TreeRow) => canEdit && d.kind === 'account',
+          headerTooltip: 'What\'s been spent so far, typed on each account',
+        },
+        {
+          field: 'variance', header: 'Variance', type: 'number', width: 130, format: money, totalValue: sumOf('variance'),
+          cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
+          headerTooltip: 'Estimate minus actual. Red means over budget',
+        },
+        {
+          field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit),
+          render: ({ data: d }: { data: TreeRow }) => gridNoteHtml(d.notesRaw, projectId),
+        },
+      ],
+    };
+  }, [full, mode, canEdit, linesEditable, hasMarkups]);
+
+  /** Changes the one line behind an account's Units / Rate in Simple mode, adding it when there's none. */
+  async function simpleLine(row: TreeRow, patch: BudgetLineInput) {
+    if (row.lineId) return api.updateBudgetLine(row.lineId, patch);
+    const a = accountById.get(row.id)!;
+    return api.createBudgetLine(detail.version.id, { account_id: a.id, kind: 'detail', description: a.name, amount: 1, x: 1, rate: 0, ...patch, sort_order: 1 });
+  }
+
+  async function onCellChanged(e: { data: TreeRow; column: string; newValue: unknown }) {
+    const row = rowsRef.current.get(e.data.id) ?? e.data;
+    const v = e.newValue == null ? '' : String(e.newValue).trim();
+    const isLine = row.kind === 'line';
+    if ((isLine && !linesEditable) || !canEdit) { await ctx.reload(); return; }
+    const numOr = (fallback: number | null) => parseMoney(v) ?? fallback;
+    switch (e.column) {
+      case '__group': case 'name':
+        if (!v) { await ctx.reload(); return; }
+        await run(async () => {
+          if (isLine) return api.updateBudgetLine(row.id, { description: v });
+          await api.updateBudgetAccount(row.id, { name: v });
+          // The account's own line keeps its name, so it stays the account's own figure.
+          if (row.lineId) await api.updateBudgetLine(row.lineId, { description: v });
+        });
+        return;
+      case 'number':
+        await run(() => api.updateBudgetAccount(row.id, { number: v || null }));
+        return;
+      case 'section':
+        await run(() => api.updateBudgetAccount(row.id, { section_id: v === NO_SECTION ? null : sections.find((s) => s.name === v)?.id ?? null }));
+        return;
+      case 'notes':
+        {
+          // Keeps the @ mentions the plain text still names.
+          const notes = relinkMentions(v, row.notesRaw, mentionRef.current) || null;
+          await run(() => (isLine ? api.updateBudgetLine(row.id, { notes }) : api.updateBudgetAccount(row.id, { notes })));
+        }
+        return;
+      case 'actual':
+        await run(() => api.updateBudgetAccount(row.id, { quick_actual: parseMoney(v) }));
+        return;
+      case 'qty': {
+        const n = numOr(0) ?? 0;
+        // Simple mode's Units is amount × X, so it's stored as the amount with X = 1.
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { amount: n }) : simpleLine(row, { amount: n, x: 1 })));
+        return;
+      }
+      case 'x': await run(() => api.updateBudgetLine(row.id, { x: numOr(1) ?? 1 })); return;
+      case 'rate': {
+        const n = numOr(0) ?? 0;
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { rate: n }) : simpleLine(row, { rate: n })));
+        return;
+      }
+      case 'unit':
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { unit: v || null }) : simpleLine(row, { unit: v || null })));
+        return;
+      case 'global':
+        await run(() => api.updateBudgetLine(row.id, { global_id: v === NO_GLOBAL || !v ? null : globals.find((g) => g.name === v)?.id ?? null }));
+        return;
+      case 'role': {
+        const role_id = v === NO_ROLE || !v ? null : roles.find((r) => r.name === v)?.id ?? null;
+        // A new role means a new set of people, so any pick goes.
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { role_id, person_id: null }) : simpleLine(row, { role_id, person_id: null })));
+        return;
+      }
+      case 'filled': {
+        const pick = v === ANYONE || !v ? null : [...row.filledBy, ...(row.person ? [row.person] : [])].find((p) => p.name === v) ?? null;
+        await run(() => (isLine ? api.updateBudgetLine(row.id, { person_id: pick?.id ?? null }) : simpleLine(row, { person_id: pick?.id ?? null })));
+        return;
+      }
+      case 'phase':
+        await run(() => api.updateBudgetLine(row.id, { phase: v === NO_PHASE || !v ? null : (PHASES.find((p) => p.label === v)?.value ?? null) as BudgetPhase | null }));
+        return;
+      default:
+        await ctx.reload();
+    }
+  }
+
+  // The table is where the budget is typed, so tapping a row only selects it. A row's
+  // Details button opens its form below (and closing the form goes back to the table).
+  function openDetails(id: string) {
+    if (id === selectedId) { scrollToForm(id); return; }
+    if (confirmDiscard()) open(id);
+  }
+  function onDetailsDown(e: React.MouseEvent<HTMLDivElement>) {
+    const many = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-lines]');
+    if (many && e.button === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      showLines(many.dataset.budgetLines!);
+      return;
+    }
+    const add = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-add]');
+    if (add && e.button === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      setMenu({ id: add.dataset.budgetAdd!, rect: add.getBoundingClientRect() });
+      return;
+    }
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-open]');
+    if (!b || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openDetails(b.dataset.budgetOpen!);
+  }
+  /** Simple: show an account's lines by switching to Detailed, with the account in view. */
+  function showLines(id: string) {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setMode('detailed');
+    setTimeout(() => setReveal({ id, n: Date.now() }), 60);
+  }
+
+  // ---- Dragging rows --------------------------------------------------------------------
+  // A row's grip moves it among rows of its kind: a category among categories (taking the
+  // section of the one it lands by), an account to any category, a line to any account.
+  const [drag, setDrag] = useState<{ name: string; x: number; y: number; text: string | null; mark: { top: number; left: number; width: number; height: number } | null } | null>(null);
+  type Plan = { text: string; edge: 'before' | 'after' | 'into'; apply: () => Promise<unknown>; renumber?: { id: string; name: string; from: string; to: string } };
+  /** After an account moves to another category: offer the number that fits there. */
+  const [renumber, setRenumber] = useState<{ id: string; name: string; from: string; to: string } | null>(null);
+  /** New sort orders for siblings with `id` placed at `at`: only the ones that change. */
+  function order<T extends { id: string; sort_order: number }>(sibs: T[], id: string, at: number) {
+    const ids = sibs.map((x) => x.id);
+    ids.splice(at, 0, id);
+    const was = new Map(sibs.map((x) => [x.id, x.sort_order]));
+    return ids.map((x, i) => ({ id: x, sort_order: i + 1 })).filter((x) => x.id === id || was.get(x.id) !== x.sort_order);
+  }
+  function planDrop(d: TreeRow, t: TreeRow, after: boolean): Plan | null {
+    if (t.id === d.id) return null;
+    const [catId, acctId] = t.under.split(',');
+    if (d.kind === 'category') {
+      const x = accountById.get(catId);
+      const me = accountById.get(d.id);
+      if (!x || !me || x.id === me.id) return null;
+      const before = t.kind === 'category' && !after;
+      const sibs = data.accounts.filter((a) => !a.parent_id && a.section_id === x.section_id && a.id !== me.id).sort(byOrder);
+      const at = sibs.findIndex((a) => a.id === x.id) + (before ? 0 : 1);
+      const ups = order(sibs, me.id, at);
+      return {
+        text: `${before ? 'Before' : 'After'} ${x.name}`, edge: before ? 'before' : 'after',
+        apply: () => Promise.all(ups.map((u) => api.updateBudgetAccount(u.id, { sort_order: u.sort_order, ...(u.id === me.id && me.section_id !== x.section_id ? { section_id: x.section_id } : {}) }))),
+      };
+    }
+    if (d.kind === 'account') {
+      const me = accountById.get(d.id);
+      if (!me) return null;
+      let parent: string, at: number, text: string, edge: Plan['edge'];
+      if (t.kind === 'account' || (t.kind === 'line' && acctId)) {
+        const x = accountById.get(t.kind === 'account' ? t.id : acctId);
+        if (!x || !x.parent_id || x.id === me.id) return null;
+        const before = t.kind === 'account' && !after;
+        parent = x.parent_id;
+        const sibs = data.accounts.filter((a) => a.parent_id === parent && a.id !== me.id).sort(byOrder);
+        at = sibs.findIndex((a) => a.id === x.id) + (before ? 0 : 1);
+        text = `${before ? 'Before' : 'After'} ${x.name}`;
+        edge = before ? 'before' : 'after';
+      } else {
+        const c = accountById.get(catId);
+        if (!c) return null;
+        parent = c.id; at = 0; text = `First in ${c.name}`; edge = 'into';
+      }
+      const sibs = data.accounts.filter((a) => a.parent_id === parent && a.id !== me.id).sort(byOrder);
+      const ups = order(sibs, me.id, at);
+      const to = me.parent_id !== parent ? suggestNumber(accountById.get(parent)?.number ?? null, sibs.map((a) => a.number ?? ''), new Set(data.accounts.map((a) => a.number ?? '').filter(Boolean))) : null;
+      const renumberOffer = to && to !== (me.number ?? '') ? { id: me.id, name: me.name, from: me.number ?? '', to } : undefined;
+      return { text, edge, renumber: renumberOffer, apply: () => Promise.all(ups.map((u) => api.updateBudgetAccount(u.id, { sort_order: u.sort_order, ...(u.id === me.id && me.parent_id !== parent ? { parent_id: parent } : {}) }))) };
+    }
+    const me = lineById.get(d.id);
+    if (!me) return null;
+    let account: string, parent: string | null, at: number, text: string, edge: Plan['edge'];
+    if (t.kind === 'line') {
+      const x = lineById.get(t.id);
+      if (!x) return null;
+      // Not into itself (a group's own lines).
+      for (let p = x.parent_id; p; p = lineById.get(p)?.parent_id ?? null) if (p === me.id) return null;
+      account = x.account_id; parent = x.parent_id;
+      const sibs = detail.lines.filter((l) => l.account_id === account && l.parent_id === parent && l.id !== me.id).sort(byOrder);
+      at = sibs.findIndex((l) => l.id === x.id) + (after ? 1 : 0);
+      text = `${after ? 'After' : 'Before'} ${x.description || 'the line'}`;
+      edge = after ? 'after' : 'before';
+    } else if (t.kind === 'account') {
+      account = t.id; parent = null; at = 0; text = `First in ${t.name}`; edge = 'into';
+    } else return null;
+    const sibs = detail.lines.filter((l) => l.account_id === account && l.parent_id === parent && l.id !== me.id).sort(byOrder);
+    const ups = order(sibs, me.id, at);
+    return {
+      text, edge,
+      apply: () => Promise.all(ups.map((u) => api.updateBudgetLine(u.id, { sort_order: u.sort_order, ...(u.id === me.id && (me.account_id !== account || me.parent_id !== parent) ? { account_id: account, parent_id: parent } : {}) }))),
+    };
+  }
+  function onDragDown(e: React.PointerEvent) {
+    const handle = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-drag]');
+    if (!handle || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const d = rowsRef.current.get(handle.dataset.budgetDrag!);
+    const g = gridRef.current as unknown as { sorts?: unknown[]; display?: { node?: { data?: TreeRow } }[] } | null;
+    if (!d) return;
+    if (g?.sorts?.length) { setNotice('Clear the sort (tap the column heading) to drag rows into place.'); return; }
+    const viewport = tableRef.current?.querySelector<HTMLElement>('.lg-viewport');
+    let plan: Plan | null = null;
+    let last = { x: e.clientX, y: e.clientY };
+    let started = false;
+    const at = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.lg-body .lg-row');
+      const t = el ? g?.display?.[Number(el.dataset.r)]?.node?.data : undefined;
+      if (!el || !t) { plan = null; return null; }
+      const r = el.getBoundingClientRect();
+      plan = planDrop(d, t, y > r.top + r.height / 2);
+      const v = viewport?.getBoundingClientRect() ?? r;
+      if (!plan) return null;
+      return plan.edge === 'into' ? { top: r.top, left: v.left, width: v.width, height: r.height }
+        : { top: (plan.edge === 'before' ? r.top : r.bottom) - 2, left: v.left, width: v.width, height: 4 };
+    };
+    const show = () => {
+      const mark = at(last.x, last.y);
+      setDrag({ name: d.name || 'row', x: last.x, y: last.y, text: plan?.text ?? null, mark });
+    };
+    const move = (ev: PointerEvent) => {
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!started && Math.abs(ev.clientY - e.clientY) < 4 && Math.abs(ev.clientX - e.clientX) < 4) return;
+      started = true;
+      ev.preventDefault();
+      show();
+    };
+    // Near the top or bottom of the table, scroll it.
+    const timer = window.setInterval(() => {
+      if (!started || !viewport) return;
+      const r = viewport.getBoundingClientRect();
+      const dy = last.y < r.top + 90 ? -12 : last.y > r.bottom - 60 ? 12 : 0;
+      if (dy) { viewport.scrollTop += dy; show(); }
+    }, 30);
+    const end = (drop: boolean) => {
+      window.clearInterval(timer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', key, true);
+      setDrag(null);
+      const p = plan;
+      if (drop && started && p) {
+        setRenumber(null);
+        void run(p.apply).then((ok) => {
+          if (!ok) return;
+          if (p.renumber) setRenumber(p.renumber);
+          setTimeout(() => setReveal({ id: d.id, n: Date.now() }), 60);
+        });
+      }
+    };
+    const up = () => end(true);
+    const cancel = () => end(false);
+    const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(false); } };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', key, true);
+  }
+
+  // ---- Full screen -----------------------------------------------------------------------
+  useEffect(() => {
+    if (!full) return;
+    const vv = window.visualViewport;
+    const size = () => setScreenH(vv?.height ?? window.innerHeight);
+    size();
+    const key = (e: KeyboardEvent) => {
+      // Escape first ends a cell edit or closes a list; only then full screen.
+      if (e.key === 'Escape' && !document.querySelector('.lg-editor, .lg-popup, .tag-menu')) setFull(false);
+    };
+    const was = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    (vv ?? window).addEventListener('resize', size);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.body.style.overflow = was;
+      (vv ?? window).removeEventListener('resize', size);
+      document.removeEventListener('keydown', key);
+    };
+  }, [full]);
+  useLayoutEffect(() => {
+    if (!full) return;
+    setBarH(barRef.current?.offsetHeight ?? 0);
+    const box = tableRef.current, grid = box?.querySelector('.lg-root');
+    if (box && grid) setGridTop(Math.round(grid.getBoundingClientRect().top - box.getBoundingClientRect().top));
+  }, [full, screenH, error, notice, renumber]);
+  function enterFull() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setFull(true);
+  }
+  function exitFull() {
+    setFull(false);
+    setTimeout(() => tableRef.current?.scrollIntoView({ block: 'start' }), 50);
+  }
+
+  function closeDetails() {
+    if (!confirmDiscard()) return;
+    const id = selectedId;
+    setSelectedId(null);
+    // Back to the row in the table.
+    if (id) setReveal({ id, n: Date.now() });
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
+
+  // ---- Adding --------------------------------------------------------------------------
+  const [newCat, setNewCat] = useState({ section: sections[0]?.id ?? '', number: '', name: '' });
+  useEffect(() => {
+    if (!newCat.section && sections[0]) setNewCat((c) => ({ ...c, section: sections[0].id }));
+  }, [sections, newCat.section]);
+  async function addCategory(e: FormEvent) {
+    e.preventDefault();
+    const name = newCat.name.trim();
+    if (!name || !confirmDiscard()) return;
+    const order = Math.max(0, ...data.accounts.filter((a) => !a.parent_id).map((a) => a.sort_order)) + 1;
+    let id = '';
+    if (await run(async () => {
+      id = (await api.createBudgetAccount(projectId, { name, number: newCat.number.trim() || null, section_id: newCat.section || null, sort_order: order })).id;
+    }, `Added the ${name} category.`)) {
+      setNewCat({ ...newCat, number: '', name: '' });
+      setReveal({ id, n: Date.now() });
+    }
+  }
+
+  /**
+   * Adding from the table (the + on a row) highlights the new row and starts typing its
+   * name there; adding from a form opens the new item's form.
+   */
+  type Where = 'table' | 'form';
+  const [typeIn, setTypeIn] = useState<{ id: string; n: number } | null>(null);
+  const after = (id: string, where: Where) => {
+    if (where === 'form') { open(id); return; }
+    setSelectedId(null);
+    setReveal({ id, n: Date.now() });
+    setTypeIn({ id, n: Date.now() });
+  };
+  // Start typing the new row's name once it's in the table. `display`, `visible` and
+  // `startEdit` are lattice-grid internals.
+  useEffect(() => {
+    if (!typeIn || !rowById.has(typeIn.id)) return;
+    const t = setTimeout(() => {
+      const g = gridRef.current as unknown as { display?: { node?: { data?: TreeRow } }[]; visible?: { special?: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
+      const r = g?.display?.findIndex((e) => e.node?.data?.id === typeIn.id) ?? -1;
+      const c = g?.visible?.findIndex((col) => col.special === 'group') ?? -1;
+      if (r >= 0 && c >= 0) g?.startEdit?.(r, c);
+      setTypeIn(null);
+    }, 120);
+    return () => clearTimeout(t);
+  }, [typeIn, rowById]);
+
+  async function addAccount(cat: BudgetAccount, where: Where = 'form') {
+    if (!confirmDiscard()) return;
+    const order = Math.max(0, ...data.accounts.filter((a) => a.parent_id === cat.id).map((a) => a.sort_order)) + 1;
+    let id = '';
+    if (await run(async () => { id = (await api.createBudgetAccount(projectId, { name: 'New account', parent_id: cat.id, sort_order: order })).id; },
+      where === 'form' ? `Added an account to ${cat.name}. Name it below.` : `Added an account to ${cat.name}. Type its name.`)) after(id, where);
+  }
+
+  async function addLine(accountId: string, kind: BudgetLine['kind'], parentLine: string | null = null, where: Where = 'form') {
+    if (!confirmDiscard()) return;
+    const siblings = (totals.linesOf.get(accountId) ?? []).filter((l) => l.parent_id === parentLine);
+    const order = Math.max(0, ...siblings.map((l) => l.sort_order)) + 1;
+    const description = kind === 'note' ? 'Note' : kind === 'group' ? 'New group' : 'New line';
+    let id = '';
+    if (await run(async () => {
+      id = (await api.createBudgetLine(detail.version.id, { account_id: accountId, parent_id: parentLine, kind, description, amount: 1, x: 1, rate: 0, sort_order: order })).id;
+    }, `Added a ${kind === 'detail' ? 'line' : kind}. ${where === 'form' ? 'Fill it in below.' : 'Type its description, then fill in the row.'}`)) {
+      if (mode === 'simple') setMode('detailed');
+      after(id, where);
+    }
+  }
+
+  // ---- The + menu on each row ------------------------------------------------------------
+  const [menu, setMenu] = useState<{ id: string; rect: DOMRect } | null>(null);
+  type MenuItem = { label: string; go: () => void; danger?: boolean; note?: string };
+  const delAccount = (a: BudgetAccount): MenuItem => {
+    const block = deleteBlock(a, data.accounts);
+    return { label: `Delete this ${a.parent_id ? 'account' : 'category'}`, go: () => removeAccount(a), danger: true, note: block ?? undefined };
+  };
+  const menuItems = (row: TreeRow): MenuItem[] => {
+    if (!canEdit) return [];
+    if (row.kind === 'category') {
+      const cat = accountById.get(row.id)!;
+      return [{ label: 'Account in this category', go: () => addAccount(cat, 'table') }, delAccount(cat)];
+    }
+    if (row.kind === 'account') {
+      const acc = accountById.get(row.id)!;
+      return [
+        ...(linesEditable ? [
+          { label: 'Line', go: () => addLine(row.id, 'detail', null, 'table') },
+          { label: 'Group of lines', go: () => addLine(row.id, 'group', null, 'table') },
+          { label: 'Note', go: () => addLine(row.id, 'note', null, 'table') },
+        ] : []),
+        delAccount(acc),
+      ];
+    }
+    if (!linesEditable) return [];
+    const line = lineById.get(row.id);
+    if (!line) return [];
+    const del = { label: `Delete this ${line.kind === 'detail' ? 'line' : line.kind}`, go: () => removeLine(line), danger: true };
+    if (line.kind === 'group') {
+      return [
+        { label: 'Line in this group', go: () => addLine(line.account_id, 'detail', line.id, 'table') },
+        { label: 'Note in this group', go: () => addLine(line.account_id, 'note', line.id, 'table') },
+        del,
+      ];
+    }
+    return [
+      { label: 'Line', go: () => addLine(line.account_id, 'detail', line.parent_id, 'table') },
+      { label: 'Note', go: () => addLine(line.account_id, 'note', line.parent_id, 'table') },
+      ...(line.parent_id ? [] : [{ label: 'Group of lines', go: () => addLine(line.account_id, 'group', null, 'table') }]),
+      del,
+    ];
+  }
+  // Deleting from the + menu, so the table (and full screen) needs no form to delete.
+  async function removeAccount(a: BudgetAccount) {
+    const kids = data.accounts.filter((x) => x.parent_id === a.id).length;
+    const what = a.parent_id ? `Delete the ${a.name} account?` : `Delete the ${a.name} category${kids ? ` and its ${kids} account${kids === 1 ? '' : 's'}` : ''}?`;
+    if (!window.confirm(what)) return;
+    if (await run(() => api.deleteBudgetAccount(a.id), `Deleted ${a.name}.`) && selectedId === a.id) setSelectedId(null);
+  }
+  async function removeLine(l: BudgetLine) {
+    const inside = l.kind === 'group' ? detail.lines.filter((x) => x.parent_id === l.id).length : 0;
+    const name = l.description || (l.kind === 'detail' ? 'this line' : `this ${l.kind}`);
+    if (!window.confirm(`Delete ${name}${inside ? ` and the ${inside} line${inside === 1 ? '' : 's'} in it` : ''}?`)) return;
+    if (await run(() => api.deleteBudgetLine(l.id), `Deleted ${l.description || l.kind}.`) && selectedId === l.id) setSelectedId(null);
+  }
+
+  // ---- CSV -------------------------------------------------------------------------------
+  function exportCsv() {
+    const csv = toCsv(budgetCsvRows({ sections, accounts: data.accounts, lines: detail.lines, totals, globalName: (id) => (id ? globalName.get(id) ?? '' : '') }));
+    const safe = (s: string) => s.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, ' ') || 'Budget';
+    downloadText(`${safe(detail.version.name)}.csv`, csv);
+  }
+  async function importCsv(file: File) {
+    setError(null);
+    setNotice(null);
+    const parsed = readBudgetCsv(await file.text());
+    if (parsed.problem) { setError(parsed.problem); return; }
+    if (!parsed.rows.length) { setError('That file has no budget rows to import.'); return; }
+    if (!window.confirm(`Import ${parsed.rows.length} row${parsed.rows.length === 1 ? '' : 's'} into ${detail.version.name}? Categories and accounts it doesn't have yet are added; each row with an amount adds a line.`)) return;
+    let result = { categories: 0, accounts: 0, lines: 0 };
+    await run(async () => { result = await api.importBudget(detail.version.id, parsed.rows); },
+      `Imported ${result.lines} line${result.lines === 1 ? '' : 's'}: ${result.categories} new categor${result.categories === 1 ? 'y' : 'ies'}, ${result.accounts} new account${result.accounts === 1 ? '' : 's'}${parsed.skipped ? `, skipped ${parsed.skipped} total or blank rows` : ''}.`);
+    // run() shows the notice before result is known; show the real counts.
+    setNotice(`Imported ${result.lines} line${result.lines === 1 ? '' : 's'}: ${result.categories} new categor${result.categories === 1 ? 'y' : 'ies'}, ${result.accounts} new account${result.accounts === 1 ? '' : 's'}${parsed.skipped ? `; skipped ${parsed.skipped} total or blank rows` : ''}.`);
+  }
+
+  const selected = selectedId ? rowById.get(selectedId) ?? null : null;
+  const counts = `${data.accounts.filter((a) => !a.parent_id).length} categories, ${data.accounts.filter((a) => a.parent_id).length} accounts`;
+
+  return (
+    <Section id="budget.detail" title="Budget detail" summary={counts} bodyClassName="flex flex-col gap-2">
+      <div className={full ? 'fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
+        aria-modal={full || undefined} aria-label={full ? `Budget detail, full screen: ${detail.version.name}` : undefined}>
+      <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
+      {full && (
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="mr-auto min-w-0 truncate font-semibold">{detail.version.name} <span className="font-normal text-muted">· {fmt(totals.grandTotal)}</span></p>
+          <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={exitFull}>Exit full screen</button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="How much detail to show" className="inline-flex overflow-hidden rounded-md border border-field-line">
+          {(['simple', 'detailed'] as Mode[]).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m}
+              className={`min-h-11 px-4 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
+              onClick={() => { if (m !== mode && confirmDiscard()) { setSelectedId(null); setMode(m); } }}>
+              {m === 'simple' ? 'Simple' : 'Detailed'}
+            </button>
+          ))}
+        </div>
+        {!full && <button type="button" className="btn btn-secondary" onClick={enterFull}>Full screen</button>}
+        {!full && <button type="button" className="btn btn-secondary" onClick={exportCsv}>Export CSV</button>}
+        {!full && linesEditable && (
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => fileRef.current?.click()}>Import CSV</button>
+            <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
+          </>
+        )}
+        {full && <p className="hint">{canEdit ? 'Double-tap a cell to change it. Tap + to add or delete rows.' : 'Read only.'}</p>}
+      </div>
+      {canEdit && !full && (
+        <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={addCategory}>
+          <label className="label">Section
+            <select className="field" value={newCat.section} onChange={(e) => setNewCat({ ...newCat, section: e.target.value })}>
+              {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value="">{NO_SECTION}</option>
+            </select>
+          </label>
+          <label className="label">Number
+            <input className="field" value={newCat.number} maxLength={20} placeholder="e.g. 37-00" onChange={(e) => setNewCat({ ...newCat, number: e.target.value })} />
+          </label>
+          <label className="label">New category
+            <input className="field" value={newCat.name} maxLength={120} required placeholder="e.g. Camera" onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} />
+          </label>
+          <button type="submit" className="btn" data-pin>Add category</button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+      {renumber && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface p-2" role="status">
+          <p className="min-w-0 flex-1 text-sm">Moved {renumber.name}. Change its number{renumber.from ? ` from ${renumber.from}` : ''} to {renumber.to}?</p>
+          <button type="button" className="btn w-auto" onClick={async () => {
+            const r = renumber;
+            setRenumber(null);
+            await run(() => api.updateBudgetAccount(r.id, { number: r.to }));
+          }}>Change to {renumber.to}</button>
+          <button type="button" className="btn btn-secondary w-auto" onClick={() => setRenumber(null)}>{renumber.from ? `Keep ${renumber.from}` : 'No thanks'}</button>
+        </div>
+      )}
+      </div>
+      {!full && <TableHint more={<>
+        <p><strong>Simple</strong> shows categories and accounts, with Units × Rate typed on each account. <strong>Detailed</strong> shows each account's lines, with Amount × X × Rate (for example 5 days × 2 cameras × $650), an optional Global such as Shoot weeks in place of the amount, and the Phase the money is spent in.</p>
+        <p>Actual is what's been spent on each account so far. Variance is Estimate minus Actual, and shows red when an account is over.</p>
+        {!linesEditable && canEdit && <p>This version is locked, so its lines can't change. Unlock it in Version above.</p>}
+      </>}>
+        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap a row\'s Details button for its full form below.' : 'Tap a row\'s Details button to see everything about it below.'}
+      </TableHint>}
+      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-budget-open],[data-budget-add]')) e.preventDefault(); }}>
+        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} rows={rows} reveal={reveal}
+          height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
+          onReady={(g) => { gridRef.current = g; }}
+          on={{ cellValueChanged: onCellChanged }} />
+      </div>
+      </div>
+      {drag && (
+        <div className="pointer-events-none fixed inset-0 z-50" aria-hidden="true">
+          {drag.mark && <div className={drag.mark.height > 4 ? 'budget-drop-into' : 'budget-drop-line'} style={drag.mark} />}
+          <div className="budget-drag-ghost" style={{ left: Math.min(drag.x + 14, window.innerWidth - 220), top: drag.y + 14 }}>
+            <strong>{drag.name}</strong>
+            <span>{drag.text ?? 'Can\'t go here'}</span>
+          </div>
+        </div>
+      )}
+      {menu && rowById.get(menu.id) && (
+        <AddMenu rect={menu.rect} items={menuItems(rowById.get(menu.id)!)} onClose={() => setMenu(null)} />
+      )}
+      {selected && !full && (
+        <RowForm key={selected.id} ctx={ctx} row={selected} mode={mode}
+          onAddAccount={addAccount} onAddLine={addLine} onClose={closeDetails}
+          onDeleted={() => setSelectedId(null)} />
+      )}
+    </Section>
+  );
+}
+
+/** The form for the selected category, account or line. */
+function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose }: {
+  ctx: BudgetCtx; row: TreeRow; mode: Mode; onClose: () => void;
+  onAddAccount: (cat: BudgetAccount) => void;
+  onAddLine: (accountId: string, kind: BudgetLine['kind'], parentLine?: string | null) => void;
+  onDeleted: () => void;
+}) {
+  const { data, detail, isAdmin, companyId, totals, fmt } = ctx;
+  if (row.kind === 'line') {
+    const line = detail.lines.find((l) => l.id === row.id);
+    return line ? <LineForm ctx={ctx} line={line} onAddLine={onAddLine} onDeleted={onDeleted} onClose={onClose} /> : null;
+  }
+  const account = data.accounts.find((a) => a.id === row.id);
+  if (!account) return null;
+  const est = totals.estimate.get(account.id) ?? 0;
+  const act = totals.actual.get(account.id) ?? 0;
+  const label = `${account.number ? account.number + ' ' : ''}${account.name}`;
+  return (
+    <aside data-pin-scope data-form-for={account.id} data-form-label={label} className="card gap-2">
+      <FormTitle onClose={onClose}>{label}</FormTitle>
+      <p className="hint">
+        {row.kind === 'category' ? 'Category' : 'Account'}: estimate {fmt(est)}, actual {fmt(act)}, variance <span className={est - act < 0 ? 'budget-over' : ''}>{fmt(est - act)}</span>.
+        {row.kind === 'account' && mode === 'simple' && !row.simple && ' This account has several lines; switch to Detailed to change them.'}
+      </p>
+      <AccountForm ctx={ctx} account={account} />
+      {ctx.canEdit && (
+        <div className="flex flex-wrap gap-2">
+          {row.kind === 'category' && <button type="button" className="btn btn-secondary" onClick={() => onAddAccount(account)}>Add account</button>}
+          {row.kind === 'account' && ctx.linesEditable && (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => onAddLine(account.id, 'detail')}>Add line</button>
+              <button type="button" className="btn btn-secondary" onClick={() => onAddLine(account.id, 'group')}>Add group</button>
+              <button type="button" className="btn btn-secondary" onClick={() => onAddLine(account.id, 'note')}>Add note</button>
+            </>
+          )}
+        </div>
+      )}
+      {isAdmin && <ItemHistory companyId={companyId} kind="budget_accounts" id={account.id} refresh={JSON.stringify(account)} />}
+      {ctx.canEdit && <DeleteAccount ctx={ctx} account={account} onDeleted={onDeleted} />}
+    </aside>
+  );
+}
+
+function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount }) {
+  const { data, detail, canEdit, linesEditable, run, totals, fmt } = ctx;
+  const isCategory = !account.parent_id;
+  // An account with no lines, or one plain line, takes Units × Rate right here (as in Simple);
+  // one with more lines is changed line by line in Detailed.
+  const lines = totals.linesOf.get(account.id) ?? [];
+  const only = ownLine(account, lines);
+  // A line using a global (e.g. Shoot days) takes its units from the global.
+  const global = only?.global_id ? detail.globals.find((g) => g.id === only.global_id) ?? null : null;
+  const globalUnits = global ? globalValue(global, data.shoot_days) * Number(only!.x) : null;
+  const simple = !isCategory && (lines.length === 0 || !!only);
+  const initial = useMemo(() => ({
+    number: account.number ?? '', name: account.name, section: account.section_id ?? '',
+    actual: account.quick_actual == null ? '' : String(account.quick_actual), notes: account.notes ?? '',
+    units: only ? String(globalUnits ?? Number(only.amount) * Number(only.x)) : '', unit: only?.unit ?? '', rate: only ? String(Number(only.rate)) : '',
+    role: only?.role_id ?? '', person: only?.person_id ?? '',
+  }), [account, only, globalUnits]);
+  const [draft, setDraft] = useState(initial);
+  const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!draft.name.trim()) return;
+    const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate', 'role', 'person'] as const).some((k) => draft[k].trim() !== initial[k].trim());
+    await run(async () => {
+      await api.updateBudgetAccount(account.id, {
+        number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
+        ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
+      });
+      const renamed = draft.name.trim() !== account.name;
+      if (only && renamed && !moneyChanged) await api.updateBudgetLine(only.id, { description: draft.name.trim() });
+      if (!moneyChanged) return;
+      const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0, role_id: draft.role || null, person_id: (draft.role && draft.person) || null };
+      if (only) await api.updateBudgetLine(only.id, { ...patch, ...(renamed ? { description: draft.name.trim() } : {}) });
+      else await api.createBudgetLine(detail.version.id, { account_id: account.id, kind: 'detail', description: draft.name.trim(), sort_order: 1, ...patch });
+    }, `Saved ${draft.name.trim()}.`);
+  }
+  // What the estimate will be once saved, while Units or Rate are being typed.
+  const preview = simple ? (parseMoney(draft.units) ?? 0) * (parseMoney(draft.rate) ?? 0) : totals.estimate.get(account.id) ?? 0;
+
+  return (
+    <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
+      <label className="label">Number
+        <input className="field" value={draft.number} maxLength={20} disabled={!canEdit} onChange={set('number')} />
+      </label>
+      <label className="label">Name
+        <input className="field" value={draft.name} maxLength={120} required disabled={!canEdit} onChange={set('name')} />
+      </label>
+      {isCategory ? (
+        <label className="label">Section
+          <select className="field" value={draft.section} disabled={!canEdit} onChange={set('section')}>
+            {[...data.sections].sort(byOrder).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <option value="">{NO_SECTION}</option>
+          </select>
+        </label>
+      ) : (
+        <>
+          <h4 className="mt-2 font-semibold md:col-span-2">Budget (in this version)</h4>
+          {simple ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-x-4 md:col-span-2">
+              <label className="label">Units
+                <input className="field" value={draft.units} placeholder="0" disabled={!linesEditable || !!global} onChange={set('units')} />
+                {global && <span className="hint font-normal">From the {global.name} global.</span>}
+              </label>
+              <label className="label">Unit type
+                <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
+              </label>
+              <label className="label">Rate
+                <input className="field" value={draft.rate} placeholder="0.00" disabled={!linesEditable} onChange={set('rate')} />
+              </label>
+              <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} className="sm:col-span-3" />
+            </div>
+          ) : null}
+          <p className="label md:col-span-2">Estimate
+            <span className="text-lg font-semibold">{fmt(preview)}</span>
+            <span className="hint font-normal">{simple
+              ? 'Units × Rate.'
+              : lines.length === 1 ? 'From its line. Switch to Detailed and tap the line to change it.' : `The sum of its ${lines.length} lines. Switch to Detailed and tap a line to change it.`}</span>
+          </p>
+        </>
+      )}
+      {!isCategory && <h4 className="mt-2 font-semibold md:col-span-2">Spent so far</h4>}
+      {!isCategory && (
+        <label className="label">Actual so far
+          <input className="field" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
+        </label>
+      )}
+      <div className="label md:col-span-2">Notes
+        {canEdit
+          ? <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={2000} placeholder="Type @ to mention someone or something" onChange={(notes) => setDraft({ ...draft, notes })} />
+          : <span className="font-normal"><NoteText text={draft.notes || '—'} /></span>}
+      </div>
+      {canEdit && (
+        <>
+          <div className="flex gap-2 md:col-span-2">
+            <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
+            <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+          </div>
+          {changed && <p className="hint md:col-span-2">Unsaved changes.</p>}
+        </>
+      )}
+    </form>
+  );
+}
+
+function DeleteAccount({ ctx, account, onDeleted }: { ctx: BudgetCtx; account: BudgetAccount; onDeleted: () => void }) {
+  const isCategory = !account.parent_id;
+  const kids = ctx.data.accounts.filter((a) => a.parent_id === account.id).length;
+  const block = deleteBlock(account, ctx.data.accounts);
+  async function remove() {
+    const what = isCategory
+      ? `Delete the ${account.name} category${kids ? ` and its ${kids} empty account${kids === 1 ? '' : 's'}` : ''}?`
+      : `Delete the ${account.name} account?`;
+    if (window.confirm(what) && await ctx.run(() => api.deleteBudgetAccount(account.id), `Deleted ${account.name}.`)) onDeleted();
+  }
+  return (
+    <div className="flex flex-col gap-1 sm:self-start">
+      <button type="button" className="btn btn-danger" disabled={!!block} onClick={remove}>Delete {isCategory ? 'category' : 'account'}</button>
+      {block && <p className="hint">{block}</p>}
+    </div>
+  );
+}
+
+function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
+  ctx: BudgetCtx; line: BudgetLine; onClose: () => void;
+  onAddLine: (accountId: string, kind: BudgetLine['kind'], parentLine?: string | null) => void;
+  onDeleted: () => void;
+}) {
+  const { detail, linesEditable, run, fmt, isAdmin, companyId, totals } = ctx;
+  const initial = useMemo(() => ({
+    description: line.description, amount: String(line.amount ?? ''), unit: line.unit ?? '', x: String(line.x ?? ''), rate: String(line.rate ?? ''),
+    global: line.global_id ?? '', phase: line.phase ?? '', notes: line.notes ?? '', role: line.role_id ?? '', person: line.person_id ?? '',
+  }), [line]);
+  const [draft, setDraft] = useState(initial);
+  const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  const isDetail = line.kind === 'detail';
+  const kindName = isDetail ? 'Line' : line.kind === 'group' ? 'Group' : 'Note';
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const patch: BudgetLineInput = { description: draft.description.trim(), notes: draft.notes.trim() || null };
+    if (line.kind !== 'note') patch.phase = (draft.phase || null) as BudgetPhase | null;
+    if (isDetail) {
+      patch.amount = parseMoney(draft.amount) ?? 0;
+      patch.unit = draft.unit.trim() || null;
+      patch.x = parseMoney(draft.x) ?? 1;
+      patch.rate = parseMoney(draft.rate) ?? 0;
+      patch.global_id = draft.global || null;
+      patch.role_id = draft.role || null;
+      patch.person_id = (draft.role && draft.person) || null;
+    }
+    await run(() => api.updateBudgetLine(line.id, patch), patch.description ? `Saved ${patch.description}.` : 'Saved.');
+  }
+  async function remove() {
+    const inside = line.kind === 'group' ? detail.lines.filter((l) => l.parent_id === line.id).length : 0;
+    if (window.confirm(`Delete ${line.description || 'this ' + kindName.toLowerCase()}${inside ? ` and the ${inside} line${inside === 1 ? '' : 's'} in it` : ''}?`)
+      && await run(() => api.deleteBudgetLine(line.id), `Deleted ${line.description || kindName.toLowerCase()}.`)) onDeleted();
+  }
+
+  const global = detail.globals.find((g) => g.id === draft.global);
+  const total = totals.line.get(line.id) ?? 0;
+  const label = line.description || kindName;
+  return (
+    <aside data-pin-scope data-form-for={line.id} data-form-label={label} className="card gap-2">
+      <FormTitle onClose={onClose}>{kindName}: {label}</FormTitle>
+      {line.kind !== 'note' && <p className="hint">Total {fmt(total)}{isDetail ? `: ${global ? `${global.name} (${global.source === 'shoot_days' ? ctx.data.shoot_days : global.value})` : line.amount} × ${line.x} × ${fmt(Number(line.rate))}` : ', the sum of the lines in it'}.</p>}
+      {!linesEditable && <p className="hint">This version is locked{ctx.canEdit ? '; unlock it in Version above to change its lines' : ''}.</p>}
+      <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" onSubmit={save}>
+        <label className="label md:col-span-2 lg:col-span-4">Description
+          <input className="field" value={draft.description} maxLength={200} disabled={!linesEditable} onChange={set('description')} />
+        </label>
+        {isDetail && (
+          <>
+            <label className="label">Amount
+              <input className="field" value={global ? String(globalValue(global, ctx.data.shoot_days)) : draft.amount} disabled={!linesEditable || !!global} onChange={set('amount')} />
+              {global && <span className="hint font-normal">From the {global.name} global.</span>}
+            </label>
+            {/* X multiplies the amount (2 cameras); it's separate from the global. */}
+            <label className="label">Unit type
+              <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
+            </label>
+            <label className="label">X (times)
+              <input className="field" value={draft.x} disabled={!linesEditable} onChange={set('x')} />
+              <span className="hint font-normal">Multiplies the amount, e.g. 2 cameras. Usually 1.</span>
+            </label>
+            <label className="label">Rate
+              <input className="field" value={draft.rate} disabled={!linesEditable} onChange={set('rate')} />
+            </label>
+            <label className="label md:col-span-2">Global (used in place of the amount)
+              <select className="field" value={draft.global} disabled={!linesEditable} onChange={set('global')}>
+                <option value="">None</option>
+                {detail.globals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+        {isDetail && <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} />}
+        {line.kind !== 'note' && (
+          <label className="label md:col-span-2">Phase
+            <select className="field" value={draft.phase} disabled={!linesEditable} onChange={set('phase')}>
+              <option value="">None</option>
+              {PHASES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="label md:col-span-2 lg:col-span-4">Notes
+          {linesEditable
+            ? <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={500} placeholder="Type @ to mention someone or something" onChange={(notes) => setDraft({ ...draft, notes })} />
+            : <span className="font-normal"><NoteText text={draft.notes || '—'} /></span>}
+        </div>
+        {linesEditable && (
+          <>
+            <div className="flex gap-2 md:col-span-2 lg:col-span-4">
+              <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
+              <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+            </div>
+            {changed && <p className="hint md:col-span-2 lg:col-span-4">Unsaved changes.</p>}
+          </>
+        )}
+      </form>
+      {linesEditable && line.kind === 'group' && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" onClick={() => onAddLine(line.account_id, 'detail', line.id)}>Add line to group</button>
+          <button type="button" className="btn btn-secondary" onClick={() => onAddLine(line.account_id, 'note', line.id)}>Add note to group</button>
+        </div>
+      )}
+      {isAdmin && <ItemHistory companyId={companyId} kind="budget_lines" id={line.id} refresh={JSON.stringify(line)} />}
+      {linesEditable && <button type="button" className="btn btn-danger sm:self-start" onClick={remove}>Delete {kindName.toLowerCase()}</button>}
+    </aside>
+  );
+}
+
+/** A form's title with a Close button that goes back to the row in the table. */
+function FormTitle({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <h3 className="min-w-0">{children}</h3>
+      <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={onClose}>Close</button>
+    </div>
+  );
+}
+
+/** A line's Role, with who holds it on the project (from the Team page) under it. */
+/**
+ * Why a category or account can't be deleted yet, or null when it can: it mustn't have
+ * lines in any version or an actual (the database enforces the same rule).
+ */
+function deleteBlock(a: BudgetAccount, accounts: BudgetAccount[]): string | null {
+  const own = (x: BudgetAccount) => (x.line_count ?? 0) > 0 || Number(x.quick_actual ?? 0) !== 0;
+  const n = a.line_count ?? 0;
+  if (n) return `It has ${n} line${n === 1 ? '' : 's'} (counting every version). Delete ${n === 1 ? 'it' : 'them'} in Detailed first.`;
+  if (own(a)) return 'It has an actual. Clear its Actual first.';
+  if (!a.parent_id) {
+    const busy = accounts.filter((x) => x.parent_id === a.id && own(x));
+    if (busy.length) return `${busy.length === 1 ? `Its account ${busy[0].name} has` : `${busy.length} of its accounts have`} lines or an actual. Delete those first.`;
+  }
+  return null;
+}
+
+function RolePicker({ ctx, value, person, disabled, onChange, className = 'md:col-span-2' }: {
+  ctx: BudgetCtx; value: string; person: string; disabled: boolean;
+  /** A new role clears the person, since they're picked from that role's holders. */
+  onChange: (role: string, person: string) => void; className?: string;
+}) {
+  const roles = [...ctx.roles].sort((a, b) => a.name.localeCompare(b.name));
+  const holders = value ? ctx.team.filter((m) => m.role_ids.includes(value)) : [];
+  const picked = person ? ctx.team.find((m) => m.user_id === person) ?? null : null;
+  const stale = !!picked && !holders.includes(picked);
+  const open = (m: (typeof holders)[number]) => (
+    <OpenLink key={m.user_id} to={itemPath.teamMember(ctx.projectId, m.user_id)} title={`Open ${displayName(m.profile)} on the Team page`}>{displayName(m.profile)}</OpenLink>
+  );
+  return (
+    <div className={`grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-4 ${className}`}>
+      <label className="label">Role (who it pays for)
+        <select className="field" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value, '')}>
+          <option value="">None</option>
+          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+      </label>
+      {value && (holders.length > 1 || stale ? (
+        <label className="label">Filled by
+          <select className="field" value={person} disabled={disabled} onChange={(e) => onChange(value, e.target.value)}>
+            <option value="">Anyone in the role</option>
+            {holders.map((m) => <option key={m.user_id} value={m.user_id}>{displayName(m.profile)}</option>)}
+            {stale && <option value={picked.user_id}>{displayName(picked.profile)} (no longer in role)</option>}
+          </select>
+          {picked
+            ? <span className="flex flex-wrap gap-x-3 font-normal">{open(picked)}{stale && <span className="text-danger">No longer has this role on the Team page.</span>}</span>
+            : <span className="flex flex-wrap gap-x-3 font-normal">{holders.map(open)}</span>}
+        </label>
+      ) : (
+        <p className="label">Filled by
+          {holders.length
+            ? <span className="flex flex-wrap gap-x-3 font-normal">{holders.map(open)}</span>
+            : <span className="hint font-normal">Unfilled: no one on the team has this role yet.</span>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The + menu on a row: what can be added there. Closes on a pick, Escape or a tap elsewhere. */
+function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: string; go: () => void; danger?: boolean; note?: string }[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', key);
+    };
+  }, [onClose]);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - 228));
+  // Opens below the +, or above it when there isn't room below (near the bottom of a phone).
+  const [top, setTop] = useState(rect.bottom + 4);
+  useLayoutEffect(() => {
+    const h = ref.current?.offsetHeight ?? 0;
+    const room = (window.visualViewport?.height ?? window.innerHeight) - 8;
+    if (rect.bottom + 4 + h > room) setTop(Math.max(8, rect.top - 4 - h));
+  }, [rect]);
+  return (
+    <div ref={ref} role="menu" aria-label="Add or delete" className="tag-menu w-56" style={{ left, top }}>
+      {items.some((i) => !i.danger) && <p className="px-3 pt-1 text-xs font-semibold uppercase text-muted">Add</p>}
+      {items.map((i, n) => (
+        <button key={i.label} type="button" role="menuitem" disabled={!!i.note} aria-disabled={!!i.note}
+          className={`tag-option block min-h-11 w-full text-left ${i.danger && !i.note ? 'text-danger' : ''} ${i.note ? 'cursor-not-allowed text-muted' : ''} ${i.danger && n > 0 ? 'border-t border-line' : ''}`}
+          onClick={() => { onClose(); i.go(); }}>
+          {i.label}
+          {i.note && <span className="block text-xs font-normal">{i.note}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}

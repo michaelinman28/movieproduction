@@ -69,6 +69,17 @@ What you can do depends on who you are in a company and a project. The rules are
 | Read a personal link and confirm | Anyone with that link |
 | Read the shared link | Anyone with that link |
 
+## Budget
+
+| Action | Who |
+| --- | --- |
+| Turn budgeting on for the company or a project | Company admins |
+| See the budget | Company admins, and people given Manager or Viewer access |
+| Change the budget, its versions, globals and markups | Company admins, and people given Manager access |
+| Choose who sees the budget | Company admins |
+
+See [Budget](/help/project/budget#who-can-see-the-budget).
+
 ## Journal
 
 | Action | Who |

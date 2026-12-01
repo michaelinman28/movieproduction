@@ -22,7 +22,7 @@ export interface ProjectContext {
 export const useProject = () => useOutletContext<ProjectContext>();
 
 // The project's areas, in the left nav. `end` keeps Overview from matching every page.
-const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean }[] = [
+const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean; budget?: boolean }[] = [
   { to: '', label: 'Overview', icon: 'overview', end: true },
   { to: 'tasks', label: 'Tasks', icon: 'tasks' },
   { to: 'scenes', label: 'Scenes', icon: 'scenes' },
@@ -33,8 +33,14 @@ const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admi
   { to: 'team', label: 'Team', icon: 'team' },
   { to: 'notes', label: 'Project notes', icon: 'notes' },
   { to: 'journal', label: 'Journal', icon: 'journal' },
+  // Only for company admins and people given access, while budgeting is on.
+  { to: 'budget', label: 'Budget', icon: 'budget', budget: true },
   { to: 'activity', label: 'Activity', icon: 'activity', admin: true },
 ];
+
+/** The Budget area shows while budgeting is on and the person may see the budget. */
+export const showBudget = (p: ProjectDetail) =>
+  !!p.company.budgeting_enabled && !!p.budgeting_enabled && (p.budget_level === 'manager' || p.budget_level === 'viewer');
 
 // (The nav sits at z 8: its minimized names show over the page, under the pinned bar at 9 and the header at 10.)
 // Whether the left nav is minimized to icons, remembered on this device.
@@ -163,7 +169,7 @@ export function ProjectLayout() {
           {/* Phones: one row of tabs that scrolls sideways inside itself, never the page. */}
           {/* Each tab stays on one line; the open one scrolls into view, and the edges fade while there's more to scroll to. */}
           <ul ref={tabs} onScroll={fade} className="project-tabs relative flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 md:flex-col md:overflow-visible md:border-b-0 md:px-0 md:pb-0">
-            {AREAS.filter((a) => !a.admin || ctx.isAdmin).map((a) => (
+            {AREAS.filter((a) => (!a.admin || ctx.isAdmin) && (!a.budget || showBudget(ctx.project))).map((a) => (
               <NavItem key={a.label} to={a.to ? `${base}/${a.to}` : base} end={a.end} icon={a.icon} label={a.label} mini={mini} />
             ))}
           </ul>

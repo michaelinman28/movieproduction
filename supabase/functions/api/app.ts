@@ -19,6 +19,7 @@ import { notes } from './routes/notes.ts';
 import { audit } from './routes/audit.ts';
 import { journal } from './routes/journal.ts';
 import { alerts } from './routes/alerts.ts';
+import { budgets } from './routes/budgets.ts';
 
 export const API_VERSION = '0.1.0';
 
@@ -60,6 +61,7 @@ export function createApp(config: ApiConfig) {
   api.route('/', audit);
   api.route('/', journal);
   api.route('/', alerts);
+  api.route('/', budgets);
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http', scheme: 'bearer', bearerFormat: 'JWT',
@@ -101,6 +103,7 @@ export function createApp(config: ApiConfig) {
       { name: 'Shoot days', description: 'Each day of filming: location, times, weather, the day\'s schedule of scenes and breaks, and who is called when' },
       { name: 'Journal', description: 'The project journal: dated entries with formatted text, private (shared with chosen people or no one) or for everyone on the project' },
       { name: 'Alerts', description: 'Your own alerts, such as a journal entry shared with you. Mark them read or unread' },
+      { name: 'Budget', description: 'A project\'s budget: sections, categories and accounts, versions with their lines, globals and markups, and who can see it. Only company admins and people given access see any of it' },
       { name: 'Activity', description: 'The audit trail: every add, change and delete, sign-ins and call sheet views. Company admins only' },
       { name: 'Call sheets', description: 'The call sheet built from a shoot day: send a new version, and each person opens and confirms it' },
     ],

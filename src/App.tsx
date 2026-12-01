@@ -13,6 +13,7 @@ import { ProjectTeam } from './pages/project/ProjectTeam';
 import { ProjectScenes } from './pages/project/ProjectScenes';
 import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
+import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectShootDays } from './pages/project/ProjectShootDays';
 import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -30,6 +31,7 @@ import { PinnedAction } from './components/PinnedAction';
 import { FormScroller } from './components/FormScroller';
 import { UnsavedGuard } from './components/UnsavedGuard';
 import { PreviewBanner } from './components/PreviewBanner';
+import { SaveStatus } from './components/SaveStatus';
 import { BackLink, LinkOutTracker } from './components/BackLink';
 import { HelpLink } from './components/HelpLink';
 
@@ -86,6 +88,7 @@ export function App() {
       <PinnedAction />
       <FormScroller />
       <UnsavedGuard />
+      <SaveStatus />
       <LinkOutTracker />
       <main className="mx-auto w-full max-w-screen-2xl px-4 py-6 md:py-8">
         <BackLink />
@@ -106,6 +109,7 @@ export function App() {
             <Route path="team" element={<ProjectTeam />} />
             <Route path="notes" element={<ProjectNotes />} />
             <Route path="journal" element={<ProjectJournal />} />
+            <Route path="budget" element={<ProjectBudget />} />
             <Route path="activity" element={<ProjectActivity />} />
           </Route>
           <Route path="/profile" element={<ProfilePage />} />

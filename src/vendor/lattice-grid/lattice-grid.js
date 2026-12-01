@@ -491,6 +491,13 @@
       // movieproduction patch: with treeData, `treeColumnField` makes the tree column
       // editable as that field of each row (e.g. a task's title).
       if (this.o.treeData && this.o.treeColumnField) { this._groupCol.field = this.o.treeColumnField; this._groupCol.def = { editable: true }; this._groupCol.filterType = 'text'; }
+      // movieproduction patch: `treeColumnFilter: { value(row), setValues(), split }` makes the tree
+      // column's filter a dropdown of choices; value(row) lists the choices a row belongs to.
+      if (this.o.treeData && this.o.treeColumnField && this.o.treeColumnFilter) {
+        const f = this.o.treeColumnFilter;
+        this._groupCol.filterType = 'set';
+        Object.assign(this._groupCol.def, { filterValue: f.value, setValues: f.setValues, filterSplit: f.split || ',' });
+      }
       // movieproduction patch: ...and filterable by typing; a match keeps its parent rows.
 
       this._initColumns(this.o.columns);
@@ -608,6 +615,9 @@
       if (col.generated) return n.agg ? n.agg[col.aggKey] : null;
       if (col.special === 'group') return n.group || n.tree ? n.key : null;
       if (col.special) return null;
+      // movieproduction patch: the totals row asks the column for its total (`totalValue`, given the
+      // rows passing the filters) instead of summing every row, which double counts a tree's parents.
+      if (n === this.root && col.def && col.def.totalValue) return col.def.totalValue(n.leafs.map((l) => l.data));
       if (n.group) {
         if (col.agg && n.agg && col.id in n.agg) return n.agg[col.id];
         if (n.col && n.col.id === col.id) return n.key;
@@ -632,7 +642,7 @@
       const n = e.node;
       if (this._isUtil(col)) return '';
       if (col.special === 'group') {
-        if (e.kind === 'total') return 'Total';
+        if (e.kind === 'total') return this.o.totalsLabel || 'Total';
         return (n.group || n.tree) && n.keyText != null ? n.keyText : '';
       }
       const v = this._cellValue(col, n);
@@ -828,7 +838,7 @@
       if (this.o.serverSide) return true; // movieproduction patch: the server already filtered
       for (const [id, m] of this.filters) {
         const c = this._colById(id); // movieproduction patch: includes the tree column
-        if (c && !this._matchFilter(c, m, this._val(c, n.data))) return false;
+        if (c && !this._matchFilter(c, m, c.def && c.def.filterValue ? c.def.filterValue(n.data) : this._val(c, n.data))) return false;
       }
       if (this.o.externalFilter && !this.o.externalFilter(n.data)) return false;
       if (this.quickFilter) {
@@ -1614,7 +1624,7 @@
         const wrap = el('div', 'lg-gcell');
         wrap.style.paddingLeft = (total ? 0 : e.level * 18) + 'px';
         if (total) {
-          wrap.appendChild(el('span', 'lg-gkey', 'Total'));
+          wrap.appendChild(el('span', 'lg-gkey', o.totalsLabel || 'Total'));
         } else {
           const expandable = this._isGroupLike(n) && n.children.length > 0;
           if (expandable) {
@@ -1637,12 +1647,20 @@
             if (n.group || n.children.length) wrap.appendChild(el('span', 'lg-gcount', '(' + intFmt.format(n.leafs.length) + ')'));
           }
         }
+        // movieproduction patch: `treeCellStart(row)` puts HTML (e.g. a drag grip) at the start of
+        // the tree cell, before the indent, so it lines up on every row.
+        if (!total && o.treeCellStart && n.data) {
+          const html = o.treeCellStart(n.data);
+          if (html) { const st = el('span', 'lg-tree-start'); st.innerHTML = html; d.appendChild(st); }
+        }
         d.appendChild(wrap);
         return d;
       }
 
       const val = this._cellValue(col, n);
-      const isAgg = total || e.kind === 'group';
+      // movieproduction patch: a tree parent that is a row of its own (n.data) renders like any row
+      // (render, cellClass), instead of as a group's aggregate.
+      const isAgg = total || (e.kind === 'group' && !(n.tree && n.data));
       const span = el('span', 'lg-txt');
       if (this._isWrap(col)) {
         d.classList.add('lg-wrap');
@@ -1671,7 +1689,7 @@
         d.appendChild(ch);
       }
       d.appendChild(span);
-      if (!isAgg && col.def.cellClass) {
+      if ((!isAgg || (total && col.def.totalValue)) && col.def.cellClass) { // movieproduction patch: totalValue cells take cellClass too
         const cc = typeof col.def.cellClass === 'function' ? col.def.cellClass({ value: val, data: n.data }) : col.def.cellClass;
         if (cc) String(cc).split(/\s+/).filter(Boolean).forEach((c) => d.classList.add(c));
       }
@@ -2308,7 +2326,7 @@
       } else {
         input = el('input', 'lg-editor');
         input.type = type === 'date' ? 'date' : 'text';
-        if (type === 'number') input.inputMode = 'decimal';
+        if (type === 'number') input.inputMode = col.def.inputMode || 'decimal'; // movieproduction patch: inputMode
         input.value = initial != null && type !== 'date' ? initial : val == null ? '' : String(val);
       }
       input.setAttribute('aria-label', 'Edit ' + col.header);

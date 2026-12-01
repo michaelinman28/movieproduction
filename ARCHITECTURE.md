@@ -25,6 +25,7 @@ day to day.
 | Scene notes | Any number of notes on a scene, in their own Notes section of the scene form (apart from Details and the Shot list, so those can be folded away). Like task notes: anyone on the project adds them, the author edits their own, and the author or an admin deletes one | Done |
 | Project notes | The Project notes page lists every note on a project, newest first: task notes, scene notes, shot notes, the note under a shoot day's title, shoot day call sheet notes, notes in a day's schedule and notes on people's calls. Each links back to where it was taken (opening that item's form), where it's edited, and shows who wrote it: notes kept in a field (shot, shoot day, schedule, call) record who last set or changed them and when (`note_by`, `note_at`, or `title_note_by`, `title_note_at` for the note under a day's title, stamped by a database trigger). Separate from the journal | Done |
 | Journal | The Journal page: a free, dated log with formatted text (TipTap editor), tags from the company's tag list, and @ mentions of scenes, shoot days, locations, tasks, characters, elements and people. Entries are **private** (only the author, or shared with chosen people from the team) or **public** (the team and company admins). See [Journal](#journal) below | Done |
+| Budget | Phase 1 of budgeting: a company switch and a project switch (both needed), access levels, templates (Feature, Indie A to O, Commercial AICP, Blank), the top sheet, a budget tree (Simple and Detailed), versions (copy, lock, baseline, status), globals, markups, sections, quick actuals and CSV import/export. See [Budget](#budget) below | Done (phase 1) |
 
 ### Tasks
 
@@ -292,6 +293,20 @@ day to day.
 - **Tags:** the company's `task_tags`, linked through `journal_entry_tags`.
 - **Audit:** entries, shares and tags are logged; anything on a private entry goes to `audit_private`.
 
+### Budget
+
+- **Switches:** `companies.budgeting_enabled` and `projects.budgeting_enabled` (both default off). `budget_on(pid)` needs both. Turning either off hides the budget and keeps it.
+- **Who sees it:** `budget_level(pid)` is `manager` for company admins, else the person's row in `project_budget_access` (manager, viewer or submitter; references `project_members`). `can_read_budget` = manager or viewer; `can_edit_budget` = manager. Every budget table's RLS uses them, so people without access see no money at all. `GET /projects/{id}` returns `budget_level`; the Budget nav item shows only for managers and viewers.
+- **Chart (shared by every version):** `budget_sections` (top sheet groups) → `budget_accounts`. A category has `section_id` and no parent; an account has `parent_id` (its category). Numbers are unique per project (trigger `check_budget_account` tidies them and says which number is taken). `quick_actual` on an account is phase 1's actual.
+- **Versions:** `budgets` (status draft/bid/approved/revised, one `is_baseline` per project, `locked`, `currency`). Each has `budget_lines` (detail: amount × x × rate, or a global's value × x × rate; group: sum of its child lines; note: no money; optional `phase`), `budget_globals` (`manual` value or `shoot_days`, the count of the project's shoot days) and `budget_markups` (percent of `section_ids`, or of every section when empty). `check_budget_part` blocks changes to a locked version's parts. `copy_budget(src, name)` copies a version.
+- **Templates:** `supabase/functions/api/budgetTemplates.ts`; `POST /projects/{id}/budget/start` builds sections, categories, accounts, the first version, globals and markups (only while the project has none).
+- **Sums:** worked out in the browser (`src/lib/budgetMath.ts`); nothing is stored twice. CSV in and out: `src/lib/budgetCsv.ts` (reads this app's export or a lettered A-to-O sheet).
+- **Table first (Michael, 2026-11-30):** the Budget detail table is where a budget is typed, so it differs from other tables on purpose: tapping a row only selects it; each row's **Details** button opens its form (with **Close** back to the row), and a **+** menu adds an account, line, group or note there and starts typing its name in the table (adding from a form still opens the new item's form). A local lattice-grid patch lets tree parents that are rows of their own (categories, accounts) use `render` and `cellClass`.
+- **Roles on lines:** `budget_lines.role_id` (a standard or company role; trigger `budget_role_check`). Who fills it is never stored: the page reads it from the project team's roles (Filled by). Migration `20261130020000_budget_line_roles.sql`. Deleting a category or account is refused by the database while it (or, for a category, any of its accounts) has lines in any version or an actual (`guard_budget_account_delete`; deleting the project still clears everything); the project budget returns each account's `line_count` across versions (`budget_line_counts`) so the page greys out Delete with the reason (migration `20261130040000`). Full screen (`full` in `BudgetTree.tsx`) puts the toolbar and grid in a fixed overlay sized to the visual viewport, with no Details buttons or forms; the + menu adds and deletes rows. In Simple, an account with several lines shows a "N lines ›" chip that switches to Detailed with it revealed. When more than one person holds the role, `budget_lines.person_id` (optional; FK to `project_members`, cleared when they leave the project) names who the line pays, picked in Filled by; blank means anyone in the role, and a pick who no longer holds the role is flagged, not removed (migration `20261130030000_budget_line_person.sql`).
+- **Page:** `src/pages/project/ProjectBudget.tsx` with `src/components/budget/` (TopSheet, Tree, Setup: globals, markups, sections, access). Simple/Detailed is kept per device (`mp-budget-mode`), the chosen version per project (`mp-budget-version-<id>`).
+- **Later phases** (see the planning doc): expenses and receipts, payments, Money in, fringes, department heads, PO/approvals, compare versions, print/PDF.
+- Migration `20261130010000_budgeting.sql`.
+
 ### Alerts
 
 - **Bell:** `AlertBell` in the header (every page) links to `/alerts` (`src/pages/AlertsPage.tsx`) with the unread count; it refreshes on page changes, after any save, when the app comes back into view and once a minute.
@@ -375,6 +390,14 @@ cascade, a personal call sheet link, or a fix made straight in the database). Mi
   History reloads after every change the API accepts: `src/lib/api.ts` fires
   `DATA_CHANGED` on window after each successful non-GET call.
 
+### Saving status
+
+`call()` in `src/lib/api.ts` counts the saves and deletes in flight (`watchWork`), and
+`src/components/SaveStatus.tsx` (mounted once in `App.tsx`) shows a non-blocking pill at
+the bottom of the screen: "Saving…"/"Deleting…" once a change has run 250ms, then
+"Saved"/"Deleted" (or "Couldn't save" in red) briefly. Every page gets it without code
+of its own; don't add per-page spinners for saves. Reads (GET) don't show it.
+
 ### Help
 
 - **Where:** `/help` and `/help/<section>/<page>`, public: it opens with or without signing in (`App.tsx` sends any `/help` path to `src/help/HelpApp.tsx`, loaded only when opened).
@@ -450,6 +473,7 @@ There are three layers, and each one can be run and tested by itself.
 | Task tags | `GET/POST /companies/{id}/task-tags` (with how many tasks and journal entries use each), `PATCH/DELETE /task-tags/{id}`; a task's `tag_ids` are set with `PATCH /tasks/{id}` |
 | Alerts | `GET /alerts`, `GET /alerts/count`, `PATCH /alerts/{id}`, `POST /alerts/read-all` |
 | Journal | `GET/POST /projects/{id}/journal` (`?mention=<kind>:<id>` for entries mentioning an item, `?limit=`), `PATCH/DELETE /journal/{id}`; `tag_ids` and `shared_with` are set with the entry |
+| Budget | `GET /budget-templates`, `GET /projects/{id}/budget`, `POST /projects/{id}/budget/start`, `GET/PATCH/DELETE /budgets/{id}`, `POST /projects/{id}/budgets` (empty or `copy_from`), `POST /projects/{id}/budget-sections`, `POST /projects/{id}/budget-accounts`, `POST /budgets/{id}/lines|globals|markups`, `PATCH/DELETE /budget-sections|budget-accounts|budget-lines|budget-globals|budget-markups/{id}`, `GET /projects/{id}/budget-access`, `PUT /projects/{id}/budget-access/{userId}`, `POST /budgets/{id}/import` |
 
 ### 3. Database (`supabase/migrations`)
 

@@ -943,5 +943,120 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   const [sd2] = await as(U.a, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-01-06') returning id`, [ap.id]);
   await expect('call notes have room for mentions', () => as(U.a, `insert into shoot_day_calls (shoot_day_id,user_id,note) values ($1,$2,$3) returning note`, [sd2.id, U.c, 'x'.repeat(900)]), len(1));
 }
+// ---- budgeting ----
+{
+  const [bc] = await as(U.a, `insert into companies (name) values ('Budget Co') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [bc.id, U.b, U.c, U.d]);
+  const [bp] = await as(U.a, `insert into projects (company_id,name) values ($1,'Money Film') returning id`, [bc.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3)`, [bp.id, U.b, U.c]);
+  await expect('budget is off until both switches are on', () => as(U.a, `select budget_level($1) l`, [bp.id]), (r) => r[0].l === null);
+  await expect('admin cannot add a section while off', () => as(U.a, `insert into budget_sections (project_id,name) values ($1,'Above the line')`, [bp.id]), isErr);
+  await expect('non-admin cannot turn budgeting on for the company', () => as(U.b, `update companies set budgeting_enabled=true where id=$1 returning id`, [bc.id]), len(0));
+  await as(U.a, `update companies set budgeting_enabled=true where id=$1`, [bc.id]);
+  await expect('project switch still off', () => as(U.a, `select budget_level($1) l`, [bp.id]), (r) => r[0].l === null);
+  await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [bp.id]);
+  await expect('company admin is a manager', () => as(U.a, `select budget_level($1) l`, [bp.id]), (r) => r[0].l === 'manager');
+  const [sec] = await as(U.a, `insert into budget_sections (project_id,name) values ($1,'Above the line') returning id`, [bp.id]);
+  const [cat] = await as(U.a, `insert into budget_accounts (project_id,section_id,number,name) values ($1,$2,'37-00','Director') returning id`, [bp.id, sec.id]);
+  const [acc] = await as(U.a, `insert into budget_accounts (project_id,parent_id,number,name) values ($1,$2,'37-02','2nd Unit Director') returning id`, [bp.id, cat.id]);
+  await expect('account numbers are unique', () => as(U.a, `insert into budget_accounts (project_id,parent_id,number,name) values ($1,$2,' 37-02 ','Again')`, [bp.id, cat.id]), isErr);
+  await expect('accounts do not nest in accounts', () => as(U.a, `insert into budget_accounts (project_id,parent_id,name) values ($1,$2,'Deep')`, [bp.id, acc.id]), isErr);
+  const [v1] = await as(U.a, `insert into budgets (project_id,name) values ($1,'First draft') returning id`, [bp.id]);
+  await expect('lines cannot go straight in a category', () => as(U.a, `insert into budget_lines (budget_id,account_id,project_id) values ($1,$2,$3)`, [v1.id, cat.id, bp.id]), isErr);
+  const [g] = await as(U.a, `insert into budget_globals (budget_id,project_id,name,value) values ($1,$2,'Shoot weeks',10) returning id`, [v1.id, bp.id]);
+  const [grp] = await as(U.a, `insert into budget_lines (budget_id,project_id,account_id,kind,description) values ($1,$2,$3,'group','01 Drivers') returning id`, [v1.id, bp.id, acc.id]);
+  await expect('a line in a group', () => as(U.a, `insert into budget_lines (budget_id,project_id,account_id,parent_id,description,amount,unit,rate,global_id,phase) values ($1,$2,$3,$4,'SHOOT',10,'Weeks',13500,$5,'shoot') returning project_id`, [v1.id, bp.id, acc.id, grp.id, g.id]), (r) => r[0]?.project_id === bp.id);
+  await as(U.a, `insert into budget_markups (budget_id,project_id,name,percent,section_ids) values ($1,$2,'Contingency',10,array[$3]::uuid[])`, [v1.id, bp.id, sec.id]);
+  // b and c are on the project; b gets Viewer, c gets nothing yet.
+  await expect('team member without access sees no budget', () => as(U.b, `select * from budget_lines`), len(0));
+  await expect('non-admin cannot give access', () => as(U.b, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'manager')`, [bp.id, U.b]), isErr);
+  await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'viewer'),($1,$3,'manager')`, [bp.id, U.b, U.c]);
+  await expect('access only for people on the project', () => as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'viewer')`, [bp.id, U.d]), isErr);
+  await expect('viewer reads the budget', () => as(U.b, `select * from budget_lines`), len(2));
+  await expect('viewer cannot change it', () => as(U.b, `update budget_lines set rate=1 returning id`), len(0));
+  await expect('manager changes it', () => as(U.c, `update budget_lines set rate=14000 where kind='detail' returning id`), len(1));
+  await expect('d (not on project) sees nothing', () => as(U.d, `select * from budgets`), len(0));
+  // Versions.
+  const [copy] = await as(U.c, `select copy_budget($1,'Bid') id`, [v1.id]);
+  await expect('copy brings lines, groups and globals', () => as(U.c, `select l.kind, l.parent_id is not null in_group, gl.budget_id = l.budget_id global_ok from budget_lines l left join budget_globals gl on gl.id=l.global_id where l.budget_id=$1 order by kind`, [copy.id]),
+    (r) => r.length === 2 && r[0].kind === 'detail' && r[0].in_group && r[0].global_ok);
+  await expect('copy brings markups', () => as(U.c, `select * from budget_markups where budget_id=$1`, [copy.id]), len(1));
+  await as(U.c, `update budgets set is_baseline=true where id=$1`, [v1.id]);
+  await expect('one baseline per project', () => as(U.c, `update budgets set is_baseline=true where id=$1`, [copy.id]), isErr);
+  await as(U.c, `update budgets set locked=true where id=$1`, [v1.id]);
+  await expect('locked version cannot change', () => as(U.c, `update budget_lines set rate=1 where budget_id=$1`, [v1.id]), isErr);
+  await expect('locked version takes no new lines', () => as(U.c, `insert into budget_lines (budget_id,project_id,account_id) values ($1,$2,$3)`, [v1.id, bp.id, acc.id]), isErr);
+  await expect('unlocking works', () => as(U.c, `update budgets set locked=false where id=$1 returning id`, [v1.id]), len(1));
+  // Switching off hides it but keeps it.
+  await as(U.a, `update projects set budgeting_enabled=false where id=$1`, [bp.id]);
+  await expect('off hides it even from admins', () => as(U.a, `select * from budgets where project_id=$1`, [bp.id]), len(0));
+  await expect('but keeps it', () => db.query(`select count(*)::int n from budgets where project_id=$1`, [bp.id]).then((r) => r.rows[0].n), (n) => n === 2);
+  await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [bp.id]);
+  await expect('budget changes are audited', () => db.query(`select count(*)::int n from audit_log where table_name='budget_lines' and project_id=$1`, [bp.id]).then((r) => r.rows[0].n), (n) => n >= 3);
+  await expect('shoot day count for readers', () => as(U.b, `select budget_shoot_day_count($1) n`, [bp.id]), (r) => r[0].n === 0);
+  await expect('no shoot day count for others', () => as(U.d, `select budget_shoot_day_count($1) n`, [bp.id]), (r) => r[0].n === null);
+  // Categories and accounts delete only while empty: no lines in any version, no actual.
+  const [gc] = await as(U.a, `insert into budget_accounts (project_id,section_id,name) values ($1,$2,'Guard cat') returning id`, [bp.id, sec.id]);
+  const [ga] = await as(U.a, `insert into budget_accounts (project_id,parent_id,name,quick_actual) values ($1,$2,'Guard acct',10) returning id`, [bp.id, gc.id]);
+  await expect('an account with an actual cannot be deleted', () => as(U.a, `delete from budget_accounts where id=$1`, [ga.id]), isErr);
+  await as(U.a, `update budget_accounts set quick_actual=null where id=$1`, [ga.id]);
+  const [gl] = await as(U.a, `insert into budget_lines (budget_id,account_id,description) values ($1,$2,'Guard line') returning id`, [copy.id, ga.id]);
+  await expect('an account with lines in any version cannot be deleted', () => as(U.a, `delete from budget_accounts where id=$1`, [ga.id]), (e) => isErr(e) && /line/.test(e.message));
+  await expect('nor its category', () => as(U.a, `delete from budget_accounts where id=$1`, [gc.id]), isErr);
+  await expect('line counts span every version', () => as(U.a, `select n from budget_line_counts($1) where account_id=$2`, [bp.id, ga.id]), (r) => r[0]?.n === 1);
+  await as(U.a, `delete from budget_lines where id=$1`, [gl.id]);
+  await expect('once empty, the category (and its accounts) delete', () => as(U.a, `delete from budget_accounts where id=$1 returning id`, [gc.id]), len(1));
+  // A line can name the role it pays for: a standard role or the company's own, not another company's.
+  const [std] = await db.query(`select id from roles where company_id is null order by sort_order limit 1`).then((r) => r.rows);
+  const [oc] = await as(U.d, `insert into companies (name) values ('Other Budget Co') returning id`);
+  const [other] = await as(U.d, `insert into roles (company_id,name) values ($1,'Other Co role') returning id`, [oc.id]);
+  const [mine] = await as(U.a, `insert into roles (company_id,name) values ($1,'Budget Co role') returning id`, [bc.id]);
+  const [rl] = await as(U.a, `insert into budget_lines (budget_id,account_id,description,role_id) values ($1,$2,'1st AD',$3) returning id, role_id, project_id`, [v1.id, acc.id, std.id]);
+  await expect('a line takes a standard role (project filled in first)', () => Promise.resolve([rl]), (r) => r[0].role_id === std.id && r[0].project_id === bp.id);
+  await expect('and the company\'s own role', () => as(U.a, `update budget_lines set role_id=$2 where id=$1 returning id`, [rl.id, mine.id]), len(1));
+  await expect('but not another company\'s role', () => as(U.a, `update budget_lines set role_id=$2 where id=$1`, [rl.id, other.id]), isErr);
+  const [copy2] = await as(U.a, `select copy_budget($1,'With roles') id`, [v1.id]);
+  await expect('copying a version keeps line roles', () => as(U.a, `select role_id from budget_lines where budget_id=$1 and description='1st AD'`, [copy2.id]), (r) => r[0]?.role_id === mine.id);
+  // A line can name who it pays: someone on the project team, kept when copied, cleared when they leave.
+  const [onTeam] = await db.query(`select user_id from project_members where project_id=$1 order by user_id limit 1`, [bp.id]).then((r) => r.rows);
+  await expect('a line takes a person on the team', () => as(U.a, `update budget_lines set person_id=$2 where id=$1 returning person_id`, [rl.id, onTeam.user_id]), (r) => r[0]?.person_id === onTeam.user_id);
+  await expect('but not someone off the team', () => as(U.a, `update budget_lines set person_id=$2 where id=$1`, [rl.id, U.d]), isErr);
+  const [copy3] = await as(U.a, `select copy_budget($1,'With people') id`, [v1.id]);
+  await expect('copying a version keeps line people', () => as(U.a, `select person_id from budget_lines where budget_id=$1 and description='1st AD'`, [copy3.id]), (r) => r[0]?.person_id === onTeam.user_id);
+  await as(U.a, `delete from roles where id=$1`, [mine.id]);
+  await expect('deleting a role leaves its lines without one', () => as(U.a, `select role_id from budget_lines where id=$1`, [rl.id]), (r) => r[0].role_id === null);
+  await db.query(`delete from project_members where project_id=$1 and user_id=$2`, [bp.id, onTeam.user_id]);
+  await expect('leaving the team clears the person, keeps the line', () => db.query(`select person_id from budget_lines where id=$1`, [rl.id]).then((r) => r.rows), (r) => r.length === 1 && r[0].person_id === null);
+  // @ mentions in budget notes alert only people who can read the budget.
+  {
+    const tk = (id) => `@[Someone](person:${id})`;
+    await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4) on conflict do nothing`, [bp.id, U.b, U.c, U.d]);
+    await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'viewer') on conflict (project_id,user_id) do update set level='viewer'`, [bp.id, U.b]);
+    await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'manager') on conflict (project_id,user_id) do update set level='manager'`, [bp.id, U.c]);
+    const budgetAlerts = (u) => db.query(`select item_id, target_id, actor_id from alerts where user_id=$1 and kind='mentioned' and source='budget'`, [u]).then((r) => r.rows);
+    const [mc] = await as(U.c, `insert into budget_accounts (project_id,section_id,name) values ($1,$2,'Mention cat') returning id`, [bp.id, sec.id]);
+    const [ma] = await as(U.c, `insert into budget_accounts (project_id,parent_id,name,notes) values ($1,$2,'Mention acct',$3) returning id`, [bp.id, mc.id, `Ask ${tk(U.a)}, ${tk(U.b)}, ${tk(U.d)} and ${tk(U.c)}`]);
+    await expect('a budget note alerts an admin it mentions', () => budgetAlerts(U.a), (r) => r.length === 1 && r[0].target_id === ma.id && r[0].actor_id === U.c);
+    await expect('and a Viewer', () => budgetAlerts(U.b), len(1));
+    await expect('but not someone on the project without budget access', () => budgetAlerts(U.d), len(0));
+    await expect('nor the writer', () => budgetAlerts(U.c), len(0));
+    await as(U.c, `update budget_accounts set notes='No one' where id=$1`, [ma.id]);
+    await expect('taking the mention out of a budget note takes the alert away', () => budgetAlerts(U.b), len(0));
+    const [ml] = await as(U.c, `insert into budget_lines (budget_id,project_id,account_id,description,notes) values ($1,$2,$3,'Mention line',$4) returning id`, [v1.id, bp.id, ma.id, tk(U.b)]);
+    {
+      await expect('a line note alerts too', () => budgetAlerts(U.b), (r) => r.length === 1 && r[0].target_id === ml.id);
+      await as(U.c, `select copy_budget($1,'Copy with mentions')`, [v1.id]);
+      await expect('copying a version doesn\'t alert again', () => budgetAlerts(U.b), len(1));
+      await as(U.c, `delete from budget_lines where id=$1`, [ml.id]);
+      await expect('deleting the line takes its alert away', () => budgetAlerts(U.b), len(0));
+    }
+    await as(U.c, `update budget_accounts set notes=$2 where id=$1`, [ma.id, tk(U.b)]);
+    await as(U.a, `update projects set budgeting_enabled=false where id=$1`, [bp.id]);
+    await db.query(`update budget_accounts set notes=$2 where id=$1`, [ma.id, `${tk(U.b)} ${tk(U.a)}`]);
+    await expect('nobody is alerted while budgeting is off', () => budgetAlerts(U.a), len(0));
+    await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [bp.id]);
+  }
+  await expect('deleting the project still clears a budget with lines', () => as(U.a, `delete from projects where id=$1 returning id`, [bp.id]), len(1));
+}
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

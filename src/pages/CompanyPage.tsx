@@ -73,9 +73,9 @@ export function CompanyPage() {
 
   // ---- Company details -----------------------------------------------------
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ name: '', description: '' });
+  const [draft, setDraft] = useState({ name: '', description: '', budgeting_enabled: false });
   function startEdit() {
-    setDraft({ name: company?.name ?? '', description: company?.description ?? '' });
+    setDraft({ name: company?.name ?? '', description: company?.description ?? '', budgeting_enabled: Boolean(company?.budgeting_enabled) });
     setEditing(true);
   }
   // A company just created opens its details form, to add a description.
@@ -89,7 +89,7 @@ export function CompanyPage() {
   }, [company]);
   async function saveCompany(e: FormEvent) {
     e.preventDefault();
-    const ok = await run(() => api.updateCompany(companyId, { name: draft.name.trim(), description: draft.description.trim() || null }));
+    const ok = await run(() => api.updateCompany(companyId, { name: draft.name.trim(), description: draft.description.trim() || null, budgeting_enabled: draft.budgeting_enabled }));
     if (ok) setEditing(false);
   }
   async function deleteCompany() {
@@ -285,6 +285,12 @@ export function CompanyPage() {
         <form className="card w-full max-w-2xl" onSubmit={saveCompany}>
           <label className="label">Company name<input className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required /></label>
           <label className="label">Description<textarea className="field" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
+          <label className="flex min-h-11 items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={draft.budgeting_enabled} onChange={(e) => setDraft({ ...draft, budgeting_enabled: e.target.checked })} />
+            <span>Use budgeting
+              <span className="hint block">Each project then turns it on in its own details. Turning it off hides every project's budget but keeps it.</span>
+            </span>
+          </label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <button type="submit" className="btn">Save</button>
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>Cancel</button>

@@ -18,6 +18,7 @@ Open **Project notes** in the project's menu. It lists every note on the project
 - Notes in a day's schedule and on people's calls.
 - Team member notes, for admins and the person they're about.
 - Element notes, each element's note for a scene, and each character's look in a scene.
+- Budget notes on categories, accounts and lines, for people who can see the budget.
 
 Each line says who wrote it and when, and where it was taken. Select **Where** to open that item with its form open, and edit the note there.
 
@@ -25,7 +26,7 @@ Filters and search cover every note, and the list pages under the table.
 
 ## Mention people and things in notes
 
-Every note box works like the Journal's: type **@** and start typing a name, then pick from the list. You can mention scenes, shoot days, locations, tasks, characters, elements and people on the project. This works in task, scene, character and team member notes, shot notes, a shoot day's title note and call sheet notes, schedule details, notes on people's calls, element notes and each scene's element and look notes.
+Every note box works like the Journal's: type **@** and start typing a name, then pick from the list. You can mention scenes, shoot days, locations, tasks, characters, elements and people on the project. This works in task, scene, character and team member notes, shot notes, a shoot day's title note and call sheet notes, schedule details, notes on people's calls, element notes, each scene's element and look notes, and budget notes on categories, accounts and lines. A person mentioned in a budget note gets an alert only if they can see the budget.
 
 - A mention shows as a green link. Tap it to open that item, and **‹ Back to …** brings you back.
 - A person you mention gets an [alert](/help/working/alerts) under the bell, if they've signed up and can read the note. Mentioning someone never lets them see a note they couldn't see before: team member notes, for example, stay with admins and the person they're about.
