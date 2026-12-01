@@ -32,7 +32,7 @@ Every note box works like the Journal's: type **@** and start typing a name, the
 - In a table, a note's mentions are links too. Double-tap (or double-click) the note to change its words: mentions you keep stay linked, and typing **@** followed by the exact name of something on the project links it. To pick from the list, use the item's form.
 - Call sheets, the call sheet email and the links people get show a mention as plain words, like "@Ben Ortiz".
 - If a mentioned item is deleted later, its mention reads "(deleted)".
-- Every scene, shoot day, location, task, character, element and team member has a **Mentioned in** section in its form, under the other sections and above **Journal** and **History**. It lists each note that mentions it, with the note's words and a link to where it was written. You only see notes you're allowed to read. Journal entries that mention it are in the **Journal** section.
+- Every scene, shoot day, location, task, character, element and team member has a **Mentioned in** section in its form, under the other sections and above **Journal** and **History**. It's a short list, one line per note: where it was written (tap it to go there), the date, and the start of the note. You only see notes you're allowed to read. Journal entries that mention it are in the **Journal** section.
 
 ## Who can change a note
 

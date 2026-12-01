@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Section } from './Section';
-import { NoteText } from './NoteText';
 import { api, DATA_CHANGED, type ProjectNote } from '../lib/api';
-import { displayName, shortDate } from '../lib/format';
+import { shortDate } from '../lib/format';
+import { notePlain } from '../lib/mentions';
 import type { MentionKind } from '../lib/journal';
-import { NOTE_SOURCES, linkFor } from '../pages/project/ProjectNotes';
+import { linkFor } from '../pages/project/ProjectNotes';
+import type { NoteSource } from '../lib/api';
+
+// What kind of note it is, in a word or two.
+const NOTE_KIND: Record<NoteSource, string> = {
+  task: 'Task note', scene: 'Scene note', shot: 'Shot note', shoot_day: 'Day note', schedule: 'Schedule', call: 'Call note',
+  character: 'Character note', team: 'Team note', element: 'Element note', look: 'Look note',
+};
 
 /**
  * On a scene, shoot day, location, task, character, element or person's form: every
@@ -27,17 +34,20 @@ export function ItemMentions({ projectId, kind, id }: { projectId: string; kind:
       {notes === null ? <p className="hint">Loading…</p>
         : notes.length === 0 ? <p className="hint">No notes mention this yet. Type @ in any note to mention it.</p>
         : (
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col divide-y divide-line text-sm">
             {notes.map((n) => {
               const { to, page } = linkFor(projectId, n);
               const where = `${n.item.label}${n.item.detail ? `, ${n.item.detail}` : ''}`;
               return (
-                <li key={n.key} className="flex min-w-0 flex-col gap-1 py-2">
-                  <Link to={to} title={`Open ${n.item.label} on the ${page} page`} className="inline-flex min-h-11 items-center font-medium sm:min-h-0">
-                    {NOTE_SOURCES[n.source]}: {where}
-                  </Link>
-                  <span className="text-sm"><NoteText text={n.body} /></span>
-                  <span className="text-xs text-muted">{[n.author ? displayName(n.author) : null, shortDate(n.at.slice(0, 10))].filter(Boolean).join(' · ')}</span>
+                <li key={n.key} className="min-w-0 py-1">
+                  {/* One short line each: where it was written (a link there), then the start of the note. */}
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <Link to={to} title={`Open ${n.item.label} on the ${page} page`} className="inline-flex min-h-11 min-w-0 items-center truncate font-medium sm:min-h-0">
+                      <span className="truncate">{where}</span>
+                    </Link>
+                    <span className="ml-auto shrink-0 text-xs text-muted">{shortDate(n.at.slice(0, 10))}</span>
+                  </div>
+                  <p className="truncate text-muted" title={notePlain(n.body)}>{NOTE_KIND[n.source]} · {notePlain(n.body)}</p>
                 </li>
               );
             })}
