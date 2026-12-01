@@ -4,7 +4,7 @@ import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList } from '..
 import { ItemHistory } from '../ItemHistory';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
-import { api, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
+import { api, refreshing, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
 import { PHASES, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
 import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/budgetCsv';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -120,10 +120,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   // Full screen stays on through a page reload (kept for this browser tab).
   const [full, setFull] = useState(() => { try { return sessionStorage.getItem(FULL_KEY) === '1'; } catch { return false; } });
   useEffect(() => { try { if (full) sessionStorage.setItem(FULL_KEY, '1'); else sessionStorage.removeItem(FULL_KEY); } catch { /* storage unavailable */ } }, [full]);
-  const [refreshing, setRefreshing] = useState(false);
+  const [isRefreshing, setRefreshing] = useState(false);
   async function refresh() {
     setRefreshing(true);
-    try { await run(async () => {}); } finally { setRefreshing(false); }
+    try { await refreshing(() => run(async () => {})); } catch { /* the page shows the error */ } finally { setRefreshing(false); }
   }
   const fullToggle = useRef<() => void>(() => {});
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
@@ -895,7 +895,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         </div>
         {full && (
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secondary budget-icon-btn" disabled={refreshing} onClick={() => void refresh()}
+            <button type="button" className="btn btn-secondary budget-icon-btn" disabled={isRefreshing} onClick={() => void refresh()}
               aria-label="Refresh" title="Refresh: load the latest numbers, including changes other people made"
               dangerouslySetInnerHTML={{ __html: REFRESH_ICON }} />
             <button type="button" className="btn btn-secondary budget-icon-btn" onClick={exitFull}

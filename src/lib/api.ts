@@ -36,15 +36,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
  * Saves and deletes in progress, for the app-wide "Saving…" status (`SaveStatus`).
  * Every change goes through `call()`, so every page gets it without doing anything.
  */
-export interface WorkState { saving: number; deleting: number; /** How the last change ended, and when. */ last: { ok: boolean; kind: 'save' | 'delete'; at: number } | null }
-let work: WorkState = { saving: 0, deleting: 0, last: null };
+export type WorkKind = 'save' | 'delete' | 'refresh';
+export interface WorkState { saving: number; deleting: number; refreshing: number; /** How the last piece of work ended, and when. */ last: { ok: boolean; kind: WorkKind; at: number } | null }
+let work: WorkState = { saving: 0, deleting: 0, refreshing: 0, last: null };
 const workListeners = new Set<(w: WorkState) => void>();
 function setWork(next: WorkState) {
   work = next;
   workListeners.forEach((f) => f(work));
 }
-function startWork(kind: 'save' | 'delete'): (ok: boolean) => void {
-  const key = kind === 'delete' ? 'deleting' : 'saving';
+function startWork(kind: WorkKind): (ok: boolean) => void {
+  const key = kind === 'delete' ? 'deleting' : kind === 'refresh' ? 'refreshing' : 'saving';
   setWork({ ...work, [key]: work[key] + 1 });
   let ended = false;
   return (ok) => {
@@ -52,6 +53,11 @@ function startWork(kind: 'save' | 'delete'): (ok: boolean) => void {
     ended = true;
     setWork({ ...work, [key]: Math.max(0, work[key] - 1), last: { ok, kind, at: Date.now() } });
   };
+}
+/** Shows "Refreshing…" in the app-wide status while `fn` reloads a page's data (a Refresh button). */
+export async function refreshing<T>(fn: () => Promise<T>): Promise<T> {
+  const done = startWork('refresh');
+  try { const r = await fn(); done(true); return r; } catch (e) { done(false); throw e; }
 }
 export function watchWork(f: (w: WorkState) => void): () => void {
   workListeners.add(f);

@@ -23,7 +23,7 @@ When no form is open, the page's main Add button pins there instead.
 
 ## Saving… and Saved
 
-When a save or a delete takes more than a moment, a small **Saving…** (or **Deleting…**) note with a spinner shows at the bottom of the screen, then **Saved** (or **Deleted**) with a tick once it's done. This works the same everywhere: forms, table cells you change, adds and deletes. You can keep working while it shows.
+When a save or a delete takes more than a moment, a small **Saving…** (or **Deleting…**) note with a spinner shows at the bottom of the screen, then **Saved** (or **Deleted**) with a tick once it's done. This works the same everywhere: forms, table cells you change, adds and deletes. You can keep working while it shows. A **Refresh** button (such as the one in the budget's full screen) shows **Refreshing…** there the same way, then **Up to date**.
 
 If something goes wrong, it says **Couldn't save** (or **Couldn't delete**) in red, and the page tells you why. Quick saves show nothing, so the screen doesn't flicker.
 
