@@ -133,15 +133,15 @@ An account's **Actual** is what's been spent so far. It comes from two places:
 
 In **Detailed**, a line shows an **Actual** too when expenses are tagged to it (see [Tag an expense to a budget line](/help/project/spending#tag-an-expense-to-a-budget-line)), and a group adds up its lines. The account's Actual still counts everything, tagged or not.
 
-Once an account has approved expenses, its **Actual** cell can't be typed in. Its form shows **Typed actual** and the expenses separately, with a link to them on the Spending page.
+Once an account has approved expenses, its **Actual** cell can't be typed in. Its form shows **Typed actual** and the expenses separately, with a link to them on the Spending page. Categories, sections and the top sheet add everything up, and **Variance** shows what's left.
 
 ### See the expenses in an Actual
 
 When a category, account or line has approved or paid expenses, its **Actual** in the table is a link.
 
 1. Tap the **Actual**.
-2. The [Spending](/help/project/spending) page opens showing only the expenses in it, with their total above the table. An account's or category's typed amount isn't an expense, so it isn't in that total.
-3. Tap **Show all expenses** to see the rest, or **‹ Back to Budget** to return. Categories, sections and the top sheet add everything up, and **Variance** shows what's left.
+2. The [Spending](/help/project/spending) page opens with its table filtered to those expenses: **Status** set to Approved and Paid, and **Account** (and **Budget line**, for a line) set to the row you tapped. The **Total** row adds them up. An account's or category's typed amount isn't an expense, so it isn't in that total.
+3. Change those filters like any others, or tap **Clear filters** above the table to see every expense. Tap **‹ Back to Budget** to return.
 
 ## Globals
 

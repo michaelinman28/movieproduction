@@ -1,0 +1,41 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * A table shown full screen (the budget detail, Spending's expenses): just the table and a
+ * slim bar, filling the screen, edited in place. Its toolbar's Full screen button shows
+ * "enter" or "exit" by CSS (.budget-full around it), and Refresh sits beside it.
+ */
+const svg = (d: string, cls: string) => `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+export const FULL_ICON = svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'fs-enter') + svg('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 'fs-exit');
+export const REFRESH_ICON = svg('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', '');
+export const PLUS_ICON = svg('M12 5v14M5 12h14', '');
+
+/**
+ * Full screen on or off, kept for this browser tab under `key` (so a reload keeps it).
+ * While on: the page behind doesn't scroll, Escape leaves (after any cell edit or open
+ * list closes), and `screenH` follows the visible height (the on-screen keyboard too).
+ */
+export function useFullScreen(key: string) {
+  const [full, setFull] = useState(() => { try { return sessionStorage.getItem(key) === '1'; } catch { return false; } });
+  const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
+  useEffect(() => { try { if (full) sessionStorage.setItem(key, '1'); else sessionStorage.removeItem(key); } catch { /* storage unavailable */ } }, [full, key]);
+  useEffect(() => {
+    if (!full) return;
+    const vv = window.visualViewport;
+    const size = () => setScreenH(vv?.height ?? window.innerHeight);
+    size();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.lg-editor, .lg-popup, .tag-menu')) setFull(false);
+    };
+    const was = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    (vv ?? window).addEventListener('resize', size);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.body.style.overflow = was;
+      (vv ?? window).removeEventListener('resize', size);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [full]);
+  return { full, setFull, screenH };
+}

@@ -26,6 +26,8 @@ Tap a row to select it. Its form opens under the table, and the page scrolls dow
 - Columns with fixed values, such as status, filter with a list of tick boxes and counts.
 - Lists of names, such as roles and tags, let you tick each name.
 - Text, dates and numbers filter by typing.
+- Tables with a **Quick filter** box above them show only the rows with what you type anywhere in them.
+- While any filter is on, **Clear filters** shows beside **Columns** above the table. Tap it to see every row again. Filters stay on while you edit the table.
 - Tap a column header to sort by it; tap again to reverse.
 
 ## Choose your columns

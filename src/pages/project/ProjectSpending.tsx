@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ItemHistory } from '../../components/ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../../components/LatticeGrid';
 import { NoteBox } from '../../components/NoteBox';
@@ -9,12 +10,13 @@ import { Section } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
 import { type PickChoice } from '../../components/PickManyMenu';
 import { SearchSelect } from '../../components/SearchSelect';
-import { api, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseLine, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
+import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseLine, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { emailProblem, formatPhone } from '../../lib/contact';
 import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
+import { FULL_ICON, REFRESH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -144,20 +146,50 @@ export function ProjectSpending() {
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
   })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange]);
 
-  // A budget row's Actual links here (?actual=<account or category>&lines=<keys>&name=…):
-  // show only the approved and paid expenses that make it up.
+  // A budget row's Actual links here (?actual=<account or category>&lines=<keys>):
+  // filter the table to the approved and paid expenses in it, with its own filters, so
+  // they show in the filter row and Clear filters (or each filter) takes them off.
   const [params, setParams] = useSearchParams();
-  const actualOf = params.get('actual');
-  const actualLines = useMemo(() => (params.get('lines') ?? '').split(',').filter(Boolean), [params]);
-  const actualName = params.get('name') ?? 'that budget row';
-  const inActual = useMemo(() => {
-    if (!actualOf) return null;
-    return new Set(expenses.filter((e) => (e.status === 'approved' || e.status === 'paid') && e.account_id
-      && (actualLines.length ? !!e.line_key && actualLines.includes(e.line_key)
-        : e.account_id === actualOf || accountById.get(e.account_id)?.parent_id === actualOf)).map((e) => e.id));
-  }, [actualOf, actualLines, expenses, accountById]);
-  const shownRows = useMemo(() => (inActual ? rows.filter((r) => inActual.has(r.id)) : rows), [rows, inActual]);
-  const showAll = () => setParams((p) => { p.delete('actual'); p.delete('lines'); p.delete('name'); return p; }, { replace: true });
+  const location = useLocation();
+  const [grid, setGrid] = useState<LatticeGridInstance<ExpenseRow> | null>(null);
+  // The table now (it's rebuilt when its lists change, e.g. after adding).
+  const gridNow = useRef<LatticeGridInstance<ExpenseRow> | null>(null);
+  gridNow.current = grid;
+
+  // Full screen: just the table, filling the screen; add and fill in expenses right in it.
+  const { full, setFull, screenH } = useFullScreen('mp-spending-full');
+  const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const tableBoxRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(0);
+  const [gridTop, setGridTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!full) return;
+    setBarH(barRef.current?.offsetHeight ?? 0);
+    const box = tableBoxRef.current, g = box?.querySelector('.lg-root');
+    if (box && g) setGridTop(Math.round(g.getBoundingClientRect().top - box.getBoundingClientRect().top));
+  }, [full, screenH, error, notice, data]);
+  const fullToggle = useRef<() => void>(() => {});
+  const refreshRef = useRef<() => void>(() => {});
+  const refreshBusy = useRef(false);
+  refreshRef.current = async () => {
+    if (refreshBusy.current) return;
+    refreshBusy.current = true;
+    try { await refreshing(load); } finally { refreshBusy.current = false; }
+  };
+  useEffect(() => {
+    const of = params.get('actual');
+    if (!of || !grid || !data) return;
+    const keys = (params.get('lines') ?? '').split(',').filter(Boolean);
+    const accts = accounts.filter((a) => a.id === of || (!keys.length && a.parent_id === of)).map(accountLabel);
+    const model: Record<string, unknown> = { status: { type: 'set', values: [labelOf(EXPENSE_STATUSES, 'approved'), labelOf(EXPENSE_STATUSES, 'paid')] } };
+    if (accts.length) model.account = { type: 'set', values: accts };
+    const lines = keys.map((k) => lineLabel.get(k)).filter((x): x is string => !!x);
+    if (lines.length) model.line = { type: 'set', values: lines };
+    grid.setFilterModel(model);
+    // Done with the address; keep the history state so "Back to Budget" stays.
+    setParams((p) => { p.delete('actual'); p.delete('lines'); p.delete('name'); return p; }, { replace: true, state: location.state });
+  }, [params, grid, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = useMemo(() => {
     const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
@@ -165,7 +197,12 @@ export function ProjectSpending() {
     const accountChoices = accountChoicesOf(accounts);
     return {
       rowId: (r: ExpenseRow) => r.id,
-      toolbar: false, groupPanel: false, statusBar: false,
+      toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      // Refresh (full screen only) and Full screen sit at the right of the table's toolbar.
+      toolbarButtons: [
+        ...(full ? [{ label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() }] : []),
+        { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
+      ],
       selection: 'single', rowClickSelection: true,
       totalsRow: true, totalsLabel: 'Total (not counting rejected)',
       emptyMessage: 'No expenses yet',
@@ -217,7 +254,7 @@ export function ProjectSpending() {
         },
       ],
     };
-  }, [vendors, people, accounts, isManager, projectId]);
+  }, [vendors, people, accounts, isManager, projectId, full]);
 
   async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -247,6 +284,8 @@ export function ProjectSpending() {
   }
 
   function open(id: string) {
+    // A link opens the expense's form, which full screen doesn't have.
+    setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -262,12 +301,38 @@ export function ProjectSpending() {
     let id = '';
     if (await run(async () => { id = (await api.createExpense(projectId, { description: d, amount: n, spent_on: today() })).id; },
       `Added ${d}. Add who was paid and the account in the form below the table.`)) {
-      if (inActual) showAll();
       setDescription('');
       setAmount('');
       open(id);
     }
   }
+
+  // Full screen adds a row and starts typing its description in the table.
+  async function addInTable() {
+    let id = '';
+    if (!await run(async () => { id = (await api.createExpense(projectId, { description: 'New expense', amount: 0, spent_on: today() })).id; },
+      'Added a new expense. Type what it was for, then fill in the rest of its row.')) return;
+    setReveal({ id, n: Date.now() });
+    // Wait for the table to show the new row (it's rebuilt with the reloaded lists), then edit it.
+    let tries = 0;
+    const edit = () => {
+      const now = gridNow.current;
+      if (now && Object.keys(now.getFilterModel()).length) now.clearFilters();
+      // lattice-grid internals: the shown rows and columns, to edit the new row's Description.
+      const g = now as unknown as { display?: { node: { id: unknown } }[]; visible?: { id: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
+      const r = g?.display?.findIndex((x) => String(x.node.id) === id) ?? -1;
+      const c = g?.visible?.findIndex((x) => x.id === 'description') ?? -1;
+      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+      if (++tries < 15) setTimeout(edit, 100);
+    };
+    setTimeout(edit, 100);
+  }
+  function enterFull() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setFull(true);
+  }
+  fullToggle.current = () => (full ? setFull(false) : enterFull());
 
   if (!allowed) {
     return <p className="hint">Spending is for company admins and people given budget access, while budgeting is on for this project.</p>;
@@ -285,7 +350,20 @@ export function ProjectSpending() {
   return (
     <div className="flex flex-col gap-4">
       <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary}>
-        {canAdd && (
+        <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
+          aria-modal={full || undefined} aria-label={full ? 'Expenses, full screen' : undefined}>
+        {full && (
+          <div ref={barRef} className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="min-w-0 flex-1 truncate font-semibold">{mineOnly ? 'My expenses' : 'Expenses'} <span className="font-normal text-muted">{summary ? `· ${summary}` : ''}</span></p>
+              {canAdd && <button type="button" className="btn w-auto shrink-0" onClick={() => void addInTable()}>Add expense</button>}
+              <span ref={setColumnsSlot} className="shrink-0" />
+            </div>
+            {error && <p className="error">{error}</p>}
+            {notice && <p className="notice">{notice}</p>}
+          </div>
+        )}
+        {canAdd && !full && (
           <form className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
             <label className="label">What was it for?
               <input className="field" placeholder="e.g. Gas for the grip truck" value={description} maxLength={200} required onChange={(e) => setDescription(e.target.value)} />
@@ -296,36 +374,30 @@ export function ProjectSpending() {
             <button type="submit" className="btn" data-pin>Add expense</button>
           </form>
         )}
-        {error && <p className="error">{error}</p>}
-        {notice && <p className="notice">{notice}</p>}
-        {mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
-        {rows.length > 0 && (
+        {!full && error && <p className="error">{error}</p>}
+        {!full && notice && <p className="notice">{notice}</p>}
+        {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
+        {!full && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
             Select an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
-        {inActual && (
-          <div className="notice mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="min-w-0">
-              {inActual.size
-                ? `Showing the ${inActual.size === 1 ? 'approved or paid expense' : `${inActual.size} approved and paid expenses`} in the Actual of ${actualName}: ${money(shownRows.reduce((s, r) => s + r.amount, 0))}.`
-                : `No approved or paid expenses are in the Actual of ${actualName} any more.`}
-            </span>
-            <button type="button" className="btn btn-secondary" onClick={showAll}>Show all expenses</button>
-          </div>
-        )}
-        <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="project.spending.expenses" options={options} rows={shownRows} height={gridHeight(110, shownRows.length + 1, 520)} reveal={reveal}
+        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''}>
+          <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
+            height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
             }} />
-          {selected && (
+        </div>
+        </div>
+        {selected && !full && (
+          <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
               onDeleted={() => setSelectedId(null)} />
-          )}
-        </div>
+          </div>
+        )}
       </Section>
       {!mineOnly && <Vendors companyId={project.company_id} vendors={vendors} isManager={isManager} isAdmin={isAdmin} reload={load} />}
       {!mineOnly && (

@@ -113,6 +113,11 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   const [chooser, setChooser] = useState<ChooserColumn[]>([]);
   // The open pick-many dropdown, if any.
   const [picker, setPicker] = useState<PickManyOpen | null>(null);
+  // Any column filter or quick search on: "Clear filters" shows beside Columns.
+  const [filtered, setFiltered] = useState(false);
+  // Filters and quick search carry over when the table is rebuilt (its options change, e.g.
+  // after a save reloads the page's lists), so editing a filtered table keeps it filtered.
+  const keptFilters = useRef<{ model: Record<string, unknown>; quick: string } | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -302,6 +307,8 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       filters: grid.getFilterModel?.() ?? {}, sorts: gc.sorts.map((x) => ({ id: x.id, dir: x.dir })),
       quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '',
     });
+    grid.on('filterChanged', () => setFiltered(Object.keys(grid.getFilterModel?.() ?? {}).length > 0
+      || !!(grid as unknown as { quickFilter?: string }).quickFilter));
     if (server) { grid.on('filterChanged', query); grid.on('sortChanged', query); query(); }
     const setVisible = gc.setColumnVisible.bind(grid);
     gc.setColumnVisible = (id, visible) => { setVisible(id, visible); remember(); };
@@ -312,6 +319,13 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     const autoSizeAll = gc.autoSizeAll.bind(grid);
     gc.autoSizeAll = () => { autoSizeAll(); remember(); };
     sync();
+    const kept = keptFilters.current;
+    if (kept) {
+      const colMap = (grid as unknown as { colMap?: Map<string, unknown> }).colMap;
+      const model = Object.fromEntries(Object.entries(kept.model).filter(([k]) => !colMap || colMap.has(k)));
+      if (Object.keys(model).length) grid.setFilterModel(model);
+      if (kept.quick) grid.setQuickFilter(kept.quick);
+    }
 
     if (phone.matches) applyPins();
     phone.addEventListener('change', applyPins);
@@ -323,6 +337,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       container.removeEventListener('pointerdown', onPointer, true);
       container.removeEventListener('keydown', onKey, true);
       setPicker(null);
+      keptFilters.current = { model: grid.getFilterModel?.() ?? {}, quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '' };
       grid.destroy();
       gridRef.current = null;
     };
@@ -402,7 +417,11 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
         const cc = <ColumnChooser columns={chooser}
           onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
           onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />;
-        return columnsTarget ? createPortal(cc, columnsTarget) : cc;
+        const clear = filtered && (
+          <button type="button" className="btn-link text-sm" onClick={() => gridRef.current?.clearFilters()}>Clear filters</button>
+        );
+        if (columnsTarget) return createPortal(clear ? <div className="flex items-center gap-4">{clear}{cc}</div> : cc, columnsTarget);
+        return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
       })()}
       <div ref={containerRef} className={className}
         style={{ height: typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height }}

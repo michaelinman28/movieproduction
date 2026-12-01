@@ -26,6 +26,22 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
 
 You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
+### Add and fill in expenses in the table (full screen)
+
+To enter a batch of expenses, such as a stack of receipts, work right in the table:
+
+1. Tap the **Full screen** icon (four corners) at the right of the table's toolbar. The table fills the screen.
+2. Tap **Add expense** at the top. A new row for today appears, ready to type what it was for.
+3. Type the description and press **Enter** (or tap away). Then tap or double-tap each cell in the row to fill in the rest.
+4. Repeat for each expense. Tap the **Refresh** icon to load changes other people made.
+5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page.
+
+Full screen has no forms, so to approve, see the History of an expense or delete it, leave full screen and tap its row.
+
+### Find expenses
+
+Type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. See [Filter and sort](/help/working/tables#filter-and-sort).
+
 **Paid to**, **Account** and **Budget line** can be long lists, so tapping one opens the list with a search box at the top: type part of a name, such as **camera** or **D1**, then tap the one you want.
 
 ## Approve expenses
@@ -62,7 +78,7 @@ The last row of the expenses table, **Total (not counting rejected)**, adds up t
 
 ## How expenses reach the budget
 
-On the [Budget](/help/project/budget#actuals) page, an account's **Actual** is anything typed straight into it plus its approved and paid expenses. Once an account has approved expenses, its Actual cell in the table can't be typed in (it shows where the number comes from when you hold the pointer over it), and its Details form shows the **Typed actual** and the expenses separately. Tap an **Actual** to open this page showing just its expenses (see [See the expenses in an Actual](/help/project/budget#actuals)).
+On the [Budget](/help/project/budget#actuals) page, an account's **Actual** is anything typed straight into it plus its approved and paid expenses. Once an account has approved expenses, its Actual cell in the table can't be typed in (it shows where the number comes from when you hold the pointer over it), and its Details form shows the **Typed actual** and the expenses separately. Tap an **Actual** to open this page showing just its expenses with the table filtered to them (see [Actuals](/help/project/budget#actuals)).
 
 A budget account with expenses can't be deleted. Move its expenses to another account first.
 
