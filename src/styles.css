@@ -511,32 +511,32 @@
 
 /* A purchase order for print and PDF (PoDocument): off screen until printed, then the only thing on the page. */
 .po-print { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
-.po-doc { width: 8.5in; box-sizing: border-box; padding: 0.6in 0.7in; color: #18201a; background: #fff; font-size: 10.5pt; line-height: 1.4; }
+.po-doc { width: 8.5in; box-sizing: border-box; padding: 0.6in 0.7in; color: #18201a; background: #fff; font-size: 9pt; line-height: 1.4; }
 .po-doc p { margin: 0; }
-.po-doc h1 { margin: 0 0 6pt; font-size: 20pt; text-transform: uppercase; letter-spacing: 0.04em; text-align: right; }
-.po-doc h2 { margin: 0 0 4pt; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.06em; color: #5f6b62; }
-.po-doc-mark { margin-bottom: 10pt !important; padding: 4pt 8pt; border: 1.5pt solid #b42318; color: #b42318; font-weight: 700; text-transform: uppercase; text-align: center; }
-.po-doc-head { display: flex; justify-content: space-between; gap: 24pt; padding-bottom: 12pt; border-bottom: 2pt solid #15803d; }
-.po-doc-company { font-size: 15pt; font-weight: 700; }
+.po-doc h1 { margin: 0 0 4pt; font-size: 13pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; text-align: right; }
+.po-doc h2 { margin: 0 0 3pt; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: #5f6b62; }
+.po-doc-mark { margin-bottom: 10pt !important; padding: 3pt 8pt; border: 1pt solid #b42318; color: #b42318; font-size: 8pt; font-weight: 600; text-transform: uppercase; text-align: center; }
+.po-doc-head { display: flex; justify-content: space-between; gap: 24pt; padding-bottom: 10pt; border-bottom: 1pt solid #15803d; }
+.po-doc-company { font-size: 11pt; font-weight: 600; }
 .po-doc-title table { margin-left: auto; border-collapse: collapse; }
 .po-doc-title th { padding: 1pt 10pt 1pt 0; text-align: right; font-weight: 400; color: #5f6b62; }
-.po-doc-title td { padding: 1pt 0; text-align: right; font-weight: 600; }
+.po-doc-title td { padding: 1pt 0; text-align: right; font-weight: 500; }
 .po-doc-parties { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24pt; margin: 16pt 0; }
-.po-doc-strong { font-weight: 700; }
+.po-doc-strong { font-weight: 600; }
 .po-doc-muted { color: #5f6b62; }
 .po-doc-lines { width: 100%; border-collapse: collapse; margin: 8pt 0 16pt; }
-.po-doc-lines th, .po-doc-lines td { padding: 6pt 8pt; border-bottom: 1pt solid #dce4dd; text-align: left; vertical-align: top; }
-.po-doc-lines thead th { background: #dcfce7; border-bottom: 1.5pt solid #15803d; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; }
-.po-doc-lines tfoot th, .po-doc-lines tfoot td { border-bottom: 0; border-top: 1.5pt solid #18201a; font-weight: 700; font-size: 12pt; }
+.po-doc-lines th, .po-doc-lines td { padding: 5pt 8pt; border-bottom: 1pt solid #dce4dd; text-align: left; vertical-align: top; }
+.po-doc-lines thead th { background: #f0fdf4; border-bottom: 1pt solid #15803d; font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.po-doc-lines tfoot th, .po-doc-lines tfoot td { border-bottom: 0; border-top: 1pt solid #18201a; font-weight: 600; font-size: 9.5pt; }
 .po-doc-lines tfoot th { text-align: right; }
 .po-doc .po-doc-num { text-align: right; white-space: nowrap; }
 .po-doc-notes, .po-doc-terms { margin-bottom: 14pt; }
 .po-doc-notes p { white-space: pre-wrap; }
-.po-doc-terms p { font-size: 9pt; color: #5f6b62; }
+.po-doc-terms p { font-size: 7.5pt; color: #5f6b62; }
 .po-doc-sign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36pt; margin-top: 36pt; }
-.po-doc-sign p:last-child { font-size: 9pt; color: #5f6b62; }
+.po-doc-sign p:last-child { font-size: 7.5pt; color: #5f6b62; }
 .po-doc-line { min-height: 22pt; border-bottom: 1pt solid #18201a; margin-bottom: 3pt !important; }
-.po-doc-foot { margin-top: 28pt; padding-top: 6pt; border-top: 1pt solid #dce4dd; font-size: 8pt; color: #5f6b62; text-align: center; }
+.po-doc-foot { margin-top: 28pt; padding-top: 6pt; border-top: 1pt solid #dce4dd; font-size: 7pt; color: #5f6b62; text-align: center; }
 @media print {
   html[data-print='po'] #root { display: none !important; }
   html[data-print='po'], html[data-print='po'] body { width: 8.5in; min-width: 0; margin: 0; padding: 0; background: #fff !important; }
