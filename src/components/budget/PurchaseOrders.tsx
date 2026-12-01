@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import { FormTitle } from '../FormTitle';
 import { ItemHistory } from '../ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
 import { NoteBox } from '../NoteBox';
@@ -12,7 +13,7 @@ import { TableHint } from '../TableHint';
 import { api, type Expense, type ExpenseAccount, type PurchaseOrder, type PurchaseOrderInput, type PurchaseOrderStatus, type Vendor } from '../../lib/api';
 import { EXPENSE_STATUSES, PO_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, labelOf, longDate, valueOf } from '../../lib/format';
-import { FULL_ICON, REFRESH_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { DETAILS_ICON, FULL_ICON, REFRESH_ICON, TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, showTableFirst, useOpenFromLink } from '../../lib/reveal';
@@ -140,16 +141,21 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         { label: 'Refresh', title: 'Refresh: load the latest purchase orders, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
-      // Full screen has no forms, so no row picking: a trash can on each row deletes it instead.
-      selection: full ? null : 'single', rowClickSelection: !full,
+      // As on the Budget page, tapping a row doesn't open its form: the Details icon at its left
+      // does (full screen has no forms, so a trash can there deletes the row instead).
+      selection: null,
       totalsRow: true, totalsLabel: 'Total (not counting cancelled)',
       emptyMessage: 'No purchase orders yet',
       columns: [
-        ...(full ? [{
+        full ? {
           field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete a purchase order',
           render: ({ data: r }: { data: PoRow }) => (r && (isManager || (r.canChange && r.status === 'Requested'))
             ? `<button type="button" class="budget-icon budget-icon-danger" data-po-delete="${gridEsc(r.id)}" title="Delete this purchase order" aria-label="Delete ${gridEsc(r.number)}">${TRASH_ICON}</button>` : ''),
-        }] : []),
+        } : {
+          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a purchase order\'s details below the table',
+          render: ({ data: r }: { data: PoRow }) => (r
+            ? `<button type="button" class="budget-icon" data-po-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.number)}">${DETAILS_ICON}</button>` : ''),
+        },
         { field: 'number', header: 'PO', width: 100, sort: 'desc', filter: 'set' },
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: PoRow) => r.canChange },
         { field: 'description', header: 'Description', width: 220, editable: (r: PoRow) => r.canChange },
@@ -325,8 +331,29 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
     if (!window.confirm(`Delete the purchase order ${label}?`)) return;
     if (await runHere(() => api.deletePurchaseOrder(id), `Deleted ${label}.`) && selectedId === id) setSelectedId(null);
   }
+  // A row's Details icon opens its form below (again: brings it into view); Close goes back to the row.
+  function openDetails(id: string) {
+    if (id === selectedId) { scrollToForm(id); return; }
+    if (!confirmDiscard()) return;
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+  }
+  function closeDetails() {
+    if (!confirmDiscard()) return;
+    const id = selectedId;
+    setSelectedId(null);
+    if (id) setReveal({ id, n: Date.now() });
+    setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
     const el = ev.target as HTMLElement;
+    const openBtn = el.closest<HTMLElement>('[data-po-open]');
+    if (openBtn && ev.button === 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openDetails(openBtn.dataset.poOpen!);
+      return;
+    }
     const del = el.closest<HTMLElement>('[data-po-delete]');
     if (del && ev.button === 0) {
       ev.preventDefault();
@@ -338,7 +365,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   // expense's form filled in from the PO.
   function onTableClick(ev: React.MouseEvent<HTMLDivElement>) {
     const el = ev.target as HTMLElement;
-    if (el.closest('[data-po-delete]')) { ev.preventDefault(); return; }
+    if (el.closest('[data-po-delete], [data-po-open]')) { ev.preventDefault(); return; }
     if (el.closest('[data-po-expense]')) fs.exit();
   }
 
@@ -375,7 +402,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         {!full && level === 'submitter' && <p className="hint">You see only the purchase orders you've requested. A budget manager approves them.</p>}
         {!full && rows.length > 0 && (
           <TableHint more={`Tap Vendor, Account${isManager ? ', Status' : ''} or Budget line to pick from its list. Double-tap (or double-click) any other cell to type a change. An approved PO's Open amount shows as Committed on the Budget page until expenses against it are approved, or it's closed. The totals leave out cancelled POs. Full screen (the square icon at the right of the toolbar) shows just this table.`}>
-            Select a purchase order to see it, {isManager ? 'approve it, ' : ''}or add an expense against it.
+            Tap the Details icon at the left of a purchase order to see it, {isManager ? 'approve it, ' : ''}print it or add an expense against it.
           </TableHint>
         )}
         <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}>
@@ -383,7 +410,6 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
             height={full ? Math.max(240, fs.screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 480)}
             on={{
               cellValueChanged: saveCell,
-              selectionChanged: (r: PoRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
             }} />
         </div>
       </div>
@@ -391,17 +417,17 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         <div className="mt-2">
           <PoPanel key={selected.id} po={selected} companyId={companyId} companyName={companyName} projectName={projectName} vendors={vendors} accounts={accounts} lineChoices={lineChoices}
             expenses={expenses.filter((x) => x.po_id === selected.id)} nameOf={nameOf} isManager={isManager} isAdmin={isAdmin}
-            canChange={canChange(selected)} canAddExpense={canAdd} seesBudget={seesBudget} run={run} onDeleted={() => setSelectedId(null)} />
+            canChange={canChange(selected)} canAddExpense={canAdd} seesBudget={seesBudget} run={run} onDeleted={() => setSelectedId(null)} onClose={closeDetails} />
         </div>
       )}
     </Section>
   );
 }
 
-function PoPanel({ po, companyId, companyName, projectName, vendors, accounts, lineChoices, expenses, nameOf, isManager, isAdmin, canChange, canAddExpense, seesBudget, run, onDeleted }: {
+function PoPanel({ po, companyId, companyName, projectName, vendors, accounts, lineChoices, expenses, nameOf, isManager, isAdmin, canChange, canAddExpense, seesBudget, run, onDeleted, onClose }: {
   po: PurchaseOrder; companyId: string; companyName: string; projectName: string; vendors: Vendor[]; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>;
   expenses: Expense[]; nameOf: Map<string, string>; isManager: boolean; isAdmin: boolean; canChange: boolean; canAddExpense: boolean; seesBudget: boolean;
-  run: Run; onDeleted: () => void;
+  run: Run; onDeleted: () => void; onClose: () => void;
 }) {
   const NEW = '__new';
   const initial = useMemo(() => ({
@@ -456,7 +482,7 @@ function PoPanel({ po, companyId, companyName, projectName, vendors, accounts, l
 
   return (
     <aside data-pin-scope data-form-for={po.id} data-form-label={poNumber(po)} className="card gap-2">
-      <h3>{label}</h3>
+      <FormTitle onClose={onClose}>{label}</FormTitle>
       {/* The PO in the usual purchase order layout, printed or saved as a PDF to send the vendor. */}
       <PoDocument po={po} vendor={vendors.find((v) => v.id === po.vendor_id)} companyName={companyName} projectName={projectName}
         account={po.account_id && accounts.find((a) => a.id === po.account_id) ? accountLabel(accounts.find((a) => a.id === po.account_id)!) : ''}

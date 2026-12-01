@@ -27,6 +27,10 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
 
 Budget managers can also start an expense from its account or line on the Budget page, with the account, line and who was paid already filled in. See **Add an expense from the budget** under [Actuals](/help/project/budget#actuals).
 
+### Open an expense's form
+
+Tap the **Details** icon (a small panel) at the left of an expense to open its form under the table; the page scrolls down to it. Tapping elsewhere in the row doesn't open the form, so you can edit cells without the page moving. Tap **Close** at the top of the form to go back to the row in the table. The same goes for purchase orders.
+
 You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **PO**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
 ### Add and fill in expenses in the table (full screen)
@@ -39,9 +43,9 @@ To enter a batch of expenses, such as a stack of receipts, work right in the tab
 4. Repeat for each expense. Tap the **Refresh** icon to load changes other people made.
 5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page.
 
-In full screen each row has a trash can at the far left in place of the tick box. Tap it to delete that expense (it asks first). Budget managers can delete any expense; anyone else only their own until it's reviewed.
+In full screen each row has a trash can at the far left in place of the Details icon. Tap it to delete that expense (it asks first). Budget managers can delete any expense; anyone else only their own until it's reviewed.
 
-Full screen has no forms, so to approve an expense or see its History, leave full screen and tap its row.
+Full screen has no forms, so to approve an expense or see its History, leave full screen and tap its **Details** icon.
 
 ### Find expenses
 
@@ -74,7 +78,7 @@ An expense a budget manager adds can start as Approved or Paid. One a Submitter 
 
 To review one:
 
-1. Tap the alert, or select the expense in the table.
+1. Tap the alert, or tap the expense's **Details** icon in the table.
 2. Check its account and amount, then tap **Approve** or **Reject** at the top of its form. Once it's approved, **Mark paid** appears there too.
 
 The person who submitted it gets an alert saying it was approved, rejected or marked paid. The form shows who reviewed it and when. Managers can also change **Status** in the table or the form at any time.
@@ -103,7 +107,7 @@ A budget account with expenses can't be deleted. Move its expenses to another ac
 
 An account can hold several lines, such as **DP** and **DP prep** under Director of photography. To see what each line has cost, tag the expense to its line:
 
-1. Tap the expense, then pick its **Account**.
+1. Tap the expense's **Details** icon, then pick its **Account**.
 2. Pick the line in **Budget line (optional)**, then tap **Save expense**. In the table, tap the **Budget line** cell instead.
 
 The list shows the lines of the baseline version (or the newest version when none is the baseline). Lines with the same name are numbered, such as **Driver (2)**. Picking another account clears the line, since each line belongs to one account.
@@ -141,7 +145,7 @@ To approve one, a budget manager selects it and taps **Approve** at the top of i
 
 When the bill comes, add it as an expense against the PO:
 
-1. Select the PO and tap **Add expense against this PO** (under **Expenses against it**). The PO must be approved.
+1. Tap the PO's **Details** icon and tap **Add expense against this PO** (under **Expenses against it**). The PO must be approved.
 2. A **New expense** form opens, filled in with the PO's description, vendor, account and line. Beside **Amount** it shows what's **Open on this PO**.
 3. Type the amount, then tap **Save expense**.
 
@@ -155,7 +159,7 @@ A PO with expenses against it can't be deleted; close or cancel it instead.
 
 To send a vendor the purchase order:
 
-1. Select the PO in the table to open its form.
+1. Tap the PO's **Details** icon in the table to open its form.
 2. Tap **Print or save as PDF**. Your device's print screen opens.
 3. Print it, or choose to save it as a PDF. On an iPad, tap the **Share** icon in the print screen and **Save to Files** (or send it straight from there).
 

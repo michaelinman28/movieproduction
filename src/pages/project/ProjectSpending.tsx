@@ -6,6 +6,7 @@ import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '..
 import { NoteBox } from '../../components/NoteBox';
 import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
+import { FormTitle } from '../../components/FormTitle';
 import { Section } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
 import { SearchSelect } from '../../components/SearchSelect';
@@ -14,7 +15,7 @@ import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, MONEY_FULL_KEY, PO_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
+import { DETAILS_ICON, FULL_ICON, MONEY_FULL_KEY, PO_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -240,16 +241,21 @@ export function ProjectSpending() {
         { label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
-      // Full screen has no forms, so no row picking: a trash can on each row deletes it instead.
-      selection: full ? null : 'single', rowClickSelection: !full,
+      // As on the Budget page, tapping a row doesn't open its form: the Details icon at its left
+      // does (full screen has no forms, so a trash can there deletes the row instead).
+      selection: null,
       totalsRow: true, totalsLabel: 'Total (not counting rejected)',
       emptyMessage: 'No expenses yet',
       columns: [
-        ...(full ? [{
+        full ? {
           field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete an expense',
           render: ({ data: r }: { data: ExpenseRow }) => (r && (isManager || (r.canChange && r.status === 'Submitted'))
             ? `<button type="button" class="budget-icon budget-icon-danger" data-expense-delete="${gridEsc(r.id)}" title="Delete this expense" aria-label="Delete ${gridEsc(r.description)}">${TRASH_ICON}</button>` : ''),
-        }] : []),
+        } : {
+          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open an expense\'s details below the table',
+          render: ({ data: r }: { data: ExpenseRow }) => (r
+            ? `<button type="button" class="budget-icon" data-expense-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.description)}">${DETAILS_ICON}</button>` : ''),
+        },
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: ExpenseRow) => r.canChange, sort: 'desc' },
         {
           field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
@@ -425,7 +431,29 @@ export function ProjectSpending() {
     if (!e || !window.confirm(`Delete the expense ${e.description}?`)) return;
     if (await run(() => api.deleteExpense(id), `Deleted ${e.description}.`) && selectedId === id) setSelectedId(null);
   }
+  // A row's Details icon opens its form below (again: brings it into view); Close goes back to the row.
+  function openDetails(id: string) {
+    if (id === selectedId) { scrollToForm(id); return; }
+    if (!confirmDiscard()) return;
+    setStart(null);
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+  }
+  function closeDetails() {
+    if (!confirmDiscard()) return;
+    const id = selectedId;
+    setSelectedId(null);
+    if (id) setReveal({ id, n: Date.now() });
+    setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const openBtn = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-open]');
+    if (openBtn && ev.button === 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openDetails(openBtn.dataset.expenseOpen!);
+      return;
+    }
     const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-delete]');
     if (!del || ev.button !== 0) return;
     ev.preventDefault();
@@ -496,16 +524,15 @@ export function ProjectSpending() {
         {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
         {!full && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
-            Select an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
+            Tap the Details icon at the left of an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
         <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
-          onClick={(e) => { if ((e.target as HTMLElement).closest('[data-expense-delete]')) e.preventDefault(); }}>
+          onClick={(e) => { if ((e.target as HTMLElement).closest('[data-expense-delete], [data-expense-open]')) e.preventDefault(); }}>
           <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
               cellValueChanged: saveCell,
-              selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) { setSelectedId(id); if (id) setStart(null); } },
             }} />
         </div>
         </div>
@@ -520,7 +547,7 @@ export function ProjectSpending() {
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
-              onDeleted={() => setSelectedId(null)} seesBudget={seesBudget} others={expenses} pos={pos} />
+              onDeleted={() => setSelectedId(null)} onClose={closeDetails} seesBudget={seesBudget} others={expenses} pos={pos} />
           </div>
         )}
       </Section>
@@ -558,7 +585,7 @@ export interface ExpenseStart {
  * An expense's form. With `start`, a new expense: filled in from a budget row, created by
  * Save expense (Cancel drops it), with no review buttons, History or Delete.
  */
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget, start, onCreated, others, pos }: {
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, onClose, seesBudget, start, onCreated, others, pos }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
   start?: ExpenseStart; onCreated?: (id: string) => void;
@@ -566,6 +593,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   others: Expense[];
   /** The project's purchase orders, to put it against one. */
   pos: PurchaseOrder[];
+  /** Close: back to the row in the table (a new expense's Close drops it, as Cancel does). */
+  onClose?: () => void;
 }) {
   const NEW = '__new';
   const isNew = !!start;
@@ -644,7 +673,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
 
   return (
     <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
-      <h3>{isNew ? 'New expense' : ex.description}</h3>
+      <FormTitle onClose={() => (isNew ? (!changed || window.confirm('Drop this new expense? It hasn\'t been saved.')) && onDeleted() : onClose?.())}>{isNew ? 'New expense' : ex.description}</FormTitle>
       {start && <p className="hint">Filled in from {start.name}{start.po_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
       {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.

@@ -20,6 +20,8 @@ Anything you can change in the table you can also change in the row's form. See 
 
 Tap a row to select it. Its form opens under the table, and the page scrolls down to it.
 
+On the [Budget](/help/project/budget) and [Spending](/help/project/spending) tables, tapping a row doesn't open its form, so you can work in the cells without the page moving. Tap the **Details** icon (a small panel) on the row instead, and **Close** at the top of the form to go back to the table.
+
 ## Filter and sort
 
 - The row under the headers holds a filter for each column.

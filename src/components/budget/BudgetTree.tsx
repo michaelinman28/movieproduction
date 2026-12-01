@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList, gridOpenHtml } from '../LatticeGrid';
 import { SearchSelect } from '../SearchSelect';
+import { FormTitle } from '../FormTitle';
 import { ItemHistory } from '../ItemHistory';
 import { AssignedExpenses } from './AssignedExpenses';
 import { Section } from '../Section';
@@ -12,7 +13,7 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, PLUS_ICON, REFRESH_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
+import { DETAILS_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
@@ -34,7 +35,6 @@ const NO_ROLE = 'None';
 /** Filled by: no one picked, so the line is for anyone holding its role. */
 const ANYONE = 'Anyone in the role';
 const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
-const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
   id: string;
@@ -1407,15 +1407,6 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
   );
 }
 
-/** A form's title with a Close button that goes back to the row in the table. */
-function FormTitle({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="flex items-start justify-between gap-2">
-      <h3 className="min-w-0">{children}</h3>
-      <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={onClose}>Close</button>
-    </div>
-  );
-}
 
 /** A line's Role, with who holds it on the project (from the Team page) under it. */
 /**
