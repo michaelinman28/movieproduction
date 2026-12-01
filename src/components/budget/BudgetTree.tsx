@@ -10,7 +10,7 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, PLUS_ICON, REFRESH_ICON, startFull } from '../../lib/fullScreen';
+import { FULL_ICON, PLUS_ICON, REFRESH_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
@@ -22,7 +22,7 @@ import { ZWSP, type BudgetCtx } from './context';
 
 type Mode = 'simple' | 'detailed';
 const MODE_KEY = 'mp-budget-mode';
-const FULL_KEY = 'mp-budget-full';
+const FULL_KEY = MONEY_FULL_KEY;
 const readMode = (): Mode => { try { return localStorage.getItem(MODE_KEY) === 'detailed' ? 'detailed' : 'simple'; } catch { return 'simple'; } };
 
 const NO_SECTION = 'No section';

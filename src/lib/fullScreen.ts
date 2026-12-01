@@ -11,6 +11,12 @@ export const REFRESH_ICON = svg('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', '');
 export const PLUS_ICON = svg('M12 5v14M5 12h14', '');
 
 /**
+ * Budget and Spending share one full screen setting, so going between them (by a link,
+ * Back to …, or the menu) keeps whichever mode you were last in.
+ */
+export const MONEY_FULL_KEY = 'mp-budget-full';
+
+/**
  * Whether a full screen table starts in full screen: as the link asked (`?full=1` or `0`,
  * so Budget and Spending open each other in the same mode), else as it was in this tab.
  */

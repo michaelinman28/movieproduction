@@ -16,7 +16,7 @@ import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from 
 import { emailProblem, formatPhone } from '../../lib/contact';
 import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, REFRESH_ICON, useFullScreen } from '../../lib/fullScreen';
+import { FULL_ICON, MONEY_FULL_KEY, REFRESH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -159,7 +159,7 @@ export function ProjectSpending() {
   gridNow.current = grid;
 
   // Full screen: just the table, filling the screen; add and fill in expenses right in it.
-  const { full, setFull, screenH } = useFullScreen('mp-spending-full');
+  const { full, setFull, screenH } = useFullScreen(MONEY_FULL_KEY);
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
