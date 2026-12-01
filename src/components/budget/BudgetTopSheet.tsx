@@ -10,6 +10,8 @@ interface TopRow {
   kind: 'section' | 'category' | 'subtotal' | 'markup' | 'total';
   number: string; name: string;
   estimate: number | null; actual: number | null; variance: number | null;
+  /** What approved purchase orders still have open, and the estimate less actual and committed. */
+  committed?: number | null; remaining?: number | null;
   /** Share of the grand total, in percent. */
   share: number | null;
   /** The category behind a row, to open it in the budget detail. */
@@ -29,6 +31,9 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
     const share = (n: number) => (grand ? Math.round((n / grand) * 1000) / 10 : null);
     const sections = [...data.sections].sort((a, b) => a.sort_order - b.sort_order);
     const cats = data.accounts.filter((a) => !a.parent_id).sort((a, b) => a.sort_order - b.sort_order);
+    // A category's Committed: on it, and on its accounts.
+    const committedOf = (id: string) => data.accounts.filter((a) => a.id === id || a.parent_id === id).reduce((n, a) => n + (Number(a.committed) || 0), 0);
+    const left = (e: number, a: number, c: number) => ({ committed: c || null, remaining: e - a - c });
     const groups: { id: string; name: string; cats: typeof cats; estimate: number; actual: number }[] = sections.map((s) => ({
       id: s.id, name: s.name, cats: cats.filter((c) => c.section_id === s.id),
       estimate: totals.section.get(s.id)?.estimate ?? 0, actual: totals.section.get(s.id)?.actual ?? 0,
@@ -45,18 +50,21 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
       for (const c of g.cats) {
         const e = totals.estimate.get(c.id) ?? 0;
         const a = totals.actual.get(c.id) ?? 0;
-        out.push({ id: `c:${c.id}`, kind: 'category', number: c.number ?? '', name: c.name, estimate: e, actual: a, variance: e - a, share: share(e), open: c.id });
+        out.push({ id: `c:${c.id}`, kind: 'category', number: c.number ?? '', name: c.name, estimate: e, actual: a, variance: e - a, ...left(e, a, committedOf(c.id)), share: share(e), open: c.id });
       }
-      out.push({ id: `t:${g.id}`, kind: 'subtotal', number: '', name: `Total ${g.name}`, estimate: g.estimate, actual: g.actual, variance: g.estimate - g.actual, share: share(g.estimate) });
+      const gc = g.cats.reduce((n, c) => n + committedOf(c.id), 0);
+      out.push({ id: `t:${g.id}`, kind: 'subtotal', number: '', name: `Total ${g.name}`, estimate: g.estimate, actual: g.actual, variance: g.estimate - g.actual, ...left(g.estimate, g.actual, gc), share: share(g.estimate) });
     }
-    out.push({ id: 'sub', kind: 'subtotal', number: '', name: 'Subtotal', estimate: totals.subtotal, actual: totals.actualTotal, variance: totals.subtotal - totals.actualTotal, share: share(totals.subtotal) });
+    // Committed on categories in a section (those without one aren't in the total, like their estimates).
+    const allCommitted = cats.filter((c) => c.section_id && sections.some((x) => x.id === c.section_id)).reduce((n, c) => n + committedOf(c.id), 0);
+    out.push({ id: 'sub', kind: 'subtotal', number: '', name: 'Subtotal', estimate: totals.subtotal, actual: totals.actualTotal, variance: totals.subtotal - totals.actualTotal, ...left(totals.subtotal, totals.actualTotal, allCommitted), share: share(totals.subtotal) });
     const sectionName = new Map(sections.map((s) => [s.id, s.name]));
     for (const m of [...detail.markups].sort((a, b) => a.sort_order - b.sort_order)) {
       const on = m.section_ids?.length ? m.section_ids.map((id) => sectionName.get(id)).filter(Boolean).join(', ') : 'all sections';
       const amt = totals.markup.get(m.id) ?? 0;
       out.push({ id: `m:${m.id}`, kind: 'markup', number: '', name: `${m.name} (${Number(m.percent)}% of ${on})`, estimate: amt, actual: null, variance: null, share: share(amt) });
     }
-    out.push({ id: 'grand', kind: 'total', number: '', name: 'Grand total', estimate: totals.grandTotal, actual: totals.actualTotal, variance: totals.grandTotal - totals.actualTotal, share: grand ? 100 : null });
+    out.push({ id: 'grand', kind: 'total', number: '', name: 'Grand total', estimate: totals.grandTotal, actual: totals.actualTotal, variance: totals.grandTotal - totals.actualTotal, ...left(totals.grandTotal, totals.actualTotal, allCommitted), share: grand ? 100 : null });
     return out;
   }, [data, detail.markups, totals]);
 
@@ -69,6 +77,8 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
   };
   const fmtRef = useRef(fmt);
   fmtRef.current = fmt;
+  /** Some purchase order is in the project: show Committed and Remaining. */
+  const hasCommitted = data.accounts.some((a) => (a.po_count ?? 0) > 0 || Number(a.committed) > 0);
   const options = useMemo(() => {
     const money = (v: unknown) => (v == null ? '' : fmtRef.current(Number(v)));
     return {
@@ -84,10 +94,17 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
           field: 'variance', header: 'Variance', type: 'number', width: 130, format: money, sortable: false, filter: false,
           cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
         },
+        ...(hasCommitted ? [
+          { field: 'committed', header: 'Committed', type: 'number', width: 130, format: money, sortable: false, filter: false, headerTooltip: 'Open on approved purchase orders' },
+          {
+            field: 'remaining', header: 'Remaining', type: 'number', width: 130, format: money, sortable: false, filter: false,
+            cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''), headerTooltip: 'Estimate minus actual and committed',
+          },
+        ] : []),
         { field: 'share', header: '% of total', type: 'number', width: 105, format: (v: unknown) => (v == null ? '' : `${v}%`), sortable: false, filter: false },
       ],
     };
-  }, []);
+  }, [hasCommitted]);
 
   return (
     <Section id="budget.topSheet" title="Top sheet" summary={fmt(totals.grandTotal)} bodyClassName="flex flex-col gap-2">

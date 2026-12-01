@@ -1,6 +1,6 @@
 ---
 title: Spending
-summary: Log expenses against the budget, approve them, and keep a list of vendors. Crew with Submitter access add their own from their phone.
+summary: Log expenses against the budget, approve them, and commit money to vendors with purchase orders. Crew with Submitter access add their own from their phone.
 order: 17
 ---
 The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
@@ -18,15 +18,16 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
    - **Amount**: the whole amount, tax included. Type a refund as a negative amount, such as **-24**. Sums like **40 + 12.50** work too.
    - **Tax (part of the amount)**: how much of the amount was tax, if you want to keep it.
    - **Paid by**: card, cash, check, bank transfer, an app (Venmo, Zelle), petty cash or other.
-   - **Paid to**: a vendor, or someone on the project team. Pick **New vendor…** to add one you haven't paid before.
+   - **Paid to**: a vendor, or someone on the project team. Pick **New vendor…** to add one you haven't paid before (see [Vendors](/help/company/vendors)).
    - **Account**: the budget category or account it comes out of. A Submitter can leave it blank for a budget manager to pick.
    - **Budget line (optional)**: once an account is picked, the line in that account it pays for, such as one person's fee (see [Tag an expense to a budget line](#tag-an-expense-to-a-budget-line)).
+   - **Purchase order (optional)**: the purchase order it pays, if there is one (see **Pay a purchase order** under [Purchase orders](#purchase-orders)). This shows once the project has an approved purchase order.
    - **Notes**: anything else, such as where the receipt is. Type **@** to mention someone (see [Mention people and things in notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes)).
 4. Tap **Save expense**.
 
 Budget managers can also start an expense from its account or line on the Budget page, with the account, line and who was paid already filled in. See **Add an expense from the budget** under [Actuals](/help/project/budget#actuals).
 
-You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
+You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **PO**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
 ### Add and fill in expenses in the table (full screen)
 
@@ -109,11 +110,47 @@ The list shows the lines of the baseline version (or the newest version when non
 
 A tagged line shows its own **Actual** and **Variance** on the [Budget](/help/project/budget#actuals) page. The tag follows the line into every version copied from it, so a new version shows the same actuals. If a version doesn't have the line (it was deleted there, or the version was started from a template), the money still counts in the account's Actual, and the account's form says how much of it isn't on a line.
 
+## Purchase orders
+
+A purchase order (PO) is money promised to a vendor before the bill comes, such as a camera package booked for the shoot. Once a budget manager approves it, what it still has open shows as **Committed** on the [Budget](/help/project/budget#actuals) page, so the budget shows that money as spoken for before anything is spent.
+
+{{shots purchase-orders}}
+
+The **Purchase orders** section is under the expenses. Each PO gets a number in order, **PO-001**, **PO-002** and so on, which never changes.
+
+### Add a purchase order
+
+1. Under **Purchase orders**, type **What's it for?** and the **Amount**, then tap **Add PO** (Submitters see **Request PO**).
+2. Its form opens under the table. Pick the **Vendor** and the **Account** (and the **Budget line**, if it pays for one line), and add any **Notes**, such as the quote number.
+3. Tap **Save PO**.
+
+A new PO is **Requested**: it doesn't count anywhere yet. Submitters can change or delete their own while it's Requested, and see only the POs they requested.
+
+### Approve a purchase order
+
+A PO's **Status** is one of:
+
+- **Requested**: waiting for a budget manager. Nothing is committed.
+- **Approved**: its open amount counts as **Committed** on the budget.
+- **Closed**: done with. Whatever wasn't billed stops counting as Committed.
+- **Cancelled**: never used. It stays in the list, struck through, and isn't in the totals.
+
+To approve one, a budget manager selects it and taps **Approve** at the top of its form. A PO needs its vendor and account before it can be approved. **Cancel PO** sits beside Approve for one you won't use. Managers can also change **Status** in the table or the form.
+
+### Pay a purchase order
+
+When the bill comes, add it as an expense against the PO:
+
+1. Select the PO and tap **Add expense against this PO** (under **Expenses against it**). The PO must be approved.
+2. A **New expense** form opens, filled in with the PO's description, vendor, account and line. Beside **Amount** it shows what's **Open on this PO**.
+3. Type the amount, then tap **Save expense**.
+
+You can also pick the PO on any expense, in its **Purchase order (optional)** box or the table's **PO** column; picking one fills in its vendor, account and line.
+
+Once the expense is approved, it moves from the PO's open amount to the account's **Actual**, so nothing is counted twice. The PO's **Billed** column adds up its approved and paid expenses, and **Open** is the amount less what's billed (never below zero). When the job is finished, tap **Close PO** to release whatever is still open.
+
+A PO with expenses against it can't be deleted; close or cancel it instead.
+
 ## Vendors
 
-**Vendors** lists who gets paid: rental houses, stores, caterers. The list is shared by every project in the company. People on the project team aren't vendors: pick them under **People on the project** in **Paid to**.
-
-- Budget managers add a vendor with **Add vendor**, and change its name, contact, phone, email and **W-9 on file** in the table or in its form.
-- **W-9 on file** only records that you have one. The tax ID itself is never kept in the app.
-- Anyone adding an expense can add a new vendor from **Paid to** › **New vendor…**.
-- A vendor that's on an expense can't be deleted. Pick another vendor on those expenses first.
+Who gets paid is kept on the company's [Vendors](/help/company/vendors) page, shared by every project. People on the project team aren't vendors: pick them under **People on the project** in **Paid to**.

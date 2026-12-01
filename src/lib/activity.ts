@@ -16,7 +16,7 @@ export const KIND_LABELS: Record<string, string> = {
   shoot_days: 'Shoot day', shoot_day_locations: 'Day location', shoot_day_items: 'Day schedule', shoot_day_calls: 'Call',
   journal_entries: 'Journal entry', journal_entry_shares: 'Journal share', journal_entry_tags: 'Tag on a journal entry', audit_log: 'Activity log',
   project_budget_access: 'Budget access', budget_sections: 'Budget section', budget_accounts: 'Budget account', budgets: 'Budget version',
-  budget_lines: 'Budget line', budget_globals: 'Budget global', budget_markups: 'Budget markup', expenses: 'Expense', vendors: 'Vendor',
+  budget_lines: 'Budget line', budget_globals: 'Budget global', budget_markups: 'Budget markup', expenses: 'Expense', vendors: 'Vendor', purchase_orders: 'Purchase order',
 };
 export const kindLabel = (k: string) => KIND_LABELS[k] ?? k.replace(/_/g, ' ');
 
@@ -29,7 +29,7 @@ const FIELD_LABELS: Record<string, string> = {
   sent_by: 'Sent by', is_admin: 'Admin', int_ext: 'Int/Ext', pages_eighths: 'Pages (eighths)', est_minutes: 'Minutes',
   due_part: 'Due part of day', start_part: 'Start part of day', at_time: 'Time', sort_order: 'Order', full_name: 'Name',
   dietary: 'Dietary needs', dietary_allergy: 'Allergy', project_type_id: 'Project type', type_id: 'Note type', actor_id: 'Actor', stand_in_id: 'Stand-in', double_id: 'Stunt double', hair_makeup: 'Hair and makeup', traits: 'Traits and arc', look_note: 'Look in this scene', character_id: 'Character', owner_id: 'Owner', person_id: 'Filled by',
-  spent_on: 'Date', vendor_id: 'Vendor', submitted_by: 'Submitted by', reviewed_by: 'Reviewed by', reviewed_at: 'Reviewed', account_id: 'Account', quick_actual: 'Actual', w9_collected: 'W-9 on file', method: 'Paid by', line_key: 'Budget line', not_duplicate: 'Not a duplicate',
+  spent_on: 'Date', vendor_id: 'Vendor', submitted_by: 'Submitted by', reviewed_by: 'Reviewed by', reviewed_at: 'Reviewed', account_id: 'Account', quick_actual: 'Actual', w9_collected: 'W-9 on file', method: 'Paid by', line_key: 'Budget line', not_duplicate: 'Not a duplicate', po_id: 'Purchase order', approved_by: 'Approved by', approved_at: 'Approved', issued_on: 'Date',
   confirmed_version: 'Confirmed version', confirmed_at: 'Confirmed', sent_at: 'Sent', version: 'Version', body: 'Text',
 };
 export function fieldLabel(f: string) {
@@ -117,6 +117,7 @@ export function entryLink(e: AuditEntry, companyId: string): { to: string; title
     case 'project_locations': return { to: itemPath.location(pid, id), title: 'Open the location' };
     case 'journal_entries': return { to: itemPath.journal(pid, id), title: 'Open the journal entry' };
     case 'expenses': return { to: itemPath.expense(pid, id), title: 'Open the expense' };
+    case 'purchase_orders': return { to: itemPath.purchaseOrder(pid, id), title: 'Open the purchase order' };
     case 'budget_accounts': case 'budget_lines': return { to: itemPath.budget(pid, id), title: 'Open it on the Budget page' };
     case 'task_categories': case 'task_tags': return { to: itemPath.taskSetting(companyId, id), title: 'Open in task settings' };
     case 'project_types': return { to: itemPath.projectType(companyId, id), title: 'Open the project type' };

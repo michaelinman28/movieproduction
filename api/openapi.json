@@ -351,6 +351,19 @@
           "is_admin": {
             "type": "boolean",
             "description": "Whether the caller is an admin of this company"
+          },
+          "budget_level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "manager",
+              "viewer",
+              "submitter",
+              null
+            ],
+            "description": "One company: the caller's highest budget access on any of its projects (admins: manager), for the Vendors page"
           }
         },
         "required": [
@@ -4899,7 +4912,8 @@
               "element",
               "look",
               "budget",
-              "expense"
+              "expense",
+              "purchase_order"
             ],
             "description": "Where the note was taken: a task's, scene's or character's notes, an element's notes or its note for one scene, a character's look in one scene, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, the note on someone's call, or a budget category's, account's or line's notes (only for people who can read the budget)."
           },
@@ -4949,7 +4963,8 @@
                   "team_member",
                   "element",
                   "budget",
-                  "expense"
+                  "expense",
+                  "purchase_order"
                 ],
                 "description": "The page that holds the note"
               },
@@ -5598,7 +5613,8 @@
                   "shoot_day",
                   "person",
                   "budget",
-                  "expense"
+                  "expense",
+                  "purchase_order"
                 ]
               },
               "id": {
@@ -5873,6 +5889,14 @@
           "expense_count": {
             "type": "integer",
             "description": "Expenses coded to it, any status (in the project budget only); it deletes only with none"
+          },
+          "committed": {
+            "type": "number",
+            "description": "What approved purchase orders coded to it still have open (in the project budget only)"
+          },
+          "po_count": {
+            "type": "integer",
+            "description": "Purchase orders coded to it, any status; it deletes only with none"
           }
         },
         "required": [
@@ -6131,10 +6155,24 @@
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
             "description": "Kept by copies of this line in other versions; expenses name a line by it"
           },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The vendor this line pays (instead of a person in its role)"
+          },
           "spent": {
             "type": "number",
             "example": 13500,
             "description": "Approved and paid expenses tagged to this line"
+          },
+          "committed": {
+            "type": "number",
+            "example": 13500,
+            "description": "What approved purchase orders tagged to this line still have open"
           }
         },
         "required": [
@@ -6453,6 +6491,14 @@
             ],
             "format": "uuid",
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
           }
         }
       },
@@ -6683,6 +6729,13 @@
             "items": {
               "$ref": "#/components/schemas/Vendor"
             }
+          },
+          "purchase_orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrder"
+            },
+            "description": "Managers and viewers get every PO; submitters only those they requested"
           }
         },
         "required": [
@@ -6782,6 +6835,15 @@
               "string",
               "null"
             ]
+          },
+          "po_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The purchase order it pays (optional)"
           },
           "not_duplicate": {
             "type": "boolean",
@@ -6961,6 +7023,21 @@
             ],
             "example": "919-555-0100"
           },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "120 Main St, Raleigh, NC"
+          },
+          "supplies": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What they supply",
+            "example": "Camera rental"
+          },
           "w9_collected": {
             "type": "boolean",
             "description": "A W-9 (or the local equivalent) is on file. The tax ID itself is never stored"
@@ -6988,6 +7065,139 @@
           "created_at",
           "updated_at"
         ]
+      },
+      "PurchaseOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "number": {
+            "type": "integer",
+            "description": "Shown as PO-001; numbered per project",
+            "example": 1
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "line_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The budget line it pays for (optional), in its account"
+          },
+          "description": {
+            "type": "string",
+            "example": "Camera package, 3 shoot days"
+          },
+          "amount": {
+            "type": "number",
+            "example": 2700
+          },
+          "issued_on": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Who requested it"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "billed": {
+            "type": "number",
+            "example": 13500,
+            "description": "Approved and paid expenses against it (budget readers)"
+          },
+          "expense_count": {
+            "type": "integer",
+            "description": "Expenses naming it, any status, that you can see"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "number",
+          "vendor_id",
+          "account_id",
+          "line_key",
+          "description",
+          "amount",
+          "issued_on",
+          "status",
+          "notes",
+          "created_by",
+          "approved_by",
+          "approved_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "PurchaseOrderStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "approved",
+          "closed",
+          "cancelled"
+        ],
+        "description": "draft: requested, commits nothing yet; approved: counts as Committed; closed: done, the rest is released; cancelled: never used"
       },
       "ExpenseInput": {
         "type": "object",
@@ -7070,6 +7280,75 @@
           "not_duplicate": {
             "type": "boolean",
             "description": "Budget managers only. Cleared when the date, amount or payee changes"
+          },
+          "po_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          }
+        }
+      },
+      "PurchaseOrderInput": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "line_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000000
+          },
+          "issued_on": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderStatus"
+              },
+              {
+                "description": "Only budget managers set anything but draft"
+              }
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3000
           }
         }
       },
@@ -7112,6 +7391,20 @@
               "null"
             ],
             "maxLength": 30
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "supplies": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
           },
           "w9_collected": {
             "type": "boolean"
@@ -17492,6 +17785,14 @@
                     ],
                     "format": "uuid",
                     "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "vendor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
                   }
                 },
                 "required": [
@@ -18528,6 +18829,14 @@
                   "not_duplicate": {
                     "type": "boolean",
                     "description": "Budget managers only. Cleared when the date, amount or payee changes"
+                  },
+                  "po_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
                   }
                 },
                 "required": [
@@ -18707,6 +19016,279 @@
         }
       }
     },
+    "/projects/{id}/purchase-orders": {
+      "post": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a purchase order (managers; submitters request a draft)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "vendor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "account_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "line_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amount": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000000000
+                  },
+                  "issued_on": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-10"
+                  },
+                  "status": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PurchaseOrderStatus"
+                      },
+                      {
+                        "description": "Only budget managers set anything but draft"
+                      }
+                    ]
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "description"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase-orders/{id}": {
+      "patch": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change, approve, close or cancel a purchase order (managers; submitters change their own drafts)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a purchase order no expense names (managers; submitters their own drafts)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{id}/vendors": {
       "get": {
         "tags": [
@@ -18821,6 +19403,20 @@
                       "null"
                     ],
                     "maxLength": 30
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "supplies": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
                   },
                   "w9_collected": {
                     "type": "boolean"

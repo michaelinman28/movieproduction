@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
-import { Expense, ExpenseInput, IdParam, Spending, Vendor, VendorInput } from '../schemas.ts';
+import { Expense, ExpenseInput, IdParam, PurchaseOrder, PurchaseOrderInput, Spending, Vendor, VendorInput } from '../schemas.ts';
 import { body, errors, ok, router, secured, send } from './common.ts';
 
 // Spending (budgeting phase 2): a project's expenses and the company's vendors. Budget
@@ -46,18 +46,23 @@ spending.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   const pid = c.req.valid('param').id;
-  const [level, project, accounts, lines, expenses] = await Promise.all([
+  const [level, project, accounts, lines, expenses, pos, billed] = await Promise.all([
     db.rpc('budget_level', { pid }),
     db.from('projects').select('company_id').eq('id', pid).maybeSingle(),
     db.rpc('expense_accounts', { pid }),
     db.rpc('expense_lines', { pid }),
     all(() => db.from('expenses').select('*').eq('project_id', pid).order('spent_on', { ascending: false }).order('created_at', { ascending: false })),
+    all(() => db.from('purchase_orders').select('*').eq('project_id', pid).order('number', { ascending: false })),
+    db.rpc('purchase_order_billed', { pid }),
   ]);
+  const bill = new Map<string, { billed: number; n: number }>();
+  for (const r of must<{ po_id: string; billed: number; n: number }[] | null>(billed) ?? []) bill.set(r.po_id, { billed: Number(r.billed), n: r.n });
   const lvl = must<string | null>(level) ?? null;
   const cid = must<Row>(project)?.company_id;
   return send(c, {
     level: lvl, expenses, accounts: must<Row[] | null>(accounts) ?? [], lines: must<Row[] | null>(lines) ?? [],
     vendors: lvl && cid ? await vendorsOf(db, cid) : [],
+    purchase_orders: pos.map((p: Row) => ({ ...p, billed: bill.get(p.id)?.billed ?? 0, expense_count: bill.get(p.id)?.n ?? 0 })),
   }, 200);
 });
 
@@ -93,6 +98,47 @@ spending.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   found(must(await db.from('expenses').delete().eq('id', c.req.valid('param').id).select('id')));
+  return c.body(null, 204);
+});
+
+// ---- Purchase orders --------------------------------------------------------------------
+
+const withBilled = async (db: Db, row: Row) => {
+  const r = must<{ po_id: string; billed: number; n: number }[] | null>(await db.rpc('purchase_order_billed', { pid: row.project_id })) ?? [];
+  const b = r.find((x) => x.po_id === row.id);
+  return { ...row, billed: b ? Number(b.billed) : 0, expense_count: b?.n ?? 0 };
+};
+
+spending.openapi(createRoute({
+  method: 'post', path: '/projects/{id}/purchase-orders', tags, security: secured,
+  summary: 'Add a purchase order (managers; submitters request a draft)',
+  request: { params: IdParam, ...body(PurchaseOrderInput.required({ description: true })) },
+  responses: { 201: ok(PurchaseOrder, 'Created'), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const row = must<Row>(await db.from('purchase_orders').insert({ ...clean(c.req.valid('json')), project_id: c.req.valid('param').id }).select('*').single());
+  return send(c, { ...row, billed: 0, expense_count: 0 }, 201);
+});
+
+spending.openapi(createRoute({
+  method: 'patch', path: '/purchase-orders/{id}', tags, security: secured,
+  summary: 'Change, approve, close or cancel a purchase order (managers; submitters change their own drafts)',
+  request: { params: IdParam, ...body(PurchaseOrderInput) },
+  responses: { 200: ok(PurchaseOrder), 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const row = found(must<Row[]>(await db.from('purchase_orders').update(clean(c.req.valid('json'))).eq('id', c.req.valid('param').id).select('*')));
+  return send(c, await withBilled(db, row), 200);
+});
+
+spending.openapi(createRoute({
+  method: 'delete', path: '/purchase-orders/{id}', tags, security: secured,
+  summary: 'Delete a purchase order no expense names (managers; submitters their own drafts)',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Deleted' }, 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('purchase_orders').delete().eq('id', c.req.valid('param').id).select('id')));
   return c.body(null, 204);
 });
 

@@ -1148,6 +1148,35 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('submitter cannot mark not a duplicate', () => as(U.d, `insert into expenses (project_id,description,amount,not_duplicate) values ($1,'Dup',5,true)`, [sp.id]), isErr);
   await expect('manager marks not a duplicate', () => as(U.b, `update expenses set not_duplicate=true where id=$1 returning not_duplicate`, [e1.id]), (r) => r[0]?.not_duplicate === true);
   await expect('changing the amount clears it', () => as(U.b, `update expenses set amount=1250 where id=$1 returning not_duplicate`, [e1.id]), (r) => r[0]?.not_duplicate === false);
+  // Vendors: address and what they supply.
+  await expect('vendor keeps address and supplies', () => as(U.b, `update vendors set address='  12 Main St ', supplies='Camera rental' where id=$1 returning address, supplies`, [ven.id]), (r) => r[0]?.address === '12 Main St' && r[0]?.supplies === 'Camera rental');
+  // A budget line can pay a vendor; copies keep it; it clears the person.
+  const [vl] = await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,description,rate,vendor_id) values ($1,$2,$3,'Camera package',900,$4) returning id, vendor_id, line_key`, [cp.id, sp.id, acc.id, ven.id]);
+  await expect('a line pays a vendor', () => as(U.b, `select vendor_id from budget_lines where id=$1`, [vl.id]), (r) => r[0]?.vendor_id === ven.id);
+  await expect('a copy keeps the line vendor', async () => { const [c2] = await as(U.b, `select copy_budget($1,'v3') as id`, [cp.id]); return as(U.b, `select vendor_id from budget_lines where budget_id=$1 and description='Camera package'`, [c2.id]); }, (r) => r[0]?.vendor_id === ven.id);
+  await expect('a vendor from another company is refused on a line', async () => { const [ov] = await as(U.a, `insert into vendors (company_id,name) values ($1,'Elsewhere Rentals') returning id`, [other.id]).catch(() => [{ id: null }]); return ov.id ? as(U.b, `update budget_lines set vendor_id=$2 where id=$1`, [vl.id, ov.id]) : Promise.reject(new Error('no vendor')); }, isErr);
+  // Purchase orders.
+  const [po1] = await as(U.b, `insert into purchase_orders (project_id,vendor_id,account_id,line_key,description,amount,status) values ($1,$2,$3,$4,'Camera package, 3 days',900,'approved') returning id, number, approved_by`, [sp.id, ven.id, acc.id, vl.line_key]);
+  await expect('POs are numbered per project', () => as(U.b, `select number from purchase_orders where id=$1`, [po1.id]), (r) => r[0]?.number === 1);
+  await expect('manager approves on adding, and is recorded', () => as(U.b, `select approved_by from purchase_orders where id=$1`, [po1.id]), (r) => r[0]?.approved_by === U.b);
+  await expect('an approved PO is committed', () => as(U.b, `select amount from budget_committed($1) where account_id=$2`, [sp.id, acc.id]), (r) => Number(r[0]?.amount) === 900);
+  await expect('submitter cannot approve a PO', () => as(U.d, `insert into purchase_orders (project_id,description,amount,status) values ($1,'Grip truck',500,'approved')`, [sp.id]), isErr);
+  const [po2] = await as(U.d, `insert into purchase_orders (project_id,vendor_id,description,amount) values ($1,$2,'Grip truck',500) returning id, number, status`, [sp.id, ven.id]);
+  await expect('submitter requests a draft', () => as(U.d, `select status, number from purchase_orders where id=$1`, [po2.id]), (r) => r[0]?.status === 'draft' && r[0]?.number === 2);
+  await expect('submitter sees only their own POs', () => as(U.d, `select id from purchase_orders`), (r) => r.length === 1 && r[0].id === po2.id);
+  await expect('a draft commits nothing', () => as(U.b, `select sum(amount) as t from budget_committed($1)`, [sp.id]), (r) => Number(r[0]?.t) === 900);
+  await expect('approving needs an account', () => as(U.b, `update purchase_orders set status='approved' where id=$1`, [po2.id]), isErr);
+  await expect('viewer cannot add a PO', () => as(U.c, `insert into purchase_orders (project_id,description) values ($1,'X')`, [sp.id]), isErr);
+  await expect('submitter cannot read committed', () => as(U.d, `select * from budget_committed($1)`, [sp.id]), len(0));
+  const [ex] = await as(U.b, `insert into expenses (project_id,account_id,description,amount,vendor_id,status,po_id) values ($1,$2,'Camera invoice',400,$3,'approved',$4) returning id`, [sp.id, acc.id, ven.id, po1.id]);
+  await expect('an expense against the PO lowers committed', () => as(U.b, `select amount from budget_committed($1) where account_id=$2`, [sp.id, acc.id]), (r) => Number(r[0]?.amount) === 500);
+  await expect('billed per PO', () => as(U.b, `select billed from purchase_order_billed($1) where po_id=$2`, [sp.id, po1.id]), (r) => Number(r[0]?.billed) === 400);
+  await expect('closing a PO commits nothing', async () => { await as(U.b, `update purchase_orders set status='closed' where id=$1`, [po1.id]); return as(U.b, `select * from budget_committed($1)`, [sp.id]); }, len(0));
+  await expect('a PO with expenses cannot be deleted', () => as(U.b, `delete from purchase_orders where id=$1`, [po1.id]), isErr);
+  await expect('a vendor on a PO cannot be deleted', async () => { await as(U.b, `update expenses set vendor_id=null where vendor_id=$1`, [ven.id]); return as(U.b, `delete from vendors where id=$1`, [ven.id]); }, isErr);
+  await expect('an account with POs cannot be deleted', () => as(U.b, `delete from budget_accounts where id=$1`, [acc.id]), isErr);
+  await expect('audit logs POs', () => as(U.a, `select item_label from audit_log where table_name='purchase_orders' and row_key=$1 limit 1`, [po1.id]), (r) => r[0]?.item_label?.includes('PO-001'));
+  await expect('the PO number never changes', () => as(U.b, `update purchase_orders set number=9 where id=$1`, [po1.id]), isErr);
   await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);

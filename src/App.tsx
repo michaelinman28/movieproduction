@@ -20,6 +20,7 @@ import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RolesPage } from './pages/RolesPage';
 import { TaskSettingsPage } from './pages/TaskSettingsPage';
+import { VendorsPage } from './pages/VendorsPage';
 import { ActivityPage } from './pages/ActivityPage';
 import { ProjectActivity } from './pages/project/ProjectActivity';
 import { SheetLinkPage } from './pages/SheetLinkPage';
@@ -99,6 +100,7 @@ export function App() {
           <Route path="/companies/:companyId" element={<CompanyPage />} />
           <Route path="/companies/:companyId/roles" element={<RolesPage />} />
           <Route path="/companies/:companyId/task-settings" element={<TaskSettingsPage />} />
+          <Route path="/companies/:companyId/vendors" element={<VendorsPage />} />
           <Route path="/companies/:companyId/activity" element={<ActivityPage />} />
           <Route path="/projects/:projectId" element={<ProjectLayout />}>
             <Route index element={<ProjectOverview />} />

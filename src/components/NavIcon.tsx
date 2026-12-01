@@ -1,7 +1,7 @@
 /** The icons in the project's left nav and phone tabs. Line icons drawn in the text colour, 20px. */
 export type NavIconName =
   | 'overview' | 'tasks' | 'scenes' | 'characters' | 'elements' | 'shoot-days' | 'locations'
-  | 'team' | 'notes' | 'journal' | 'budget' | 'spending' | 'activity' | 'company' | 'roles' | 'task-settings' | 'history'
+  | 'team' | 'notes' | 'journal' | 'budget' | 'spending' | 'activity' | 'company' | 'roles' | 'task-settings' | 'vendors' | 'history'
   | 'collapse' | 'expand';
 
 const PATHS: Record<NavIconName, React.ReactNode> = {
@@ -21,6 +21,7 @@ const PATHS: Record<NavIconName, React.ReactNode> = {
   activity: (<path d="M3 12h4l3-8 4 16 3-8h4" />),
   company: (<><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3" /></>),
   roles: (<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M6 16a3 3 0 0 1 6 0M14 10h4M14 14h3" /></>),
+  vendors: (<><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v1a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9M5 13v7h14v-7M10 20v-4h4v4" /></>),
   'task-settings': (<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>),
   history: (<><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>),
   collapse: (<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M16 15l-3-3 3-3" /></>),

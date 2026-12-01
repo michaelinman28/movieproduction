@@ -223,6 +223,13 @@ export const EXPENSE_STATUSES: { value: 'submitted' | 'approved' | 'paid' | 'rej
   { value: 'paid', label: 'Paid' },
   { value: 'rejected', label: 'Rejected' },
 ];
+/** A purchase order's status: Requested (a draft, commits nothing), Approved (counts as Committed), Closed, Cancelled. */
+export const PO_STATUSES: { value: 'draft' | 'approved' | 'closed' | 'cancelled'; label: string }[] = [
+  { value: 'draft', label: 'Requested' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
 /** How an expense was paid. */
 export const EXPENSE_METHODS: { value: 'card' | 'cash' | 'check' | 'transfer' | 'app' | 'petty_cash' | 'other'; label: string }[] = [
   { value: 'card', label: 'Card' },

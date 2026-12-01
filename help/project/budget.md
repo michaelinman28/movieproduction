@@ -36,7 +36,7 @@ Every version shares the same sections, categories and accounts. Each version ha
 
 ## The top sheet
 
-The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
+The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Once the project has purchase orders it also shows **Committed** and **Remaining** (see **Committed and Remaining** under [Actuals](#actuals)). Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
 
 ## Fill in the budget
 
@@ -126,6 +126,12 @@ You can also pick in the line's form, under **Filled by**. If only one person ha
 
 Changing a line's role clears the person you picked. If that person later loses the role on the Team page, the line keeps them and shows **(no longer in role)** in red, so you can pick again. If they leave the project, the line goes back to anyone in the role.
 
+## Vendors on budget lines
+
+A line that pays a company rather than a person, such as a camera rental or a location fee, can name its **Vendor**. Tap the line's **Vendor** cell (in **Simple**, an account's own row) to pick from the company's [Vendors](/help/company/vendors), or pick it in the line's form. A line pays a vendor or a person, not both: picking a vendor clears **Filled by**'s pick, and picking a person clears the vendor.
+
+When you start an expense from the line, its vendor fills in **Paid to** (see **Add an expense from the budget** under [Actuals](#actuals)).
+
 ## Actuals
 
 An account's **Actual** is what's been spent so far. It comes from two places:
@@ -150,15 +156,24 @@ Budget managers can start an expense straight from the account or line it pays f
    - **Description**: the row's name.
    - **Account**: the account (for a line, the account it's in).
    - **Budget line**: the line, when you started from a line.
-   - **Paid to**: the person the line pays, when it has one in **Filled by** (or only one person holds its role).
+   - **Paid to**: the line's **Vendor**, or else the person the line pays, when it has one in **Filled by** (or only one person holds its role).
    - **Date**: today. It's added as **Submitted**.
-3. Type the **Amount**. Beside it the form shows what's **Left on this line** (or account): its Estimate less its Actual. If the amount is more than that, it says by how much.
+3. Type the **Amount**. Beside it the form shows what's **Left on this line** (or account): its Estimate less its Actual and anything Committed. If the amount is more than that, it says by how much.
 4. Change anything else, then tap **Save expense**. Nothing is saved until you do; **Cancel** drops it.
 5. Tap **‹ Back to Budget** to return. The row's **Actual** includes the expense once it's approved.
 
 If the budget table is in full screen, Spending opens in full screen too, and instead of a form the expense is added straight away as a new row in the table, filled in the same way, with its **Amount** cell open to type in. A note above the table says what's left on the line or account. Like any table row, it's saved as you go; it doesn't count in the **Actual** until it's approved.
 
 Categories and notes don't offer **Expense**: an expense goes on an account.
+
+### Committed and Remaining
+
+Once the project has [purchase orders](/help/project/spending#purchase-orders), the budget table and the top sheet show two more columns:
+
+- **Committed**: what approved purchase orders coded to the row still have open, that is, promised to a vendor but not billed yet.
+- **Remaining**: the Estimate less the Actual and the Committed: what's still free to spend. It shows red when it's below zero.
+
+An account's or line's form says how much is committed, with a link to the purchase orders. When an expense against a purchase order is approved, its amount moves from Committed to Actual. Closing a purchase order takes whatever it still has open off Committed.
 
 ### See the expenses in an Actual
 
@@ -204,6 +219,6 @@ A company admin opens **Who can see the budget** and taps a person's **Budget ac
 
 - **Manager**: sees and changes the whole budget.
 - **Viewer**: sees the whole budget but can't change it.
-- **Submitter**: adds their own expenses on the [Spending](/help/project/spending) page; can't see the budget or anyone else's expenses.
+- **Submitter**: adds their own expenses and requests purchase orders on the [Spending](/help/project/spending) page; can't see the budget or anyone else's expenses.
 
 Company admins are always managers. Everyone else on the project sees no money at all. See [Who can see and change what](/help/permissions/who-can-see-and-change-what).

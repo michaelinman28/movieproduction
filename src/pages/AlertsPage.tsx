@@ -19,6 +19,7 @@ function pathOf(a: Alert): string {
   if (!a.project_id) return '/';
   if (a.kind === 'task_assigned') return itemPath.task(a.project_id, a.item_id);
   if (a.kind === 'expense_submitted' || a.kind === 'expense_reviewed' || a.open?.kind === 'expense') return itemPath.expense(a.project_id, a.open?.id ?? a.item_id);
+  if (a.open?.kind === 'purchase_order') return itemPath.purchaseOrder(a.project_id, a.open.id);
   if (a.kind === 'mentioned' && a.open?.kind === 'budget') return itemPath.budget(a.project_id, a.open.id);
   if (a.kind === 'mentioned' && a.open && a.open.kind !== 'journal') return mentionPath(a.project_id, a.open.kind, a.open.id) ?? '/';
   return itemPath.journal(a.project_id, a.open?.id ?? a.item_id);

@@ -76,7 +76,9 @@ export interface Profile { id: string; full_name: string | null; nickname: strin
 export interface AddPersonResult { user_id: string; result: 'added' | 'already_member' | 'invited' }
 /** An extra email address or phone number for someone, e.g. a work email. */
 export interface PersonContact { id: string; user_id: string; kind: 'email' | 'phone'; value: string; label: string | null; created_by: string | null; created_at: string }
-export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean; /** Whether the company uses budgeting (projects then turn it on). */ budgeting_enabled?: boolean }
+export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean; /** Whether the company uses budgeting (projects then turn it on). */ budgeting_enabled?: boolean;
+  /** One company: your highest budget access on any of its projects (admins: manager); null for none. */
+  budget_level?: BudgetLevel | null }
 export interface RoleWithUsage extends Role { is_custom: boolean; people: number }
 export type RoleInput = { name?: string; department?: string | null; description?: string | null };
 export interface CompanyMember { user_id: string; is_admin: boolean; title: string | null; joined_at: string; profile: Profile; role_ids: string[] }
@@ -134,7 +136,7 @@ export interface Alert {
   id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed'; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
-  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense'; id: string };
+  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order'; id: string };
   /** For expense alerts: the expense's status now. */
   expense_status?: ExpenseStatus;
   actor: { id: string | null; name: string | null };
@@ -156,6 +158,10 @@ export interface BudgetAccount {
   spent?: number;
   /** Expenses coded to it, any status (from the project budget); it deletes only with none. */
   expense_count?: number;
+  /** What approved purchase orders coded to it still have open (from the project budget). */
+  committed?: number;
+  /** Purchase orders coded to it, any status; it deletes only with none. */
+  po_count?: number;
 }
 export type BudgetAccountInput = Partial<Pick<BudgetAccount, 'section_id' | 'parent_id' | 'number' | 'name' | 'sort_order' | 'quick_actual' | 'notes'>>;
 export type BudgetStatus = 'draft' | 'bid' | 'approved' | 'revised';
@@ -173,12 +179,16 @@ export interface BudgetLine {
   role_id?: string | null;
   /** Who this line pays, when more than one person holds its role (blank: anyone in the role). */
   person_id?: string | null;
+  /** The vendor this line pays, instead of a person in its role. */
+  vendor_id?: string | null;
+  /** What approved purchase orders tagged to this line still have open. */
+  committed?: number;
   /** Kept by this line's copies in other versions; an expense names a line by it. */
   line_key?: string;
   /** Approved and paid expenses tagged to this line. */
   spent?: number;
 }
-export type BudgetLineInput = Partial<Pick<BudgetLine, 'account_id' | 'parent_id' | 'kind' | 'description' | 'amount' | 'unit' | 'x' | 'rate' | 'global_id' | 'phase' | 'notes' | 'sort_order' | 'role_id' | 'person_id'>>;
+export type BudgetLineInput = Partial<Pick<BudgetLine, 'account_id' | 'parent_id' | 'kind' | 'description' | 'amount' | 'unit' | 'x' | 'rate' | 'global_id' | 'phase' | 'notes' | 'sort_order' | 'role_id' | 'person_id' | 'vendor_id'>>;
 export interface BudgetGlobal { id: string; budget_id: string; name: string; value: number; source: 'manual' | 'shoot_days'; sort_order: number }
 export type BudgetGlobalInput = Partial<Pick<BudgetGlobal, 'name' | 'value' | 'source' | 'sort_order'>>;
 export interface BudgetMarkup { id: string; budget_id: string; name: string; percent: number; section_ids: string[]; sort_order: number }
@@ -190,9 +200,11 @@ export type ExpenseStatus = 'submitted' | 'approved' | 'paid' | 'rejected';
 export type ExpenseMethod = 'card' | 'cash' | 'check' | 'transfer' | 'app' | 'petty_cash' | 'other';
 export interface Vendor {
   id: string; company_id: string; name: string; contact_name: string | null; email: string | null; phone: string | null;
+  /** Where they are, and what they supply (e.g. Camera rental). */
+  address?: string | null; supplies?: string | null;
   w9_collected: boolean; expense_count: number; created_at: string; updated_at: string;
 }
-export type VendorInput = Partial<Pick<Vendor, 'name' | 'contact_name' | 'email' | 'phone' | 'w9_collected'>>;
+export type VendorInput = Partial<Pick<Vendor, 'name' | 'contact_name' | 'email' | 'phone' | 'address' | 'supplies' | 'w9_collected'>>;
 export interface Expense {
   id: string; project_id: string; account_id: string | null; spent_on: string; description: string; amount: number; tax: number | null;
   vendor_id: string | null; person_id: string | null; method: ExpenseMethod | null; status: ExpenseStatus; notes: string | null;
@@ -200,14 +212,26 @@ export interface Expense {
   line_key?: string | null;
   /** A budget manager checked it isn't the same as another with its date, amount and payee. */
   not_duplicate?: boolean;
+  /** The purchase order it pays (optional). */
+  po_id?: string | null;
   submitted_by: string | null; reviewed_by: string | null; reviewed_at: string | null; created_at: string; updated_at: string;
 }
-export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes' | 'not_duplicate'>>;
+export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes' | 'not_duplicate' | 'po_id'>>;
+/** draft: requested, commits nothing; approved: counts as Committed; closed: done, the rest released; cancelled: never used. */
+export type PurchaseOrderStatus = 'draft' | 'approved' | 'closed' | 'cancelled';
+export interface PurchaseOrder {
+  id: string; project_id: string; /** Shown as PO-001. */ number: number; vendor_id: string | null; account_id: string | null; line_key: string | null;
+  description: string; amount: number; issued_on: string; status: PurchaseOrderStatus; notes: string | null;
+  created_by: string | null; approved_by: string | null; approved_at: string | null; created_at: string; updated_at: string;
+  /** Approved and paid expenses against it, and how many expenses name it. */
+  billed?: number; expense_count?: number;
+}
+export type PurchaseOrderInput = Partial<Pick<PurchaseOrder, 'vendor_id' | 'account_id' | 'line_key' | 'description' | 'amount' | 'issued_on' | 'status' | 'notes'>>;
 /** A budget category or account by name only, to code an expense to. */
 export interface ExpenseAccount { id: string; parent_id: string | null; number: string | null; name: string; sort_order: number }
 /** A budget line by name only, to tag an expense to. current: in the baseline (or newest) version. */
 export interface ExpenseLine { line_key: string; account_id: string; description: string; sort_order: number; current: boolean }
-export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; lines: ExpenseLine[]; vendors: Vendor[] }
+export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; lines: ExpenseLine[]; vendors: Vendor[]; purchase_orders?: PurchaseOrder[] }
 
 export interface BudgetImportRow {
   category_number?: string | null; category_name?: string | null; number?: string | null; name: string; description?: string | null;
@@ -366,11 +390,11 @@ export interface CharacterNote extends Note { character_id: string }
 export interface TeamNote extends Note { project_id: string; user_id: string; type_id: string | null }
 export interface TeamNoteType { id: string; company_id: string; name: string; sort_order: number; notes: number }
 /** Where a note on the Project Notes page was taken. */
-export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look' | 'budget' | 'expense';
+export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look' | 'budget' | 'expense' | 'purchase_order';
 /** A note from anywhere on a project, with the item it belongs to. */
 export interface ProjectNote {
   key: string; source: NoteSource; note_id: string | null; body: string; author: Profile | null; at: string; edited: boolean;
-  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element' | 'budget' | 'expense'; id: string; label: string; detail: string | null; version_id?: string };
+  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element' | 'budget' | 'expense' | 'purchase_order'; id: string; label: string; detail: string | null; version_id?: string };
 }
 export interface ProjectNoteQuery { offset?: number; limit?: number; sources?: string; author_ids?: string; q?: string; order?: 'newest' | 'oldest' }
 export interface ProjectNotePage {
@@ -464,6 +488,9 @@ export const api = {
   createExpense: (projectId: string, b: ExpenseInput & { description: string }) => call<Expense>('POST', `/projects/${enc(projectId)}/expenses`, b),
   updateExpense: (id: string, b: ExpenseInput) => call<Expense>('PATCH', `/expenses/${enc(id)}`, b),
   deleteExpense: (id: string) => call<void>('DELETE', `/expenses/${enc(id)}`),
+  createPurchaseOrder: (projectId: string, b: PurchaseOrderInput & { description: string }) => call<PurchaseOrder>('POST', `/projects/${enc(projectId)}/purchase-orders`, b),
+  updatePurchaseOrder: (id: string, b: PurchaseOrderInput) => call<PurchaseOrder>('PATCH', `/purchase-orders/${enc(id)}`, b),
+  deletePurchaseOrder: (id: string) => call<void>('DELETE', `/purchase-orders/${enc(id)}`),
   vendors: (companyId: string) => call<Vendor[]>('GET', `/companies/${enc(companyId)}/vendors`),
   createVendor: (companyId: string, b: VendorInput & { name: string }) => call<Vendor>('POST', `/companies/${enc(companyId)}/vendors`, b),
   updateVendor: (id: string, b: VendorInput) => call<Vendor>('PATCH', `/vendors/${enc(id)}`, b),
