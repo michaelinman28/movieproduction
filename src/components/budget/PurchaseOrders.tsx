@@ -20,6 +20,7 @@ import {
   accountChoicesOf, accountLabel, amountText, lineChoicesFor, poNumber, poOpen, poStatusPill, today,
 } from '../../lib/spending';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
+import { PoDocument, printPo } from './PoDocument';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -54,8 +55,8 @@ export function expenseFromPo(po: PurchaseOrder): string | null {
  * Committed on the budget, until it's fully billed or closed. Like the expenses table, it
  * has a full screen of its own (no forms there: rows are added, changed and deleted in place).
  */
-export function PurchaseOrders({ projectId, companyId, level, me, pos, vendors, accounts, lineChoices, expenses, nameOf, isAdmin, run, seesBudget, fs, reload }: {
-  projectId: string; companyId: string; level: string | null; me: string | undefined; pos: PurchaseOrder[]; vendors: Vendor[]; accounts: ExpenseAccount[];
+export function PurchaseOrders({ projectId, companyId, companyName, projectName, level, me, pos, vendors, accounts, lineChoices, expenses, nameOf, isAdmin, run, seesBudget, fs, reload }: {
+  projectId: string; companyId: string; companyName: string; projectName: string; level: string | null; me: string | undefined; pos: PurchaseOrder[]; vendors: Vendor[]; accounts: ExpenseAccount[];
   lineChoices: Map<string, { key: string; label: string }[]>; expenses: Expense[]; nameOf: Map<string, string>; isAdmin: boolean; run: Run; seesBudget: boolean;
   fs: PoFullScreen;
   /** Reloads Spending (Refresh). */
@@ -388,7 +389,7 @@ export function PurchaseOrders({ projectId, companyId, level, me, pos, vendors, 
       </div>
       {selected && !full && (
         <div className="mt-2">
-          <PoPanel key={selected.id} po={selected} companyId={companyId} vendors={vendors} accounts={accounts} lineChoices={lineChoices}
+          <PoPanel key={selected.id} po={selected} companyId={companyId} companyName={companyName} projectName={projectName} vendors={vendors} accounts={accounts} lineChoices={lineChoices}
             expenses={expenses.filter((x) => x.po_id === selected.id)} nameOf={nameOf} isManager={isManager} isAdmin={isAdmin}
             canChange={canChange(selected)} canAddExpense={canAdd} seesBudget={seesBudget} run={run} onDeleted={() => setSelectedId(null)} />
         </div>
@@ -397,8 +398,8 @@ export function PurchaseOrders({ projectId, companyId, level, me, pos, vendors, 
   );
 }
 
-function PoPanel({ po, companyId, vendors, accounts, lineChoices, expenses, nameOf, isManager, isAdmin, canChange, canAddExpense, seesBudget, run, onDeleted }: {
-  po: PurchaseOrder; companyId: string; vendors: Vendor[]; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>;
+function PoPanel({ po, companyId, companyName, projectName, vendors, accounts, lineChoices, expenses, nameOf, isManager, isAdmin, canChange, canAddExpense, seesBudget, run, onDeleted }: {
+  po: PurchaseOrder; companyId: string; companyName: string; projectName: string; vendors: Vendor[]; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>;
   expenses: Expense[]; nameOf: Map<string, string>; isManager: boolean; isAdmin: boolean; canChange: boolean; canAddExpense: boolean; seesBudget: boolean;
   run: Run; onDeleted: () => void;
 }) {
@@ -456,6 +457,11 @@ function PoPanel({ po, companyId, vendors, accounts, lineChoices, expenses, name
   return (
     <aside data-pin-scope data-form-for={po.id} data-form-label={poNumber(po)} className="card gap-2">
       <h3>{label}</h3>
+      {/* The PO in the usual purchase order layout, printed or saved as a PDF to send the vendor. */}
+      <PoDocument po={po} vendor={vendors.find((v) => v.id === po.vendor_id)} companyName={companyName} projectName={projectName}
+        account={po.account_id && accounts.find((a) => a.id === po.account_id) ? accountLabel(accounts.find((a) => a.id === po.account_id)!) : ''}
+        line={po.line_key ? lineChoices.get(po.account_id ?? '')?.find((l) => l.key === po.line_key)?.label ?? '' : ''}
+        requestedBy={po.created_by ? nameOf.get(po.created_by) ?? null : null} approvedBy={po.approved_by ? nameOf.get(po.approved_by) ?? null : null} />
       <p className="hint">
         {money(Number(po.amount))}, {labelOf(PO_STATUSES, po.status).toLowerCase()}
         {po.status === 'approved' ? `: ${money(billed)} billed, ${money(left)} open (Committed on the budget)` : billed ? `, ${money(billed)} billed` : ''}.
@@ -463,6 +469,12 @@ function PoPanel({ po, companyId, vendors, accounts, lineChoices, expenses, name
         {approver && po.approved_at && ` Approved by ${approver} on ${longDate(po.approved_at.slice(0, 10))}.`}
         {!canChange && !isManager && ' It has been approved, so only a budget manager can change it now.'}
       </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-secondary sm:w-auto" disabled={changed} onClick={printPo}
+          title="Print the purchase order, or save it as a PDF to send the vendor">Print or save as PDF</button>
+        {changed ? <span className="hint">Save or undo your changes first.</span>
+          : po.status === 'draft' && <span className="hint">It prints marked as a draft until it's approved.</span>}
+      </div>
       {isManager && po.status === 'draft' && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn" disabled={changed || !po.vendor_id || !po.account_id} onClick={() => setStatus('approved', 'Approved')}>Approve</button>

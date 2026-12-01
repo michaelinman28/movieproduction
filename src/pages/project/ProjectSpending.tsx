@@ -526,7 +526,7 @@ export function ProjectSpending() {
       </Section>
       {/* Always there (behind the expenses' full screen too), so a PO link can open it. */}
       {(
-        <PurchaseOrders projectId={projectId} companyId={project.company_id} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
+        <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
           lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget}
           fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
