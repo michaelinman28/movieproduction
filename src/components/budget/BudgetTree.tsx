@@ -15,7 +15,7 @@ import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '..
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ZWSP, type BudgetCtx } from './context';
@@ -183,6 +183,23 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     setFull(false);
     open(id);
   });
+
+  // An expense's Account or Budget line links here (?account=<id>&line=<key>): filter the
+  // table to that account and select it, or the line with that key in this version.
+  const [linkParams, setLinkParams] = useSearchParams();
+  const location = useLocation();
+  const [gridN, setGridN] = useState(0);
+  useEffect(() => {
+    const acct = linkParams.get('account');
+    if (!acct || !accountById.has(acct) || !gridRef.current) return;
+    const key = linkParams.get('line');
+    const line = key ? detail.lines.find((l) => l.line_key === key && l.account_id === acct) : undefined;
+    if (line && mode === 'simple') { setMode('detailed'); return; }
+    gridRef.current.setFilterModel({ __group: { type: 'set', values: [acct] } });
+    const target = line?.id ?? acct;
+    if (full) setReveal({ id: target, n: Date.now() }); else open(target);
+    setLinkParams((p) => { p.delete('account'); p.delete('line'); return p; }, { replace: true, state: location.state });
+  }, [linkParams, accountById, detail.lines, mode, gridN]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo<TreeRow[]>(() => {
     const out: TreeRow[] = [];
@@ -975,7 +992,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         }}>
         <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
-          onReady={(g) => { gridRef.current = g; }}
+          onReady={(g) => { gridRef.current = g; setGridN((n) => n + 1); }}
           on={{ cellValueChanged: onCellChanged }} />
       </div>
       </div>

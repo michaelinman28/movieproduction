@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ItemHistory } from '../../components/ItemHistory';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../../components/LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../../components/LatticeGrid';
 import { NoteBox } from '../../components/NoteBox';
 import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
@@ -121,6 +121,8 @@ export function ProjectSpending() {
   const level = data?.level ?? project.budget_level ?? null;
   const isManager = level === 'manager';
   const canAdd = level === 'manager' || level === 'submitter';
+  /** Budget managers and viewers can open the Budget page (Submitters can't). */
+  const seesBudget = level === 'manager' || level === 'viewer';
   const expenses = useMemo(() => data?.expenses ?? [], [data]);
   const vendors = useMemo(() => data?.vendors ?? [], [data]);
   const accounts = useMemo(() => accountsInOrder(data?.accounts ?? []), [data]);
@@ -219,12 +221,23 @@ export function ProjectSpending() {
         {
           field: 'paidTo', header: 'Paid to', width: 180,
           pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => paidToChoices, selected: (r: ExpenseRow) => [r.paidToId] },
-          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.canChange ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
+          // Someone on the team links to them on the Team page.
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
+            const who = r?.paidToId.startsWith('p:') ? r.paidToId.slice(2) : null;
+            const to = who ? { to: itemPath.teamMember(projectId, who), title: `Open ${value} on the Team page` } : undefined;
+            if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
+            return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
+          },
         },
         {
           field: 'account', header: 'Account', width: 200,
           pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => accountChoices, selected: (r: ExpenseRow) => [r.accountId ?? ''] },
-          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.canChange ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
+          // Opens the Budget table filtered to the account.
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
+            const to = seesBudget && r?.accountId ? { to: itemPath.budgetFor(projectId, r.accountId), title: `Open ${value} on the Budget page` } : undefined;
+            if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
+            return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
+          },
           headerTooltip: 'The budget category or account it\'s coded to',
         },
         {
@@ -235,8 +248,12 @@ export function ProjectSpending() {
             choices: (r: ExpenseRow) => lineChoicesFor(lineChoicesRef.current, r.accountId),
             selected: (r: ExpenseRow) => [r.lineKey ?? ''],
           },
-          render: ({ value, data: r }: { value: string; data: ExpenseRow }) =>
-            (r?.canChange && r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0 ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
+          // Opens the Budget table filtered to the line's account, with the line selected.
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
+            const to = seesBudget && r?.accountId && r.lineKey ? { to: itemPath.budgetFor(projectId, r.accountId, r.lineKey), title: `Open ${value} on the Budget page` } : undefined;
+            if (r?.canChange && r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0) return gridDropdown(gridEsc(value || NONE), to);
+            return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
+          },
           headerTooltip: 'Optional: the line in the account\'s budget it pays for, which then shows its own Actual',
         },
         {
@@ -256,7 +273,7 @@ export function ProjectSpending() {
         },
       ],
     };
-  }, [vendors, people, accounts, isManager, projectId, full, canAdd]);
+  }, [vendors, people, accounts, isManager, projectId, full, canAdd, seesBudget]);
 
   async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -397,7 +414,7 @@ export function ProjectSpending() {
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
-              onDeleted={() => setSelectedId(null)} />
+              onDeleted={() => setSelectedId(null)} seesBudget={seesBudget} />
           </div>
         )}
       </Section>
@@ -411,9 +428,9 @@ export function ProjectSpending() {
   );
 }
 
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted }: {
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
-  companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void;
+  companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
 }) {
   const NEW = '__new';
   const initial = useMemo(() => ({
@@ -529,7 +546,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
             <div className="label md:col-span-2">Account
               <SearchSelect label="Account" value={draft.account_id} disabled={disabled} choices={accountChoicesOf(accounts)}
                 onChange={(id) => setDraft({ ...draft, account_id: id, line_key: '' })} />
-              {isManager && draft.account_id && <OpenLink to={itemPath.budget(ex.project_id, draft.account_id)}>Open it on the Budget page</OpenLink>}
+              {seesBudget && draft.account_id && !draft.line_key && <OpenLink to={itemPath.budgetFor(ex.project_id, draft.account_id)}>Open it on the Budget page</OpenLink>}
               {!draft.account_id && <span className="hint font-normal">Pick the budget account it's paid from{isManager ? '' : ', or leave it for a budget manager'}.</span>}
             </div>
             {!!draft.account_id && !!lineChoices.get(draft.account_id)?.length && (
@@ -537,6 +554,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
                 <SearchSelect label="Budget line" value={draft.line_key} disabled={disabled} choices={lineChoicesFor(lineChoices, draft.account_id)}
                   onChange={(id) => setDraft({ ...draft, line_key: id })} />
                 <span className="hint font-normal">The line in the account it pays for, such as one person's fee. That line then shows its own Actual on the Budget page.</span>
+                {seesBudget && <OpenLink to={itemPath.budgetFor(ex.project_id, draft.account_id, draft.line_key || null)}>{draft.line_key ? 'Open the line' : 'Open the account'} on the Budget page</OpenLink>}
               </div>
             )}
             {isManager && (

@@ -42,6 +42,10 @@ Full screen has no forms, so to approve, see the History of an expense or delete
 
 Type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. See [Filter and sort](/help/working/tables#filter-and-sort).
 
+### Open an expense's account or line on the Budget page
+
+In the table, **Account** and **Budget line** have a small open arrow (›) beside their name. Tap it to open the [Budget](/help/project/budget) page with its table filtered to that account, and the account or line selected with its form open. Tap **‹ Back to Spending** to return. A person in **Paid to** opens on the Team page the same way. The expense's form has the same links under each box. Budget managers and viewers see these links; Submitters can't open the budget.
+
 **Paid to**, **Account** and **Budget line** can be long lists, so tapping one opens the list with a search box at the top: type part of a name, such as **camera** or **D1**, then tap the one you want.
 
 ## Approve expenses

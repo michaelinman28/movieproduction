@@ -20,6 +20,12 @@ export const itemPath = {
    */
   budget: (projectId: string, id: string, versionId?: string) =>
     `/projects/${projectId}/budget${open(id)}${versionId ? `&version=${encodeURIComponent(versionId)}` : ''}`,
+  /**
+   * The Budget detail table filtered to an account (its row and lines), with the account,
+   * or a line in it (by its key, in whichever version is showing), selected. From an expense.
+   */
+  budgetFor: (projectId: string, accountId: string, lineKey?: string | null) =>
+    `/projects/${projectId}/budget?account=${encodeURIComponent(accountId)}${lineKey ? `&line=${encodeURIComponent(lineKey)}` : ''}`,
   /** An expense: its form on the project's Spending page (budget managers and viewers, and whoever submitted it). */
   expense: (projectId: string, id: string) => `/projects/${projectId}/spending${open(id)}`,
   /**
