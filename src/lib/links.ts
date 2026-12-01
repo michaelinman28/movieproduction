@@ -23,18 +23,19 @@ export const itemPath = {
   /**
    * The Budget detail table filtered to an account (its row and lines), with the account,
    * or a line in it (by its key, in whichever version is showing), selected. From an expense.
+   * `full`: open it in full screen (as the expenses table is).
    */
-  budgetFor: (projectId: string, accountId: string, lineKey?: string | null) =>
-    `/projects/${projectId}/budget?account=${encodeURIComponent(accountId)}${lineKey ? `&line=${encodeURIComponent(lineKey)}` : ''}`,
+  budgetFor: (projectId: string, accountId: string, lineKey?: string | null, full = false) =>
+    `/projects/${projectId}/budget?account=${encodeURIComponent(accountId)}${lineKey ? `&line=${encodeURIComponent(lineKey)}` : ''}&full=${full ? 1 : 0}`,
   /** An expense: its form on the project's Spending page (budget managers and viewers, and whoever submitted it). */
   expense: (projectId: string, id: string) => `/projects/${projectId}/spending${open(id)}`,
   /**
    * The approved and paid expenses that make up a budget row's Actual: those on a category
    * or account (and the accounts in a category), or tagged to some of its lines. `name` is
-   * what the Spending page says it's showing.
+   * what the Spending page says it's showing. `full`: open it in full screen (as the budget table is).
    */
-  actual: (projectId: string, accountId: string, name: string, lineKeys?: string[]) =>
-    `/projects/${projectId}/spending?actual=${encodeURIComponent(accountId)}${lineKeys?.length ? `&lines=${lineKeys.map(encodeURIComponent).join(',')}` : ''}&name=${encodeURIComponent(name)}`,
+  actual: (projectId: string, accountId: string, name: string, lineKeys?: string[], full = false) =>
+    `/projects/${projectId}/spending?actual=${encodeURIComponent(accountId)}${lineKeys?.length ? `&lines=${lineKeys.map(encodeURIComponent).join(',')}` : ''}&name=${encodeURIComponent(name)}&full=${full ? 1 : 0}`,
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */
   journal: (projectId: string, id: string) => `/projects/${projectId}/journal${open(id)}`,
   /** A person on a project: their line on the project's Team page (which links on to the company's People). */

@@ -191,7 +191,7 @@ export function ProjectSpending() {
     if (lines.length) model.line = { type: 'set', values: lines };
     grid.setFilterModel(model);
     // Done with the address; keep the history state so "Back to Budget" stays.
-    setParams((p) => { p.delete('actual'); p.delete('lines'); p.delete('name'); return p; }, { replace: true, state: location.state });
+    setParams((p) => { p.delete('actual'); p.delete('lines'); p.delete('name'); p.delete('full'); return p; }, { replace: true, state: location.state });
   }, [params, grid, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = useMemo(() => {
@@ -234,7 +234,7 @@ export function ProjectSpending() {
           pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => accountChoices, selected: (r: ExpenseRow) => [r.accountId ?? ''] },
           // Opens the Budget table filtered to the account.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
-            const to = seesBudget && r?.accountId ? { to: itemPath.budgetFor(projectId, r.accountId), title: `Open ${value} on the Budget page` } : undefined;
+            const to = seesBudget && r?.accountId ? { to: itemPath.budgetFor(projectId, r.accountId, null, full), title: `Open ${value} on the Budget page` } : undefined;
             if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },
@@ -250,7 +250,7 @@ export function ProjectSpending() {
           },
           // Opens the Budget table filtered to the line's account, with the line selected.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
-            const to = seesBudget && r?.accountId && r.lineKey ? { to: itemPath.budgetFor(projectId, r.accountId, r.lineKey), title: `Open ${value} on the Budget page` } : undefined;
+            const to = seesBudget && r?.accountId && r.lineKey ? { to: itemPath.budgetFor(projectId, r.accountId, r.lineKey, full), title: `Open ${value} on the Budget page` } : undefined;
             if (r?.canChange && r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0) return gridDropdown(gridEsc(value || NONE), to);
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },

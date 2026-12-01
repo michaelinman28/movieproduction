@@ -10,7 +10,7 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, PLUS_ICON, REFRESH_ICON } from '../../lib/fullScreen';
+import { FULL_ICON, PLUS_ICON, REFRESH_ICON, startFull } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
@@ -118,7 +118,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const [mode, setModeState] = useState<Mode>(readMode);
   /** Full screen: just the table, filling the screen, edited in place (no forms). */
   // Full screen stays on through a page reload (kept for this browser tab).
-  const [full, setFull] = useState(() => { try { return sessionStorage.getItem(FULL_KEY) === '1'; } catch { return false; } });
+  const [full, setFull] = useState(() => startFull(FULL_KEY));
   useEffect(() => { try { if (full) sessionStorage.setItem(FULL_KEY, '1'); else sessionStorage.removeItem(FULL_KEY); } catch { /* storage unavailable */ } }, [full]);
   const refreshBusy = useRef(false);
   async function refresh() {
@@ -198,7 +198,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     gridRef.current.setFilterModel({ __group: { type: 'set', values: [acct] } });
     const target = line?.id ?? acct;
     if (full) setReveal({ id: target, n: Date.now() }); else open(target);
-    setLinkParams((p) => { p.delete('account'); p.delete('line'); return p; }, { replace: true, state: location.state });
+    setLinkParams((p) => { p.delete('account'); p.delete('line'); p.delete('full'); return p; }, { replace: true, state: location.state });
   }, [linkParams, accountById, detail.lines, mode, gridN]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo<TreeRow[]>(() => {
@@ -434,7 +434,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
             // Amounts without expenses keep the arrow's room, so the column's amounts line up.
             if (!d?.id || !d.spent || !d.spentAccount) return text ? `<span class="cell-link cell-link-end"><span class="cell-dd-value">${gridEsc(text)}</span><span class="cell-open" aria-hidden="true"></span></span>` : '';
             const name = `${d.number ? `${d.number} ` : ''}${d.name}`.trim();
-            return gridOpenHtml(gridEsc(text), { to: itemPath.actual(projectId, d.spentAccount, name, d.kind === 'line' ? d.lineKeys : undefined), title: `See the expenses in ${name} on the Spending page` }, true);
+            return gridOpenHtml(gridEsc(text), { to: itemPath.actual(projectId, d.spentAccount, name, d.kind === 'line' ? d.lineKeys : undefined, full), title: `See the expenses in ${name} on the Spending page` }, true);
           },
           tooltip: (_v: unknown, d?: TreeRow) => {
             if (!d?.spent) return '';

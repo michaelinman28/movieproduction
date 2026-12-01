@@ -11,12 +11,22 @@ export const REFRESH_ICON = svg('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', '');
 export const PLUS_ICON = svg('M12 5v14M5 12h14', '');
 
 /**
+ * Whether a full screen table starts in full screen: as the link asked (`?full=1` or `0`,
+ * so Budget and Spending open each other in the same mode), else as it was in this tab.
+ */
+export function startFull(key: string): boolean {
+  const asked = new URLSearchParams(window.location.search).get('full');
+  if (asked === '1' || asked === '0') return asked === '1';
+  try { return sessionStorage.getItem(key) === '1'; } catch { return false; }
+}
+
+/**
  * Full screen on or off, kept for this browser tab under `key` (so a reload keeps it).
  * While on: the page behind doesn't scroll, Escape leaves (after any cell edit or open
  * list closes), and `screenH` follows the visible height (the on-screen keyboard too).
  */
 export function useFullScreen(key: string) {
-  const [full, setFull] = useState(() => { try { return sessionStorage.getItem(key) === '1'; } catch { return false; } });
+  const [full, setFull] = useState(() => startFull(key));
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
   useEffect(() => { try { if (full) sessionStorage.setItem(key, '1'); else sessionStorage.removeItem(key); } catch { /* storage unavailable */ } }, [full, key]);
   useEffect(() => {

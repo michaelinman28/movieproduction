@@ -141,7 +141,8 @@ When a category, account or line has approved or paid expenses, its **Actual** i
 
 1. Tap the arrow.
 2. The [Spending](/help/project/spending) page opens with its table filtered to those expenses: **Status** set to Approved and Paid, and **Account** (and **Budget line**, for a line) set to the row you tapped. The **Total** row adds them up. An account's or category's typed amount isn't an expense, so it isn't in that total.
-3. Change those filters like any others, or tap **Clear filters** above the table to see every expense. Tap **‹ Back to Budget** to return.
+3. If the budget table is in full screen, the expenses table opens in full screen too; if not, it doesn't.
+4. Change those filters like any others, or tap **Clear filters** above the table to see every expense. Tap **‹ Back to Budget** to return.
 
 ## Globals
 
