@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
@@ -14,6 +14,9 @@ import { itemPath } from '../../lib/links';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
+import { NoteBox } from '../../components/NoteBox';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { ItemMentions } from '../../components/ItemMentions';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -37,7 +40,7 @@ const statusPill = (label: string) =>
 
 interface ElementRow {
   id: string; name: string; category: string; status: string; quantity: string; character: string; scenes: string;
-  owner: string; location: string; description: string; notes: string;
+  owner: string; location: string; description: string; notes: string; notesRaw: string;
   characterId: string | null; ownerId: string | null; locationId: string | null; sceneIds: string[];
 }
 
@@ -51,6 +54,9 @@ interface ElementRow {
 export function ProjectElements() {
   const { projectId, project, isAdmin, team, locations } = useProject();
   const { session } = useAuth();
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
   const me = session?.user.id;
   const [elements, setElements] = useState<Element[]>([]);
   const [categories, setCategories] = useState<ElementCategory[]>([]);
@@ -101,7 +107,7 @@ export function ProjectElements() {
     scenes: e.scenes.map((l) => sceneById.get(l.scene_id)).filter(Boolean).map((s) => `Scene ${s!.number}`).join(', '),
     owner: e.owner_id ? nameOf.get(e.owner_id) ?? LEFT : '',
     location: e.location_id ? locations.find((l) => l.id === e.location_id)?.name ?? '' : '',
-    description: e.description ?? '', notes: e.notes ?? '',
+    description: e.description ?? '', notes: notePlain(e.notes), notesRaw: e.notes ?? '',
     characterId: e.character_id, ownerId: e.owner_id, locationId: e.location_id, sceneIds: e.scenes.map((l) => l.scene_id),
   })), [elements, catById, charById, sceneById, nameOf, locations]);
 
@@ -148,7 +154,10 @@ export function ProjectElements() {
             data.locationId && value ? { to: itemPath.location(projectId, data.locationId), title: `Open ${value} on the Locations page` } : null),
         },
         { field: 'description', header: 'Description', width: 240, editable: true, editor: 'textarea' },
-        { field: 'notes', header: 'Notes', width: 220, editable: true, editor: 'textarea' },
+        {
+          field: 'notes', header: 'Notes', width: 220, editable: true, editor: 'textarea',
+          render: ({ data }: { data: ElementRow }) => gridNoteHtml(data.notesRaw, projectId),
+        },
       ],
     };
   }, [scenes, categories, characters, people, usable, sceneById, nameOf, projectId]);
@@ -164,7 +173,8 @@ export function ProjectElements() {
       case 'character': patch.character_id = characters.find((c) => characterName(c) === pick(v))?.id ?? null; break;
       case 'owner': patch.owner_id = people.find((p) => p.name === pick(v))?.id ?? null; break;
       case 'location': patch.location_id = usable.find((l) => l.name === pick(v))?.id ?? null; break;
-      case 'description': case 'notes': patch[e.column] = v || null; break;
+      case 'description': patch.description = v || null; break;
+      case 'notes': patch.notes = relinkMentions(v, e.data.notesRaw, mentionRef.current) || null; break;
       case 'quantity': case 'scenes': break;
       default: await load(); return;
     }
@@ -297,11 +307,15 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
   const owner = people.find((p) => p.id === draft.owner_id);
   const character = characters.find((c) => c.id === draft.character_id);
   const location = locations.find((l) => l.id === draft.location_id);
-  const text = (k: 'description' | 'notes', label: string, placeholder?: string) => (
+  const text = (k: 'description' | 'notes', label: string, placeholder?: string) => (k === 'notes' ? (
+    <div className="label md:col-span-2">{label}
+      <NoteBox rows={2} label={label} value={draft.notes} maxLength={3000} placeholder={`${placeholder} (type @ to mention)`} onChange={(notes) => setDraft({ ...draft, notes })} />
+    </div>
+  ) : (
     <label className="label md:col-span-2">{label}
       <textarea className="field" rows={2} value={draft[k]} maxLength={4000} placeholder={placeholder} onChange={set(k)} />
     </label>
-  );
+  ));
 
   return (
     <aside data-pin-scope data-form-for={el.id} data-form-label={el.name} className="card gap-2">
@@ -364,8 +378,8 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
                 return (
                   <li key={id} className="flex flex-col gap-1 rounded-md border border-line p-2">
                     <OpenLink to={itemPath.scene(el.project_id, id)}>{s ? sceneName(s) : 'Scene'}</OpenLink>
-                    <input className="field" aria-label={`Note for ${s ? sceneName(s) : 'this scene'}`} value={notes[id] ?? ''} maxLength={500}
-                      placeholder="e.g. Broken by the end of the scene" onChange={(e) => setNotes({ ...notes, [id]: e.target.value })} />
+                    <NoteBox singleLine label={`Note for ${s ? sceneName(s) : 'this scene'}`} value={notes[id] ?? ''} maxLength={500}
+                      placeholder="e.g. Broken by the end of the scene" onChange={(note) => setNotes({ ...notes, [id]: note })} />
                   </li>
                 );
               })}
@@ -378,6 +392,7 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
         </div>
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
+      <ItemMentions projectId={el.project_id} kind="element" id={el.id} />
       <ItemJournal projectId={el.project_id} kind="element" id={el.id} />
       {isAdmin && <ItemHistory companyId={companyId} kind="elements" id={el.id} refresh={el.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete element</button>}

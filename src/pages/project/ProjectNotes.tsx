@@ -6,6 +6,7 @@ import { setValues, useServerPages, type PageRequest } from '../../lib/serverPag
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { useProject } from './ProjectLayout';
+import { gridNoteHtml, notePlain } from '../../lib/mentions';
 
 /** Where each kind of note was taken, as shown in the Where column. */
 export const NOTE_SOURCES: Record<NoteSource, string> = {
@@ -17,9 +18,11 @@ export const NOTE_SOURCES: Record<NoteSource, string> = {
   shoot_day: 'Shoot day',
   schedule: 'Day schedule',
   call: 'Call',
+  element: 'Element notes',
+  look: 'Look notes',
 };
 
-interface NoteRow { id: string; at: string; where: string; item: string; detail: string; note: string; by: string; to: string; title: string }
+interface NoteRow { id: string; at: string; where: string; item: string; detail: string; note: string; raw: string; by: string; to: string; title: string }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** A sortable local time, 'YYYY-MM-DD HH:mm'. */
@@ -32,12 +35,13 @@ const friendly = (iso: string) => {
 };
 
 /** The page that holds the note, opened with its item's form. */
-function linkFor(projectId: string, n: ProjectNote) {
+export function linkFor(projectId: string, n: ProjectNote) {
   switch (n.item.kind) {
     case 'task': return { to: itemPath.task(projectId, n.item.id), page: 'Tasks' };
     case 'scene': return { to: itemPath.scene(projectId, n.item.id), page: 'Scenes' };
     case 'character': return { to: itemPath.character(projectId, n.item.id), page: 'Characters' };
     case 'team_member': return { to: itemPath.teamMember(projectId, n.item.id), page: 'Team' };
+    case 'element': return { to: itemPath.element(projectId, n.item.id), page: 'Elements' };
     default: return { to: itemPath.shootDay(projectId, n.item.id), page: 'Shoot days' };
   }
 }
@@ -68,11 +72,13 @@ export function ProjectNotes() {
     const { to, page } = linkFor(projectId, n);
     return {
       id: n.key, at: sortable(n.at), where: NOTE_SOURCES[n.source], item: n.item.label, detail: n.item.detail ?? '',
-      note: n.body, by: n.author ? displayName(n.author) : '', to, title: `Open ${n.item.label} on the ${page} page`,
+      note: notePlain(n.body), raw: n.body, by: n.author ? displayName(n.author) : '', to, title: `Open ${n.item.label} on the ${page} page`,
     };
   }), [notes, projectId]);
   // A ref, so a new page doesn't rebuild the grid (which would drop its filters).
   const byAt = useRef(new Map<string, ProjectNote>());
+  const projectIdRef = useRef(projectId);
+  projectIdRef.current = projectId;
   byAt.current = useMemo(() => new Map(notes.map((n) => [n.key, n])), [notes]);
 
   const options = useMemo(() => ({
@@ -82,7 +88,10 @@ export function ProjectNotes() {
     emptyMessage: 'No notes yet',
     columns: [
       // The note comes first so it's what a phone shows; the rest scrolls sideways.
-      { field: 'note', header: 'Note', width: 300, wrap: true, filter: false, sortable: false },
+      {
+        field: 'note', header: 'Note', width: 300, wrap: true, filter: false, sortable: false,
+        render: ({ data }: { data: NoteRow }) => gridNoteHtml(data.raw, projectIdRef.current),
+      },
       {
         field: 'item', header: 'Taken on', width: 210, filter: false, sortable: false,
         render: ({ data }: { data: NoteRow }) => gridLinkHtml(data.item, data.to, data.title),

@@ -19,6 +19,9 @@ import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { useProject } from './ProjectLayout';
+import { NoteBox } from '../../components/NoteBox';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { ItemMentions } from '../../components/ItemMentions';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -377,6 +380,7 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       {/* Notes have their own section, so they stay at hand with Details and the shot list folded away. */}
       <SceneNotes sceneId={scene.id} canManage={isAdmin} />
       <ShotList scene={scene} onChanged={onShotsChanged} />
+      <ItemMentions projectId={scene.project_id} kind="scene" id={scene.id} />
       <ItemJournal projectId={scene.project_id} kind="scene" id={scene.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="scenes" id={scene.id} refresh={`${scene.updated_at}${scene.shots}`} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete scene</button>}
@@ -388,11 +392,13 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
 
 interface ShotRow {
   id: string; n: number; done: boolean; description: string; size: string; angle: string; movement: string;
-  lens: string; equipment: string; est: string; notes: string;
+  lens: string; equipment: string; est: string;
+  /** The note as plain words (what the cell edits), and as stored (with its mentions). */
+  notes: string; notesRaw: string;
 }
 const shotRow = (s: Shot, i: number): ShotRow => ({
   id: s.id, n: i + 1, done: s.done, description: s.description, size: s.size ?? '', angle: s.angle ?? '', movement: s.movement ?? '',
-  lens: s.lens ?? '', equipment: s.equipment ?? '', est: s.est_minutes == null ? '' : String(s.est_minutes), notes: s.notes ?? '',
+  lens: s.lens ?? '', equipment: s.equipment ?? '', est: s.est_minutes == null ? '' : String(s.est_minutes), notes: notePlain(s.notes), notesRaw: s.notes ?? '',
 });
 
 /** Estimated minutes as typed: blank is null; a whole number from 0 to 1440. */
@@ -405,6 +411,10 @@ function parseMinutes(text: string): number | null {
 
 /** A scene's shot list: shots in shooting order, ticked off on set. */
 function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise<void> }) {
+  const { projectId } = useProject();
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
   const [shots, setShots] = useState<Shot[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newShot, setNewShot] = useState('');
@@ -458,9 +468,12 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
       { field: 'lens', header: 'Lens', width: 90, editable: true },
       { field: 'equipment', header: 'Equipment', width: 180, editable: true },
       { field: 'est', header: 'Est. minutes', width: 120, editable: true },
-      { field: 'notes', header: 'Notes', width: 220, editable: true, editor: 'textarea' },
+      {
+        field: 'notes', header: 'Notes', width: 220, editable: true, editor: 'textarea',
+        render: ({ data }: { data: ShotRow }) => gridNoteHtml(data.notesRaw, projectId),
+      },
     ],
-  }), []);
+  }), [projectId]);
 
   async function saveCell(e: { data: ShotRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();
@@ -468,7 +481,8 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
     switch (e.column) {
       case 'description': if (!v) { await load(); return; } patch.description = v; break;
       case 'size': case 'angle': case 'movement': patch[e.column] = picked(v); break;
-      case 'lens': case 'equipment': case 'notes': patch[e.column] = v || null; break;
+      case 'lens': case 'equipment': patch[e.column] = v || null; break;
+      case 'notes': patch.notes = relinkMentions(v, e.data.notesRaw, mentionRef.current) || null; break;
       case 'est': break;
       default: await load(); return;
     }
@@ -584,9 +598,9 @@ function ShotForm({ shot, n, run, onDeleted }: { shot: Shot; n: number; run: Run
         <label className="label">Estimated minutes
           <input className="field" value={draft.est} maxLength={5} inputMode="numeric" placeholder="30" onChange={set('est')} />
         </label>
-        <label className="label md:col-span-2">Notes
-          <textarea className="field" rows={2} value={draft.notes} maxLength={2000} onChange={set('notes')} />
-        </label>
+        <div className="label md:col-span-2">Notes
+          <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={1500} placeholder="Type @ to mention someone or something" onChange={(notes) => setDraft({ ...draft, notes })} />
+        </div>
         <label className="check md:col-span-2">
           <input type="checkbox" checked={draft.done === 'yes'} onChange={(e) => setDraft({ ...draft, done: e.target.checked ? 'yes' : '' })} />
           Done

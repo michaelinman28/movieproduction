@@ -299,6 +299,17 @@ day to day.
 - **API:** `GET /alerts` (`?unread=true&offset=&limit=`, returns `{ alerts, total }`; the page shows 5 at a time with **Show more**, and opens on Unread when there are any), `GET /alerts/count` (`{ unread, total }`), `PATCH /alerts/{id}` (`{ read }`), `POST /alerts/read-all`. Alerts whose item the person can no longer read are left out.
 - **Not in the activity log:** an alert is only a copy of something that is (the share) plus a personal read mark, so it's the one table without the audit trigger.
 - New kinds of alert add a `kind` (in the table's check and the API's `Alert` schema), a trigger that makes them, and a sentence and link in `AlertsPage`.
+- **Mentions** (`kind = mentioned`, migration `20261201000000_mention_alerts.sql`, Michael's choice 2026-12-01): mentioning a person with `@` in any note or journal entry alerts them, if they have an account and can read it. `sync_mention_alerts(note_id, source, target, project, old_text, new_text, allowed)` keeps one note's alerts in step with its text (new mentions alert, removed mentions and deleted notes take the alert away, your own mention never alerts you); `allowed` null means anyone on the project, else only those people (team notes: admins and the person; private journal entries: the people it's shared with). Each note table has a small trigger calling it; a note kept in a field uses `note_key_id('<table>.<field>:<row>')` as its id. `source`/`target_id` say what the alert opens (task, scene, character, element, shoot day, team note, journal entry); the API returns that as `open: { kind, id }`.
+
+### Mentions in notes
+
+- **Every note box** is `NoteBox` (`src/components/NoteBox.tsx`, loading the TipTap `NoteEditor` on demand): plain text and lines, no formatting, and `@` with the same list and picker as the Journal (`useMentionSuggest` in `src/components/MentionSuggest.tsx`, shared with `JournalEditor`). `singleLine` for short notes (call notes, schedule details, per-scene element and look notes).
+- **Stored as plain text** with each mention as a token, `@[Scene 3: Kitchen](scene:<id>)` (`src/lib/mentions.ts`): the name it was written with and the item. No extra columns or tables.
+- **Shown** by `NoteText` (links under today's names, "(deleted)" when gone) on project pages, and by `gridNoteHtml` in table cells. Call sheets, the public call sheet links, print and the call sheet email use `notePlain` ("@Ben Ortiz").
+- **Table cells** edit the plain words (`notePlain`) and `relinkMentions` restores the mentions on save: an `@Name` still there keeps its link, and `@` plus the exact name of one thing on the project becomes a new mention.
+- **What can be mentioned** comes from `useNoteMentionables()` (one shared list per project, reloaded after changes when a box next starts a mention).
+- **Mentioned in** (`src/components/ItemMentions.tsx`, Michael 2026-12-01): a collapsible section on every mentionable item's form (like History) listing the notes that mention it, from `GET /projects/{id}/mentions?item=kind:id` (the Project notes list filtered by token, so only notes the caller can read).
+- A new note field uses `NoteBox`/`NoteText`/`gridNoteHtml`, and is added to `projectNotes` in routes/notes.ts (so Project notes and Mentioned in see it), and gets a trigger calling `sync_mention_alerts`.
 
 
 ### How people join

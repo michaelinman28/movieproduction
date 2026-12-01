@@ -17,10 +17,22 @@ Open **Project notes** in the project's menu. It lists every note on the project
 - A shoot day's title note and call sheet notes.
 - Notes in a day's schedule and on people's calls.
 - Team member notes, for admins and the person they're about.
+- Element notes, each element's note for a scene, and each character's look in a scene.
 
 Each line says who wrote it and when, and where it was taken. Select **Where** to open that item with its form open, and edit the note there.
 
 Filters and search cover every note, and the list pages under the table.
+
+## Mention people and things in notes
+
+Every note box works like the Journal's: type **@** and start typing a name, then pick from the list. You can mention scenes, shoot days, locations, tasks, characters, elements and people on the project. This works in task, scene, character and team member notes, shot notes, a shoot day's title note and call sheet notes, schedule details, notes on people's calls, element notes and each scene's element and look notes.
+
+- A mention shows as a green link. Tap it to open that item, and **‹ Back to …** brings you back.
+- A person you mention gets an [alert](/help/working/alerts) under the bell, if they've signed up and can read the note. Mentioning someone never lets them see a note they couldn't see before: team member notes, for example, stay with admins and the person they're about.
+- In a table, a note's mentions are links too. Double-tap (or double-click) the note to change its words: mentions you keep stay linked, and typing **@** followed by the exact name of something on the project links it. To pick from the list, use the item's form.
+- Call sheets, the call sheet email and the links people get show a mention as plain words, like "@Ben Ortiz".
+- If a mentioned item is deleted later, its mention reads "(deleted)".
+- Every scene, shoot day, location, task, character, element and team member has a **Mentioned in** section in its form, under the other sections and above **Journal** and **History**. It's a short list, one line per note: where it was written (tap it to go there), the date, and the start of the note. You only see notes you're allowed to read. Journal entries that mention it are in the **Journal** section.
 
 ## Who can change a note
 

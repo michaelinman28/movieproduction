@@ -89,8 +89,11 @@ export type JournalEntryInput = Partial<Pick<JournalEntry, 'title' | 'body' | 'v
 
 /** One of your alerts: a journal entry someone shared with you, or a task given to you. */
 export interface Alert {
-  id: string; kind: 'journal_shared' | 'task_assigned'; project_id: string | null; project_name: string | null;
-  item_id: string; item_label: string; actor: { id: string | null; name: string | null };
+  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned'; project_id: string | null; project_name: string | null;
+  item_id: string; item_label: string;
+  /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
+  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person'; id: string };
+  actor: { id: string | null; name: string | null };
   created_at: string; read_at: string | null;
 }
 
@@ -246,11 +249,11 @@ export interface CharacterNote extends Note { character_id: string }
 export interface TeamNote extends Note { project_id: string; user_id: string; type_id: string | null }
 export interface TeamNoteType { id: string; company_id: string; name: string; sort_order: number; notes: number }
 /** Where a note on the Project Notes page was taken. */
-export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team';
+export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look';
 /** A note from anywhere on a project, with the item it belongs to. */
 export interface ProjectNote {
   key: string; source: NoteSource; note_id: string | null; body: string; author: Profile | null; at: string; edited: boolean;
-  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member'; id: string; label: string; detail: string | null };
+  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element'; id: string; label: string; detail: string | null };
 }
 export interface ProjectNoteQuery { offset?: number; limit?: number; sources?: string; author_ids?: string; q?: string; order?: 'newest' | 'oldest' }
 export interface ProjectNotePage {
@@ -426,6 +429,8 @@ export const api = {
   addSceneNote: (sceneId: string, body: string) => call<SceneNote>('POST', `/scenes/${enc(sceneId)}/notes`, { body }),
   updateSceneNote: (id: string, body: string) => call<SceneNote>('PATCH', `/scene-notes/${enc(id)}`, { body }),
   deleteSceneNote: (id: string) => call<void>('DELETE', `/scene-notes/${enc(id)}`),
+  /** The notes that mention an item (`kind:id`), newest first. */
+  mentionedIn: (projectId: string, item: string) => call<ProjectNote[]>('GET', `/projects/${enc(projectId)}/mentions${query({ item })}`),
   projectNotes: (projectId: string) => call<ProjectNote[]>('GET', `/projects/${enc(projectId)}/notes`),
   projectNotesPage: (projectId: string, q: ProjectNoteQuery) => call<ProjectNotePage>('GET', `/projects/${enc(projectId)}/notes/page${query(q)}`),
 

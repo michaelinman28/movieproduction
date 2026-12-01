@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
-import { IdParam, ProjectNote, ProjectNotePage, ProjectNoteQuery, SceneNote, TaskNoteInput } from '../schemas.ts';
+import { IdParam, MentionQuery, ProjectNote, ProjectNotePage, ProjectNoteQuery, SceneNote, TaskNoteInput } from '../schemas.ts';
 import { body, errors, ok, profileFields, router, secured, send, withAuthors } from './common.ts';
 
 // Scene notes (many per scene, like task notes), and every note on a project in one
@@ -83,7 +83,13 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
   const sceneById = new Map(scenes.map((s: Row) => [s.id, s]));
   const dayById = new Map(days.map((d: Row) => [d.id, d]));
 
-  const chars = must<Row[]>(await db.from('characters').select('id, name').eq('project_id', id));
+  const [chars, elements, elementScenes, looks] = await Promise.all([
+    db.from('characters').select('id, name').eq('project_id', id),
+    db.from('elements').select('id, name, notes, updated_at').eq('project_id', id),
+    db.from('scene_elements').select('scene_id, element_id, note, created_at').eq('project_id', id).not('note', 'is', null),
+    db.from('scene_characters').select('scene_id, character_id, look_note, created_at').eq('project_id', id).not('look_note', 'is', null),
+  ]).then((rs) => rs.map((r) => must<Row[]>(r)));
+  const elementById = new Map(elements.map((e: Row) => [e.id, e]));
   // Only company admins and the person a note is about can read team notes (the database decides).
   const teamRows = await withAuthors(db, must<Row[]>(await db.from('team_notes').select('*').eq('project_id', id)));
   const subjects = await withAuthors(db, [...new Set(teamRows.map((n: Row) => n.user_id))].map((author_id) => ({ author_id })));
@@ -154,6 +160,22 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
     out.push({ key: `call:${cl.shoot_day_id}:${cl.user_id}`, source: 'call', note_id: null, body: cl.note, author: writer(cl), at: cl.note_at ?? cl.created_at, edited: false,
       item: { kind: 'shoot_day', id: cl.shoot_day_id, label: d ? dayLabel(d) : 'Shoot day', detail: `Call for ${personName(cl.profile)}` } });
   }
+  // Element notes, each element's note for a scene, and a character's look in a scene
+  // (these don't record who wrote them).
+  for (const e of elements.filter((x: Row) => x.notes)) {
+    out.push({ key: `element:${e.id}`, source: 'element', note_id: null, body: e.notes, author: null, at: e.updated_at, edited: false,
+      item: { kind: 'element', id: e.id, label: e.name, detail: null } });
+  }
+  for (const l of elementScenes) {
+    const e = elementById.get(l.element_id), s = sceneById.get(l.scene_id);
+    out.push({ key: `scene_element:${l.scene_id}:${l.element_id}`, source: 'element', note_id: null, body: l.note, author: null, at: l.created_at, edited: false,
+      item: { kind: 'element', id: l.element_id, label: e?.name ?? 'Element', detail: s ? `In scene ${s.number}` : null } });
+  }
+  for (const l of looks) {
+    const ch = charById.get(l.character_id), s = sceneById.get(l.scene_id);
+    out.push({ key: `look:${l.scene_id}:${l.character_id}`, source: 'look', note_id: null, body: l.look_note, author: null, at: l.created_at, edited: false,
+      item: { kind: 'character', id: l.character_id, label: ch?.name ?? 'Character', detail: s ? `Look in scene ${s.number}` : 'Look' } });
+  }
   out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return out;
 }
@@ -167,6 +189,18 @@ notes.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   return send(c, await projectNotes(db, c.req.valid('param').id), 200);
+});
+
+notes.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/mentions', tags: ['Project notes'], security: secured,
+  summary: 'The notes that mention an item, newest first',
+  description: 'Every note on the project (the same notes as /projects/{id}/notes, so only those the caller may read) whose text mentions the item with @. Journal entries are found with /projects/{id}/journal?mention=.',
+  request: { params: IdParam, query: MentionQuery },
+  responses: { 200: ok(z.array(ProjectNote)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const token = `](${c.req.valid('query').item})`;
+  return send(c, (await projectNotes(db, c.req.valid('param').id)).filter((n) => n.body.includes(token)), 200);
 });
 
 const list = (s: string | undefined) => (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
@@ -184,7 +218,9 @@ notes.openapi(createRoute({
   const all = await projectNotes(db, c.req.valid('param').id);
   const sources = list(f.sources), authors = list(f.author_ids);
   const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  const text = (n: Note) => [n.body, n.item.label, n.item.detail ?? '', n.author ? personName(n.author) : ''].join('\u0001').toLowerCase();
+  // Mentions are searched by their names, not their stored form.
+  const plain = (t: string) => t.replace(/@\[([^\]\n]*)\]\([a-z_]+:[\w-]{1,64}\)/g, '@$1');
+  const text = (n: Note) => [plain(n.body), n.item.label, n.item.detail ?? '', n.author ? personName(n.author) : ''].join('\u0001').toLowerCase();
   const hits = all.filter((n) => (!sources.length || sources.includes(n.source))
     && (!authors.length || authors.includes(n.author?.id ?? 'none'))
     && words.every((w) => text(n).includes(w)));

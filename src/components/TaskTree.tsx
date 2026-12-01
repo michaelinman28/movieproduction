@@ -22,6 +22,7 @@ import {
   DAY_PARTS, HALF_HOURS, TASK_PRIORITIES, TASK_STATUSES, displayName, dueWhen, errorText, startWhen, isOverdue, labelOf, timeLabel, valueOf,
 } from '../lib/format';
 import type { LatticeGridInstance } from '../vendor/lattice-grid/lattice-grid';
+import { ItemMentions } from './ItemMentions';
 
 interface TaskRow {
   id: string;
@@ -817,6 +818,7 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
           <button type="submit" className="btn btn-secondary">Add sub-task</button>
         </form>
 
+        <ItemMentions projectId={task.project_id} kind="task" id={task.id} />
         <ItemJournal projectId={task.project_id} kind="task" id={task.id} />
         {canManage && <ItemHistory companyId={companyId} kind="tasks" id={task.id} refresh={task.updated_at} />}
 

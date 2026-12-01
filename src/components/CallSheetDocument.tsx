@@ -7,6 +7,7 @@ import { mapsLinkProps } from '../lib/maps';
 import { Section } from './Section';
 import { CallSheetOnePage } from './CallSheetOnePage';
 import { layoutsOf } from './PrintButtons';
+import { notePlain } from '../lib/mentions';
 
 /** What the call sheet shows. A personal link gets exactly this; the project's call sheet page maps its data to it. */
 export type SheetData = Omit<LinkedCallSheet, 'me' | 'confirmed' | 'view'>;
@@ -194,7 +195,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
         </p>
         {c.profile.nickname && <p className="cs-nick">“{c.profile.nickname}”</p>}
         {sub}
-        {c.note && <p className="cs-person-note">{c.note}</p>}
+        {c.note && <p className="cs-person-note">{notePlain(c.note)}</p>}
       </div>
       <div className="cs-person-times">
         {times}
@@ -214,7 +215,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
             <span>{longDate(day.shoot_date)}</span>
           </p>
           {day.title && <p className="cs-subtitle">{day.title}</p>}
-          {day.note && <p className="cs-day-note">{day.note}</p>}
+          {day.note && <p className="cs-day-note">{notePlain(day.note)}</p>}
         </div>
         <div className="cs-hero-call">
           <span className="cs-hero-label">Crew call</span>
@@ -243,7 +244,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
               {/* The call is at the day's first location. */}
               {locations[0] && <span className="cs-chip"><span>At</span> {locations[0].name}</span>}
             </div>
-            {mine.note && <p className="cs-you-note">{mine.note}</p>}
+            {mine.note && <p className="cs-you-note">{notePlain(mine.note)}</p>}
           </div>
           {youAction && <div className="cs-you-action">{youAction}</div>}
         </section>
@@ -350,7 +351,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
                   return (
                     <li key={i.id} className={`cs-row cs-row-break cs-row-${i.kind}`}>
                       <span className="cs-row-time">{time}</span>
-                      <div className="cs-row-body"><strong>{labelOf(SHOOT_ITEM_KINDS, i.kind)}</strong>{i.label ? <span> · {i.label}</span> : null}</div>
+                      <div className="cs-row-body"><strong>{labelOf(SHOOT_ITEM_KINDS, i.kind)}</strong>{i.label ? <span> · {notePlain(i.label)}</span> : null}</div>
                     </li>
                   );
                 }
@@ -402,7 +403,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
                         </span>
                         <span className="cs-el-meta">
                           {[e.character && `${e.character.cast_number != null ? `${e.character.cast_number}. ` : ''}${e.character.name}`,
-                            e.scenes.map((s) => `Sc ${s.number}${s.note ? `: ${s.note}` : ''}`).join('; ')].filter(Boolean).join(' · ')}
+                            e.scenes.map((s) => `Sc ${s.number}${s.note ? `: ${notePlain(s.note)}` : ''}`).join('; ')].filter(Boolean).join(' · ')}
                         </span>
                       </li>
                     ))}
@@ -458,7 +459,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
 
         {day.notes && (
           <Section printOpen id={`${sectionPrefix}.notes`} title="Notes">
-            <p className="cs-notes">{day.notes}</p>
+            <p className="cs-notes">{notePlain(day.notes)}</p>
           </Section>
         )}
 
