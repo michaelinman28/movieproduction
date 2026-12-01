@@ -21,6 +21,7 @@ import { ZWSP, type BudgetCtx } from './context';
 
 type Mode = 'simple' | 'detailed';
 const MODE_KEY = 'mp-budget-mode';
+const FULL_KEY = 'mp-budget-full';
 const readMode = (): Mode => { try { return localStorage.getItem(MODE_KEY) === 'detailed' ? 'detailed' : 'simple'; } catch { return 'simple'; } };
 
 const NO_SECTION = 'No section';
@@ -114,7 +115,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const { data, detail, totals, canEdit, linesEditable, run, fmt, projectId } = ctx;
   const [mode, setModeState] = useState<Mode>(readMode);
   /** Full screen: just the table, filling the screen, edited in place (no forms). */
-  const [full, setFull] = useState(false);
+  // Full screen stays on through a page reload (kept for this browser tab).
+  const [full, setFull] = useState(() => { try { return sessionStorage.getItem(FULL_KEY) === '1'; } catch { return false; } });
+  useEffect(() => { try { if (full) sessionStorage.setItem(FULL_KEY, '1'); else sessionStorage.removeItem(FULL_KEY); } catch { /* storage unavailable */ } }, [full]);
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    try { await run(async () => {}); } finally { setRefreshing(false); }
+  }
   const fullToggle = useRef<() => void>(() => {});
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
   const barRef = useRef<HTMLDivElement>(null);
@@ -165,6 +173,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   useOpenFromLink((id) => accountById.has(id) || lineById.has(id), (id) => {
     if (lineById.has(id) && mode === 'simple') setMode('detailed');
+    // A link opens the item's form, which full screen doesn't have.
+    setFull(false);
     open(id);
   });
 
@@ -867,6 +877,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       {full && (
         <div className="flex min-w-0 items-center gap-2">
           <p className="mr-auto min-w-0 truncate font-semibold">{detail.version.name} <span className="font-normal text-muted">· {fmt(totals.grandTotal)}</span></p>
+          <button type="button" className="btn btn-secondary w-auto shrink-0" disabled={refreshing} onClick={() => void refresh()}
+            title="Load the latest numbers, including changes other people made">{refreshing ? 'Refreshing…' : 'Refresh'}</button>
           <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={exitFull}>Exit full screen</button>
         </div>
       )}
