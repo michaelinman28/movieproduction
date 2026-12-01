@@ -338,8 +338,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       toolbar: { quickFilter: true, expandCollapse: true },
       // Full screen keeps everything in the table's toolbar: Simple/Detailed in the middle,
       // then Refresh beside Expand and Collapse. The four-corners button goes in and out of it.
-      toolbarCenter: full ? `<div role="group" aria-label="How much detail to show" class="inline-flex overflow-hidden rounded-md border border-field-line">${(['simple', 'detailed'] as Mode[]).map((m) =>
-        `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="min-h-10 px-3 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>` : undefined,
+      toolbarCenter: full ? `<div role="group" aria-label="How much detail to show" class="flex gap-1.5">${(['simple', 'detailed'] as Mode[]).map((m) =>
+        `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="lg-btn${mode === m ? ' lg-active' : ''}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>` : undefined,
       toolbarButtons: [
         ...(full ? [{ label: 'Refresh', title: 'Refresh: load the latest numbers, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => void refreshRef.current() }] : []),
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },

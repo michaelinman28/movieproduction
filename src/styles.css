@@ -705,6 +705,8 @@ a.mention:hover { text-decoration: underline; }
 .budget-icon:hover { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .budget-icon { width: 2.25rem; height: 2.5rem; } }
 .lg-toolbar-center { display: flex; flex: none; }
+/* A picked toolbar button (Simple/Detailed) keeps its colours on hover. */
+.lg-root .lg-btn.lg-active:hover { color: var(--lg-accent-fg); }
 /* The project's left nav (md and up) scrolls by itself when it's taller than the screen.
    Minimized it's only icons, with names as tips beside it that scrolling would clip, so it doesn't. */
 @media (min-width: 768px) {
