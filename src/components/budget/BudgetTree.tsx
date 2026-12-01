@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList } from '../LatticeGrid';
 import { ItemHistory } from '../ItemHistory';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
@@ -65,6 +65,10 @@ interface TreeRow {
   lineCount?: number;
   /** An account's approved and paid expenses (part of its Actual). */
   spent?: number;
+  /** A line's approved and paid expenses: the keys of the detail lines they're tagged to. */
+  lineKeys?: string[];
+  /** The account (or category) whose expenses the row's Actual links to on the Spending page. */
+  spentAccount?: string;
   /** An account's Actual that no line in this version shows (typed, or expenses not tagged to one of its lines). */
   offLine?: number;
   /** The category and account ids the row sits under (and its own), comma-separated, for the name filter. */
@@ -206,7 +210,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     // A line's Actual: approved and paid expenses tagged to it (a group adds up its lines).
     const lineActual = (list: BudgetLine[], l: BudgetLine): number => (l.kind === 'detail' ? Number(l.spent) || 0
       : l.kind === 'group' ? list.filter((x) => x.parent_id === l.id).reduce((s, x) => s + lineActual(list, x), 0) : 0);
-    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string, num: { prefix: string; n: number }) => {
+    // The keys of the lines whose expenses make up a line's Actual.
+    const spentKeys = (list: BudgetLine[], l: BudgetLine): string[] => (l.kind === 'detail' ? (Number(l.spent) && l.line_key ? [l.line_key] : [])
+      : l.kind === 'group' ? list.filter((x) => x.parent_id === l.id).flatMap((x) => spentKeys(list, x)) : []);
+    const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string, num: { prefix: string; n: number }, accountId: string) => {
       for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
         const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
         const detailLine = l.kind === 'detail';
@@ -219,13 +226,13 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           ...(() => {
             const est = l.kind === 'note' ? null : totals.line.get(l.id) ?? 0;
             const act = l.kind === 'note' ? 0 : lineActual(list, l);
-            return { estimate: est, actual: act ? act : null, variance: act && est != null ? est - act : null, spent: act };
+            return { estimate: est, actual: act ? act : null, variance: act && est != null ? est - act : null, spent: act, lineKeys: act ? spentKeys(list, l) : undefined, spentAccount: accountId };
           })(),
           notes: notePlain(l.notes), notesRaw: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
-        if (l.kind === 'group') lineRows(list, path, l.id, section, under, num);
+        if (l.kind === 'group') lineRows(list, path, l.id, section, under, num, accountId);
       }
     };
     for (const c of cats) {
@@ -237,9 +244,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
         section: cSection, under: c.id,
         estimate: est, actual: act, variance: est - act, notes: notePlain(c.notes), notesRaw: c.notes ?? '',
+        spent: (Number(c.spent) || 0) + data.accounts.filter((x) => x.parent_id === c.id).reduce((s, x) => s + (Number(x.spent) || 0), 0), spentAccount: c.id,
       });
       // Lines kept directly on a category (rare) show under it in Detailed.
-      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id, { prefix: (c.number ?? '').trim(), n: 0 });
+      if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id, { prefix: (c.number ?? '').trim(), n: 0 }, c.id);
       for (const a of data.accounts.filter((x) => x.parent_id === c.id).sort(byOrder)) {
         const aPath = seg(cPath, a.name);
         const lines = totals.linesOf.get(a.id) ?? [];
@@ -251,11 +259,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         out.push({
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
           ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
-          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null, spent: Number(a.spent) || 0,
+          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null, spent: Number(a.spent) || 0, spentAccount: a.id,
           offLine: (aa ?? 0) - lines.filter((l) => !l.parent_id).reduce((s, l) => s + lineActual(lines, l), 0),
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
-        if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 });
+        if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 }, a.id);
       }
     }
     return out;
@@ -407,11 +415,18 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'),
           // Typed straight in, until expenses are approved on the Spending page (then they add up there).
           editable: (d: TreeRow) => canEdit && d?.kind === 'account' && !d.spent,
+          // With expenses in it, the Actual links to them on the Spending page.
+          render: ({ value, data: d }: { value: unknown; data?: TreeRow }) => {
+            const text = value == null || value === '' ? '' : money(Number(value));
+            if (!d?.id || !d.spent || !d.spentAccount) return gridEsc(text);
+            const name = `${d.number ? `${d.number} ` : ''}${d.name}`.trim();
+            return gridLinkHtml(text, itemPath.actual(projectId, d.spentAccount, name, d.kind === 'line' ? d.lineKeys : undefined), `See the expenses in ${name}`);
+          },
           tooltip: (_v: unknown, d?: TreeRow) => {
             if (!d?.spent) return '';
-            if (d.kind === 'line') return `${money(d.spent)} of approved and paid expenses tagged to this line, on the Spending page.`;
+            if (d.kind === 'line') return `${money(d.spent)} of approved and paid expenses tagged to this line. Tap it to see them on the Spending page.`;
             const off = d.offLine && d.offLine !== d.actual && Math.abs(d.offLine) >= 0.005 ? ` ${money(d.offLine)} of it isn't on a line.` : '';
-            return `Includes ${money(d.spent)} of approved and paid expenses. Change those on the Spending page.${off}`;
+            return `Includes ${money(d.spent)} of approved and paid expenses. Tap it to see them on the Spending page.${off}`;
           },
           headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses',
         },
@@ -1121,7 +1136,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
       {!isCategory && (
         <label className="label">{account.spent ? 'Typed actual' : 'Actual so far'}
           <input className="field" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
-          {!!account.spent && <span className="hint font-normal">Plus {fmt(account.spent)} of approved and paid expenses, for {fmt((parseMoney(draft.actual) ?? 0) + account.spent)} in all.</span>}
+          {!!account.spent && <span className="hint font-normal">Plus <Link to={itemPath.actual(account.project_id, account.id, `${account.number ? `${account.number} ` : ''}${account.name}`)}>{fmt(account.spent)} of approved and paid expenses</Link>, for {fmt((parseMoney(draft.actual) ?? 0) + account.spent)} in all.</span>}
         </label>
       )}
       {!isCategory && (account.expense_count ?? 0) > 0 && (
@@ -1211,7 +1226,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
     <aside data-pin-scope data-form-for={line.id} data-form-label={label} className="card gap-2">
       <FormTitle onClose={onClose}>{kindName}: {label}</FormTitle>
       {line.kind !== 'note' && <p className="hint">Total {fmt(total)}{isDetail ? `: ${global ? `${global.name} (${global.source === 'shoot_days' ? ctx.data.shoot_days : global.value})` : line.amount} × ${line.x} × ${fmt(Number(line.rate))}` : ', the sum of the lines in it'}.</p>}
-      {isDetail && !!Number(line.spent) && <p className="hint">Actual {fmt(Number(line.spent))}, from approved and paid expenses tagged to this line on the <Link to={`/projects/${line.project_id}/spending`}>Spending</Link> page.</p>}
+      {isDetail && !!Number(line.spent) && <p className="hint">Actual {fmt(Number(line.spent))}, from <Link to={itemPath.actual(line.project_id, line.account_id, line.description || 'Line', line.line_key ? [line.line_key] : [])}>approved and paid expenses tagged to this line</Link> on the Spending page.</p>}
       {!linesEditable && <p className="hint">This version is locked{ctx.canEdit ? '; unlock it in Version above to change its lines' : ''}.</p>}
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" onSubmit={save}>
         <label className="label md:col-span-2 lg:col-span-4">Description

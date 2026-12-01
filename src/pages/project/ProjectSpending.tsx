@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ItemHistory } from '../../components/ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../../components/LatticeGrid';
 import { NoteBox } from '../../components/NoteBox';
@@ -144,6 +144,21 @@ export function ProjectSpending() {
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
   })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange]);
 
+  // A budget row's Actual links here (?actual=<account or category>&lines=<keys>&name=…):
+  // show only the approved and paid expenses that make it up.
+  const [params, setParams] = useSearchParams();
+  const actualOf = params.get('actual');
+  const actualLines = useMemo(() => (params.get('lines') ?? '').split(',').filter(Boolean), [params]);
+  const actualName = params.get('name') ?? 'that budget row';
+  const inActual = useMemo(() => {
+    if (!actualOf) return null;
+    return new Set(expenses.filter((e) => (e.status === 'approved' || e.status === 'paid') && e.account_id
+      && (actualLines.length ? !!e.line_key && actualLines.includes(e.line_key)
+        : e.account_id === actualOf || accountById.get(e.account_id)?.parent_id === actualOf)).map((e) => e.id));
+  }, [actualOf, actualLines, expenses, accountById]);
+  const shownRows = useMemo(() => (inActual ? rows.filter((r) => inActual.has(r.id)) : rows), [rows, inActual]);
+  const showAll = () => setParams((p) => { p.delete('actual'); p.delete('lines'); p.delete('name'); return p; }, { replace: true });
+
   const options = useMemo(() => {
     const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
     const paidToChoices = paidToChoicesOf(vendors, people);
@@ -247,6 +262,7 @@ export function ProjectSpending() {
     let id = '';
     if (await run(async () => { id = (await api.createExpense(projectId, { description: d, amount: n, spent_on: today() })).id; },
       `Added ${d}. Add who was paid and the account in the form below the table.`)) {
+      if (inActual) showAll();
       setDescription('');
       setAmount('');
       open(id);
@@ -288,8 +304,18 @@ export function ProjectSpending() {
             Select an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
+        {inActual && (
+          <div className="notice mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0">
+              {inActual.size
+                ? `Showing the ${inActual.size === 1 ? 'approved or paid expense' : `${inActual.size} approved and paid expenses`} in the Actual of ${actualName}: ${money(shownRows.reduce((s, r) => s + r.amount, 0))}.`
+                : `No approved or paid expenses are in the Actual of ${actualName} any more.`}
+            </span>
+            <button type="button" className="btn btn-secondary" onClick={showAll}>Show all expenses</button>
+          </div>
+        )}
         <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} height={gridHeight(110, rows.length + 1, 520)} reveal={reveal}
+          <LatticeGrid stateId="project.spending.expenses" options={options} rows={shownRows} height={gridHeight(110, shownRows.length + 1, 520)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

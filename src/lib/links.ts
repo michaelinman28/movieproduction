@@ -22,6 +22,13 @@ export const itemPath = {
     `/projects/${projectId}/budget${open(id)}${versionId ? `&version=${encodeURIComponent(versionId)}` : ''}`,
   /** An expense: its form on the project's Spending page (budget managers and viewers, and whoever submitted it). */
   expense: (projectId: string, id: string) => `/projects/${projectId}/spending${open(id)}`,
+  /**
+   * The approved and paid expenses that make up a budget row's Actual: those on a category
+   * or account (and the accounts in a category), or tagged to some of its lines. `name` is
+   * what the Spending page says it's showing.
+   */
+  actual: (projectId: string, accountId: string, name: string, lineKeys?: string[]) =>
+    `/projects/${projectId}/spending?actual=${encodeURIComponent(accountId)}${lineKeys?.length ? `&lines=${lineKeys.map(encodeURIComponent).join(',')}` : ''}&name=${encodeURIComponent(name)}`,
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */
   journal: (projectId: string, id: string) => `/projects/${projectId}/journal${open(id)}`,
   /** A person on a project: their line on the project's Team page (which links on to the company's People). */
