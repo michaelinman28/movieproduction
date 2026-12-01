@@ -90,6 +90,14 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
     db.from('scene_characters').select('scene_id, character_id, look_note, created_at').eq('project_id', id).not('look_note', 'is', null),
   ]).then((rs) => rs.map((r) => must<Row[]>(r)));
   const elementById = new Map(elements.map((e: Row) => [e.id, e]));
+  // Budget notes: the database only returns them to people who can read the budget.
+  const [budgetAccounts, budgetLines, budgetVersions] = await Promise.all([
+    db.from('budget_accounts').select('id, number, name, notes, updated_at').eq('project_id', id),
+    db.from('budget_lines').select('id, budget_id, account_id, description, notes, updated_at').eq('project_id', id).not('notes', 'is', null),
+    db.from('budgets').select('id, name').eq('project_id', id),
+  ]).then((rs) => rs.map((r) => must<Row[]>(r)));
+  const accountById = new Map(budgetAccounts.map((a: Row) => [a.id, a]));
+  const versionName = new Map(budgetVersions.map((v: Row) => [v.id, v.name]));
   // Only company admins and the person a note is about can read team notes (the database decides).
   const teamRows = await withAuthors(db, must<Row[]>(await db.from('team_notes').select('*').eq('project_id', id)));
   const subjects = await withAuthors(db, [...new Set(teamRows.map((n: Row) => n.user_id))].map((author_id) => ({ author_id })));
@@ -176,6 +184,17 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
     out.push({ key: `look:${l.scene_id}:${l.character_id}`, source: 'look', note_id: null, body: l.look_note, author: null, at: l.created_at, edited: false,
       item: { kind: 'character', id: l.character_id, label: ch?.name ?? 'Character', detail: s ? `Look in scene ${s.number}` : 'Look' } });
   }
+  const accountLabel = (a: Row) => `${a.number ? `${a.number} ` : ''}${a.name}`;
+  for (const a of budgetAccounts.filter((x: Row) => x.notes)) {
+    out.push({ key: `budget_account:${a.id}`, source: 'budget', note_id: null, body: a.notes, author: null, at: a.updated_at, edited: false,
+      item: { kind: 'budget', id: a.id, label: accountLabel(a), detail: null } });
+  }
+  for (const l of budgetLines) {
+    const a = accountById.get(l.account_id);
+    const v = versionName.get(l.budget_id);
+    out.push({ key: `budget_line:${l.id}`, source: 'budget', note_id: null, body: l.notes, author: null, at: l.updated_at, edited: false,
+      item: { kind: 'budget', id: l.id, label: a ? accountLabel(a) : 'Budget', detail: [l.description ? `Line ${l.description}` : 'Line', v].filter(Boolean).join(', '), version_id: l.budget_id } });
+  }
   out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return out;
 }
@@ -183,7 +202,7 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
 notes.openapi(createRoute({
   method: 'get', path: '/projects/{id}/notes', tags: ['Project notes'], security: secured,
   summary: 'Every note on the project, newest first',
-  description: 'Task notes, scene notes, character notes, team member notes (only for company admins and the person they are about), shot notes, a shoot day\'s title note, a shoot day\'s call sheet notes, notes in a day\'s schedule and notes on people\'s calls, each with the item it was taken on so the app can link back to it. Journal entries are not included.',
+  description: 'Task notes, scene notes, character notes, team member notes (only for company admins and the person they are about), shot notes, a shoot day\'s title note, a shoot day\'s call sheet notes, notes in a day\'s schedule, notes on people\'s calls, element and look notes, and budget notes (only for people who can read the budget), each with the item it was taken on so the app can link back to it. Journal entries are not included.',
   request: { params: IdParam },
   responses: { 200: ok(z.array(ProjectNote)), 401: errors[401] },
 }), async (c) => {

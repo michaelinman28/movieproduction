@@ -4893,9 +4893,10 @@
               "character",
               "team",
               "element",
-              "look"
+              "look",
+              "budget"
             ],
-            "description": "Where the note was taken: a task's, scene's or character's notes, an element's notes or its note for one scene, a character's look in one scene, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, or the note on someone's call."
+            "description": "Where the note was taken: a task's, scene's or character's notes, an element's notes or its note for one scene, a character's look in one scene, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, the note on someone's call, or a budget category's, account's or line's notes (only for people who can read the budget)."
           },
           "note_id": {
             "type": [
@@ -4941,7 +4942,8 @@
                   "shoot_day",
                   "character",
                   "team_member",
-                  "element"
+                  "element",
+                  "budget"
                 ],
                 "description": "The page that holds the note"
               },
@@ -4949,6 +4951,12 @@
                 "type": "string",
                 "format": "uuid",
                 "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+              },
+              "version_id": {
+                "type": "string",
+                "format": "uuid",
+                "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+                "description": "For a budget line, the budget version it is in"
               },
               "label": {
                 "type": "string",
@@ -14572,7 +14580,7 @@
           }
         ],
         "summary": "Every note on the project, newest first",
-        "description": "Task notes, scene notes, character notes, team member notes (only for company admins and the person they are about), shot notes, a shoot day's title note, a shoot day's call sheet notes, notes in a day's schedule and notes on people's calls, each with the item it was taken on so the app can link back to it. Journal entries are not included.",
+        "description": "Task notes, scene notes, character notes, team member notes (only for company admins and the person they are about), shot notes, a shoot day's title note, a shoot day's call sheet notes, notes in a day's schedule, notes on people's calls, element and look notes, and budget notes (only for people who can read the budget), each with the item it was taken on so the app can link back to it. Journal entries are not included.",
         "parameters": [
           {
             "schema": {

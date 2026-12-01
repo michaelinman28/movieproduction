@@ -81,7 +81,7 @@ A category moves among categories, and takes the section of the category it land
 
 ## Notes and @ mentions
 
-Every category, account and line has **Notes**, in the table and in its Details form. Type **@** in a note to mention a person, scene, shoot day or anything else on the project, the same way as [in other notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes). A person you mention gets an [alert](/help/working/alerts) if they can see the budget; anyone else isn't told. Copying a version doesn't alert people again.
+Every category, account and line has **Notes**, in the table and in its Details form. Type **@** in a note to mention a person, scene, shoot day or anything else on the project, the same way as [in other notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes). A person you mention gets an [alert](/help/working/alerts) if they can see the budget; anyone else isn't told. Copying a version doesn't alert people again. A budget note that mentions something also shows in that item's **Mentioned in** section and on the **Project notes** page, but only to people who can see the budget. Tapping it opens the line in the right version.
 
 ## Typing sums
 

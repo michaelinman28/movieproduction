@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
 import { BudgetTree } from '../../components/budget/BudgetTree';
@@ -25,7 +25,15 @@ export function ProjectBudget() {
   const { project, projectId, isAdmin, team, companyMembers, roles } = useProject();
   const [data, setData] = useState<Budget | null>(null);
   const [detail, setDetail] = useState<BudgetVersionDetail | null>(null);
-  const [versionId, setVersionId] = useState<string | null>(() => readVersion(projectId));
+  // A link to a budget line (a note that mentions it, an alert) names its version.
+  const [params, setParams] = useSearchParams();
+  const [versionId, setVersionId] = useState<string | null>(() => params.get('version') ?? readVersion(projectId));
+  useEffect(() => {
+    if (!params.has('version')) return;
+    const next = new URLSearchParams(params);
+    next.delete('version');
+    setParams(next, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openRequest, setOpenRequest] = useState<{ id: string; n: number } | null>(null);
