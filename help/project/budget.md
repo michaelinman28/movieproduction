@@ -135,6 +135,10 @@ In **Detailed**, a line shows an **Actual** too when expenses are tagged to it (
 
 Once an account has approved expenses, its **Actual** cell can't be typed in. Its form shows **Typed actual** and the expenses separately, with a link to them on the Spending page. Categories, sections and the top sheet add everything up, and **Variance** shows what's left.
 
+### Assigned expenses
+
+A category's, account's or line's Details form has an **Assigned expenses** section, closed to start with, like **History**. Tap it to see every expense coded to that category or account (a category includes its accounts' expenses) or tagged to that line, newest first, with its date, status, who was paid and amount. It says how many are approved or paid and how much they add to the **Actual**; the rest show "(not in the Actual)". Tap an expense to open it on the [Spending](/help/project/spending) page, or **See them in the Spending table** to see the ones in the Actual there.
+
 ### See the expenses in an Actual
 
 When a category, account or line has approved or paid expenses, its **Actual** in the table has a small open arrow beside the amount.

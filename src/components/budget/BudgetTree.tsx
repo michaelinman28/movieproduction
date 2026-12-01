@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList, gridOpenHtml } from '../LatticeGrid';
 import { ItemHistory } from '../ItemHistory';
+import { AssignedExpenses } from './AssignedExpenses';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, refreshing, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
@@ -1056,6 +1057,9 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose }
           )}
         </div>
       )}
+      <AssignedExpenses key={account.id} projectId={ctx.projectId} accountId={account.id} team={ctx.team}
+        name={`${account.number ? `${account.number} ` : ''}${account.name}`}
+        childIds={account.parent_id ? [] : ctx.data.accounts.filter((a) => a.parent_id === account.id).map((a) => a.id)} />
       {isAdmin && <ItemHistory companyId={companyId} kind="budget_accounts" id={account.id} refresh={JSON.stringify(account)} />}
       {ctx.canEdit && <DeleteAccount ctx={ctx} account={account} onDeleted={onDeleted} />}
     </aside>
@@ -1300,6 +1304,10 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
           <button type="button" className="btn btn-secondary" onClick={() => onAddLine(line.account_id, 'detail', line.id)}>Add line to group</button>
           <button type="button" className="btn btn-secondary" onClick={() => onAddLine(line.account_id, 'note', line.id)}>Add note to group</button>
         </div>
+      )}
+      {line.kind !== 'note' && (
+        <AssignedExpenses key={line.id} projectId={ctx.projectId} accountId={line.account_id} team={ctx.team} name={line.description || kindName}
+          lineKeys={(line.kind === 'detail' ? [line] : detail.lines.filter((l) => l.parent_id === line.id && l.kind === 'detail')).map((l) => l.line_key).filter((k): k is string => !!k)} />
       )}
       {isAdmin && <ItemHistory companyId={companyId} kind="budget_lines" id={line.id} refresh={JSON.stringify(line)} />}
       {linesEditable && <button type="button" className="btn btn-danger sm:self-start" onClick={remove}>Delete {kindName.toLowerCase()}</button>}
