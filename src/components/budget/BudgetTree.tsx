@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList } from '../LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList, gridOpenHtml } from '../LatticeGrid';
 import { ItemHistory } from '../ItemHistory';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
@@ -431,15 +431,16 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           // With expenses in it, the Actual links to them on the Spending page.
           render: ({ value, data: d }: { value: unknown; data?: TreeRow }) => {
             const text = value == null || value === '' ? '' : money(Number(value));
-            if (!d?.id || !d.spent || !d.spentAccount) return gridEsc(text);
+            // Amounts without expenses keep the arrow's room, so the column's amounts line up.
+            if (!d?.id || !d.spent || !d.spentAccount) return text ? `<span class="cell-link cell-link-end"><span class="cell-dd-value">${gridEsc(text)}</span><span class="cell-open" aria-hidden="true"></span></span>` : '';
             const name = `${d.number ? `${d.number} ` : ''}${d.name}`.trim();
-            return gridLinkHtml(text, itemPath.actual(projectId, d.spentAccount, name, d.kind === 'line' ? d.lineKeys : undefined), `See the expenses in ${name}`);
+            return gridOpenHtml(gridEsc(text), { to: itemPath.actual(projectId, d.spentAccount, name, d.kind === 'line' ? d.lineKeys : undefined), title: `See the expenses in ${name} on the Spending page` }, true);
           },
           tooltip: (_v: unknown, d?: TreeRow) => {
             if (!d?.spent) return '';
-            if (d.kind === 'line') return `${money(d.spent)} of approved and paid expenses tagged to this line. Tap it to see them on the Spending page.`;
+            if (d.kind === 'line') return `${money(d.spent)} of approved and paid expenses tagged to this line. Tap the arrow to see them on the Spending page.`;
             const off = d.offLine && d.offLine !== d.actual && Math.abs(d.offLine) >= 0.005 ? ` ${money(d.offLine)} of it isn't on a line.` : '';
-            return `Includes ${money(d.spent)} of approved and paid expenses. Tap it to see them on the Spending page.${off}`;
+            return `Includes ${money(d.spent)} of approved and paid expenses. Tap the arrow to see them on the Spending page.${off}`;
           },
           headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses',
         },

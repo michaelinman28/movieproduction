@@ -137,9 +137,9 @@ Once an account has approved expenses, its **Actual** cell can't be typed in. It
 
 ### See the expenses in an Actual
 
-When a category, account or line has approved or paid expenses, its **Actual** in the table is a link.
+When a category, account or line has approved or paid expenses, its **Actual** in the table has a small open arrow beside the amount.
 
-1. Tap the **Actual**.
+1. Tap the arrow.
 2. The [Spending](/help/project/spending) page opens with its table filtered to those expenses: **Status** set to Approved and Paid, and **Account** (and **Budget line**, for a line) set to the row you tapped. The **Total** row adds them up. An account's or category's typed amount isn't an expense, so it isn't in that total.
 3. Change those filters like any others, or tap **Clear filters** above the table to see every expense. Tap **‹ Back to Budget** to return.
 

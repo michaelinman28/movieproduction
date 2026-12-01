@@ -474,6 +474,14 @@ const OPEN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="
  * a small open button that goes to that item's home page; a click elsewhere in the cell
  * still opens the list.
  */
+/**
+ * Cell HTML for a read-only value that opens somewhere else (e.g. a budget Actual opening
+ * its expenses): the value with the same small open arrow as a pick-list cell's.
+ * `end` lines it up on the right, for numbers.
+ */
+export const gridOpenHtml = (html: string, open: { to: string; title: string }, end = false) =>
+  `<span class="cell-link${end ? ' cell-link-end' : ''}"><span class="cell-dd-value">${html}</span><a class="cell-open" href="${gridEsc(appPath(open.to))}" data-to="${gridEsc(open.to)}" title="${gridEsc(open.title)}" aria-label="${gridEsc(open.title)}">${OPEN_ICON}</a></span>`;
+
 export const gridDropdown = (html: string, open?: { to: string; title: string } | null) =>
   `<span class="cell-dd"><span class="cell-dd-value">${html}</span>${open
     ? `<a class="cell-open" href="${gridEsc(appPath(open.to))}" data-to="${gridEsc(open.to)}" title="${gridEsc(open.title)}" aria-label="${gridEsc(open.title)}">${OPEN_ICON}</a>`

@@ -82,7 +82,7 @@ The last row of the expenses table, **Total (not counting rejected)**, adds up t
 
 ## How expenses reach the budget
 
-On the [Budget](/help/project/budget#actuals) page, an account's **Actual** is anything typed straight into it plus its approved and paid expenses. Once an account has approved expenses, its Actual cell in the table can't be typed in (it shows where the number comes from when you hold the pointer over it), and its Details form shows the **Typed actual** and the expenses separately. Tap an **Actual** to open this page showing just its expenses with the table filtered to them (see [Actuals](/help/project/budget#actuals)).
+On the [Budget](/help/project/budget#actuals) page, an account's **Actual** is anything typed straight into it plus its approved and paid expenses. Once an account has approved expenses, its Actual cell in the table can't be typed in (it shows where the number comes from when you hold the pointer over it), and its Details form shows the **Typed actual** and the expenses separately. Tap the arrow beside an **Actual** to open this page showing just its expenses with the table filtered to them (see [Actuals](/help/project/budget#actuals)).
 
 A budget account with expenses can't be deleted. Move its expenses to another account first.
 
