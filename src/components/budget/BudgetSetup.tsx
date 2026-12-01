@@ -5,7 +5,7 @@ import { RenameForm } from '../RenameForm';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type BudgetGlobal, type BudgetLevel, type BudgetMarkup, type BudgetSection, type ProjectMember } from '../../lib/api';
-import { BUDGET_LEVELS, globalValue, parseMoney, plainNumber } from '../../lib/budgetMath';
+import { BUDGET_LEVELS, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
 import { displayName, errorText } from '../../lib/format';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { scrollToForm } from '../../lib/reveal';
@@ -51,7 +51,7 @@ export function BudgetGlobals(ctx: BudgetCtx) {
         field: 'source', header: 'Comes from', width: 210, editor: 'select', editable: linesEditable, editorOptions: [TYPED, SHOOT_DAYS],
         render: ({ value: v }: { value: string }) => (linesEditable ? gridDropdown(gridEsc(v)) : gridEsc(v)),
       },
-      { field: 'value', header: 'Value', type: 'number', width: 100, editable: (d: GlobalRow) => linesEditable && d.source === TYPED, format: (v: unknown) => plainNumber(Number(v)) },
+      { field: 'value', header: 'Value', type: 'number', width: 100, parse: parseCell, inputMode: 'text', editable: (d: GlobalRow) => linesEditable && d.source === TYPED, format: (v: unknown) => plainNumber(Number(v)) },
       { field: 'used', header: 'Lines using it', type: 'number', width: 130, filter: false },
     ],
   }), [linesEditable]);
@@ -78,7 +78,7 @@ export function BudgetGlobals(ctx: BudgetCtx) {
             <input className="field" value={name} maxLength={60} required placeholder="e.g. Shoot weeks" onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="label">Value
-            <input className="field" inputMode="decimal" value={value} placeholder="0" onChange={(e) => setValue(e.target.value)} />
+            <input className="field" value={value} placeholder="0" onChange={(e) => setValue(e.target.value)} />
           </label>
           <button type="submit" className="btn btn-secondary" data-pin>Add global</button>
         </form>
@@ -135,7 +135,7 @@ function GlobalForm({ ctx, global, used, onDeleted, isAdmin, companyId }: { ctx:
         <label className="label">Value
           {draft.source === 'shoot_days'
             ? <input className="field" value={String(data.shoot_days)} disabled aria-describedby={`gd-${global.id}`} />
-            : <input className="field" inputMode="decimal" value={draft.value} disabled={!linesEditable} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />}
+            : <input className="field" value={draft.value} disabled={!linesEditable} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />}
           {draft.source === 'shoot_days' && <span id={`gd-${global.id}`} className="hint font-normal">The project has {data.shoot_days} shoot day{data.shoot_days === 1 ? '' : 's'}.</span>}
         </label>
         {linesEditable && (
@@ -182,7 +182,7 @@ export function BudgetMarkups(ctx: BudgetCtx) {
     emptyMessage: 'No markups',
     columns: [
       { field: 'name', header: 'Markup', width: 200, editable: linesEditable },
-      { field: 'percent', header: 'Percent', type: 'number', width: 100, editable: linesEditable, format: (v: unknown) => `${plainNumber(Number(v))}%` },
+      { field: 'percent', header: 'Percent', type: 'number', width: 100, parse: parseCell, inputMode: 'text', editable: linesEditable, format: (v: unknown) => `${plainNumber(Number(v))}%` },
       {
         field: 'on', header: 'Percent of', width: 260,
         pickMany: {
@@ -218,7 +218,7 @@ export function BudgetMarkups(ctx: BudgetCtx) {
             <input className="field" value={name} maxLength={60} required placeholder="e.g. Contingency" onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="label">Percent
-            <input className="field" inputMode="decimal" value={percent} placeholder="10" onChange={(e) => setPercent(e.target.value)} />
+            <input className="field" value={percent} placeholder="10" onChange={(e) => setPercent(e.target.value)} />
           </label>
           <button type="submit" className="btn btn-secondary" data-pin>Add markup</button>
         </form>
@@ -266,7 +266,7 @@ function MarkupForm({ ctx, markup, sections, onDeleted, isAdmin, companyId }: { 
           <input className="field" value={draft.name} maxLength={60} required disabled={!linesEditable} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
         <label className="label">Percent
-          <input className="field" inputMode="decimal" value={draft.percent} disabled={!linesEditable} onChange={(e) => setDraft({ ...draft, percent: e.target.value })} />
+          <input className="field" value={draft.percent} disabled={!linesEditable} onChange={(e) => setDraft({ ...draft, percent: e.target.value })} />
         </label>
         <fieldset className="md:col-span-2">
           <legend className="label">Percent of (none ticked means all sections)</legend>

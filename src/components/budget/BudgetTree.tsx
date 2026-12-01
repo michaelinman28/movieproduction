@@ -5,7 +5,7 @@ import { ItemHistory } from '../ItemHistory';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
-import { PHASES, globalValue, parseMoney, plainNumber } from '../../lib/budgetMath';
+import { PHASES, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
 import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/budgetCsv';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
@@ -304,7 +304,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'category' ? (canEdit ? gridDropdown(gridEsc(value)) : gridEsc(value)) : ''),
         },
         {
-          field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, editable: (d: TreeRow) => qtyEditable(d) && !d.globalUnits,
+          field: 'qty', header: detailed ? 'Amount' : 'Units', type: 'number', width: 95, parse: parseCell, inputMode: 'text', editable: (d: TreeRow) => qtyEditable(d) && !d.globalUnits,
           format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))),
           cellClass: ({ data: d }: { data?: TreeRow }) => (d?.globalUnits ? 'budget-from-global' : ''),
           headerTooltip: detailed ? 'How many (days, weeks…). With a Global picked, it\'s the global\'s value' : 'How many (days, weeks…)',
@@ -315,9 +315,9 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         },
         { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
         ...(detailed ? [
-          { field: 'x', header: 'X', type: 'number', width: 70, editable: lineOnly, headerTooltip: 'Times: a multiplier on top of the amount, e.g. 2 cameras. Usually 1', format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
+          { field: 'x', header: 'X', type: 'number', width: 70, parse: parseCell, inputMode: 'text', editable: lineOnly, headerTooltip: 'Times: a multiplier on top of the amount, e.g. 2 cameras. Usually 1', format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
         ] : []),
-        { field: 'rate', header: 'Rate', type: 'number', width: 120, editable: qtyEditable, format: money },
+        { field: 'rate', header: 'Rate', type: 'number', width: 120, parse: parseCell, inputMode: 'text', editable: qtyEditable, format: money },
         ...(detailed ? [
           {
             field: 'global', header: 'Global', width: 140, editor: 'select', editable: lineOnly,
@@ -359,7 +359,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         },
         { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong, totalValue: sumOf('estimate') },
         {
-          field: 'actual', header: 'Actual', type: 'number', width: 130, format: money, totalValue: sumOf('actual'), editable: (d: TreeRow) => canEdit && d.kind === 'account',
+          field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'), editable: (d: TreeRow) => canEdit && d.kind === 'account',
           headerTooltip: 'What\'s been spent so far, typed on each account',
         },
         {
@@ -1020,14 +1020,14 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
           {simple ? (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-x-4 md:col-span-2">
               <label className="label">Units
-                <input className="field" inputMode="decimal" value={draft.units} placeholder="0" disabled={!linesEditable || !!global} onChange={set('units')} />
+                <input className="field" value={draft.units} placeholder="0" disabled={!linesEditable || !!global} onChange={set('units')} />
                 {global && <span className="hint font-normal">From the {global.name} global.</span>}
               </label>
               <label className="label">Unit type
                 <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
               </label>
               <label className="label">Rate
-                <input className="field" inputMode="decimal" value={draft.rate} placeholder="0.00" disabled={!linesEditable} onChange={set('rate')} />
+                <input className="field" value={draft.rate} placeholder="0.00" disabled={!linesEditable} onChange={set('rate')} />
               </label>
               <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} className="sm:col-span-3" />
             </div>
@@ -1043,7 +1043,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
       {!isCategory && <h4 className="mt-2 font-semibold md:col-span-2">Spent so far</h4>}
       {!isCategory && (
         <label className="label">Actual so far
-          <input className="field" inputMode="decimal" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
+          <input className="field" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
         </label>
       )}
       <label className="label md:col-span-2">Notes
@@ -1134,7 +1134,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
         {isDetail && (
           <>
             <label className="label">Amount
-              <input className="field" inputMode="decimal" value={global ? String(globalValue(global, ctx.data.shoot_days)) : draft.amount} disabled={!linesEditable || !!global} onChange={set('amount')} />
+              <input className="field" value={global ? String(globalValue(global, ctx.data.shoot_days)) : draft.amount} disabled={!linesEditable || !!global} onChange={set('amount')} />
               {global && <span className="hint font-normal">From the {global.name} global.</span>}
             </label>
             {/* X multiplies the amount (2 cameras); it's separate from the global. */}
@@ -1142,11 +1142,11 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
               <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" disabled={!linesEditable} onChange={set('unit')} />
             </label>
             <label className="label">X (times)
-              <input className="field" inputMode="decimal" value={draft.x} disabled={!linesEditable} onChange={set('x')} />
+              <input className="field" value={draft.x} disabled={!linesEditable} onChange={set('x')} />
               <span className="hint font-normal">Multiplies the amount, e.g. 2 cameras. Usually 1.</span>
             </label>
             <label className="label">Rate
-              <input className="field" inputMode="decimal" value={draft.rate} disabled={!linesEditable} onChange={set('rate')} />
+              <input className="field" value={draft.rate} disabled={!linesEditable} onChange={set('rate')} />
             </label>
             <label className="label md:col-span-2">Global (used in place of the amount)
               <select className="field" value={draft.global} disabled={!linesEditable} onChange={set('global')}>

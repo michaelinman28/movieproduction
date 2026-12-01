@@ -2326,7 +2326,7 @@
       } else {
         input = el('input', 'lg-editor');
         input.type = type === 'date' ? 'date' : 'text';
-        if (type === 'number') input.inputMode = 'decimal';
+        if (type === 'number') input.inputMode = col.def.inputMode || 'decimal'; // movieproduction patch: inputMode
         input.value = initial != null && type !== 'date' ? initial : val == null ? '' : String(val);
       }
       input.setAttribute('aria-label', 'Edit ' + col.header);

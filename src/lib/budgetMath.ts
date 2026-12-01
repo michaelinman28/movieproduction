@@ -130,14 +130,75 @@ export const plainNumber = (n: number | null | undefined) =>
   n == null || Number.isNaN(n) ? '' : new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }).format(n);
 
 /** Reads a typed number: "$1,234.50" → 1234.5; blank or not a number → null. */
+/** A typed amount: "$1,500", "(200)" for -200, or simple math such as "100 + 200" or
+ *  "5 * 650 / 2" (with + - * / and brackets, worked out in the usual order). Null when blank
+ *  or not a number. */
 export function parseMoney(text: unknown): number | null {
   if (typeof text === 'number') return Number.isFinite(text) ? text : null;
   const s = String(text ?? '').trim();
-  if (!s) return null;
-  const neg = /^\(.*\)$/.test(s) || s.startsWith('-');
-  const n = Number(s.replace(/[^0-9.]/g, ''));
-  if (!Number.isFinite(n) || !/\d/.test(s)) return null;
-  return neg ? -n : n;
+  if (!s || !/\d/.test(s)) return null;
+  const t = s.replace(/[$€£,%\s]/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/');
+  // Accounting style: (200) is -200.
+  const acct = /^\((\d*\.?\d+)\)$/.exec(t);
+  if (acct) return -Number(acct[1]);
+  const n = evalMath(t);
+  if (n != null) return Number.isFinite(n) ? Math.round(n * 1e6) / 1e6 : null;
+  // Not a sum: read the number in it, as before ("3 days" is 3).
+  const neg = t.startsWith('-');
+  const plain = Number(t.replace(/[^0-9.]/g, ''));
+  return Number.isFinite(plain) ? (neg ? -plain : plain) : null;
+}
+
+/** Number cells take sums too (100 + 200 saves 300); anything else shows "Please enter a number". */
+export const parseCell = (v: unknown) => {
+  const n = parseMoney(v);
+  return n == null && String(v ?? '').trim() ? NaN : n;
+};
+
+/** + - * / and brackets over plain numbers; null if anything else is in it. */
+function evalMath(t: string): number | null {
+  let i = 0;
+  const peek = () => t[i];
+  const num = (): number | null => {
+    const m = /^\d*\.?\d+/.exec(t.slice(i));
+    if (!m) return null;
+    i += m[0].length;
+    return Number(m[0]);
+  };
+  const factor = (): number | null => {
+    if (peek() === '-') { i++; const v = factor(); return v == null ? null : -v; }
+    if (peek() === '+') { i++; return factor(); }
+    if (peek() === '(') {
+      i++;
+      const v = sum();
+      if (v == null || peek() !== ')') return null;
+      i++;
+      return v;
+    }
+    return num();
+  };
+  const product = (): number | null => {
+    let v = factor();
+    while (v != null && (peek() === '*' || peek() === '/')) {
+      const op = t[i++];
+      const r = factor();
+      if (r == null) return null;
+      v = op === '*' ? v * r : v / r;
+    }
+    return v;
+  };
+  const sum = (): number | null => {
+    let v = product();
+    while (v != null && (peek() === '+' || peek() === '-')) {
+      const op = t[i++];
+      const r = product();
+      if (r == null) return null;
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  };
+  const v = sum();
+  return i === t.length ? v : null;
 }
 
 export const PHASES: { value: BudgetLine['phase'] & string; label: string }[] = [

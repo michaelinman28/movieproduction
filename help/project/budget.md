@@ -79,6 +79,10 @@ Each row has a grip (six dots) at the left of its name. To move a row:
 
 A category moves among categories, and takes the section of the category it lands next to. An account can move to any category, and a line to any account; drop it on an account's row to make it that account's first line. Line numbers follow the new order. Category and account numbers don't change when you drag them. When an account moves to another category, a box above the table offers the next number there (for example **Change to C3**); tap it, or tap **Keep** to leave the number as it is. If the table is sorted by a column, clear the sort first.
 
+## Typing sums
+
+Any number box in the budget (Units, Amount, X, Rate, Actual, a global's value, a markup's percent) takes simple math. Type **100 + 200** and it saves **300**. You can use + (add), - (subtract), * or x (times), / (divide) and brackets, such as **5 * 650** or **(1200 + 300) / 2**. Only the result is kept, so the box shows 300 the next time you open it.
+
 ## Totals row
 
 The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.
