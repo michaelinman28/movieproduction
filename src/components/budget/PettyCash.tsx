@@ -7,7 +7,7 @@ import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
 import { SearchSelect } from '../SearchSelect';
-import { Section } from '../Section';
+import { Section, openSection } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type Expense, type PettyCashFloat, type PettyCashFloatInput, type PettyCashMove, type PettyCashMoveInput } from '../../lib/api';
 import { EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
@@ -129,6 +129,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
 
   // A float link (?float=<id>), from an expense, an alert or the activity log: its form.
   useOpenFromLink((id) => floats.some((f) => f.id === id), (id) => {
+    openSection('project.spending.pettycash');
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);

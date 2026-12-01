@@ -7,7 +7,7 @@ import { NoteBox } from '../../components/NoteBox';
 import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
 import { FormTitle } from '../../components/FormTitle';
-import { Section } from '../../components/Section';
+import { Section, openSection } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
 import { SearchSelect } from '../../components/SearchSelect';
 import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PettyCashFloat, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
@@ -242,6 +242,7 @@ export function ProjectSpending() {
     // Full screen has no forms: add it as a row, filled in, and start on its Amount.
     if (full && canAdd) void addInTable(from);
     else {
+      openSection('project.spending.expenses');
       setStart(from);
       setStartN((n) => n + 1);
       // The form opens under the expenses table, often far above the link that started it
@@ -421,6 +422,7 @@ export function ProjectSpending() {
     // A link opens the expense's form, which full screen doesn't have.
     setFull(false);
     setStart(null);
+    openSection('project.spending.expenses');
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
