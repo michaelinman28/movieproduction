@@ -318,7 +318,7 @@ export const SceneNote = z.object({
 /** A note from anywhere on a project, for the Project Notes page. */
 export const ProjectNote = z.object({
   key: z.string().openapi({ description: 'Unique across every kind of note, e.g. task_note:<id>', example: 'task_note:6f1c…' }),
-  source: z.enum(['task', 'scene', 'shot', 'shoot_day', 'schedule', 'call', 'character', 'team', 'element', 'look', 'budget']).openapi({
+  source: z.enum(['task', 'scene', 'shot', 'shoot_day', 'schedule', 'call', 'character', 'team', 'element', 'look', 'budget', 'expense']).openapi({
     description: 'Where the note was taken: a task\'s, scene\'s or character\'s notes, an element\'s notes or its note for one scene, a character\'s look in one scene, a shot\'s Notes field, a shoot day\'s title note, a shoot day\'s call sheet notes, a note in a day\'s schedule, the note on someone\'s call, or a budget category\'s, account\'s or line\'s notes (only for people who can read the budget).',
   }),
   note_id: Uuid.nullable().openapi({ description: 'The task, scene or character note\'s id; null for notes kept in a field of another item.' }),
@@ -327,7 +327,7 @@ export const ProjectNote = z.object({
   at: z.string().openapi({ description: 'When the note was written (for a note kept in a field, when it was last set or changed).' }),
   edited: z.boolean(),
   item: z.object({
-    kind: z.enum(['task', 'scene', 'shoot_day', 'character', 'team_member', 'element', 'budget']).openapi({ description: 'The page that holds the note' }),
+    kind: z.enum(['task', 'scene', 'shoot_day', 'character', 'team_member', 'element', 'budget', 'expense']).openapi({ description: 'The page that holds the note' }),
     id: Uuid,
     version_id: Uuid.optional().openapi({ description: 'For a budget line, the budget version it is in' }),
     label: z.string().openapi({ example: 'Scene 12A: INT. DINER' }),
@@ -942,17 +942,21 @@ export const JournalQuery = z.object({
 
 // ---- Alerts -----------------------------------------------------------------------
 
+export const ExpenseStatus = z.enum(['submitted', 'approved', 'paid', 'rejected']).openapi('ExpenseStatus', {
+  description: 'Submitted: waiting for a budget manager. Approved and Paid count in the budget\'s Actual. Rejected doesn\'t.',
+});
 export const Alert = z.object({
   id: Uuid,
-  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry' }),
+  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid' }),
   project_id: Uuid.nullable(),
   project_name: nullableText,
   item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),
   item_label: z.string().openapi({ description: 'The name of what it opens', example: 'Day 1 wrap' }),
   open: z.object({
-    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person', 'budget']),
+    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person', 'budget', 'expense']),
     id: Uuid,
-  }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line)' }),
+  }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line; expense: an expense on the Spending page)' }),
+  expense_status: ExpenseStatus.optional().openapi({ description: 'For expense alerts: the expense\'s status now' }),
   actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
   created_at: z.string(),
   read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),
@@ -991,6 +995,8 @@ export const BudgetAccount = z.object({
   quick_actual: money.nullable().openapi({ description: 'An actual typed straight into the account' }),
   notes: nullableText,
   line_count: z.number().int().optional().openapi({ description: 'Lines in every version of the budget (in the project budget only); a category or account deletes only with none and no actual' }),
+  spent: z.number().optional().openapi({ description: 'What approved and paid expenses coded to it add to its Actual (in the project budget only)' }),
+  expense_count: z.number().int().optional().openapi({ description: 'Expenses coded to it, any status (in the project budget only); it deletes only with none' }),
 }).openapi('BudgetAccount');
 export const BudgetAccountInput = z.object({
   section_id: Uuid.nullable().optional(), parent_id: Uuid.nullable().optional(),
@@ -1022,6 +1028,8 @@ export const BudgetLine = z.object({
   phase: BudgetPhase.nullable(), notes: nullableText, sort_order: z.number().int(),
   role_id: Uuid.nullable().openapi({ description: 'The role this line pays for; who fills it comes from the project team' }),
   person_id: Uuid.nullable().optional().openapi({ description: 'Who this line pays, when more than one person holds its role; blank means anyone in the role' }),
+  line_key: Uuid.optional().openapi({ description: 'Kept by copies of this line in other versions; expenses name a line by it' }),
+  spent: money.optional().openapi({ description: 'Approved and paid expenses tagged to this line' }),
 }).openapi('BudgetLine');
 export const BudgetLineInput = z.object({
   account_id: Uuid.optional(), parent_id: Uuid.nullable().optional(), kind: z.enum(['detail', 'group', 'note']).optional(),
@@ -1067,3 +1075,74 @@ export const BudgetImportRow = z.object({
 }).openapi('BudgetImportRow');
 export const BudgetImport = z.object({ rows: z.array(BudgetImportRow).max(5000) }).openapi('BudgetImport');
 export const BudgetImportResult = z.object({ categories: z.number().int(), accounts: z.number().int(), lines: z.number().int() }).openapi('BudgetImportResult');
+
+// ---- Spending ----
+
+export const Vendor = z.object({
+  id: Uuid, company_id: Uuid,
+  name: z.string().openapi({ example: 'Camera House Rentals' }),
+  contact_name: nullableText.openapi({ example: 'Sam Lee' }),
+  email: nullableText.openapi({ example: 'rentals@camerahouse.com' }),
+  phone: nullableText.openapi({ example: '919-555-0100' }),
+  w9_collected: z.boolean().openapi({ description: 'A W-9 (or the local equivalent) is on file. The tax ID itself is never stored' }),
+  expense_count: z.number().int().openapi({ description: 'Expenses paid to it that you can see; a vendor deletes only with none' }),
+  created_at: z.string(), updated_at: z.string(),
+}).openapi('Vendor');
+export const VendorInput = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  contact_name: z.string().trim().max(120).nullable().optional(),
+  email: z.union([z.literal(''), z.email().max(254)]).nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  w9_collected: z.boolean().optional(),
+}).openapi('VendorInput');
+
+export const ExpenseMethod = z.enum(['card', 'cash', 'check', 'transfer', 'app', 'petty_cash', 'other']).openapi('ExpenseMethod', {
+  description: 'How it was paid: card, cash, check, bank transfer, an app (Venmo, Zelle), petty cash, or something else',
+});
+export const Expense = z.object({
+  id: Uuid, project_id: Uuid,
+  account_id: Uuid.nullable().openapi({ description: 'The budget category or account it\'s coded to; blank until someone picks one' }),
+  spent_on: date,
+  description: z.string().openapi({ example: 'Lens rental, 3 days' }),
+  amount: money.openapi({ description: 'The whole amount, tax included. A refund is negative', example: 1200 }),
+  tax: money.nullable().openapi({ description: 'How much of the amount was tax', example: 84 }),
+  vendor_id: Uuid.nullable().openapi({ description: 'Paid to this vendor…' }),
+  person_id: Uuid.nullable().openapi({ description: '…or to this person on the project (never both)' }),
+  line_key: Uuid.nullable().optional().openapi({ description: 'The budget line it pays for (optional), in its account; it follows the line into copied versions' }),
+  method: ExpenseMethod.nullable(),
+  status: ExpenseStatus,
+  notes: nullableText,
+  not_duplicate: z.boolean().optional().openapi({ description: 'A budget manager checked it isn\'t the same as another expense with its date, amount and payee' }),
+  submitted_by: Uuid.nullable(),
+  reviewed_by: Uuid.nullable().openapi({ description: 'Who approved, rejected or marked it paid' }),
+  reviewed_at: z.string().nullable(),
+  created_at: z.string(), updated_at: z.string(),
+}).openapi('Expense');
+export const ExpenseInput = z.object({
+  account_id: Uuid.nullable().optional(),
+  spent_on: date.optional(),
+  description: z.string().trim().min(1).max(200).optional(),
+  amount: z.number().min(-1e11).max(1e11).optional(),
+  tax: z.number().min(-1e11).max(1e11).nullable().optional(),
+  vendor_id: Uuid.nullable().optional(),
+  person_id: Uuid.nullable().optional(),
+  line_key: Uuid.nullable().optional(),
+  method: ExpenseMethod.nullable().optional(),
+  status: ExpenseStatus.optional().openapi({ description: 'Only budget managers set anything but submitted' }),
+  notes: z.string().max(3000).nullable().optional(),
+  not_duplicate: z.boolean().optional().openapi({ description: 'Budget managers only. Cleared when the date, amount or payee changes' }),
+}).openapi('ExpenseInput');
+export const ExpenseAccount = z.object({
+  id: Uuid, parent_id: Uuid.nullable(), number: nullableText, name: z.string(), sort_order: z.number().int(),
+}).openapi('ExpenseAccount');
+export const ExpenseLine = z.object({
+  line_key: Uuid, account_id: Uuid, description: z.string(), sort_order: z.number().int(),
+  current: z.boolean().openapi({ description: 'In the baseline version (or the newest, when none is the baseline); others are lines an expense already names' }),
+}).openapi('ExpenseLine');
+export const Spending = z.object({
+  level: BudgetLevel.nullable().openapi({ description: 'Your access to the project\'s budget. Submitters see only their own expenses' }),
+  expenses: z.array(Expense),
+  accounts: z.array(ExpenseAccount).openapi({ description: 'The budget\'s categories and accounts, names only, to code expenses to' }),
+  lines: z.array(ExpenseLine).openapi({ description: 'Budget lines an expense can name, names only' }),
+  vendors: z.array(Vendor),
+}).openapi('Spending');

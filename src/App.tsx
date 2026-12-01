@@ -14,6 +14,7 @@ import { ProjectScenes } from './pages/project/ProjectScenes';
 import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
 import { ProjectBudget } from './pages/project/ProjectBudget';
+import { ProjectSpending } from './pages/project/ProjectSpending';
 import { ProjectShootDays } from './pages/project/ProjectShootDays';
 import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -29,6 +30,7 @@ import { AlertBell } from './components/AlertBell';
 import { AlertsPage } from './pages/AlertsPage';
 import { PinnedAction } from './components/PinnedAction';
 import { FormScroller } from './components/FormScroller';
+import { ScrollToTop } from './components/ScrollToTop';
 import { UnsavedGuard } from './components/UnsavedGuard';
 import { PreviewBanner } from './components/PreviewBanner';
 import { SaveStatus } from './components/SaveStatus';
@@ -87,6 +89,7 @@ export function App() {
       </header>
       <PinnedAction />
       <FormScroller />
+      <ScrollToTop />
       <UnsavedGuard />
       <SaveStatus />
       <LinkOutTracker />
@@ -110,6 +113,7 @@ export function App() {
             <Route path="notes" element={<ProjectNotes />} />
             <Route path="journal" element={<ProjectJournal />} />
             <Route path="budget" element={<ProjectBudget />} />
+            <Route path="spending" element={<ProjectSpending />} />
             <Route path="activity" element={<ProjectActivity />} />
           </Route>
           <Route path="/profile" element={<ProfilePage />} />

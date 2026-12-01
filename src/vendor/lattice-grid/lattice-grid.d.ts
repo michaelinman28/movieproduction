@@ -29,6 +29,8 @@ export interface LatticeGridInstance<Row = any> {
   getSelectedRows(): Row[];
   setTheme(theme: 'light' | 'dark'): void;
   setQuickFilter(text: string): void;
+  setFilterModel(model: Record<string, any>): void;
+  clearFilters(): void;
   getFilterModel(): Record<string, any>;
   on(event: string, handler: (payload: any) => void): void;
   off(event: string, handler: (payload: any) => void): void;

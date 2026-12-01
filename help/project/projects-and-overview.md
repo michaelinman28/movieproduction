@@ -45,6 +45,8 @@ The project's pages are in its menu: Overview, Tasks, Scenes, Characters, Elemen
 
 To give the page more room on an iPad or computer, tap **Minimize** at the top of the menu. The menu then shows only the icons; point at one with a mouse or trackpad to see its name, and tap the top icon to bring the names back. Your choice is remembered on your device.
 
+On an iPad or computer the menu stays on screen as you scroll the page. If it's taller than the screen, scroll the menu by itself to reach the rest of it. Each page you open from it starts at the top.
+
 ## Delete a project
 
 Company admins tap **Delete project** in the Edit project form. Everything in the project goes with it. The Activity log keeps a record.

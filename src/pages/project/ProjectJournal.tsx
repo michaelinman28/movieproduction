@@ -15,7 +15,7 @@ import {
   type Audience, type Mentionable,
 } from '../../lib/journal';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
 
 // The editor is big, so it loads only when someone opens their own entry.
@@ -368,7 +368,7 @@ function EntryForm({ entry: e, projectId, companyId, people, tags, mentionables,
     || (draft.audience === 'chosen' && !same(draft.shared, initial.shared)) || !same(draft.tags, initial.tags) || draft.body !== initial.body;
   useUnsaved(changed);
   // Show changes made in the table unless something here is unsaved.
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const choices = useMemo(() => people.filter((p) => p.id !== e.author_id), [people, e.author_id]);
 

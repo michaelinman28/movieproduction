@@ -44,13 +44,21 @@ async function projectBudget(db: Db, pid: string) {
     db.from('budgets').select('*').eq('project_id', pid).order('created_at'),
     db.rpc('budget_line_counts', { pid }),
   ]);
+  const [spentRows, expenseRefs] = await Promise.all([db.rpc('budget_spent', { pid }), db.rpc('expense_counts', { pid })]);
+  // What approved and paid expenses add to each account's Actual, and how many expenses (any status) each has.
+  const spent = new Map<string, { amount: number; n: number }>();
+  for (const r of must<{ account_id: string; amount: number; n: number }[] | null>(spentRows) ?? []) spent.set(r.account_id, { amount: Number(r.amount), n: r.n });
+  const expenses = new Map<string, number>();
+  for (const r of must<{ account_id: string; n: number }[] | null>(expenseRefs) ?? []) expenses.set(r.account_id, r.n);
   // How many lines each account has across every version: one with lines can't be deleted.
   const counts = new Map<string, number>();
   for (const r of must<{ account_id: string; n: number }[] | null>(lineRefs) ?? []) counts.set(r.account_id, r.n);
   return {
     level: must<string | null>(level) ?? null, shoot_days: must<number | null>(days) ?? 0,
     sections: must(sections), versions: must(versions),
-    accounts: must<{ id: string }[]>(accounts).map((a) => ({ ...a, line_count: counts.get(a.id) ?? 0 })),
+    accounts: must<{ id: string }[]>(accounts).map((a) => ({
+      ...a, line_count: counts.get(a.id) ?? 0, spent: spent.get(a.id)?.amount ?? 0, expense_count: expenses.get(a.id) ?? 0,
+    })),
   };
 }
 
@@ -110,13 +118,19 @@ budgets.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   const id = c.req.valid('param').id;
-  const [version, lines, globals, markups] = await Promise.all([
+  const [version, lines, globals, markups, lineSpent] = await Promise.all([
     db.from('budgets').select('*').eq('id', id).single(),
     db.from('budget_lines').select('*').eq('budget_id', id).order('sort_order'),
     db.from('budget_globals').select('id, budget_id, name, value, source, sort_order').eq('budget_id', id).order('sort_order'),
     db.from('budget_markups').select('id, budget_id, name, percent, section_ids, sort_order').eq('budget_id', id).order('sort_order'),
+    // Approved and paid expenses tagged to each line (by its key, which copies share).
+    db.from('budgets').select('project_id').eq('id', id).maybeSingle().then(async (r: { data: { project_id: string } | null }) =>
+      r.data ? db.rpc('budget_line_spent', { pid: r.data.project_id }) : { data: [], error: null }),
   ]);
-  return send(c, { version: must(version), lines: must(lines), globals: must(globals), markups: must(markups) }, 200);
+  const spent = new Map<string, number>();
+  for (const r of must<{ line_key: string; amount: number }[] | null>(lineSpent) ?? []) spent.set(r.line_key, Number(r.amount));
+  const withSpent = must<{ line_key: string }[]>(lines).map((l) => ({ ...l, spent: spent.get(l.line_key) ?? 0 }));
+  return send(c, { version: must(version), lines: withSpent, globals: must(globals), markups: must(markups) }, 200);
 });
 
 budgets.openapi(createRoute({

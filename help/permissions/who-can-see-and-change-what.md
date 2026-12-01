@@ -77,8 +77,11 @@ What you can do depends on who you are in a company and a project. The rules are
 | See the budget | Company admins, and people given Manager or Viewer access |
 | Change the budget, its versions, globals and markups | Company admins, and people given Manager access |
 | Choose who sees the budget | Company admins |
+| See every expense and the vendor list | Company admins, and people given Manager or Viewer access |
+| Add, change, approve and delete expenses; change vendors | Company admins, and people given Manager access |
+| Add your own expenses, and change or delete them until they're reviewed | People given Submitter access |
 
-See [Budget](/help/project/budget#who-can-see-the-budget).
+See [Budget](/help/project/budget#who-can-see-the-budget) and [Spending](/help/project/spending).
 
 ## Journal
 

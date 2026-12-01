@@ -23,10 +23,10 @@ export function SaveStatus() {
   useEffect(() => {
     const clear = () => { window.clearTimeout(showTimer.current); window.clearTimeout(hideTimer.current); };
     const unwatch = watchWork((w: WorkState) => {
-      const busy = w.saving + w.deleting;
+      const busy = w.saving + w.deleting + w.refreshing;
       if (busy) {
         window.clearTimeout(hideTimer.current);
-        const text = w.deleting && !w.saving ? 'Deleting…' : 'Saving…';
+        const text = w.saving ? 'Saving…' : w.deleting ? 'Deleting…' : 'Refreshing…';
         if (visible.current) setShown({ mode: 'busy', text });
         else if (!showTimer.current) {
           showTimer.current = window.setTimeout(() => {
@@ -42,11 +42,13 @@ export function SaveStatus() {
       window.clearTimeout(showTimer.current);
       showTimer.current = undefined;
       const last = w.last;
-      if (!last || (!visible.current && last.ok)) return;
+      // A refresh someone asked for always says it's done, however quick.
+      if (!last || (!visible.current && last.ok && last.kind !== 'refresh')) return;
       visible.current = true;
       setShown({
         mode: 'done', ok: last.ok,
-        text: last.ok ? (last.kind === 'delete' ? 'Deleted' : 'Saved') : last.kind === 'delete' ? "Couldn't delete" : "Couldn't save",
+        text: last.ok ? (last.kind === 'delete' ? 'Deleted' : last.kind === 'refresh' ? 'Up to date' : 'Saved')
+          : last.kind === 'delete' ? "Couldn't delete" : last.kind === 'refresh' ? "Couldn't refresh" : "Couldn't save",
       });
       window.clearTimeout(hideTimer.current);
       hideTimer.current = window.setTimeout(() => { visible.current = false; setShown(null); }, last.ok ? DONE_FOR : DONE_FOR * 2);

@@ -18,6 +18,7 @@ const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 function pathOf(a: Alert): string {
   if (!a.project_id) return '/';
   if (a.kind === 'task_assigned') return itemPath.task(a.project_id, a.item_id);
+  if (a.kind === 'expense_submitted' || a.kind === 'expense_reviewed' || a.open?.kind === 'expense') return itemPath.expense(a.project_id, a.open?.id ?? a.item_id);
   if (a.kind === 'mentioned' && a.open?.kind === 'budget') return itemPath.budget(a.project_id, a.open.id);
   if (a.kind === 'mentioned' && a.open && a.open.kind !== 'journal') return mentionPath(a.project_id, a.open.kind, a.open.id) ?? '/';
   return itemPath.journal(a.project_id, a.open?.id ?? a.item_id);
@@ -25,11 +26,16 @@ function pathOf(a: Alert): string {
 // What a note you're mentioned in is on: "a note on the Scenes page", "a note about Rosa".
 const noteOn: Record<string, string> = {
   task: 'a task note', scene: 'a scene note', character: 'a character note', element: 'an element note',
-  shoot_day: 'a shoot day note', person: 'a team note', journal: 'a journal entry', budget: 'a budget note',
+  shoot_day: 'a shoot day note', person: 'a team note', journal: 'a journal entry', budget: 'a budget note', expense: 'an expense note',
 };
 function sentence(a: Alert) {
   const who = a.actor.name ?? 'Someone';
   if (a.kind === 'task_assigned') return `${who} assigned you a task`;
+  if (a.kind === 'expense_submitted') return `${who} submitted an expense for approval`;
+  if (a.kind === 'expense_reviewed') {
+    const did = a.expense_status === 'rejected' ? 'rejected' : a.expense_status === 'paid' ? 'marked paid' : 'approved';
+    return `${who} ${did} your expense`;
+  }
   if (a.kind === 'mentioned') return `${who} mentioned you in ${noteOn[a.open?.kind ?? ''] ?? 'a note'}`;
   return `${who} shared a journal entry with you`;
 }

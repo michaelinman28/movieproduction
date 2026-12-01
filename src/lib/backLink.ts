@@ -62,6 +62,8 @@ const PAGE_NAMES: [RegExp, string][] = [
   [/^\/projects\/[^/]+\/notes/, 'Project notes'],
   [/^\/projects\/[^/]+\/journal/, 'Journal'],
   [/^\/projects\/[^/]+\/activity/, 'Activity'],
+  [/^\/projects\/[^/]+\/budget/, 'Budget'],
+  [/^\/projects\/[^/]+\/spending/, 'Spending'],
   [/^\/projects\/[^/]+\/?$/, 'Overview'],
   [/^\/companies\/[^/]+\/roles/, 'Roles'],
   [/^\/companies\/[^/]+\/task-settings/, 'Task settings'],

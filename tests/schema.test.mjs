@@ -1058,5 +1058,97 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   }
   await expect('deleting the project still clears a budget with lines', () => as(U.a, `delete from projects where id=$1 returning id`, [bp.id]), len(1));
 }
+// ---- spending: vendors and expenses ----
+{
+  const [sc] = await as(U.a, `insert into companies (name) values ('Spend Co') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [sc.id, U.b, U.c, U.d]);
+  const [sp] = await as(U.a, `insert into projects (company_id,name) values ($1,'Spend Film') returning id`, [sc.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [sp.id, U.b, U.c, U.d]);
+  await expect('no vendors while budgeting is off', () => as(U.a, `insert into vendors (company_id,name) values ($1,'Camera House')`, [sc.id]), isErr);
+  await as(U.a, `update companies set budgeting_enabled=true where id=$1`, [sc.id]);
+  await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [sp.id]);
+  // b manager, c viewer, d submitter
+  await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'manager'),($1,$3,'viewer'),($1,$4,'submitter')`, [sp.id, U.b, U.c, U.d]);
+  const [sec] = await as(U.a, `insert into budget_sections (project_id,name) values ($1,'Production') returning id`, [sp.id]);
+  const [cat] = await as(U.a, `insert into budget_accounts (project_id,section_id,number,name) values ($1,$2,'23','Camera') returning id`, [sp.id, sec.id]);
+  const [acc] = await as(U.a, `insert into budget_accounts (project_id,parent_id,number,name) values ($1,$2,'23.1','Camera rental') returning id`, [sp.id, cat.id]);
+  const [ven] = await as(U.b, `insert into vendors (company_id,name,phone,email) values ($1,' Camera House ','9195550100','rent@camera.house') returning id, name, phone`, [sc.id]);
+  await expect('vendor tidied', () => as(U.b, `select name, phone from vendors where id=$1`, [ven.id]), (r) => r[0]?.name === 'Camera House' && r[0]?.phone === '919-555-0100');
+  await expect('vendor names are unique', () => as(U.b, `insert into vendors (company_id,name) values ($1,'camera house')`, [sc.id]), isErr);
+  await expect('submitter sees vendors', () => as(U.d, `select id from vendors`), len(1));
+  await expect('submitter adds a vendor', () => as(U.d, `insert into vendors (company_id,name) values ($1,'Gas station') returning id`, [sc.id]), len(1));
+  await expect('submitter cannot rename a vendor', () => as(U.d, `update vendors set name='X' returning id`), len(0));
+  await expect('viewer cannot rename a vendor', () => as(U.c, `update vendors set name='X' returning id`), len(0));
+  const [other] = await as(U.a, `insert into companies (name) values ('Other Co') returning id`);
+  await expect('no vendors seen from another company', () => as(U.a, `select id from vendors where company_id=$1`, [other.id]), len(0));
+  // Expenses
+  const [e1] = await as(U.b, `insert into expenses (project_id,account_id,description,amount,vendor_id,status) values ($1,$2,'Lens rental',1200,$3,'approved') returning id, reviewed_by, submitted_by`, [sp.id, acc.id, ven.id]);
+  await expect('manager approves on adding, and is recorded', () => as(U.b, `select reviewed_by, submitted_by from expenses where id=$1`, [e1.id]), (r) => r[0]?.reviewed_by === U.b && r[0]?.submitted_by === U.b);
+  await expect('viewer reads expenses', () => as(U.c, `select id from expenses`), len(1));
+  await expect('viewer cannot add expenses', () => as(U.c, `insert into expenses (project_id,description,amount) values ($1,'Coffee',5)`, [sp.id]), isErr);
+  await expect('submitter cannot approve their own', () => as(U.d, `insert into expenses (project_id,description,amount,status) values ($1,'Gas',60,'approved')`, [sp.id]), isErr);
+  const [e2] = await as(U.d, `insert into expenses (project_id,account_id,description,amount,method,person_id) values ($1,$2,'Gas for grip truck',60,'card',$3) returning id`, [sp.id, acc.id, U.d]);
+  await expect('submitter sees only their own', () => as(U.d, `select id from expenses`), (r) => r.length === 1 && r[0].id === e2.id);
+  await expect('submitter cannot read the budget', () => as(U.d, `select id from budget_accounts`), len(0));
+  await expect('submitter picks from account names', () => as(U.d, `select name from expense_accounts($1) order by number`, [sp.id]), (r) => r.length === 2 && r[1].name === 'Camera rental');
+  await expect('people without budget access get no account names', () => as(U.d, `select * from expense_accounts($1)`, [sp.id]).then(async () => { await as(U.a, `delete from project_budget_access where project_id=$1 and user_id=$2`, [sp.id, U.d]); const r = await as(U.d, `select * from expense_accounts($1)`, [sp.id]); await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'submitter')`, [sp.id, U.d]); return r; }), len(0));
+  await expect('managers are alerted to a submitted expense', () => as(U.b, `select item_id from alerts where kind='expense_submitted'`), (r) => r.length === 1 && r[0].item_id === e2.id);
+  await expect('company admins are too', () => as(U.a, `select item_id from alerts where kind='expense_submitted'`), len(1));
+  await expect('viewers are not', () => as(U.c, `select item_id from alerts where kind='expense_submitted'`), len(0));
+  await expect('submitter changes it while waiting', () => as(U.d, `update expenses set amount=65 where id=$1 returning amount`, [e2.id]), (r) => Number(r[0]?.amount) === 65);
+  await expect('only a vendor or a person', () => as(U.d, `update expenses set vendor_id=$2 where id=$1`, [e2.id, ven.id]), isErr);
+  await expect('the budget does not count it while waiting', () => as(U.b, `select * from budget_spent($1)`, [sp.id]), (r) => r.length === 1 && Number(r[0].amount) === 1200);
+  await expect('manager approves it', () => as(U.b, `update expenses set status='approved' where id=$1 returning reviewed_by`, [e2.id]), (r) => r[0]?.reviewed_by === U.b);
+  await expect('approval clears the managers\' alerts', () => as(U.b, `select * from alerts where kind='expense_submitted'`), len(0));
+  await expect('submitter is told', () => as(U.d, `select item_id from alerts where kind='expense_reviewed'`), (r) => r.length === 1 && r[0].item_id === e2.id);
+  await expect('now it counts in the Actual', () => as(U.b, `select amount, n from budget_spent($1)`, [sp.id]), (r) => Number(r[0]?.amount) === 1265 && r[0]?.n === 2);
+  await expect('submitter cannot change it once reviewed', () => as(U.d, `update expenses set amount=1 where id=$1`, [e2.id]), isErr);
+  await expect('submitter cannot delete it once reviewed', () => as(U.d, `delete from expenses where id=$1 returning id`, [e2.id]), len(0));
+  await expect('submitter cannot read the actuals', () => as(U.d, `select * from budget_spent($1)`, [sp.id]), len(0));
+  await expect('pay only people on the project', async () => { const [x] = await as(U.a, `insert into projects (company_id,name) values ($1,'Elsewhere') returning id`, [sc.id]); await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [x.id]); return as(U.a, `insert into expenses (project_id,description,person_id) values ($1,'X',$2)`, [x.id, U.b]); }, isErr);
+  await expect('an account from another project is refused', async () => { const [x] = await as(U.a, `select id from projects where name='Elsewhere'`); return as(U.a, `insert into expenses (project_id,description,account_id) values ($1,'X',$2)`, [x.id, acc.id]); }, isErr);
+  await expect('an account with expenses cannot be deleted', () => as(U.b, `delete from budget_accounts where id=$1`, [acc.id]), isErr);
+  await expect('a paid vendor cannot be deleted', () => as(U.b, `delete from vendors where id=$1`, [ven.id]), isErr);
+  await expect('expense counts per account', () => as(U.b, `select n from expense_counts($1)`, [sp.id]), (r) => r[0]?.n === 2);
+  // A submitter's waiting expense can be deleted by them, which clears the alert.
+  const [e3] = await as(U.d, `insert into expenses (project_id,description,amount) values ($1,'Tape',12) returning id`, [sp.id]);
+  await expect('submitter deletes a waiting one', () => as(U.d, `delete from expenses where id=$1 returning id`, [e3.id]), len(1));
+  await expect('and its alert goes', () => as(U.b, `select * from alerts where item_id=$1`, [e3.id]), len(0));
+  // Mentions in an expense's notes: budget readers and the submitter; not others on the project.
+  const [np] = await as(U.a, `insert into projects (company_id,name) values ($1,'Notes Film') returning id`, [sc.id]);
+  await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [np.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3)`, [np.id, U.c, U.d]);
+  await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'submitter')`, [np.id, U.d]);
+  const [e4] = await as(U.d, `insert into expenses (project_id,description,amount,notes) values ($1,'Batteries',40,$2) returning id`, [np.id, `Ask @[A](person:${U.a}) and @[C](person:${U.c})`]);
+  await expect('an expense note alerts a budget reader', () => as(U.a, `select target_id from alerts where kind='mentioned' and source='expense'`), (r) => r.length === 1 && r[0].target_id === e4.id);
+  await expect('but not someone who cannot see it', () => as(U.c, `select * from alerts where kind='mentioned' and source='expense'`), len(0));
+  await as(U.a, `update expenses set notes=$2 where id=$1`, [e4.id, `Thanks @[D](person:${U.d})`]);
+  await expect('the submitter can be mentioned', () => as(U.d, `select target_id from alerts where kind='mentioned' and source='expense'`), len(1));
+  await expect('audit logs expenses', () => as(U.a, `select item_label from audit_log where table_name='expenses' and action='insert' and row_key=$1`, [e1.id]), (r) => r[0]?.item_label?.endsWith('Lens rental'));
+  await expect('budgeting off hides expenses', async () => { await as(U.a, `update projects set budgeting_enabled=false where id=$1`, [sp.id]); const r = await as(U.a, `select * from expenses where project_id=$1`, [sp.id]); await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [sp.id]); return r; }, len(0));
+  // Tagging an expense to a budget line: the line's key follows copies of the version.
+  const [v1] = await as(U.b, `insert into budgets (project_id,name,is_baseline) values ($1,'v1',true) returning id`, [sp.id]);
+  const [ln] = await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,description,rate) values ($1,$2,$3,'Lens package',400) returning id, line_key`, [v1.id, sp.id, acc.id]);
+  const [grp] = await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,kind,description) values ($1,$2,$3,'group','Lenses') returning line_key`, [v1.id, sp.id, acc.id]);
+  await expect('every line has a key', () => as(U.b, `select line_key from budget_lines where id=$1`, [ln.id]), (r) => !!r[0]?.line_key);
+  await expect('an expense names a line in its account', () => as(U.b, `update expenses set line_key=$2 where id=$1 returning line_key`, [e1.id, ln.line_key]), (r) => r[0]?.line_key === ln.line_key);
+  await expect('a group is not a line to tag', () => as(U.b, `update expenses set line_key=$2 where id=$1`, [e2.id, grp.line_key]), isErr);
+  await expect('a line needs the account', () => as(U.b, `insert into expenses (project_id,description,line_key) values ($1,'X',$2)`, [sp.id, ln.line_key]), isErr);
+  await expect('a line in another account is refused', () => as(U.b, `update expenses set account_id=$2 where id=$1`, [e1.id, cat.id]), isErr);
+  await expect('the line shows its actual', () => as(U.b, `select amount from budget_line_spent($1) where line_key=$2`, [sp.id, ln.line_key]), (r) => Number(r[0]?.amount) === 1200);
+  await expect('submitter cannot read line actuals', () => as(U.d, `select * from budget_line_spent($1)`, [sp.id]), len(0));
+  await expect('submitter picks from line names', () => as(U.d, `select description, current from expense_lines($1)`, [sp.id]), (r) => r.length === 1 && r[0].description === 'Lens package' && r[0].current);
+  const [cp] = await as(U.b, `select copy_budget($1,'v2') as id`, [v1.id]);
+  await expect('a copied line keeps its key', () => as(U.b, `select line_key from budget_lines where budget_id=$1 and kind='detail'`, [cp.id]), (r) => r[0]?.line_key === ln.line_key);
+  await expect('so the tag follows it', () => as(U.b, `select l.description from budget_lines l join expenses e on e.line_key=l.line_key where l.budget_id=$1`, [cp.id]), (r) => r[0]?.description === 'Lens package');
+  await as(U.b, `delete from budget_lines where id=$1`, [ln.id]);
+  await expect('deleting the line in one version keeps the tag', () => as(U.b, `select line_key from expenses where id=$1`, [e1.id]), (r) => r[0]?.line_key === ln.line_key);
+  await expect('and its name for the pick list', () => as(U.d, `select description from expense_lines($1)`, [sp.id]), (r) => r.some((x) => x.description === 'Lens package'));
+  // Not a duplicate: managers mark it; changing the date, amount or payee clears it.
+  await expect('submitter cannot mark not a duplicate', () => as(U.d, `insert into expenses (project_id,description,amount,not_duplicate) values ($1,'Dup',5,true)`, [sp.id]), isErr);
+  await expect('manager marks not a duplicate', () => as(U.b, `update expenses set not_duplicate=true where id=$1 returning not_duplicate`, [e1.id]), (r) => r[0]?.not_duplicate === true);
+  await expect('changing the amount clears it', () => as(U.b, `update expenses set amount=1250 where id=$1 returning not_duplicate`, [e1.id]), (r) => r[0]?.not_duplicate === false);
+  await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
+}
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

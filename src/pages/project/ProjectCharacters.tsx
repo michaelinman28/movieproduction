@@ -15,7 +15,7 @@ import {
 } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { ItemMentions } from '../../components/ItemMentions';
@@ -259,12 +259,7 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
   const changed = keys.some((k) => draft[k].trim() !== initial[k]) || scenesChanged || looksChanged;
   useUnsaved(changed);
   // Show changes made in the table unless something here is unsaved.
-  useEffect(() => {
-    if (changed) return;
-    setDraft(initial);
-    setSceneIds(initialScenes);
-    setLooks(initialLooks);
-  }, [initial, initialScenes, initialLooks]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved([initial, initialScenes, initialLooks], [draft, sceneIds, looks], () => undo());
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   function undo() {

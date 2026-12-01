@@ -12,7 +12,7 @@ import { useAuth } from '../../lib/auth';
 import { ELEMENT_STATUSES, NONE, displayName, errorText, labelOf, valueOf, type ElementStatus } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
@@ -264,12 +264,7 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
   const changed = keys.some((k) => draft[k].trim() !== initial[k]) || scenesChanged || notesChanged;
   useUnsaved(changed);
   // Show changes made in the table unless something here is unsaved.
-  useEffect(() => {
-    if (changed) return;
-    setDraft(initial);
-    setSceneIds(initialScenes);
-    setNotes(initialNotes);
-  }, [initial, initialScenes, initialNotes]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved([initial, initialScenes, initialNotes], [draft, sceneIds, notes], () => undo());
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   function undo() {

@@ -42,7 +42,7 @@ The **Top sheet** shows each section's categories with their **Estimate**, **Act
 
 The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
 
-1. In **Budget detail**, choose **Simple** or **Detailed**. The page remembers your choice on this device.
+1. In **Budget detail**, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row under **Expand** and **Collapse**). The page remembers your choice on this device.
 2. To add a category, pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**.
 3. Tap the **+** on a row to add below it:
    - On a category: **Account in this category**.
@@ -50,14 +50,14 @@ The table is where you build the budget. Double-tap (or double-click) a cell to 
    - On a group: **Line in this group** or **Note in this group**.
    - On a line: another **Line** or **Note** beside it.
 
-   The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form.
+   The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form. On an account or line it also has **Expense**, which starts an expense for that row (see **Add an expense from the budget** under [Actuals](#actuals)).
 
 ### Deleting a category or account
 
 A category or account can only be deleted while it's empty, so money is never lost by accident:
 
-- An **account** can't have any lines in any version of the budget (a locked or baseline version included), and its **Actual** must be blank or zero.
-- A **category** can't have any accounts that still have lines or an actual. Its empty accounts are deleted with it.
+- An **account** can't have any lines in any version of the budget (a locked or baseline version included) or any expenses, and its typed **Actual** must be blank or zero.
+- A **category** can't have any accounts that still have lines, expenses or an actual. Its empty accounts are deleted with it.
 
 To delete one, tap **+** on its row and then **Delete this account** (or **Delete this category**), or use **Delete** at the bottom of its Details form. If it isn't empty yet, the option is greyed out and says why, for example "It has 2 lines". Delete those lines in **Detailed** first (in every version that has them), or clear the Actual.
 4. In **Simple**, type an account's **Units** and **Rate** in its row. Its **Estimate** is Units × Rate. For a flat amount, use Units 1 and Rate = the amount.
@@ -91,18 +91,21 @@ Any number box in the budget (Units, Amount, X, Rate, Actual, a global's value, 
 
 The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.
 
+Tap the round arrow (**Refresh**) beside **Collapse** at any time to load the latest numbers, such as expenses approved since you opened the page.
+
 ## Full screen
 
 To work on just the table:
 
-1. In **Budget detail**, tap **Full screen**. The table fills the screen, with the version's name and total at the top.
-2. Switch between **Simple** and **Detailed** at the top, as on the page.
+1. In **Budget detail**, tap the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
+2. Switch between **Simple** and **Detailed** in the middle of the table's top bar.
 3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
-4. Tap **Exit full screen** (or press Escape on a keyboard) to go back to the page.
+4. Tap the round arrow (**Refresh**) beside **Collapse** to load the latest numbers, such as expenses approved since you opened it. **Refreshing…** shows at the bottom of the screen, then **Up to date**. Reloading the page in the browser keeps full screen on too.
+5. Tap the full screen button (four corners, at the right of the table's top bar) again, or press Escape on a keyboard, to go back to the page.
 
 ## Details form
 
-Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap the **Details** button at the start of a row to open its form under the table. Tap **Save** to keep changes, and **Close** to go back to the row in the table.
+Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap the **Details** icon (a small panel) at the right of a row's name to open its form under the table; the **+** beside it adds or deletes rows. Tap **Save** to keep changes, and **Close** to go back to the row in the table.
 
 An account's form keeps the two kinds of numbers apart: **Budget (in this version)** holds Units, Unit type, Rate, Role and the Estimate, and **Spent so far** holds the actual.
 
@@ -125,7 +128,46 @@ Changing a line's role clears the person you picked. If that person later loses 
 
 ## Actuals
 
-Type the spending in **Actual so far** in the form, or in the account's **Actual** cell in the table. (Logging each expense with its receipt comes in a later phase; for now Actual is one running total per account.) Categories, sections and the top sheet add them up, and **Variance** shows what's left.
+An account's **Actual** is what's been spent so far. It comes from two places:
+
+- **Expenses** logged on the [Spending](/help/project/spending) page. Approved and paid ones add to their account's Actual by themselves.
+- **A typed amount**: type it in **Actual so far** in the form, or in the account's **Actual** cell in the table, as in a spreadsheet.
+
+In **Detailed**, a line shows an **Actual** too when expenses are tagged to it (see [Tag an expense to a budget line](/help/project/spending#tag-an-expense-to-a-budget-line)), and a group adds up its lines. The account's Actual still counts everything, tagged or not.
+
+Once an account has approved expenses, its **Actual** cell can't be typed in. Its form shows **Typed actual** and the expenses separately, with a link to them on the Spending page. Categories, sections and the top sheet add everything up, and **Variance** shows what's left.
+
+### Assigned expenses
+
+A category's, account's or line's Details form has an **Assigned expenses** section, closed to start with, like **History**. Tap it to see every expense coded to that category or account (a category includes its accounts' expenses) or tagged to that line, newest first, with its date, status, who was paid and amount. It says how many are approved or paid and how much they add to the **Actual**; the rest show "(not in the Actual)". Tap an expense to open it on the [Spending](/help/project/spending) page, or **See them in the Spending table** to see the ones in the Actual there. Budget managers also see **Add expense** at the top of the section (see the next part).
+
+### Add an expense from the budget
+
+Budget managers can start an expense straight from the account or line it pays for, so it comes filled in:
+
+1. Tap the **+** on an account's or line's row and tap **Expense**, or tap **Add expense** in its form's **Assigned expenses** section.
+2. The [Spending](/help/project/spending) page opens with a **New expense** form already filled in:
+   - **Description**: the row's name.
+   - **Account**: the account (for a line, the account it's in).
+   - **Budget line**: the line, when you started from a line.
+   - **Paid to**: the person the line pays, when it has one in **Filled by** (or only one person holds its role).
+   - **Date**: today. It's added as **Submitted**.
+3. Type the **Amount**. Beside it the form shows what's **Left on this line** (or account): its Estimate less its Actual. If the amount is more than that, it says by how much.
+4. Change anything else, then tap **Save expense**. Nothing is saved until you do; **Cancel** drops it.
+5. Tap **‹ Back to Budget** to return. The row's **Actual** includes the expense once it's approved.
+
+If the budget table is in full screen, Spending opens in full screen too, and instead of a form the expense is added straight away as a new row in the table, filled in the same way, with its **Amount** cell open to type in. A note above the table says what's left on the line or account. Like any table row, it's saved as you go; it doesn't count in the **Actual** until it's approved.
+
+Categories and notes don't offer **Expense**: an expense goes on an account.
+
+### See the expenses in an Actual
+
+When a category, account or line has approved or paid expenses, its **Actual** in the table has a small open arrow beside the amount.
+
+1. Tap the arrow.
+2. The [Spending](/help/project/spending) page opens with its table filtered to those expenses: **Status** set to Approved and Paid, and **Account** (and **Budget line**, for a line) set to the row you tapped. The **Total** row adds them up. An account's or category's typed amount isn't an expense, so it isn't in that total.
+3. If the budget table is in full screen, the expenses table opens in full screen too; if not, it doesn't. Budget and Spending share one full screen setting, so **‹ Back to …** (or the menu) opens the other page in whichever mode you were last in.
+4. Change those filters like any others, or tap **Clear filters** above the table to see every expense. Tap **‹ Back to Budget** to return.
 
 ## Globals
 
@@ -151,6 +193,8 @@ Keep several versions, such as a first draft, a bid and the approved budget.
 
 ## Import and export
 
+**Export CSV** and **Import CSV** are links above the budget table, beside **Columns**.
+
 - **Export CSV** saves the version as a spreadsheet file, one row per line.
 - **Import CSV** reads a spreadsheet saved as CSV: this page's own export, or a sheet laid out like a Google Sheet budget, with a letter row (A, B…) starting each category and columns such as Description, Units, Rate, Estimate and Actual. Categories and accounts the budget doesn't have yet are added, and total rows are skipped.
 
@@ -160,6 +204,6 @@ A company admin opens **Who can see the budget** and taps a person's **Budget ac
 
 - **Manager**: sees and changes the whole budget.
 - **Viewer**: sees the whole budget but can't change it.
-- **Submitter**: for adding expenses (coming later); can't see the budget.
+- **Submitter**: adds their own expenses on the [Spending](/help/project/spending) page; can't see the budget or anyone else's expenses.
 
 Company admins are always managers. Everyone else on the project sees no money at all. See [Who can see and change what](/help/permissions/who-can-see-and-change-what).

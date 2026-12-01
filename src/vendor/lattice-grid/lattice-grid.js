@@ -1264,8 +1264,17 @@
       if (has('quickFilter')) tb.append(qWrap);
       if (has('find')) { this.findInput = f; this.findInfo = info; tb.append(fw); }
       tb.append(el('div', 'lg-spacer'));
+      // Local patch (movieproduction): `toolbarCenter` (HTML) sits centred between the filter and the buttons.
+      if (this.o.toolbarCenter) { const c = el('div', 'lg-toolbar-center'); c.innerHTML = this.o.toolbarCenter; tb.append(c, el('div', 'lg-spacer')); }
       if (has('undoRedo')) tb.append(mkBtn('↶', 'Undo (Ctrl+Z)', () => this.undo()), mkBtn('↷', 'Redo (Ctrl+Y)', () => this.redo()));
       if (has('expandCollapse')) tb.append(mkBtn('Expand', 'Expand all groups', () => this.expandAll()), mkBtn('Collapse', 'Collapse all groups', () => this.collapseAll()));
+      // Local patch (movieproduction): extra buttons from the page, after Expand/Collapse.
+      // { label, title, html?, className?, onClick }
+      for (const b of this.o.toolbarButtons || []) {
+        const btn = mkBtn(b.label, b.title, (e) => b.onClick(e), b.className);
+        if (b.html) { btn.innerHTML = b.html; btn.setAttribute('aria-label', b.label); }
+        tb.append(btn);
+      }
       if (has('export')) tb.append(mkBtn('CSV', 'Export to CSV', () => this.exportCsv()), mkBtn('Excel', 'Export to Excel (.xlsx)', () => this.exportExcel()));
       if (this.o.sideBar && has('panels')) tb.append(mkBtn('☰ Panels', 'Toggle columns & filters panel', () => this.toggleSideBar()));
       return tb;
@@ -1654,6 +1663,12 @@
           if (html) { const st = el('span', 'lg-tree-start'); st.innerHTML = html; d.appendChild(st); }
         }
         d.appendChild(wrap);
+        // movieproduction patch: `treeCellEnd(row)` puts HTML (e.g. row action icons) at the
+        // right-hand end of the tree cell.
+        if (!total && o.treeCellEnd && n.data) {
+          const html = o.treeCellEnd(n.data);
+          if (html) { const en = el('span', 'lg-tree-end'); en.innerHTML = html; d.appendChild(en); }
+        }
         return d;
       }
 

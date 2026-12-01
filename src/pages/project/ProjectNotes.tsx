@@ -21,6 +21,7 @@ export const NOTE_SOURCES: Record<NoteSource, string> = {
   element: 'Element notes',
   look: 'Look notes',
   budget: 'Budget notes',
+  expense: 'Expense notes',
 };
 
 interface NoteRow { id: string; at: string; where: string; item: string; detail: string; note: string; raw: string; by: string; to: string; title: string }
@@ -43,6 +44,7 @@ export function linkFor(projectId: string, n: ProjectNote) {
     case 'character': return { to: itemPath.character(projectId, n.item.id), page: 'Characters' };
     case 'team_member': return { to: itemPath.teamMember(projectId, n.item.id), page: 'Team' };
     case 'element': return { to: itemPath.element(projectId, n.item.id), page: 'Elements' };
+    case 'expense': return { to: itemPath.expense(projectId, n.item.id), page: 'Spending' };
     case 'budget': return { to: itemPath.budget(projectId, n.item.id, n.item.version_id), page: 'Budget' };
     default: return { to: itemPath.shootDay(projectId, n.item.id), page: 'Shoot days' };
   }

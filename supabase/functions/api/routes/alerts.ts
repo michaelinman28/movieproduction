@@ -19,7 +19,7 @@ const dayLabel = (d: Row) => `Day ${d.day_number}`;
 
 /** What a mention alert opens: kind and id, as the app's links take them. */
 const openKind: Record<string, string> = {
-  task: 'task', scene: 'scene', character: 'character', element: 'element', shoot_day: 'shoot_day', team: 'person', journal: 'journal', budget: 'budget',
+  task: 'task', scene: 'scene', character: 'character', element: 'element', shoot_day: 'shoot_day', team: 'person', journal: 'journal', budget: 'budget', expense: 'expense',
 };
 
 /** Name each alert from what it points to. An alert whose item you can no longer see is left out. */
@@ -29,6 +29,7 @@ async function present(db: Db, rows: Row[]) {
   const ids = (kind: string) => [...new Set(rows.flatMap((r) => {
     if (r.kind === 'journal_shared') return kind === 'journal' ? [r.item_id] : [];
     if (r.kind === 'task_assigned') return kind === 'task' ? [r.item_id] : [];
+    if (r.kind === 'expense_submitted' || r.kind === 'expense_reviewed') return kind === 'expense' ? [r.item_id] : [];
     return r.source === kind && r.target_id ? [r.target_id] : [];
   }))];
   const pick = (table: string, kind: string, cols: string) => {
@@ -37,7 +38,7 @@ async function present(db: Db, rows: Row[]) {
   };
   const projectIds = [...new Set(rows.map((r) => r.project_id).filter(Boolean))];
   const actorIds = rows.map((r) => r.actor_id).filter(Boolean);
-  const [entries, tasks, scenes, characters, elements, days, teamNotes, projects, budgetAccounts, budgetLines] = await Promise.all([
+  const [entries, tasks, scenes, characters, elements, days, teamNotes, projects, budgetAccounts, budgetLines, expenses] = await Promise.all([
     pick('journal_entries', 'journal', 'id, title, body'),
     pick('tasks', 'task', 'id, title'),
     pick('scenes', 'scene', 'id, number, set_name'),
@@ -50,12 +51,15 @@ async function present(db: Db, rows: Row[]) {
     // Budget notes are on a category, account or line; only people who can read the budget see them.
     pick('budget_accounts', 'budget', 'id, number, name'),
     pick('budget_lines', 'budget', 'id, description'),
+    // Expenses: budget managers and viewers, and the person who submitted one.
+    pick('expenses', 'expense', 'id, description, status'),
   ]);
   const byId = (res: Row) => new Map(must<Row[]>(res).map((x) => [x.id, x]));
   const entry = byId(entries);
   const named: Record<string, Map<string, Row>> = {
     task: byId(tasks), scene: byId(scenes), character: byId(characters), element: byId(elements), shoot_day: byId(days), team: byId(teamNotes), journal: entry,
     budget: new Map([...must<Row[]>(budgetAccounts), ...must<Row[]>(budgetLines)].map((x) => [x.id, x])),
+    expense: byId(expenses),
   };
   const project = new Map(must<Row[]>(projects).map((p) => [p.id, p.name]));
   // Who did it, and who team notes are about.
@@ -74,6 +78,7 @@ async function present(db: Db, rows: Row[]) {
       case 'character': case 'element': return x.name;
       case 'shoot_day': return dayLabel(x);
       case 'team': return personName(person.get(x.user_id)) ?? 'Team member';
+      case 'expense': return x.description;
       case 'budget': return x.name != null ? `${x.number ? `${x.number} ` : ''}${x.name}` : (x.description || 'Budget line');
       default: return label(x);
     }
@@ -81,6 +86,9 @@ async function present(db: Db, rows: Row[]) {
   const target = (r: Row): { kind: string; id: string; label: string } | null => {
     if (r.kind === 'journal_shared') return entry.has(r.item_id) ? { kind: 'journal', id: r.item_id, label: label(entry.get(r.item_id)) } : null;
     if (r.kind === 'task_assigned') return named.task.has(r.item_id) ? { kind: 'task', id: r.item_id, label: named.task.get(r.item_id)!.title } : null;
+    if (r.kind === 'expense_submitted' || r.kind === 'expense_reviewed') {
+      return named.expense.has(r.item_id) ? { kind: 'expense', id: r.item_id, label: named.expense.get(r.item_id)!.description } : null;
+    }
     const x = named[r.source]?.get(r.target_id);
     if (!x) return null;
     return { kind: openKind[r.source], id: r.source === 'team' ? x.user_id : r.target_id, label: nameOf(r.source, x) };
@@ -89,6 +97,7 @@ async function present(db: Db, rows: Row[]) {
     id: r.id, kind: r.kind, project_id: r.project_id, project_name: project.get(r.project_id) ?? null,
     item_id: r.item_id, item_label: t!.label,
     open: { kind: t!.kind, id: t!.id },
+    ...(t!.kind === 'expense' && named.expense.has(t!.id) ? { expense_status: named.expense.get(t!.id)!.status } : {}),
     actor: { id: r.actor_id, name: personName(person.get(r.actor_id)) },
     created_at: r.created_at, read_at: r.read_at,
   }));

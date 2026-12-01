@@ -20,7 +20,7 @@ type Entry = z.infer<typeof AuditEntry>;
 /** Fields that aren't worth showing: ids, stamps and things the entry already says. */
 const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'project_id', 'company_id', 'note_at', 'note_by', 'title_note_at', 'title_note_by', 'task_id', 'entry_id',
   'shoot_day_id', 'link_token', 'share_token', 'share_phones', 'viewed_version', 'viewed_at', 'shared_at', 'joined_at']);
-const HIDDEN_ON_ADD = new Set(['created_by', 'author_id', 'sort_order', 'version', 'has_account', 'confirmed_version']);
+const HIDDEN_ON_ADD = new Set(['line_key', 'created_by', 'author_id', 'sort_order', 'version', 'has_account', 'confirmed_version']);
 
 /** Fields holding the id of another item, and where to find its name. */
 const REFS: Record<string, string> = {
@@ -29,10 +29,18 @@ const REFS: Record<string, string> = {
   role_id: 'roles', tag_id: 'task_tags',
   actor_id: 'profiles', stand_in_id: 'profiles', double_id: 'profiles', character_id: 'characters', type_id: 'team_note_types',
   owner_id: 'profiles', person_id: 'profiles', element_id: 'elements', project_type_id: 'project_types',
+  submitted_by: 'profiles', reviewed_by: 'profiles', vendor_id: 'vendors', account_id: 'budget_accounts',
+  section_id: 'budget_sections', budget_id: 'budgets', global_id: 'budget_globals',
+};
+/** Fields named alike that point somewhere else in some tables (a budget account's parent is a category). */
+const REFS_BY_TABLE: Record<string, Record<string, string>> = {
+  elements: { category_id: 'element_categories' },
+  budget_accounts: { parent_id: 'budget_accounts' },
+  budget_lines: { parent_id: 'budget_lines' },
 };
 /** Where a field's id points, when it differs by table (an element's category is an element category). */
-const refOf = (table: string, field: string) => (table === 'elements' && field === 'category_id' ? 'element_categories' : REFS[field]);
-const ENUMS = new Set(['status', 'priority', 'due_part', 'start_part', 'int_ext', 'time_of_day', 'kind', 'visibility', 'casting_status']);
+const refOf = (table: string, field: string) => REFS_BY_TABLE[table]?.[field] ?? REFS[field];
+const ENUMS = new Set(['method', 'status', 'priority', 'due_part', 'start_part', 'int_ext', 'time_of_day', 'kind', 'visibility', 'casting_status']);
 const TIMES = new Set(['crew_call', 'shooting_call', 'lunch', 'wrap', 'sunrise', 'sunset']);
 
 const typeOf = (field: string): 'text' | 'date' | 'time' | 'datetime' =>
@@ -64,6 +72,12 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   team_note_types: { cols: 'id, name', name: (r) => r.name },
   projects: { cols: 'id, name', name: (r) => r.name },
   companies: { cols: 'id, name', name: (r) => r.name },
+  vendors: { cols: 'id, name', name: (r) => r.name },
+  budget_accounts: { cols: 'id, number, name', name: (r) => (r.number ? `${r.number} ${r.name}` : r.name) },
+  budget_sections: { cols: 'id, name', name: (r) => r.name },
+  budgets: { cols: 'id, name', name: (r) => r.name },
+  budget_globals: { cols: 'id, name', name: (r) => r.name },
+  budget_lines: { cols: 'id, description', name: (r) => r.description || 'Budget line' },
 };
 
 const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/i.test(s);
@@ -116,12 +130,17 @@ export async function present(db: Db, rows: Row[]): Promise<Entry[]> {
     if (t) add(t[0], t[1]);
   }
   const looked = new Map(await Promise.all([...need].map(async ([t, ids]) => [t, await namesFor(db, t, ids)] as const)));
+  // An expense names its budget line by the key the line's copies share.
+  const keys = [...new Set(rows.filter((r) => r.table_name === 'expenses' && !r.private).flatMap((r) => [r.before?.line_key, r.after?.line_key]).filter(isUuid))];
+  const lineNames = new Map<string, string>();
+  if (keys.length) for (const l of must<Row[]>(await db.from('budget_lines').select('line_key, description').in('line_key', keys))) lineNames.set(l.line_key, l.description || 'Budget line');
   const nameOf = (t: string, id: string) => looked.get(t)?.names.get(id) ?? null;
 
   const show = (table: string, field: string, v: unknown): string | null => {
     if (v === null || v === undefined || v === '') return null;
     const ref = refOf(table, field);
     if (ref && isUuid(v)) return nameOf(ref, v) ?? '(removed)';
+    if (field === 'line_key' && isUuid(v)) return lineNames.get(v) ?? '(removed)';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (Array.isArray(v)) return v.join(', ');
     if (typeof v === 'object') return JSON.stringify(v);

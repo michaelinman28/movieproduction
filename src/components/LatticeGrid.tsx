@@ -1,7 +1,8 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tableDate } from '../lib/format';
 import { useNavigate } from 'react-router-dom';
-import { PickManyMenu, type PickManyOpen } from './PickManyMenu';
+import { PickManyMenu, type PickChoice, type PickManyOpen } from './PickManyMenu';
 import { useTheme } from '../lib/theme';
 import { confirmDiscard } from '../lib/unsaved';
 import { linkOut, wantsBack } from '../lib/backLink';
@@ -26,9 +27,15 @@ type Handlers = Record<string, (payload: any) => void>;
  * filter of each name (its value should be the names, comma-separated).
  */
 export interface PickMany<Row> {
-  choices: (row: Row) => { id: string; name: string }[];
+  choices: (row: Row) => PickChoice[];
   selected: (row: Row) => string[];
   editable?: boolean | ((row: Row) => boolean);
+  /**
+   * Pick one from a long list, with a search box (accounts, vendors): tapping a choice
+   * saves it, with `newValue` set to `[id]`. Render the cell with `gridDropdown`; the
+   * column's dropdown filter lists whole names (it isn't split at commas).
+   */
+  single?: boolean;
 }
 
 interface Props<Row> {
@@ -48,6 +55,8 @@ interface Props<Row> {
   onReady?: (grid: LatticeGridInstance<Row>) => void;
   height?: number | string;
   className?: string;
+  /** Puts the Columns button here (e.g. a full screen bar) instead of above the table. */
+  columnsTarget?: HTMLElement | null;
   /**
    * Selects this row and scrolls it into view once it's in `rows`; used after adding
    * something, so the new row is highlighted while its form opens. Change `n` to show
@@ -85,7 +94,7 @@ export function gridHeight(chrome: number, rows: number, max: number) {
 const MIN_GRID_HEIGHT = 240;
 
 /** React wrapper around Michael's lattice-grid library. */
-export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging }: Props<Row>) {
+export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget }: Props<Row>) {
   const pagingRef = useRef(paging);
   pagingRef.current = paging;
   const server = !!paging;
@@ -104,6 +113,11 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   const [chooser, setChooser] = useState<ChooserColumn[]>([]);
   // The open pick-many dropdown, if any.
   const [picker, setPicker] = useState<PickManyOpen | null>(null);
+  // Any column filter or quick search on: "Clear filters" shows beside Columns.
+  const [filtered, setFiltered] = useState(false);
+  // Filters and quick search carry over when the table is rebuilt (its options change, e.g.
+  // after a save reloads the page's lists), so editing a filtered table keeps it filtered.
+  const keptFilters = useRef<{ model: Record<string, unknown>; quick: string } | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -126,7 +140,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       // Date columns show dates as 'Mar 12, 2027' (the value, filters and editor stay ISO).
       columns: (options.columns as { editor?: string; filter?: unknown; pickMany?: unknown; filterSplit?: string; type?: string; format?: unknown }[] | undefined)?.map((c) =>
         c.type === 'date' && !c.format ? { ...c, format: (v: unknown) => (v ? tableDate(String(v)) : '') } : c).map((c) =>
-        c.pickMany && c.filter === undefined ? { ...c, filter: 'set', filterSplit: c.filterSplit ?? ',' }
+        c.pickMany && c.filter === undefined ? { ...c, filter: 'set', filterSplit: (c.pickMany as { single?: boolean }).single ? undefined : c.filterSplit ?? ',' }
           : c.editor === 'select' && c.filter === undefined ? { ...c, filter: 'set' } : c) as LatticeGridOptions<Row>['columns'],
       rows: rowsRef.current,
     });
@@ -172,7 +186,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       if (!cell) return false;
       const selected = pm.selected(row);
       setPicker({
-        rect: cell.getBoundingClientRect(), choices: pm.choices(row), selected,
+        rect: cell.getBoundingClientRect(), choices: pm.choices(row), selected, single: pm.single,
         done: (ids) => {
           setPicker(null);
           (grid as unknown as { viewport?: HTMLElement }).viewport?.focus({ preventScroll: true });
@@ -293,6 +307,8 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       filters: grid.getFilterModel?.() ?? {}, sorts: gc.sorts.map((x) => ({ id: x.id, dir: x.dir })),
       quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '',
     });
+    grid.on('filterChanged', () => setFiltered(Object.keys(grid.getFilterModel?.() ?? {}).length > 0
+      || !!(grid as unknown as { quickFilter?: string }).quickFilter));
     if (server) { grid.on('filterChanged', query); grid.on('sortChanged', query); query(); }
     const setVisible = gc.setColumnVisible.bind(grid);
     gc.setColumnVisible = (id, visible) => { setVisible(id, visible); remember(); };
@@ -303,6 +319,13 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     const autoSizeAll = gc.autoSizeAll.bind(grid);
     gc.autoSizeAll = () => { autoSizeAll(); remember(); };
     sync();
+    const kept = keptFilters.current;
+    if (kept) {
+      const colMap = (grid as unknown as { colMap?: Map<string, unknown> }).colMap;
+      const model = Object.fromEntries(Object.entries(kept.model).filter(([k]) => !colMap || colMap.has(k)));
+      if (Object.keys(model).length) grid.setFilterModel(model);
+      if (kept.quick) grid.setQuickFilter(kept.quick);
+    }
 
     if (phone.matches) applyPins();
     phone.addEventListener('change', applyPins);
@@ -314,6 +337,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       container.removeEventListener('pointerdown', onPointer, true);
       container.removeEventListener('keydown', onKey, true);
       setPicker(null);
+      keptFilters.current = { model: grid.getFilterModel?.() ?? {}, quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '' };
       grid.destroy();
       gridRef.current = null;
     };
@@ -389,9 +413,16 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
 
   return (
     <div className="flex flex-col">
-      <ColumnChooser columns={chooser}
-        onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
-        onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />
+      {(() => {
+        const cc = <ColumnChooser columns={chooser}
+          onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
+          onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />;
+        const clear = filtered && (
+          <button type="button" className="btn-link text-sm" onClick={() => gridRef.current?.clearFilters()}>Clear filters</button>
+        );
+        if (columnsTarget) return createPortal(clear ? <div className="flex items-center gap-4">{clear}{cc}</div> : cc, columnsTarget);
+        return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
+      })()}
       <div ref={containerRef} className={className}
         style={{ height: typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height }}
         onMouseDownCapture={onMouseDown} onClick={onClick} />
@@ -443,6 +474,14 @@ const OPEN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="
  * a small open button that goes to that item's home page; a click elsewhere in the cell
  * still opens the list.
  */
+/**
+ * Cell HTML for a read-only value that opens somewhere else (e.g. a budget Actual opening
+ * its expenses): the value with the same small open arrow as a pick-list cell's.
+ * `end` lines it up on the right, for numbers.
+ */
+export const gridOpenHtml = (html: string, open: { to: string; title: string }, end = false) =>
+  `<span class="cell-link${end ? ' cell-link-end' : ''}"><span class="cell-dd-value">${html}</span><a class="cell-open" href="${gridEsc(appPath(open.to))}" data-to="${gridEsc(open.to)}" title="${gridEsc(open.title)}" aria-label="${gridEsc(open.title)}">${OPEN_ICON}</a></span>`;
+
 export const gridDropdown = (html: string, open?: { to: string; title: string } | null) =>
   `<span class="cell-dd"><span class="cell-dd-value">${html}</span>${open
     ? `<a class="cell-open" href="${gridEsc(appPath(open.to))}" data-to="${gridEsc(open.to)}" title="${gridEsc(open.title)}" aria-label="${gridEsc(open.title)}">${OPEN_ICON}</a>`

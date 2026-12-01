@@ -18,7 +18,7 @@ import {
 import type { Role } from '../../lib/database.types';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { itemPath } from '../../lib/links';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
@@ -567,7 +567,7 @@ function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?:
   const [draft, setDraft] = useState(initial);
   const changed = draft.time !== initial.time || draft.label.trim() !== initial.label;
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const name = item.kind === 'scene' ? `Scene ${scene?.number ?? ''}` : labelOf(SHOOT_ITEM_KINDS, item.kind);
 
   async function save(e: FormEvent) {
