@@ -31,7 +31,7 @@ You can also change any of these straight in the table: tap **Paid to**, **Accou
 To enter a batch of expenses, such as a stack of receipts, work right in the table:
 
 1. Tap the **Full screen** icon (four corners) at the right of the table's toolbar. The table fills the screen.
-2. Tap **Add expense** at the top. A new row for today appears, ready to type what it was for.
+2. Tap **Add expense** in the table's toolbar, beside the Refresh icon. A new row for today appears, ready to type what it was for.
 3. Type the description and press **Enter** (or tap away). Then tap or double-tap each cell in the row to fill in the rest.
 4. Repeat for each expense. Tap the **Refresh** icon to load changes other people made.
 5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page.

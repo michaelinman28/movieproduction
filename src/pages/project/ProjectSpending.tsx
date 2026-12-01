@@ -172,6 +172,7 @@ export function ProjectSpending() {
   const fullToggle = useRef<() => void>(() => {});
   const refreshRef = useRef<() => void>(() => {});
   const refreshBusy = useRef(false);
+  const addRef = useRef<() => void>(() => {});
   refreshRef.current = async () => {
     if (refreshBusy.current) return;
     refreshBusy.current = true;
@@ -200,6 +201,7 @@ export function ProjectSpending() {
       toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
       // Refresh (full screen only) and Full screen sit at the right of the table's toolbar.
       toolbarButtons: [
+        ...(full && canAdd ? [{ label: 'Add expense', title: 'Add an expense as a new row, then type its details in the table', onClick: () => addRef.current() }] : []),
         ...(full ? [{ label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() }] : []),
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
@@ -254,7 +256,7 @@ export function ProjectSpending() {
         },
       ],
     };
-  }, [vendors, people, accounts, isManager, projectId, full]);
+  }, [vendors, people, accounts, isManager, projectId, full, canAdd]);
 
   async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -333,6 +335,7 @@ export function ProjectSpending() {
     setFull(true);
   }
   fullToggle.current = () => (full ? setFull(false) : enterFull());
+  addRef.current = () => void addInTable();
 
   if (!allowed) {
     return <p className="hint">Spending is for company admins and people given budget access, while budgeting is on for this project.</p>;
@@ -356,7 +359,6 @@ export function ProjectSpending() {
           <div ref={barRef} className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <p className="min-w-0 flex-1 truncate font-semibold">{mineOnly ? 'My expenses' : 'Expenses'} <span className="font-normal text-muted">{summary ? `· ${summary}` : ''}</span></p>
-              {canAdd && <button type="button" className="btn w-auto shrink-0" onClick={() => void addInTable()}>Add expense</button>}
               <span ref={setColumnsSlot} className="shrink-0" />
             </div>
             {error && <p className="error">{error}</p>}
