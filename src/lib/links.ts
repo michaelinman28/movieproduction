@@ -53,8 +53,17 @@ export const itemPath = {
     if (p.name) q.set('name', p.name);
     return `/projects/${projectId}/spending?${q.toString()}&full=${full ? 1 : 0}`;
   },
-  /** A purchase order: its form in Purchase orders on the project's Spending page. */
-  purchaseOrder: (projectId: string, id: string) => `/projects/${projectId}/spending?po=${encodeURIComponent(id)}`,
+  /**
+   * A purchase order: its form in Purchase orders on the project's Spending page, or (`full`,
+   * from a full screen table) its row highlighted in the purchase orders' full screen.
+   */
+  purchaseOrder: (projectId: string, id: string, full = false) => `/projects/${projectId}/spending?po=${encodeURIComponent(id)}&pofull=${full ? 1 : 0}`,
+  /**
+   * The approved purchase orders that make up a budget row's Committed: on a category or
+   * account (and the accounts in a category), or tagged to some of its lines.
+   */
+  committed: (projectId: string, accountId: string, name: string, lineKeys?: string[], full = false) =>
+    `/projects/${projectId}/spending?committed=${encodeURIComponent(accountId)}${lineKeys?.length ? `&lines=${lineKeys.map(encodeURIComponent).join(',')}` : ''}&name=${encodeURIComponent(name)}&pofull=${full ? 1 : 0}`,
   /** A vendor: its form on the company's Vendors page (people with budget access). */
   vendor: (companyId: string, id: string) => `/companies/${companyId}/vendors${open(id)}`,
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */

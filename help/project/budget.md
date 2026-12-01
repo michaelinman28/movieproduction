@@ -173,7 +173,7 @@ Once the project has [purchase orders](/help/project/spending#purchase-orders), 
 - **Committed**: what approved purchase orders coded to the row still have open, that is, promised to a vendor but not billed yet.
 - **Remaining**: the Estimate less the Actual and the Committed: what's still free to spend. It shows red when it's below zero.
 
-An account's or line's form says how much is committed, with a link to the purchase orders. When an expense against a purchase order is approved, its amount moves from Committed to Actual. Closing a purchase order takes whatever it still has open off Committed.
+Tap the small arrow beside a **Committed** amount to see the purchase orders in it on the Spending page, with their table filtered to them (in full screen if the budget table is). An account's or line's form says how much is committed, with the same link. When an expense against a purchase order is approved, its amount moves from Committed to Actual. Closing a purchase order takes whatever it still has open off Committed.
 
 ### See the expenses in an Actual
 

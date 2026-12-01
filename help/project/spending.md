@@ -57,7 +57,7 @@ When two expenses have the same date, amount and **Paid to**, they may be the sa
 
 ### Open an expense's account or line on the Budget page
 
-In the table, **Account** and **Budget line** have a small open arrow (›) beside their name. Tap it to open the [Budget](/help/project/budget) page with its table filtered to that account, and the account or line selected with its form open. If the expenses table is in full screen, the budget table opens in full screen too; if not, it doesn't. Tap **‹ Back to Spending** to return. A person in **Paid to** opens on the Team page the same way. The expense's form has the same links under each box. Budget managers and viewers see these links; Submitters can't open the budget.
+In the table, **Account** and **Budget line** have a small open arrow (›) beside their name. Tap it to open the [Budget](/help/project/budget) page with its table filtered to that account and the account or line selected. The page shows the filtered table first, with the row's form open below it. If the expenses table is in full screen, the budget table opens in full screen too; if not, it doesn't. Tap **‹ Back to Spending** to return. A person in **Paid to** opens on the Team page the same way, and a **PO** opens in the purchase orders table (see **Open a purchase order from an expense** under [Purchase orders](#purchase-orders)). The expense's form has the same links under each box. Budget managers and viewers see these links; Submitters can't open the budget.
 
 **Paid to**, **Account** and **Budget line** can be long lists, so tapping one opens the list with a search box at the top: type part of a name, such as **camera** or **D1**, then tap the one you want.
 
@@ -150,6 +150,21 @@ You can also pick the PO on any expense, in its **Purchase order (optional)** bo
 Once the expense is approved, it moves from the PO's open amount to the account's **Actual**, so nothing is counted twice. The PO's **Billed** column adds up its approved and paid expenses, and **Open** is the amount less what's billed (never below zero). When the job is finished, tap **Close PO** to release whatever is still open.
 
 A PO with expenses against it can't be deleted; close or cancel it instead.
+
+### Full screen
+
+The purchase orders table has its own full screen, which works like the expenses' (see **Add and fill in expenses in the table** under [Add an expense](#add-an-expense)). Only one of the two tables is full screen at a time.
+
+1. Tap the **Full screen** icon (four corners) at the right of the purchase orders table's toolbar.
+2. Tap **Add PO** (or **Request PO**) in the toolbar to add a row, and type its description; fill in the rest of the row.
+3. Tap the round arrow (**Refresh**) to load changes other people made, and **Columns** at the top right to choose the columns you see.
+4. Each row has a trash can at the far left to delete it (it asks first).
+5. On an approved PO, tap **+ Expense**. Full screen closes and the **New expense** form opens, filled in from the PO, as in **Pay a purchase order** above.
+6. Tap the **Full screen** icon again (or press **Esc**) to go back.
+
+### Open a purchase order from an expense
+
+An expense's **PO** cell has a small open arrow beside it. Tap it to see that purchase order in the purchase orders table, filtered to just it, with its form open below (from full screen, the purchase orders open in full screen with its row highlighted). **Clear filters** above the table shows them all again. On the [Budget](/help/project/budget) page, a **Committed** amount opens the same way, filtered to the approved POs in that row.
 
 ## Vendors
 

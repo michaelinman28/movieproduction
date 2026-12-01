@@ -18,7 +18,7 @@ import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
+import { scrollToForm, useOpenFromLink, showTableFirst } from '../../lib/reveal';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ZWSP, type BudgetCtx } from './context';
 
@@ -53,6 +53,8 @@ interface TreeRow {
   estimate: number | null; actual: number | null; variance: number | null;
   /** What approved purchase orders still have open on it, and the estimate less actual and committed. */
   committed: number | null; remaining: number | null;
+  /** A line's Committed: the keys of the detail lines whose POs make it up. */
+  comKeys?: string[];
   /** The vendor a line pays (instead of someone in its role). */
   vendor: { id: string; name: string } | null;
   /** Notes as plain words (for filters and editing), and as stored, with @ mentions. */
@@ -208,7 +210,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     if (line && mode === 'simple') { setMode('detailed'); return; }
     gridRef.current.setFilterModel({ __group: { type: 'set', values: [acct] } });
     const target = line?.id ?? acct;
-    if (full) setReveal({ id: target, n: Date.now() }); else open(target);
+    // From another table: the filtered table first, the row's form below it.
+    if (full) setReveal({ id: target, n: Date.now() }); else { setSelectedId(target); setReveal({ id: target, n: Date.now() }); showTableFirst(() => tableRef.current); }
     setLinkParams((p) => { p.delete('account'); p.delete('line'); p.delete('full'); return p; }, { replace: true, state: location.state });
   }, [linkParams, accountById, detail.lines, mode, gridN]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -228,6 +231,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     });
     const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', notesRaw: '', role: '', filledBy: [] as { id: string; name: string }[], person: null, vendor: null };
     const vendorOf = (id: string | null | undefined) => (id ? { id, name: vendorName.get(id) ?? 'A vendor' } : null);
+    const comKeysOf = (list: BudgetLine[], l: BudgetLine): string[] => (l.kind === 'detail' ? (Number(l.committed) && l.line_key ? [l.line_key] : [])
+      : l.kind === 'group' ? list.filter((x) => x.parent_id === l.id).flatMap((x) => comKeysOf(list, x)) : []);
     const remain = (est: number | null, act: number | null, com: number | null) => (est == null ? null : est - (act ?? 0) - (com ?? 0));
     // A line's Committed: what approved POs tagged to it still have open (a group adds up its lines).
     const lineCommitted = (list: BudgetLine[], l: BudgetLine): number => (l.kind === 'detail' ? Number(l.committed) || 0
@@ -258,7 +263,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
             const com = l.kind === 'note' ? 0 : lineCommitted(list, l);
             return {
               estimate: est, actual: act ? act : null, variance: act && est != null ? est - act : null, spent: act, lineKeys: act ? spentKeys(list, l) : undefined, spentAccount: accountId,
-              committed: com || null, remaining: l.kind === 'note' ? null : remain(est, act, com),
+              committed: com || null, remaining: l.kind === 'note' ? null : remain(est, act, com), comKeys: com ? comKeysOf(list, l) : undefined,
             };
           })(),
           notes: notePlain(l.notes), notesRaw: l.notes ?? '',
@@ -492,7 +497,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         ...(hasCommitted ? [
           {
             field: 'committed', header: 'Committed', type: 'number', width: 130, format: money, totalValue: sumOf('committed'),
-            headerTooltip: 'What approved purchase orders still have open: promised, not billed yet',
+            // Links to the purchase orders that make it up on the Spending page (filtered to them).
+            render: ({ value, data: d }: { value: unknown; data?: TreeRow }) => {
+              const text = value == null || value === '' ? '' : money(Number(value));
+              if (!d?.id || !text || !d.spentAccount) return text ? `<span class="cell-link cell-link-end"><span class="cell-dd-value">${gridEsc(text)}</span><span class="cell-open" aria-hidden="true"></span></span>` : '';
+              const name = `${d.number ? `${d.number} ` : ''}${d.name}`.trim();
+              return gridOpenHtml(gridEsc(text), { to: itemPath.committed(projectId, d.spentAccount, name, d.kind === 'line' ? d.comKeys : undefined, full), title: `See the purchase orders in ${name} on the Spending page` }, true);
+            },
+            headerTooltip: 'What approved purchase orders still have open: promised, not billed yet. Tap the arrow to see them',
           },
           {
             field: 'remaining', header: 'Remaining', type: 'number', width: 130, format: money, totalValue: sumOf('remaining'),
@@ -1116,7 +1128,7 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose, 
       <FormTitle onClose={onClose}>{label}</FormTitle>
       <p className="hint">
         {row.kind === 'category' ? 'Category' : 'Account'}: estimate {fmt(est)}, actual {fmt(act)}, variance <span className={est - act < 0 ? 'budget-over' : ''}>{fmt(est - act)}</span>.
-        {!!row.committed && <> Committed {fmt(row.committed)} on <Link to={`/projects/${ctx.projectId}/spending`}>purchase orders</Link>, so {fmt(row.remaining ?? 0)} <span className={(row.remaining ?? 0) < 0 ? 'budget-over' : ''}>remaining</span>.</>}
+        {!!row.committed && <> Committed {fmt(row.committed)} on <Link to={itemPath.committed(ctx.projectId, account.id, label)}>purchase orders</Link>, so {fmt(row.remaining ?? 0)} <span className={(row.remaining ?? 0) < 0 ? 'budget-over' : ''}>remaining</span>.</>}
         {row.kind === 'account' && mode === 'simple' && !row.simple && ' This account has several lines; switch to Detailed to change them.'}
         {row.kind === 'account' && !!row.offLine && Math.abs(row.offLine) >= 0.005 && row.offLine !== row.actual && ` ${fmt(row.offLine)} of the actual isn't on a line.`}
       </p>
@@ -1322,7 +1334,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
     <aside data-pin-scope data-form-for={line.id} data-form-label={label} className="card gap-2">
       <FormTitle onClose={onClose}>{kindName}: {label}</FormTitle>
       {line.kind !== 'note' && <p className="hint">Total {fmt(total)}{isDetail ? `: ${global ? `${global.name} (${global.source === 'shoot_days' ? ctx.data.shoot_days : global.value})` : line.amount} × ${line.x} × ${fmt(Number(line.rate))}` : ', the sum of the lines in it'}.</p>}
-      {isDetail && !!Number(line.committed) && <p className="hint">Committed {fmt(Number(line.committed))}: open on approved <Link to={`/projects/${line.project_id}/spending`}>purchase orders</Link> tagged to this line.</p>}
+      {isDetail && !!Number(line.committed) && <p className="hint">Committed {fmt(Number(line.committed))}: open on approved <Link to={itemPath.committed(line.project_id, line.account_id, line.description || 'Line', line.line_key ? [line.line_key] : [])}>purchase orders</Link> tagged to this line.</p>}
       {isDetail && !!Number(line.spent) && <p className="hint">Actual {fmt(Number(line.spent))}, from <Link to={itemPath.actual(line.project_id, line.account_id, line.description || 'Line', line.line_key ? [line.line_key] : [])}>approved and paid expenses tagged to this line</Link> on the Spending page.</p>}
       {!linesEditable && <p className="hint">This version is locked{ctx.canEdit ? '; unlock it in Version above to change its lines' : ''}.</p>}
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" onSubmit={save}>

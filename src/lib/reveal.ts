@@ -17,6 +17,27 @@ export function scrollToForm(id: string) {
 }
 
 /**
+ * Following a link from one table to another (an expense's account to the Budget table, a
+ * PO to the purchase orders, a Committed or Actual to the rows in it) shows the filtered
+ * table first, with the row's form below it (Michael, 2026-12-01): this scrolls the table
+ * into view and tells FormScroller not to jump on to the form that opens with it.
+ */
+let tableFirstUntil = 0;
+export function showTableFirst(table: () => Element | null | undefined) {
+  tableFirstUntil = Date.now() + 2500;
+  setTimeout(() => {
+    const el = table();
+    if (!el) return;
+    // Clear of the header and the pinned bar under it.
+    const header = document.querySelector('body header')?.getBoundingClientRect().bottom ?? 0;
+    const bar = document.querySelector('.pinned-action')?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - header - Math.max(bar, 60) - 8, behavior: 'smooth' });
+  }, 200);
+}
+/** A table-to-table link was just followed: leave the form where it is. */
+export const holdingForm = () => Date.now() < tableFirstUntil;
+
+/**
  * Opens the item a link points at (?open=<id>, see itemPath in src/lib/links.ts) once
  * it has loaded: `has` says whether the page has that item yet, `open` selects it,
  * highlights its row and opens its form (as after adding it). The parameter is then
