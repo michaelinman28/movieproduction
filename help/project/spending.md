@@ -160,7 +160,7 @@ A PO with expenses against it can't be deleted; close or cancel it instead.
 To send a vendor the purchase order:
 
 1. Tap the PO's **Details** icon in the table to open its form.
-2. Tap **Print or save as PDF**. Your device's print screen opens.
+2. Tap **Print or save as PDF**, the link at the top of the form beside **Close** (**Print / PDF** on a phone). Your device's print screen opens.
 3. Print it, or choose to save it as a PDF. On an iPad, tap the **Share** icon in the print screen and **Save to Files** (or send it straight from there).
 
 It prints on one US Letter page in the usual purchase order layout: the company and production, the PO #, date and status, the vendor's name, contact, address, phone and email, the description with its account and line, the total, the PO's notes, a line asking for the PO number on every invoice, and lines for who authorized it and the vendor's acceptance. A PO that isn't approved yet prints marked **Draft: not approved**. Save or undo any changes in the form first.

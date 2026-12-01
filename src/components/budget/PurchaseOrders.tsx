@@ -482,7 +482,12 @@ function PoPanel({ po, companyId, companyName, projectName, vendors, accounts, l
 
   return (
     <aside data-pin-scope data-form-for={po.id} data-form-label={poNumber(po)} className="card gap-2">
-      <FormTitle onClose={onClose}>{label}</FormTitle>
+      <FormTitle onClose={onClose} actions={
+        <button type="button" className="btn-link underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline" disabled={changed} onClick={printPo}
+          title={changed ? 'Save or undo your changes first' : 'Print the purchase order, or save it as a PDF to send the vendor'}>
+          <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
+        </button>
+      }>{label}</FormTitle>
       {/* The PO in the usual purchase order layout, printed or saved as a PDF to send the vendor. */}
       <PoDocument po={po} vendor={vendors.find((v) => v.id === po.vendor_id)} companyName={companyName} projectName={projectName}
         account={po.account_id && accounts.find((a) => a.id === po.account_id) ? accountLabel(accounts.find((a) => a.id === po.account_id)!) : ''}
@@ -494,13 +499,8 @@ function PoPanel({ po, companyId, companyName, projectName, vendors, accounts, l
         {po.created_by && ` Requested by ${nameOf.get(po.created_by) ?? 'someone who left the project'}.`}
         {approver && po.approved_at && ` Approved by ${approver} on ${longDate(po.approved_at.slice(0, 10))}.`}
         {!canChange && !isManager && ' It has been approved, so only a budget manager can change it now.'}
+        {changed ? ' Save or undo your changes to print it.' : po.status === 'draft' ? ' It prints marked as a draft until it\'s approved.' : ''}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-secondary sm:w-auto" disabled={changed} onClick={printPo}
-          title="Print the purchase order, or save it as a PDF to send the vendor">Print or save as PDF</button>
-        {changed ? <span className="hint">Save or undo your changes first.</span>
-          : po.status === 'draft' && <span className="hint">It prints marked as a draft until it's approved.</span>}
-      </div>
       {isManager && po.status === 'draft' && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn" disabled={changed || !po.vendor_id || !po.account_id} onClick={() => setStatus('approved', 'Approved')}>Approve</button>
