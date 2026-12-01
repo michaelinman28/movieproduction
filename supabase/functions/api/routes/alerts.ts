@@ -4,7 +4,7 @@ import { Alert, AlertCount, AlertPage, AlertQuery, AlertUpdate, IdParam } from '
 import { body, errors, ok, profileFields, router, secured, send } from './common.ts';
 
 // Your alerts: things that need your attention, such as a journal entry shared with
-// you or a task given to you. The database makes them; you only see your own and mark them read or unread.
+// you, a task given to you, or someone mentioning you with @ in a note. The database makes them; you only see your own and mark them read or unread.
 export const alerts = router();
 const tags = ['Alerts'];
 
@@ -15,34 +15,75 @@ type Db = any;
 
 const personName = (p: Row) => (p ? (p.full_name?.trim() || p.email || null) : null);
 
+const dayLabel = (d: Row) => `Day ${d.day_number}`;
+
+/** What a mention alert opens: kind and id, as the app's links take them. */
+const openKind: Record<string, string> = {
+  task: 'task', scene: 'scene', character: 'character', element: 'element', shoot_day: 'shoot_day', team: 'person', journal: 'journal',
+};
+
 /** Name each alert from what it points to. An alert whose item you can no longer see is left out. */
 async function present(db: Db, rows: Row[]) {
   if (!rows.length) return [];
-  const entryIds = [...new Set(rows.filter((r) => r.kind === 'journal_shared').map((r) => r.item_id))];
-  const taskIds = [...new Set(rows.filter((r) => r.kind === 'task_assigned').map((r) => r.item_id))];
+  // Each alert opens one item: a journal entry, a task, or (for a mention) what the note is on.
+  const ids = (kind: string) => [...new Set(rows.flatMap((r) => {
+    if (r.kind === 'journal_shared') return kind === 'journal' ? [r.item_id] : [];
+    if (r.kind === 'task_assigned') return kind === 'task' ? [r.item_id] : [];
+    return r.source === kind && r.target_id ? [r.target_id] : [];
+  }))];
+  const pick = (table: string, kind: string, cols: string) => {
+    const list = ids(kind);
+    return list.length ? db.from(table).select(cols).in('id', list) : { data: [], error: null };
+  };
   const projectIds = [...new Set(rows.map((r) => r.project_id).filter(Boolean))];
-  const actorIds = [...new Set(rows.map((r) => r.actor_id).filter(Boolean))];
-  const [entries, tasks, projects, people] = await Promise.all([
-    entryIds.length ? db.from('journal_entries').select('id, title, body').in('id', entryIds) : { data: [], error: null },
-    taskIds.length ? db.from('tasks').select('id, title').in('id', taskIds) : { data: [], error: null },
+  const actorIds = rows.map((r) => r.actor_id).filter(Boolean);
+  const [entries, tasks, scenes, characters, elements, days, teamNotes, projects] = await Promise.all([
+    pick('journal_entries', 'journal', 'id, title, body'),
+    pick('tasks', 'task', 'id, title'),
+    pick('scenes', 'scene', 'id, number, set_name'),
+    pick('characters', 'character', 'id, name'),
+    pick('elements', 'element', 'id, name'),
+    pick('shoot_days', 'shoot_day', 'id, day_number, shoot_date'),
+    // Team notes: only company admins and the person a note is about can read it.
+    pick('team_notes', 'team', 'id, user_id'),
     projectIds.length ? db.from('projects').select('id, name').in('id', projectIds) : { data: [], error: null },
-    actorIds.length ? db.from('profiles').select(profileFields).in('id', actorIds) : { data: [], error: null },
   ]);
-  const entry = new Map(must<Row[]>(entries).map((e) => [e.id, e]));
-  const task = new Map(must<Row[]>(tasks).map((t) => [t.id, t.title as string]));
+  const byId = (res: Row) => new Map(must<Row[]>(res).map((x) => [x.id, x]));
+  const entry = byId(entries);
+  const named: Record<string, Map<string, Row>> = {
+    task: byId(tasks), scene: byId(scenes), character: byId(characters), element: byId(elements), shoot_day: byId(days), team: byId(teamNotes), journal: entry,
+  };
   const project = new Map(must<Row[]>(projects).map((p) => [p.id, p.name]));
-  const person = new Map(must<Row[]>(people).map((p) => [p.id, p]));
+  // Who did it, and who team notes are about.
+  const personIds = [...new Set([...actorIds, ...must<Row[]>(teamNotes).map((n) => n.user_id)])];
+  const people = personIds.length ? must<Row[]>(await db.from('profiles').select(profileFields).in('id', personIds)) : [];
+  const person = new Map(people.map((p) => [p.id, p]));
   const label = (e: Row) => {
     if (e.title) return e.title;
     const text = String(e.body ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
     return text ? (text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text) : 'Untitled entry';
   };
-  const itemLabel = (r: Row): string | null => (r.kind === 'task_assigned'
-    ? task.get(r.item_id) ?? null
-    : entry.has(r.item_id) ? label(entry.get(r.item_id)) : null);
-  return rows.filter((r) => itemLabel(r) !== null).map((r) => ({
+  const nameOf = (source: string, x: Row): string => {
+    switch (source) {
+      case 'task': return x.title;
+      case 'scene': return `Scene ${x.number}${x.set_name ? `: ${x.set_name}` : ''}`;
+      case 'character': case 'element': return x.name;
+      case 'shoot_day': return dayLabel(x);
+      case 'team': return personName(person.get(x.user_id)) ?? 'Team member';
+      default: return label(x);
+    }
+  };
+  const target = (r: Row): { kind: string; id: string; label: string } | null => {
+    if (r.kind === 'journal_shared') return entry.has(r.item_id) ? { kind: 'journal', id: r.item_id, label: label(entry.get(r.item_id)) } : null;
+    if (r.kind === 'task_assigned') return named.task.has(r.item_id) ? { kind: 'task', id: r.item_id, label: named.task.get(r.item_id)!.title } : null;
+    const x = named[r.source]?.get(r.target_id);
+    if (!x) return null;
+    return { kind: openKind[r.source], id: r.source === 'team' ? x.user_id : r.target_id, label: nameOf(r.source, x) };
+  };
+  return rows.map((r) => ({ r, t: target(r) })).filter(({ t }) => t !== null).map(({ r, t }) => ({
     id: r.id, kind: r.kind, project_id: r.project_id, project_name: project.get(r.project_id) ?? null,
-    item_id: r.item_id, item_label: itemLabel(r)!,
+    item_id: r.item_id, item_label: t!.label,
+    open: { kind: t!.kind, id: t!.id },
     actor: { id: r.actor_id, name: personName(person.get(r.actor_id)) },
     created_at: r.created_at, read_at: r.read_at,
   }));

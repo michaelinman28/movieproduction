@@ -6,6 +6,7 @@ import { api, type Alert } from '../lib/api';
 import { friendlyTime } from '../lib/activity';
 import { errorText } from '../lib/format';
 import { itemPath } from '../lib/links';
+import { mentionPath } from '../lib/journal';
 import { linkOut } from '../lib/backLink';
 
 /** Alerts are shown this many at a time; Show more loads the next ones. */
@@ -14,10 +15,23 @@ const PAGE = 5;
 const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 
 /** Where an alert takes you. */
-const pathOf = (a: Alert) => (!a.project_id ? '/' : a.kind === 'task_assigned' ? itemPath.task(a.project_id, a.item_id) : itemPath.journal(a.project_id, a.item_id));
-const sentence = (a: Alert) => (a.kind === 'task_assigned'
-  ? `${a.actor.name ?? 'Someone'} assigned you a task`
-  : `${a.actor.name ?? 'Someone'} shared a journal entry with you`);
+function pathOf(a: Alert): string {
+  if (!a.project_id) return '/';
+  if (a.kind === 'task_assigned') return itemPath.task(a.project_id, a.item_id);
+  if (a.kind === 'mentioned' && a.open && a.open.kind !== 'journal') return mentionPath(a.project_id, a.open.kind, a.open.id) ?? '/';
+  return itemPath.journal(a.project_id, a.open?.id ?? a.item_id);
+}
+// What a note you're mentioned in is on: "a note on the Scenes page", "a note about Rosa".
+const noteOn: Record<string, string> = {
+  task: 'a task note', scene: 'a scene note', character: 'a character note', element: 'an element note',
+  shoot_day: 'a shoot day note', person: 'a team note', journal: 'a journal entry',
+};
+function sentence(a: Alert) {
+  const who = a.actor.name ?? 'Someone';
+  if (a.kind === 'task_assigned') return `${who} assigned you a task`;
+  if (a.kind === 'mentioned') return `${who} mentioned you in ${noteOn[a.open?.kind ?? ''] ?? 'a note'}`;
+  return `${who} shared a journal entry with you`;
+}
 
 /**
  * Your alerts, newest first: open one to go to what it's about (which marks it read),
@@ -99,7 +113,7 @@ export function AlertsPage() {
     <section className="flex flex-col gap-6" data-page-label="Alerts">
       <header>
         <h1>Alerts</h1>
-        <p className="mt-1 text-muted">Things that need your attention, such as a task assigned to you or a journal entry someone shared with you.</p>
+        <p className="mt-1 text-muted">Things that need your attention, such as a task assigned to you, a journal entry someone shared with you, or a note that mentions you.</p>
       </header>
       <Section id="alerts.list" title="Your alerts" summary={counts ? `${unread} unread` : undefined} bodyClassName="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +129,7 @@ export function AlertsPage() {
         </div>
         {error && <p className="error">{error}</p>}
         {alerts === null ? <p className="hint">Loading…</p>
-          : !shown.length ? <p className="hint">{onlyUnread ? 'No unread alerts.' : 'No alerts yet. You get one when someone assigns you a task or shares a journal entry with you.'}</p>
+          : !shown.length ? <p className="hint">{onlyUnread ? 'No unread alerts.' : 'No alerts yet. You get one when someone assigns you a task, shares a journal entry with you, or mentions you with @ in a note.'}</p>
           : (
             <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
               {shown.map((a) => (

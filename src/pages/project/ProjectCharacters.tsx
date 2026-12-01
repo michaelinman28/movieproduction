@@ -17,6 +17,7 @@ import { itemPath } from '../../lib/links';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
+import { NoteBox } from '../../components/NoteBox';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -379,8 +380,8 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
                 return (
                   <li key={id} className="flex flex-col gap-1 rounded-md border border-line p-2">
                     <OpenLink to={itemPath.scene(c.project_id, id)}>{s ? sceneName(s) : 'Scene'}</OpenLink>
-                    <input className="field" aria-label={`Look in ${s ? sceneName(s) : 'this scene'}`} value={looks[id] ?? ''} maxLength={1000}
-                      placeholder="e.g. Jacket torn, mud on face" onChange={(e) => setLooks({ ...looks, [id]: e.target.value })} />
+                    <NoteBox singleLine label={`Look in ${s ? sceneName(s) : 'this scene'}`} value={looks[id] ?? ''} maxLength={1000}
+                      placeholder="e.g. Jacket torn, mud on face" onChange={(note) => setLooks({ ...looks, [id]: note })} />
                   </li>
                 );
               })}

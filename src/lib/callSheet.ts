@@ -3,6 +3,7 @@
  * or copy into a text or chat, with a link to the full sheet where people confirm.
  * There's no email server, the same way invites and task summaries work.
  */
+import { notePlain } from './mentions';
 import type { CallSheet, ShootDayCall } from './api';
 import { SCENE_INT_EXT, SCENE_TIMES, SHOOT_ITEM_KINDS, castNumbersByName, clockLabel, labelOf, longDate, orderCastNames, pagesLabel } from './format';
 
@@ -31,7 +32,7 @@ export function callSheetBody(sheet: CallSheet, t: SheetText) {
   const lines: string[] = [];
   const add = (label: string, v: string | null | undefined) => { if (v) lines.push(`${label}: ${v}`); };
   lines.push(`${t.projectName}: day ${d.day_number} of ${d.total_days}, ${longDate(d.shoot_date)}${d.title ? ` (${d.title})` : ''}`);
-  if (d.note) lines.push(d.note);
+  if (d.note) lines.push(notePlain(d.note));
   lines.push('');
   lines.push('Open the call sheet to see your own call time and confirm:', t.url, '');
   add('General crew call', clockLabel(d.crew_call));
@@ -62,7 +63,7 @@ export function callSheetBody(sheet: CallSheet, t: SheetText) {
           : '';
         lines.push(`- ${time}Scene ${s.number}${s.set_name ? ` ${s.set_name}` : ''}${place ? ` at ${place}` : ''}${ie ? ` (${ie})` : ''}${s.pages_eighths != null ? `, ${pagesLabel(s.pages_eighths)} pg` : ''}${cast ? `, ${cast}` : ''}`);
       } else {
-        lines.push(`- ${time}${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${i.label}` : ''}`);
+        lines.push(`- ${time}${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${notePlain(i.label)}` : ''}`);
       }
     }
   }
@@ -73,7 +74,7 @@ export function callSheetBody(sheet: CallSheet, t: SheetText) {
       lines.push(`- ${e.category ? `${e.category}: ` : ''}${e.name}${e.quantity && e.quantity > 1 ? ` x${e.quantity}` : ''}${e.character ? ` (${e.character.name})` : ''}${scenes ? `, sc ${scenes}` : ''}`);
     }
   }
-  if (d.notes) lines.push('', 'Notes:', d.notes);
+  if (d.notes) lines.push('', 'Notes:', notePlain(d.notes));
   return lines.join('\n');
 }
 
