@@ -435,7 +435,7 @@ export function ProjectSpending() {
   }
   /** Show just the expenses with no account (Account filtered to blank). */
   function showUncoded() {
-    grid?.setFilterModel({ account: { type: 'set', values: [''] } });
+    grid?.setFilterModel({ account: { type: 'set', values: ['(Blanks)'] } });
   }
   function enterFull() {
     if (!confirmDiscard()) return;
