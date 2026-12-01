@@ -43,9 +43,11 @@ export const itemPath = {
    * filled in from it instead (a table saves as you go), ready to type the amount.
    * `po`: a purchase order it pays (from the PO's form).
    */
-  newExpense: (projectId: string, p: { account: string; line?: string | null; description?: string; paidTo?: string | null; left?: number | null; name?: string; po?: string }, full = false) => {
-    const q = new URLSearchParams({ add: '1', account: p.account });
+  newExpense: (projectId: string, p: { account?: string | null; line?: string | null; description?: string; paidTo?: string | null; left?: number | null; name?: string; po?: string; float?: string }, full = false) => {
+    const q = new URLSearchParams({ add: '1' });
+    if (p.account) q.set('account', p.account);
     if (p.po) q.set('forpo', p.po);
+    if (p.float) q.set('forfloat', p.float);
     if (p.line) q.set('line', p.line);
     if (p.description) q.set('desc', p.description);
     if (p.paidTo) q.set('paid', p.paidTo);
@@ -57,6 +59,8 @@ export const itemPath = {
    * A purchase order: its form in Purchase orders on the project's Spending page, or (`full`,
    * from a full screen table) its row highlighted in the purchase orders' full screen.
    */
+  /** A petty cash float: its form under Petty cash on the project's Spending page. */
+  pettyCash: (projectId: string, id: string) => `/projects/${projectId}/spending?float=${encodeURIComponent(id)}`,
   purchaseOrder: (projectId: string, id: string, full = false) => `/projects/${projectId}/spending?po=${encodeURIComponent(id)}&pofull=${full ? 1 : 0}`,
   /**
    * The approved purchase orders that make up a budget row's Committed: on a category or

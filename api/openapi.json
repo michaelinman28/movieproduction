@@ -4913,7 +4913,8 @@
               "look",
               "budget",
               "expense",
-              "purchase_order"
+              "purchase_order",
+              "petty_cash"
             ],
             "description": "Where the note was taken: a task's, scene's or character's notes, an element's notes or its note for one scene, a character's look in one scene, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, the note on someone's call, or a budget category's, account's or line's notes (only for people who can read the budget)."
           },
@@ -4964,7 +4965,8 @@
                   "element",
                   "budget",
                   "expense",
-                  "purchase_order"
+                  "purchase_order",
+                  "petty_cash"
                 ],
                 "description": "The page that holds the note"
               },
@@ -5614,7 +5616,8 @@
                   "person",
                   "budget",
                   "expense",
-                  "purchase_order"
+                  "purchase_order",
+                  "petty_cash"
                 ]
               },
               "id": {
@@ -6736,6 +6739,34 @@
               "$ref": "#/components/schemas/PurchaseOrder"
             },
             "description": "Managers and viewers get every PO; submitters only those they requested"
+          },
+          "budget_people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                },
+                "level": {
+                  "$ref": "#/components/schemas/BudgetLevel"
+                }
+              },
+              "required": [
+                "user_id",
+                "level"
+              ]
+            },
+            "description": "Budget managers only: who has budget access (company admins are managers), to pick who holds a float"
+          },
+          "floats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PettyCashFloat"
+            },
+            "description": "Petty cash floats: managers and viewers get every one; anyone else only floats they hold"
           }
         },
         "required": [
@@ -6844,6 +6875,15 @@
             "format": "uuid",
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
             "description": "The purchase order it pays (optional)"
+          },
+          "float_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The petty cash float it was paid from (optional); Paid by is then Petty cash"
           },
           "not_duplicate": {
             "type": "boolean",
@@ -7199,6 +7239,189 @@
         ],
         "description": "draft: requested, commits nothing yet; approved: counts as Committed; closed: done, the rest is released; cancelled: never used"
       },
+      "PettyCashFloat": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "number": {
+            "type": "integer",
+            "description": "Shown as PC-01; numbered per project",
+            "example": 1
+          },
+          "holder_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Who holds the cash (they have budget access)"
+          },
+          "purpose": {
+            "type": "string",
+            "example": "Art department"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "description": "A float closes only with nothing on hand; a closed one takes no receipts or cash"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "given": {
+            "type": "number",
+            "example": 13500,
+            "description": "Cash given to the holder, top-ups included"
+          },
+          "returned": {
+            "type": "number",
+            "example": 13500,
+            "description": "Cash handed back"
+          },
+          "spent": {
+            "type": "number",
+            "example": 13500,
+            "description": "Receipts on it (every expense on it but rejected ones)"
+          },
+          "on_hand": {
+            "type": "number",
+            "example": 13500,
+            "description": "Given less returned less receipts: the cash the holder should have"
+          },
+          "receipt_count": {
+            "type": "integer",
+            "description": "Expenses on it, any status; it deletes only with none"
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PettyCashMove"
+            },
+            "description": "Cash given and returned, oldest first"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "number",
+          "holder_id",
+          "purpose",
+          "status",
+          "notes",
+          "created_by",
+          "closed_at",
+          "created_at",
+          "updated_at",
+          "given",
+          "returned",
+          "spent",
+          "on_hand",
+          "receipt_count",
+          "moves"
+        ]
+      },
+      "PettyCashMove": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "float_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "given",
+              "returned"
+            ],
+            "description": "given: cash handed to the holder (the first amount or a top-up); returned: cash handed back"
+          },
+          "amount": {
+            "type": "number",
+            "example": 500
+          },
+          "moved_on": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Top-up for the Dec 8 receipts"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "float_id",
+          "project_id",
+          "kind",
+          "amount",
+          "moved_on",
+          "description",
+          "created_by",
+          "created_at"
+        ]
+      },
       "ExpenseInput": {
         "type": "object",
         "properties": {
@@ -7288,6 +7511,15 @@
             ],
             "format": "uuid",
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "float_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "An open float; anyone but a budget manager only a float they hold"
           }
         }
       },
@@ -7349,6 +7581,91 @@
               "null"
             ],
             "maxLength": 3000
+          }
+        }
+      },
+      "NewPettyCashFloat": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PettyCashFloatInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100000000000,
+                "description": "Cash given now (recorded as the first Cash given)"
+              },
+              "given_on": {
+                "type": "string",
+                "format": "date",
+                "example": "2027-01-10"
+              }
+            },
+            "required": [
+              "holder_id",
+              "purpose"
+            ]
+          }
+        ]
+      },
+      "PettyCashFloatInput": {
+        "type": "object",
+        "properties": {
+          "holder_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3000
+          }
+        }
+      },
+      "PettyCashMoveInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "given",
+              "returned"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100000000000
+          },
+          "moved_on": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
           }
         }
       },
@@ -18837,6 +19154,15 @@
                     ],
                     "format": "uuid",
                     "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "float_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+                    "description": "An open float; anyone but a budget manager only a float they hold"
                   }
                 },
                 "required": [
@@ -19240,6 +19566,462 @@
           }
         ],
         "summary": "Delete a purchase order no expense names (managers; submitters their own drafts)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/petty-cash": {
+      "post": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Give someone a petty cash float (budget managers)",
+        "description": "The holder must have budget access. An amount records the first Cash given.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPettyCashFloat"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PettyCashFloat"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/petty-cash/{id}": {
+      "patch": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change, close or reopen a float (budget managers)",
+        "description": "Closing needs nothing on hand: record the cash returned (or the missing receipts) first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PettyCashFloatInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PettyCashFloat"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a float with no receipts (budget managers)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/petty-cash/{id}/moves": {
+      "post": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record cash given to the holder (a top-up) or handed back (budget managers)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "given",
+                      "returned"
+                    ]
+                  },
+                  "amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 100000000000
+                  },
+                  "moved_on": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-10"
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amount"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PettyCashMove"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/petty-cash-moves/{id}": {
+      "patch": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change cash given or returned (budget managers, while the float is open)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PettyCashMoveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PettyCashMove"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete cash given or returned (budget managers, while the float is open)",
         "parameters": [
           {
             "schema": {

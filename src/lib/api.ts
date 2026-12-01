@@ -136,7 +136,7 @@ export interface Alert {
   id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed'; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
-  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order'; id: string };
+  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash'; id: string };
   /** For expense alerts: the expense's status now. */
   expense_status?: ExpenseStatus;
   actor: { id: string | null; name: string | null };
@@ -214,9 +214,11 @@ export interface Expense {
   not_duplicate?: boolean;
   /** The purchase order it pays (optional). */
   po_id?: string | null;
+  /** The petty cash float it was paid from (optional); Paid by is then Petty cash. */
+  float_id?: string | null;
   submitted_by: string | null; reviewed_by: string | null; reviewed_at: string | null; created_at: string; updated_at: string;
 }
-export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes' | 'not_duplicate' | 'po_id'>>;
+export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes' | 'not_duplicate' | 'po_id' | 'float_id'>>;
 /** draft: requested, commits nothing; approved: counts as Committed; closed: done, the rest released; cancelled: never used. */
 export type PurchaseOrderStatus = 'draft' | 'approved' | 'closed' | 'cancelled';
 export interface PurchaseOrder {
@@ -227,11 +229,26 @@ export interface PurchaseOrder {
   billed?: number; expense_count?: number;
 }
 export type PurchaseOrderInput = Partial<Pick<PurchaseOrder, 'vendor_id' | 'account_id' | 'line_key' | 'description' | 'amount' | 'issued_on' | 'status' | 'notes'>>;
+/** Cash handed to a float's holder (the first amount or a top-up), or handed back. */
+export interface PettyCashMove {
+  id: string; float_id: string; project_id: string; kind: 'given' | 'returned'; amount: number; moved_on: string; description: string | null;
+  created_by: string | null; created_at: string;
+}
+export type PettyCashMoveInput = Partial<Pick<PettyCashMove, 'kind' | 'amount' | 'moved_on' | 'description'>>;
+/** Petty cash held by one person. On hand = given − returned − receipts (not rejected). */
+export interface PettyCashFloat {
+  id: string; project_id: string; /** Shown as PC-01. */ number: number; holder_id: string | null; purpose: string; status: 'open' | 'closed'; notes: string | null;
+  created_by: string | null; closed_at: string | null; created_at: string; updated_at: string;
+  given: number; returned: number; spent: number; on_hand: number; receipt_count: number; moves: PettyCashMove[];
+}
+export type PettyCashFloatInput = Partial<Pick<PettyCashFloat, 'holder_id' | 'purpose' | 'status' | 'notes'>>;
 /** A budget category or account by name only, to code an expense to. */
 export interface ExpenseAccount { id: string; parent_id: string | null; number: string | null; name: string; sort_order: number }
 /** A budget line by name only, to tag an expense to. current: in the baseline (or newest) version. */
 export interface ExpenseLine { line_key: string; account_id: string; description: string; sort_order: number; current: boolean }
-export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; lines: ExpenseLine[]; vendors: Vendor[]; purchase_orders?: PurchaseOrder[] }
+export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; lines: ExpenseLine[]; vendors: Vendor[]; purchase_orders?: PurchaseOrder[]; floats?: PettyCashFloat[];
+  /** Budget managers only: who has budget access (to pick who holds a float). */
+  budget_people?: { user_id: string; level: BudgetLevel }[] }
 
 export interface BudgetImportRow {
   category_number?: string | null; category_name?: string | null; number?: string | null; name: string; description?: string | null;
@@ -390,11 +407,11 @@ export interface CharacterNote extends Note { character_id: string }
 export interface TeamNote extends Note { project_id: string; user_id: string; type_id: string | null }
 export interface TeamNoteType { id: string; company_id: string; name: string; sort_order: number; notes: number }
 /** Where a note on the Project Notes page was taken. */
-export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look' | 'budget' | 'expense' | 'purchase_order';
+export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash';
 /** A note from anywhere on a project, with the item it belongs to. */
 export interface ProjectNote {
   key: string; source: NoteSource; note_id: string | null; body: string; author: Profile | null; at: string; edited: boolean;
-  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element' | 'budget' | 'expense' | 'purchase_order'; id: string; label: string; detail: string | null; version_id?: string };
+  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash'; id: string; label: string; detail: string | null; version_id?: string };
 }
 export interface ProjectNoteQuery { offset?: number; limit?: number; sources?: string; author_ids?: string; q?: string; order?: 'newest' | 'oldest' }
 export interface ProjectNotePage {
@@ -491,6 +508,13 @@ export const api = {
   createPurchaseOrder: (projectId: string, b: PurchaseOrderInput & { description: string }) => call<PurchaseOrder>('POST', `/projects/${enc(projectId)}/purchase-orders`, b),
   updatePurchaseOrder: (id: string, b: PurchaseOrderInput) => call<PurchaseOrder>('PATCH', `/purchase-orders/${enc(id)}`, b),
   deletePurchaseOrder: (id: string) => call<void>('DELETE', `/purchase-orders/${enc(id)}`),
+  createFloat: (projectId: string, b: PettyCashFloatInput & { holder_id: string; purpose: string; amount?: number; given_on?: string }) =>
+    call<PettyCashFloat>('POST', `/projects/${enc(projectId)}/petty-cash`, b),
+  updateFloat: (id: string, b: PettyCashFloatInput) => call<PettyCashFloat>('PATCH', `/petty-cash/${enc(id)}`, b),
+  deleteFloat: (id: string) => call<void>('DELETE', `/petty-cash/${enc(id)}`),
+  addFloatMove: (floatId: string, b: PettyCashMoveInput & { kind: 'given' | 'returned'; amount: number }) => call<PettyCashMove>('POST', `/petty-cash/${enc(floatId)}/moves`, b),
+  updateFloatMove: (id: string, b: PettyCashMoveInput) => call<PettyCashMove>('PATCH', `/petty-cash-moves/${enc(id)}`, b),
+  deleteFloatMove: (id: string) => call<void>('DELETE', `/petty-cash-moves/${enc(id)}`),
   vendors: (companyId: string) => call<Vendor[]>('GET', `/companies/${enc(companyId)}/vendors`),
   createVendor: (companyId: string, b: VendorInput & { name: string }) => call<Vendor>('POST', `/companies/${enc(companyId)}/vendors`, b),
   updateVendor: (id: string, b: VendorInput) => call<Vendor>('PATCH', `/vendors/${enc(id)}`, b),
