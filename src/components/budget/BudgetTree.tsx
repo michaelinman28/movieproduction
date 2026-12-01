@@ -35,7 +35,6 @@ const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="
 const svg = (d: string, cls: string) => `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const FULL_ICON = svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'fs-enter') + svg('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 'fs-exit');
 const REFRESH_ICON = svg('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', '');
-const EXIT_ICON = svg('M6 6l12 12M18 6L6 18', '');
 const PLUS_ICON = svg('M12 5v14M5 12h14', '');
 const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
@@ -121,12 +120,16 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   // Full screen stays on through a page reload (kept for this browser tab).
   const [full, setFull] = useState(() => { try { return sessionStorage.getItem(FULL_KEY) === '1'; } catch { return false; } });
   useEffect(() => { try { if (full) sessionStorage.setItem(FULL_KEY, '1'); else sessionStorage.removeItem(FULL_KEY); } catch { /* storage unavailable */ } }, [full]);
-  const [isRefreshing, setRefreshing] = useState(false);
+  const refreshBusy = useRef(false);
   async function refresh() {
-    setRefreshing(true);
-    try { await refreshing(() => run(async () => {})); } catch { /* the page shows the error */ } finally { setRefreshing(false); }
+    if (refreshBusy.current) return;
+    refreshBusy.current = true;
+    try { await refreshing(() => run(async () => {})); } catch { /* the page shows the error */ } finally { refreshBusy.current = false; }
   }
   const fullToggle = useRef<() => void>(() => {});
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+  // Where the Columns button goes in full screen (the top row).
+  const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(0);
@@ -325,7 +328,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       groupPanel: false,
       readOnly: !canEdit,
       toolbar: { quickFilter: true, expandCollapse: true },
-      toolbarButtons: [{ label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() }],
+      // Full screen keeps everything in the table's toolbar: Simple/Detailed in the middle,
+      // then Refresh beside Expand and Collapse. The four-corners button goes in and out of it.
+      toolbarCenter: full ? `<div role="group" aria-label="How much detail to show" class="inline-flex overflow-hidden rounded-md border border-field-line">${(['simple', 'detailed'] as Mode[]).map((m) =>
+        `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="min-h-10 px-3 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>` : undefined,
+      toolbarButtons: [
+        ...(full ? [{ label: 'Refresh', title: 'Refresh: load the latest numbers, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => void refreshRef.current() }] : []),
+        { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
+      ],
       statusBar: false,
       emptyMessage: 'No categories yet. Add one above.',
       columns: [
@@ -711,6 +721,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   }
 
   fullToggle.current = () => (full ? exitFull() : enterFull());
+  refreshRef.current = refresh;
+  function pickMode(m: Mode) {
+    if (m !== mode && confirmDiscard()) { setSelectedId(null); setMode(m); }
+  }
 
   function closeDetails() {
     if (!confirmDiscard()) return;
@@ -872,35 +886,30 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
         aria-modal={full || undefined} aria-label={full ? `Budget detail, full screen: ${detail.version.name}` : undefined}>
       <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
-      {/* Full screen: one row, the version and total on the left, Simple/Detailed centred, Refresh and Close on the right. */}
-      <div className={full ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'contents'}>
+      {/* Full screen: one slim row (the version and total, and the Columns button); Simple/Detailed,
+          Refresh and leaving full screen are in the table's own toolbar. */}
       {full && (
-        <p className="min-w-0 truncate font-semibold" title={canEdit ? 'Double-tap a cell to change it. Tap + to add or delete rows.' : 'Read only.'}>
-          {detail.version.name} <span className="font-normal text-muted">· {fmt(totals.grandTotal)}</span>
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-semibold" title={canEdit ? 'Double-tap a cell to change it. Tap + to add or delete rows.' : 'Read only.'}>
+            {detail.version.name} <span className="font-normal text-muted">· {fmt(totals.grandTotal)}</span>
+          </p>
+          <span ref={setColumnsSlot} className="shrink-0" />
+        </div>
       )}
-      <div className={full ? 'contents' : 'flex flex-wrap items-center gap-2'}>
+      {!full && (
+      <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="How much detail to show" className="inline-flex overflow-hidden rounded-md border border-field-line">
           {(['simple', 'detailed'] as Mode[]).map((m) => (
             <button key={m} type="button" aria-pressed={mode === m}
-              className={`min-h-11 ${full ? 'px-3' : 'px-4'} text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
-              onClick={() => { if (m !== mode && confirmDiscard()) { setSelectedId(null); setMode(m); } }}>
+              className={`min-h-11 px-4 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
+              onClick={() => pickMode(m)}>
               {m === 'simple' ? 'Simple' : 'Detailed'}
             </button>
           ))}
         </div>
-        {full && (
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secondary budget-icon-btn" disabled={isRefreshing} onClick={() => void refresh()}
-              aria-label="Refresh" title="Refresh: load the latest numbers, including changes other people made"
-              dangerouslySetInnerHTML={{ __html: REFRESH_ICON }} />
-            <button type="button" className="btn btn-secondary budget-icon-btn" onClick={exitFull}
-              aria-label="Exit full screen" title="Exit full screen (Esc)" dangerouslySetInnerHTML={{ __html: EXIT_ICON }} />
-          </div>
-        )}
-        {!full && <button type="button" className="btn btn-secondary" onClick={enterFull}>Full screen</button>}
-        {!full && <button type="button" className="btn btn-secondary" onClick={exportCsv}>Export CSV</button>}
-        {!full && linesEditable && (
+        <button type="button" className="btn btn-secondary" onClick={enterFull}>Full screen</button>
+        <button type="button" className="btn btn-secondary" onClick={exportCsv}>Export CSV</button>
+        {linesEditable && (
           <>
             <button type="button" className="btn btn-secondary" onClick={() => fileRef.current?.click()}>Import CSV</button>
             <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
@@ -908,7 +917,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           </>
         )}
       </div>
-      </div>
+      )}
       {canEdit && !full && (
         <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={addCategory}>
           <label className="label">Section
@@ -947,8 +956,13 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       </>}>
         {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap the Details icon by a row\'s name for its full form below.' : 'Tap the Details icon by a row\'s name to see everything about it below.'}
       </TableHint>}
-      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-budget-open],[data-budget-add]')) e.preventDefault(); }}>
-        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} rows={rows} reveal={reveal}
+      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => {
+          const t = e.target as HTMLElement;
+          const m = t.closest<HTMLElement>('[data-budget-mode]')?.dataset.budgetMode as Mode | undefined;
+          if (m) { pickMode(m); return; }
+          if (t.closest('[data-budget-open],[data-budget-add]')) e.preventDefault();
+        }}>
+        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
           onReady={(g) => { gridRef.current = g; }}
           on={{ cellValueChanged: onCellChanged }} />

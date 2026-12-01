@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tableDate } from '../lib/format';
 import { useNavigate } from 'react-router-dom';
@@ -54,6 +55,8 @@ interface Props<Row> {
   onReady?: (grid: LatticeGridInstance<Row>) => void;
   height?: number | string;
   className?: string;
+  /** Puts the Columns button here (e.g. a full screen bar) instead of above the table. */
+  columnsTarget?: HTMLElement | null;
   /**
    * Selects this row and scrolls it into view once it's in `rows`; used after adding
    * something, so the new row is highlighted while its form opens. Change `n` to show
@@ -91,7 +94,7 @@ export function gridHeight(chrome: number, rows: number, max: number) {
 const MIN_GRID_HEIGHT = 240;
 
 /** React wrapper around Michael's lattice-grid library. */
-export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging }: Props<Row>) {
+export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget }: Props<Row>) {
   const pagingRef = useRef(paging);
   pagingRef.current = paging;
   const server = !!paging;
@@ -395,9 +398,12 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
 
   return (
     <div className="flex flex-col">
-      <ColumnChooser columns={chooser}
-        onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
-        onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />
+      {(() => {
+        const cc = <ColumnChooser columns={chooser}
+          onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
+          onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />;
+        return columnsTarget ? createPortal(cc, columnsTarget) : cc;
+      })()}
       <div ref={containerRef} className={className}
         style={{ height: typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height }}
         onMouseDownCapture={onMouseDown} onClick={onClick} />

@@ -696,7 +696,6 @@ a.mention:hover { text-decoration: underline; }
 .budget-fs .fs-exit, .budget-full .budget-fs .fs-enter { display: none; }
 .budget-full .budget-fs .fs-exit { display: block; }
 @media (pointer: coarse) { .lg-root .lg-btn.budget-fs { min-width: 44px; height: 44px; } }
-.btn.budget-icon-btn { display: inline-flex; width: 44px; min-width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; flex-shrink: 0; }
 /* A form pick-list with a search box (SearchSelect): a .field that looks like a select. */
 .field.search-select { display: flex; align-items: center; gap: 0.5rem; text-align: left; cursor: pointer; }
 .field.search-select:disabled { cursor: default; }
@@ -705,3 +704,4 @@ a.mention:hover { text-decoration: underline; }
 .budget-icon { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; color: var(--color-accent-strong); background: none; border: 0; cursor: pointer; }
 .budget-icon:hover { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .budget-icon { width: 2.25rem; height: 2.5rem; } }
+.lg-toolbar-center { display: flex; flex: none; }

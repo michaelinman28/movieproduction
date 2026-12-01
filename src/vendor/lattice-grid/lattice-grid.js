@@ -1264,6 +1264,8 @@
       if (has('quickFilter')) tb.append(qWrap);
       if (has('find')) { this.findInput = f; this.findInfo = info; tb.append(fw); }
       tb.append(el('div', 'lg-spacer'));
+      // Local patch (movieproduction): `toolbarCenter` (HTML) sits centred between the filter and the buttons.
+      if (this.o.toolbarCenter) { const c = el('div', 'lg-toolbar-center'); c.innerHTML = this.o.toolbarCenter; tb.append(c, el('div', 'lg-spacer')); }
       if (has('undoRedo')) tb.append(mkBtn('↶', 'Undo (Ctrl+Z)', () => this.undo()), mkBtn('↷', 'Redo (Ctrl+Y)', () => this.redo()));
       if (has('expandCollapse')) tb.append(mkBtn('Expand', 'Expand all groups', () => this.expandAll()), mkBtn('Collapse', 'Collapse all groups', () => this.collapseAll()));
       // Local patch (movieproduction): extra buttons from the page, after Expand/Collapse.
