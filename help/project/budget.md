@@ -103,7 +103,7 @@ To work on just the table:
 
 ## Details form
 
-Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap the **Details** button at the start of a row to open its form under the table. Tap **Save** to keep changes, and **Close** to go back to the row in the table.
+Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap the **Details** icon (a small panel) at the right of a row's name to open its form under the table; the **+** beside it adds or deletes rows. Tap **Save** to keep changes, and **Close** to go back to the row in the table.
 
 An account's form keeps the two kinds of numbers apart: **Budget (in this version)** holds Units, Unit type, Rate, Role and the Estimate, and **Spent so far** holds the actual.
 

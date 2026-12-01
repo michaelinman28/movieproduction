@@ -36,6 +36,7 @@ const svg = (d: string, cls: string) => `<svg class="${cls}" viewBox="0 0 24 24"
 const FULL_ICON = svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'fs-enter') + svg('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 'fs-exit');
 const REFRESH_ICON = svg('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', '');
 const EXIT_ICON = svg('M6 6l12 12M18 6L6 18', '');
+const PLUS_ICON = svg('M12 5v14M5 12h14', '');
 const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
@@ -297,6 +298,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       getTreePath: (r: TreeRow) => r.path,
       treeColumnHeader: 'Category, account or line',
       // The drag grip sits at the start of the name, lined up on every row.
+      // Details (opens the row's form below) and + (add or delete rows) sit as icons at the right of
+      // the name. Full screen has no forms, so only + shows there.
+      treeCellEnd: (d: TreeRow) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-icon" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
+        canAdd(d) ? `<button type="button" class="budget-icon" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">${PLUS_ICON}</button>` : ''}</span>`,
       treeCellStart: (d: TreeRow) => (canMove(d) ? `<button type="button" class="budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''),
       // The name filter is a dropdown of categories and accounts (in budget order); picking one
       // keeps everything under it.
@@ -315,7 +320,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       totalsLabel: hasMarkups ? 'Total before markups' : 'Total',
       // The tree column is the row's name and edits it (a local lattice-grid option).
       treeColumnField: 'name',
-      groupColumnWidth: window.innerWidth < 640 ? 200 : 300,
+      groupColumnWidth: window.innerWidth < 640 ? 250 : 360,
       groupDefaultExpanded: detailed ? -1 : 1,
       groupPanel: false,
       readOnly: !canEdit,
@@ -324,15 +329,6 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       statusBar: false,
       emptyMessage: 'No categories yet. Add one above.',
       columns: [
-        // Details opens the row's form below; full screen has no forms, so only the + stays.
-        ...(full && !canEdit ? [] : [{
-          field: 'details', header: '', width: full ? 64 : canEdit ? 116 : 64, sortable: false, filter: false, resizable: false,
-          headerTooltip: full ? 'Add or delete rows' : 'Open the row\'s details below, or + to add or delete rows',
-          // Little side padding: the 44px tap-size buttons must fit whole on an iPad.
-          cellClass: 'budget-actions-cell',
-          render: ({ data: d }: { data: TreeRow }) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-details" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
-            canAdd(d) ? `<button type="button" class="budget-details" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">+</button>` : ''}</span>`,
-        }]),
         {
           field: 'number', header: '#', width: 90, editable: (d: TreeRow) => canEdit && d.kind !== 'line', cellClass: strong,
           headerTooltip: 'Category and account numbers are typed. Lines are numbered from their account (23.1, 23.2) in order',
@@ -949,7 +945,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         <p>Actual is what's been spent on each account so far. Variance is Estimate minus Actual, and shows red when an account is over.</p>
         {!linesEditable && canEdit && <p>This version is locked, so its lines can't change. Unlock it in Version above.</p>}
       </>}>
-        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap a row\'s Details button for its full form below.' : 'Tap a row\'s Details button to see everything about it below.'}
+        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap the Details icon by a row\'s name for its full form below.' : 'Tap the Details icon by a row\'s name to see everything about it below.'}
       </TableHint>}
       <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-budget-open],[data-budget-add]')) e.preventDefault(); }}>
         <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} rows={rows} reveal={reveal}

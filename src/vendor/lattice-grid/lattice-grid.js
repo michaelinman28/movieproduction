@@ -1661,6 +1661,12 @@
           if (html) { const st = el('span', 'lg-tree-start'); st.innerHTML = html; d.appendChild(st); }
         }
         d.appendChild(wrap);
+        // movieproduction patch: `treeCellEnd(row)` puts HTML (e.g. row action icons) at the
+        // right-hand end of the tree cell.
+        if (!total && o.treeCellEnd && n.data) {
+          const html = o.treeCellEnd(n.data);
+          if (html) { const en = el('span', 'lg-tree-end'); en.innerHTML = html; d.appendChild(en); }
+        }
         return d;
       }
 
