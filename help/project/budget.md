@@ -95,11 +95,11 @@ The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Var
 
 To work on just the table:
 
-1. In **Budget detail**, tap **Full screen**, or the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total at the top.
-2. Switch between **Simple** and **Detailed** at the top, as on the page.
+1. In **Budget detail**, tap **Full screen**, or the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen under one slim row with the version's name and total.
+2. Switch between **Simple** and **Detailed** in the middle of that row.
 3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
-4. Tap **Refresh** at the top to load the latest numbers, such as expenses approved since you opened it. Reloading the page in the browser keeps full screen on too.
-5. Tap **Exit full screen**, the button beside **Collapse** again, or press Escape on a keyboard, to go back to the page.
+4. Tap the round arrow (**Refresh**) at the top right to load the latest numbers, such as expenses approved since you opened it. Reloading the page in the browser keeps full screen on too.
+5. Tap the **X** at the top right, the button beside **Collapse** again, or press Escape on a keyboard, to go back to the page.
 
 ## Details form
 

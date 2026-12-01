@@ -701,3 +701,4 @@ button.budget-details { font-size: 1.125rem; font-weight: 600; line-height: 1; }
 .budget-fs .fs-exit, .budget-full .budget-fs .fs-enter { display: none; }
 .budget-full .budget-fs .fs-exit { display: block; }
 @media (pointer: coarse) { .lg-root .lg-btn.budget-fs { min-width: 44px; height: 44px; } }
+.btn.budget-icon-btn { display: inline-flex; width: 44px; min-width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; flex-shrink: 0; }

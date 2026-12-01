@@ -34,6 +34,8 @@ const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="
 // The table's full screen button (next to Collapse) shows "enter" or "exit" by CSS (.budget-full).
 const svg = (d: string, cls: string) => `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const FULL_ICON = svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'fs-enter') + svg('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 'fs-exit');
+const REFRESH_ICON = svg('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', '');
+const EXIT_ICON = svg('M6 6l12 12M18 6L6 18', '');
 const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
@@ -874,24 +876,32 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
         aria-modal={full || undefined} aria-label={full ? `Budget detail, full screen: ${detail.version.name}` : undefined}>
       <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
+      {/* Full screen: one row, the version and total on the left, Simple/Detailed centred, Refresh and Close on the right. */}
+      <div className={full ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'contents'}>
       {full && (
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="mr-auto min-w-0 truncate font-semibold">{detail.version.name} <span className="font-normal text-muted">· {fmt(totals.grandTotal)}</span></p>
-          <button type="button" className="btn btn-secondary w-auto shrink-0" disabled={refreshing} onClick={() => void refresh()}
-            title="Load the latest numbers, including changes other people made">{refreshing ? 'Refreshing…' : 'Refresh'}</button>
-          <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={exitFull}>Exit full screen</button>
-        </div>
+        <p className="min-w-0 truncate font-semibold" title={canEdit ? 'Double-tap a cell to change it. Tap + to add or delete rows.' : 'Read only.'}>
+          {detail.version.name} <span className="font-normal text-muted">· {fmt(totals.grandTotal)}</span>
+        </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={full ? 'contents' : 'flex flex-wrap items-center gap-2'}>
         <div role="group" aria-label="How much detail to show" className="inline-flex overflow-hidden rounded-md border border-field-line">
           {(['simple', 'detailed'] as Mode[]).map((m) => (
             <button key={m} type="button" aria-pressed={mode === m}
-              className={`min-h-11 px-4 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
+              className={`min-h-11 ${full ? 'px-3' : 'px-4'} text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
               onClick={() => { if (m !== mode && confirmDiscard()) { setSelectedId(null); setMode(m); } }}>
               {m === 'simple' ? 'Simple' : 'Detailed'}
             </button>
           ))}
         </div>
+        {full && (
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-secondary budget-icon-btn" disabled={refreshing} onClick={() => void refresh()}
+              aria-label="Refresh" title="Refresh: load the latest numbers, including changes other people made"
+              dangerouslySetInnerHTML={{ __html: REFRESH_ICON }} />
+            <button type="button" className="btn btn-secondary budget-icon-btn" onClick={exitFull}
+              aria-label="Exit full screen" title="Exit full screen (Esc)" dangerouslySetInnerHTML={{ __html: EXIT_ICON }} />
+          </div>
+        )}
         {!full && <button type="button" className="btn btn-secondary" onClick={enterFull}>Full screen</button>}
         {!full && <button type="button" className="btn btn-secondary" onClick={exportCsv}>Export CSV</button>}
         {!full && linesEditable && (
@@ -901,7 +911,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
           </>
         )}
-        {full && <p className="hint">{canEdit ? 'Double-tap a cell to change it. Tap + to add or delete rows.' : 'Read only.'}</p>}
+      </div>
       </div>
       {canEdit && !full && (
         <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={addCategory}>
