@@ -216,6 +216,8 @@ export function ProjectSpending() {
   // A budget row's + menu (or its Assigned expenses) links here with ?add=1: open the
   // Add expense form filled in from it. Nothing is saved until Save expense.
   const [start, setStart] = useState<ExpenseStart | null>(null);
+  // Each start gets a fresh form, even when one is already open.
+  const [startN, setStartN] = useState(0);
   useEffect(() => {
     if (params.get('add') !== '1' || !data) return;
     const account = params.get('account') ?? '';
@@ -239,7 +241,19 @@ export function ProjectSpending() {
     };
     // Full screen has no forms: add it as a row, filled in, and start on its Amount.
     if (full && canAdd) void addInTable(from);
-    else setStart(from);
+    else {
+      setStart(from);
+      setStartN((n) => n + 1);
+      // The form opens under the expenses table, often far above the link that started it
+      // (a PO's or float's form lower down), so bring it into view whatever else is going on.
+      setTimeout(() => {
+        const el = document.querySelector('[data-form-for="new-expense"]');
+        if (!el) return;
+        const header = document.querySelector('body header')?.getBoundingClientRect().bottom ?? 0;
+        const bar = document.querySelector('.pinned-action')?.getBoundingClientRect().height ?? 0;
+        window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - header - Math.max(bar, 60) - 8, behavior: 'smooth' });
+      }, 350);
+    }
     setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full', 'forpo', 'forfloat']) p.delete(k); return p; }, { replace: true, state: location.state });
   }, [params, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const blankExpense = useMemo<Expense>(() => ({
@@ -573,7 +587,7 @@ export function ProjectSpending() {
         </div>
         {start && canAdd && !selected && !full && (
           <div className="mt-4">
-            <ExpensePanel key="new-expense" expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
+            <ExpensePanel key={`new-expense-${startN}`} expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange run={run} seesBudget={seesBudget}
               start={start} others={expenses} pos={pos} floats={floats} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
           </div>
