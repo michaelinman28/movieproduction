@@ -36,6 +36,19 @@ export const itemPath = {
    */
   actual: (projectId: string, accountId: string, name: string, lineKeys?: string[], full = false) =>
     `/projects/${projectId}/spending?actual=${encodeURIComponent(accountId)}${lineKeys?.length ? `&lines=${lineKeys.map(encodeURIComponent).join(',')}` : ''}&name=${encodeURIComponent(name)}&full=${full ? 1 : 0}`,
+  /**
+   * A new expense for a budget row: the Spending page opens its Add expense form filled in
+   * (nothing is saved until Save). `left`: what's left on the row, shown beside Amount.
+   */
+  newExpense: (projectId: string, p: { account: string; line?: string | null; description?: string; paidTo?: string | null; left?: number | null; name?: string }) => {
+    const q = new URLSearchParams({ add: '1', account: p.account });
+    if (p.line) q.set('line', p.line);
+    if (p.description) q.set('desc', p.description);
+    if (p.paidTo) q.set('paid', p.paidTo);
+    if (p.left != null) q.set('left', String(Math.round(p.left * 100) / 100));
+    if (p.name) q.set('name', p.name);
+    return `/projects/${projectId}/spending?${q.toString()}&full=0`;
+  },
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */
   journal: (projectId: string, id: string) => `/projects/${projectId}/journal${open(id)}`,
   /** A person on a project: their line on the project's Team page (which links on to the company's People). */

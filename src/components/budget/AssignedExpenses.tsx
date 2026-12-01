@@ -13,7 +13,7 @@ import type { ProjectMember } from '../../lib/api';
  * when opened, and reloads while open whenever a change is saved. Each links to its form
  * on the Spending page; approved and paid ones are what make up the Actual.
  */
-export function AssignedExpenses({ projectId, accountId, childIds = [], lineKeys, name, team }: {
+export function AssignedExpenses({ projectId, accountId, childIds = [], lineKeys, name, team, addExpense }: {
   projectId: string;
   accountId: string;
   /** A category's accounts, whose expenses count in it too. */
@@ -23,9 +23,12 @@ export function AssignedExpenses({ projectId, accountId, childIds = [], lineKeys
   /** What the row is called, for the Spending link. */
   name: string;
   team: ProjectMember[];
+  /** Link to the Spending page's Add expense form, filled in from this row (budget managers). */
+  addExpense?: string;
 }) {
   return (
     <Section id="budget.assigned-expenses" title="Assigned expenses" level="h4" defaultCollapsed>
+      {addExpense && <div className="mb-2"><Link className="btn btn-secondary no-underline" to={addExpense}>Add expense</Link></div>}
       <ExpenseList projectId={projectId} accountId={accountId} childIds={childIds} lineKeys={lineKeys} name={name} team={team} />
     </Section>
   );

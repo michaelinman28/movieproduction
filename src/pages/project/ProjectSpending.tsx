@@ -194,6 +194,33 @@ export function ProjectSpending() {
     setParams((p) => { p.delete('actual'); p.delete('lines'); p.delete('name'); p.delete('full'); return p; }, { replace: true, state: location.state });
   }, [params, grid, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A budget row's + menu (or its Assigned expenses) links here with ?add=1: open the
+  // Add expense form filled in from it. Nothing is saved until Save expense.
+  const [start, setStart] = useState<ExpenseStart | null>(null);
+  useEffect(() => {
+    if (params.get('add') !== '1' || !data) return;
+    const account = params.get('account') ?? '';
+    const line = params.get('line') ?? '';
+    const paid = params.get('paid') ?? '';
+    const left = params.get('left');
+    const known = accountById.has(account);
+    setSelectedId(null);
+    setStart({
+      account_id: known ? account : '',
+      line_key: known && line && lineChoices.get(account)?.some((l) => l.key === line) ? line : '',
+      description: params.get('desc') ?? '',
+      paid_to: (paid.startsWith('p:') && nameOf.has(paid.slice(2))) || (paid.startsWith('v:') && vendorById.has(paid.slice(2))) ? paid : '',
+      left: left != null && left !== '' && !Number.isNaN(Number(left)) ? Number(left) : null,
+      name: params.get('name') || 'a budget row',
+      onLine: !!line,
+    });
+    setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full']) p.delete(k); return p; }, { replace: true, state: location.state });
+  }, [params, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blankExpense = useMemo<Expense>(() => ({
+    id: 'new-expense', project_id: projectId, account_id: null, spent_on: today(), description: '', amount: 0, tax: null, vendor_id: null, person_id: null,
+    method: null, status: 'submitted', notes: null, line_key: null, submitted_by: null, reviewed_by: null, reviewed_at: null, created_at: '', updated_at: '',
+  }), [projectId]);
+
   const options = useMemo(() => {
     const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
     const paidToChoices = paidToChoicesOf(vendors, people);
@@ -305,6 +332,7 @@ export function ProjectSpending() {
   function open(id: string) {
     // A link opens the expense's form, which full screen doesn't have.
     setFull(false);
+    setStart(null);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -406,10 +434,17 @@ export function ProjectSpending() {
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
               cellValueChanged: saveCell,
-              selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+              selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) { setSelectedId(id); if (id) setStart(null); } },
             }} />
         </div>
         </div>
+        {start && canAdd && !selected && !full && (
+          <div className="mt-4">
+            <ExpensePanel key="new-expense" expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
+              companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange run={run} seesBudget={seesBudget}
+              start={start} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
+          </div>
+        )}
         {selected && !full && (
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
@@ -428,18 +463,37 @@ export function ProjectSpending() {
   );
 }
 
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget }: {
+/** A new expense started from a budget row, filled in from it and saved only on Save. */
+export interface ExpenseStart {
+  account_id: string; line_key: string; description: string; paid_to: string;
+  /** What's left on the budget row (its estimate less its actual), if known. */
+  left: number | null;
+  /** The budget row's name, for the form's hint. */
+  name: string;
+  /** The row is a budget line (else an account). */
+  onLine: boolean;
+}
+
+/**
+ * An expense's form. With `start`, a new expense: filled in from a budget row, created by
+ * Save expense (Cancel drops it), with no review buttons, History or Delete.
+ */
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget, start, onCreated }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
+  start?: ExpenseStart; onCreated?: (id: string) => void;
 }) {
   const NEW = '__new';
+  const isNew = !!start;
   const initial = useMemo(() => ({
-    spent_on: ex.spent_on, description: ex.description, amount: amountText(Number(ex.amount)), tax: ex.tax == null ? '' : amountText(Number(ex.tax)),
+    spent_on: ex.spent_on, description: ex.description, amount: isNew ? '' : amountText(Number(ex.amount)), tax: ex.tax == null ? '' : amountText(Number(ex.tax)),
     paid_to: ex.vendor_id ? `v:${ex.vendor_id}` : ex.person_id ? `p:${ex.person_id}` : '', new_vendor: '',
     account_id: ex.account_id ?? '', line_key: ex.line_key ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
   }), [ex]);
   type Draft = typeof initial;
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState<Draft>(() => (start
+    ? { ...initial, account_id: start.account_id, line_key: start.line_key, description: start.description, paid_to: start.paid_to }
+    : initial));
   const keys = Object.keys(initial) as (keyof Draft)[];
   const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
   useUnsaved(changed);
@@ -465,6 +519,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
       if (d.method !== initial.method) patch.method = (d.method || null) as ExpenseMethod | null;
       if (d.status !== initial.status) patch.status = d.status as ExpenseStatus;
       if (d.notes !== initial.notes) patch.notes = d.notes || null;
+      if (isNew && amount == null) throw new Error('Type the amount, like 42.50.');
       if (d.paid_to === NEW) {
         if (!d.new_vendor) throw new Error('Type the new vendor\'s name, or pick who was paid.');
         const v = vendors.find((x) => x.name.toLowerCase() === d.new_vendor.toLowerCase()) ?? await api.createVendor(companyId, { name: d.new_vendor });
@@ -473,8 +528,11 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
         Object.assign(patch, d.paid_to.startsWith('v:') ? { vendor_id: d.paid_to.slice(2), person_id: null }
           : d.paid_to.startsWith('p:') ? { vendor_id: null, person_id: d.paid_to.slice(2) } : { vendor_id: null, person_id: null });
       }
-      if (Object.keys(patch).length) await api.updateExpense(ex.id, patch);
-    }, `Saved ${d.description}.`);
+      if (isNew) {
+        const made = await api.createExpense(ex.project_id, { ...patch, description: d.description, amount: amount ?? 0, spent_on: d.spent_on || today() });
+        onCreated?.(made.id);
+      } else if (Object.keys(patch).length) await api.updateExpense(ex.id, patch);
+    }, isNew ? `Added ${d.description}.` : `Saved ${d.description}.`);
   }
 
   // Approve, reject or mark paid straight away (a manager reviewing on their phone).
@@ -488,24 +546,27 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   const person = draft.paid_to.startsWith('p:') ? people.find((p) => p.id === draft.paid_to.slice(2)) : undefined;
   const reviewer = ex.reviewed_by ? nameOf.get(ex.reviewed_by) ?? 'someone' : null;
   const disabled = !canChange;
+  const typed = parseMoney(draft.amount);
+  const over = start?.left != null && typed != null && !Number.isNaN(typed) && typed > start.left ? typed - start.left : 0;
 
   return (
-    <aside data-pin-scope data-form-for={ex.id} data-form-label={ex.description} className="card gap-2">
-      <h3>{ex.description}</h3>
-      <p className="hint">
+    <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
+      <h3>{isNew ? 'New expense' : ex.description}</h3>
+      {start && <p className="hint">Filled in from {start.name} on the budget. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
+      {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
         {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}
         {reviewer && ex.reviewed_at && ` ${labelOf(EXPENSE_STATUSES, ex.status)} by ${reviewer} on ${longDate(ex.reviewed_at.slice(0, 10))}.`}
         {!canChange && !isManager && ' It has been reviewed, so only a budget manager can change it now.'}
-      </p>
-      {isManager && ex.status === 'submitted' && (
+      </p>}
+      {!isNew && isManager && ex.status === 'submitted' && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn" disabled={changed} onClick={() => review('approved', 'Approved')}>Approve</button>
           <button type="button" className="btn btn-secondary" disabled={changed} onClick={() => review('rejected', 'Rejected')}>Reject</button>
           {changed && <span className="hint self-center">Save or undo your changes first.</span>}
         </div>
       )}
-      {isManager && ex.status === 'approved' && (
+      {!isNew && isManager && ex.status === 'approved' && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={changed} onClick={() => review('paid', 'Marked paid:')}>Mark paid</button>
         </div>
@@ -522,6 +583,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
             <label className="label">Amount
               <input className="field" value={draft.amount} inputMode="text" disabled={disabled} onChange={set('amount')} />
               <span className="hint font-normal">Tax included. A refund is negative. Sums like 40 + 12.50 work.</span>
+              {start?.left != null && <span className="hint font-normal">Left on this {start.onLine ? 'line' : 'account'}: {money(start.left)}.</span>}
+              {over > 0 && <span className="font-normal text-danger">That's {money(over)} more than is left on this {start?.onLine ? 'line' : 'account'}.</span>}
             </label>
             <label className="label">Tax (part of the amount)
               <input className="field" value={draft.tax} inputMode="text" placeholder="0.00" disabled={disabled} onChange={set('tax')} />
@@ -575,14 +638,16 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
           <>
             <div className="flex gap-2">
               <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save expense</button>
-              <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+              {isNew
+                ? <button type="button" className="btn btn-secondary" onClick={() => { setDraft(initial); onDeleted(); }}>Cancel</button>
+                : <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>}
             </div>
-            {changed && <p className="hint">Unsaved changes.</p>}
+            {changed && <p className="hint">{isNew ? 'Not saved yet.' : 'Unsaved changes.'}</p>}
           </>
         )}
       </form>
-      {isAdmin && <ItemHistory companyId={companyId} kind="expenses" id={ex.id} refresh={ex.updated_at} />}
-      {(isManager || (canChange && ex.status === 'submitted')) && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete expense</button>}
+      {!isNew && isAdmin && <ItemHistory companyId={companyId} kind="expenses" id={ex.id} refresh={ex.updated_at} />}
+      {!isNew && (isManager || (canChange && ex.status === 'submitted')) && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete expense</button>}
     </aside>
   );
 }

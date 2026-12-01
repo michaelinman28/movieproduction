@@ -50,7 +50,7 @@ The table is where you build the budget. Double-tap (or double-click) a cell to 
    - On a group: **Line in this group** or **Note in this group**.
    - On a line: another **Line** or **Note** beside it.
 
-   The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form.
+   The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form. On an account or line it also has **Expense**, which starts an expense for that row (see **Add an expense from the budget** under [Actuals](#actuals)).
 
 ### Deleting a category or account
 
@@ -139,7 +139,24 @@ Once an account has approved expenses, its **Actual** cell can't be typed in. It
 
 ### Assigned expenses
 
-A category's, account's or line's Details form has an **Assigned expenses** section, closed to start with, like **History**. Tap it to see every expense coded to that category or account (a category includes its accounts' expenses) or tagged to that line, newest first, with its date, status, who was paid and amount. It says how many are approved or paid and how much they add to the **Actual**; the rest show "(not in the Actual)". Tap an expense to open it on the [Spending](/help/project/spending) page, or **See them in the Spending table** to see the ones in the Actual there.
+A category's, account's or line's Details form has an **Assigned expenses** section, closed to start with, like **History**. Tap it to see every expense coded to that category or account (a category includes its accounts' expenses) or tagged to that line, newest first, with its date, status, who was paid and amount. It says how many are approved or paid and how much they add to the **Actual**; the rest show "(not in the Actual)". Tap an expense to open it on the [Spending](/help/project/spending) page, or **See them in the Spending table** to see the ones in the Actual there. Budget managers also see **Add expense** at the top of the section (see the next part).
+
+### Add an expense from the budget
+
+Budget managers can start an expense straight from the account or line it pays for, so it comes filled in:
+
+1. Tap the **+** on an account's or line's row and tap **Expense**, or tap **Add expense** in its form's **Assigned expenses** section.
+2. The [Spending](/help/project/spending) page opens with a **New expense** form already filled in:
+   - **Description**: the row's name.
+   - **Account**: the account (for a line, the account it's in).
+   - **Budget line**: the line, when you started from a line.
+   - **Paid to**: the person the line pays, when it has one in **Filled by** (or only one person holds its role).
+   - **Date**: today. It's added as **Submitted**.
+3. Type the **Amount**. Beside it the form shows what's **Left on this line** (or account): its Estimate less its Actual. If the amount is more than that, it says by how much.
+4. Change anything else, then tap **Save expense**. Nothing is saved until you do; **Cancel** drops it.
+5. Tap **‹ Back to Budget** to return. The row's **Actual** includes the expense once it's approved.
+
+Categories and notes don't offer **Expense**: an expense goes on an account. Spending always opens in its normal view for this, since full screen has no forms.
 
 ### See the expenses in an Actual
 

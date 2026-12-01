@@ -302,7 +302,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const qtyEditable = (d: TreeRow) => linesEditable && ((d.kind === 'line' && d.lineKind === 'detail') || (d.kind === 'account' && !!d.simple));
     const lineOnly = (d: TreeRow) => linesEditable && d.kind === 'line' && d.lineKind === 'detail';
     // Rows that take a + (categories while the chart can change; accounts and lines while the version is unlocked).
-    const canAdd = (d: TreeRow) => (d.kind === 'category' ? canEdit : linesEditable);
+    // Accounts and lines also offer Add expense, even in a locked version.
+    const canAdd = (d: TreeRow) => (d.kind === 'category' ? canEdit : linesEditable || (canEdit && d.lineKind !== 'note'));
     // Rows that can be dragged (the chart while it can change; lines while the version is unlocked).
     const canMove = (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit);
     const strong = ({ data: d }: { data?: TreeRow }) => (d?.kind === 'category' ? 'font-semibold' : d?.kind === 'line' ? 'text-muted' : '');
@@ -834,7 +835,27 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
 
   // ---- The + menu on each row ------------------------------------------------------------
   const [menu, setMenu] = useState<{ id: string; rect: DOMRect } | null>(null);
-  type MenuItem = { label: string; go: () => void; danger?: boolean; note?: string };
+  type MenuItem = { label: string; go?: () => void; to?: string; sub?: string; danger?: boolean; note?: string };
+  /**
+   * Add expense on an account or line: the Spending page's Add expense form, filled in from
+   * the row (account, the line it pays for, its name, who it pays) with what's left on it.
+   */
+  const expenseItem = (row: TreeRow): MenuItem[] => {
+    if (row.kind === 'category' || row.lineKind === 'note') return [];
+    const line = row.kind === 'line' ? lineById.get(row.id) : row.lineId ? lineById.get(row.lineId) : undefined;
+    const account = row.kind === 'line' ? line?.account_id : row.id;
+    if (!account) return [];
+    const key = line?.kind === 'detail' ? line.line_key ?? null : null;
+    const who = row.person?.id ?? (row.filledBy.length === 1 ? row.filledBy[0].id : null);
+    const name = `${row.number ? `${row.number} ` : ''}${row.name || (row.kind === 'line' ? 'a line' : 'an account')}`;
+    return [{
+      label: 'Expense', sub: 'On the Spending page, filled in from this row',
+      to: itemPath.newExpense(projectId, {
+        account, line: key, description: row.name || accountById.get(account)?.name || '', paidTo: who ? `p:${who}` : null,
+        left: row.estimate != null ? row.estimate - (row.kind === 'line' ? row.spent ?? 0 : row.actual ?? 0) : null, name,
+      }),
+    }];
+  };
   const delAccount = (a: BudgetAccount): MenuItem => {
     const block = deleteBlock(a, data.accounts);
     return { label: `Delete this ${a.parent_id ? 'account' : 'category'}`, go: () => removeAccount(a), danger: true, note: block ?? undefined };
@@ -853,10 +874,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           { label: 'Group of lines', go: () => addLine(row.id, 'group', null, 'table') },
           { label: 'Note', go: () => addLine(row.id, 'note', null, 'table') },
         ] : []),
+        ...expenseItem(row),
         delAccount(acc),
       ];
     }
-    if (!linesEditable) return [];
+    if (!linesEditable) return expenseItem(row);
     const line = lineById.get(row.id);
     if (!line) return [];
     const del = { label: `Delete this ${line.kind === 'detail' ? 'line' : line.kind}`, go: () => removeLine(line), danger: true };
@@ -864,6 +886,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       return [
         { label: 'Line in this group', go: () => addLine(line.account_id, 'detail', line.id, 'table') },
         { label: 'Note in this group', go: () => addLine(line.account_id, 'note', line.id, 'table') },
+        ...expenseItem(row),
         del,
       ];
     }
@@ -871,6 +894,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       { label: 'Line', go: () => addLine(line.account_id, 'detail', line.parent_id, 'table') },
       { label: 'Note', go: () => addLine(line.account_id, 'note', line.parent_id, 'table') },
       ...(line.parent_id ? [] : [{ label: 'Group of lines', go: () => addLine(line.account_id, 'group', null, 'table') }]),
+      ...expenseItem(row),
       del,
     ];
   }
@@ -1005,15 +1029,17 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       {selected && !full && (
         <RowForm key={selected.id} ctx={ctx} row={selected} mode={mode}
           onAddAccount={addAccount} onAddLine={addLine} onClose={closeDetails}
-          onDeleted={() => setSelectedId(null)} />
+          onDeleted={() => setSelectedId(null)} addExpense={canEdit ? expenseItem(selected)[0]?.to : undefined} />
       )}
     </Section>
   );
 }
 
 /** The form for the selected category, account or line. */
-function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose }: {
+function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose, addExpense }: {
   ctx: BudgetCtx; row: TreeRow; mode: Mode; onClose: () => void;
+  /** Link to the Spending page's Add expense form, filled in from this row. */
+  addExpense?: string;
   onAddAccount: (cat: BudgetAccount) => void;
   onAddLine: (accountId: string, kind: BudgetLine['kind'], parentLine?: string | null) => void;
   onDeleted: () => void;
@@ -1021,7 +1047,7 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose }
   const { data, detail, isAdmin, companyId, totals, fmt } = ctx;
   if (row.kind === 'line') {
     const line = detail.lines.find((l) => l.id === row.id);
-    return line ? <LineForm ctx={ctx} line={line} onAddLine={onAddLine} onDeleted={onDeleted} onClose={onClose} /> : null;
+    return line ? <LineForm ctx={ctx} line={line} onAddLine={onAddLine} onDeleted={onDeleted} onClose={onClose} addExpense={addExpense} /> : null;
   }
   const account = data.accounts.find((a) => a.id === row.id);
   if (!account) return null;
@@ -1049,7 +1075,7 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose }
           )}
         </div>
       )}
-      <AssignedExpenses key={account.id} projectId={ctx.projectId} accountId={account.id} team={ctx.team}
+      <AssignedExpenses key={account.id} projectId={ctx.projectId} accountId={account.id} team={ctx.team} addExpense={addExpense}
         name={`${account.number ? `${account.number} ` : ''}${account.name}`}
         childIds={account.parent_id ? [] : ctx.data.accounts.filter((a) => a.parent_id === account.id).map((a) => a.id)} />
       {isAdmin && <ItemHistory companyId={companyId} kind="budget_accounts" id={account.id} refresh={JSON.stringify(account)} />}
@@ -1190,8 +1216,8 @@ function DeleteAccount({ ctx, account, onDeleted }: { ctx: BudgetCtx; account: B
   );
 }
 
-function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
-  ctx: BudgetCtx; line: BudgetLine; onClose: () => void;
+function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
+  ctx: BudgetCtx; line: BudgetLine; onClose: () => void; addExpense?: string;
   onAddLine: (accountId: string, kind: BudgetLine['kind'], parentLine?: string | null) => void;
   onDeleted: () => void;
 }) {
@@ -1298,7 +1324,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
         </div>
       )}
       {line.kind !== 'note' && (
-        <AssignedExpenses key={line.id} projectId={ctx.projectId} accountId={line.account_id} team={ctx.team} name={line.description || kindName}
+        <AssignedExpenses key={line.id} projectId={ctx.projectId} accountId={line.account_id} team={ctx.team} name={line.description || kindName} addExpense={addExpense}
           lineKeys={(line.kind === 'detail' ? [line] : detail.lines.filter((l) => l.parent_id === line.id && l.kind === 'detail')).map((l) => l.line_key).filter((k): k is string => !!k)} />
       )}
       {isAdmin && <ItemHistory companyId={companyId} kind="budget_lines" id={line.id} refresh={JSON.stringify(line)} />}
@@ -1379,7 +1405,7 @@ function RolePicker({ ctx, value, person, disabled, onChange, className = 'md:co
 }
 
 /** The + menu on a row: what can be added there. Closes on a pick, Escape or a tap elsewhere. */
-function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: string; go: () => void; danger?: boolean; note?: string }[]; onClose: () => void }) {
+function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: string; go?: () => void; to?: string; sub?: string; danger?: boolean; note?: string }[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -1403,14 +1429,19 @@ function AddMenu({ rect, items, onClose }: { rect: DOMRect; items: { label: stri
   return (
     <div ref={ref} role="menu" aria-label="Add or delete" className="tag-menu w-56" style={{ left, top }}>
       {items.some((i) => !i.danger) && <p className="px-3 pt-1 text-xs font-semibold uppercase text-muted">Add</p>}
-      {items.map((i, n) => (
+      {items.map((i, n) => (i.to ? (
+        <Link key={i.label} to={i.to} role="menuitem" className="tag-option block min-h-11 w-full border-t border-line text-left text-fg no-underline" onClick={onClose}>
+          {i.label}
+          {i.sub && <span className="block text-xs font-normal text-muted">{i.sub}</span>}
+        </Link>
+      ) : (
         <button key={i.label} type="button" role="menuitem" disabled={!!i.note} aria-disabled={!!i.note}
           className={`tag-option block min-h-11 w-full text-left ${i.danger && !i.note ? 'text-danger' : ''} ${i.note ? 'cursor-not-allowed text-muted' : ''} ${i.danger && n > 0 ? 'border-t border-line' : ''}`}
-          onClick={() => { onClose(); i.go(); }}>
+          onClick={() => { onClose(); i.go?.(); }}>
           {i.label}
           {i.note && <span className="block text-xs font-normal">{i.note}</span>}
         </button>
-      ))}
+      )))}
     </div>
   );
 }
