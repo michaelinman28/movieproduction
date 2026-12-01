@@ -22,6 +22,7 @@ import { itemPath } from '../../lib/links';
 import { emailProblem, formatPhone, phoneOrThrow } from '../../lib/contact';
 import { InviteButtons } from '../../components/InviteButtons';
 import { useProject } from './ProjectLayout';
+import { ItemMentions } from '../../components/ItemMentions';
 
 interface TeamRow { id: string; name: string; nickname: string; roles: string; email: string; phone: string; joined: string; account: string; dietary: string; allergy: string; plays: string }
 
@@ -391,6 +392,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
         )}
       </form>
       {(isAdmin || isMe) && <TeamNotes projectId={projectId} userId={member.user_id} name={name} types={types} isAdmin={isAdmin} />}
+      <ItemMentions projectId={projectId} kind="person" id={member.user_id} />
       <ItemJournal projectId={projectId} kind="person" id={member.user_id} />
       {isAdmin && <button className="btn btn-danger" onClick={remove}>Remove from project</button>}
     </aside>

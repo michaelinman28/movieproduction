@@ -21,6 +21,7 @@ import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { ItemMentions } from '../../components/ItemMentions';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -379,6 +380,7 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       {/* Notes have their own section, so they stay at hand with Details and the shot list folded away. */}
       <SceneNotes sceneId={scene.id} canManage={isAdmin} />
       <ShotList scene={scene} onChanged={onShotsChanged} />
+      <ItemMentions projectId={scene.project_id} kind="scene" id={scene.id} />
       <ItemJournal projectId={scene.project_id} kind="scene" id={scene.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="scenes" id={scene.id} refresh={`${scene.updated_at}${scene.shots}`} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete scene</button>}
