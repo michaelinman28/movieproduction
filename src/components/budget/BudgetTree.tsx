@@ -849,11 +849,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const who = row.person?.id ?? (row.filledBy.length === 1 ? row.filledBy[0].id : null);
     const name = `${row.number ? `${row.number} ` : ''}${row.name || (row.kind === 'line' ? 'a line' : 'an account')}`;
     return [{
-      label: 'Expense', sub: 'On the Spending page, filled in from this row',
+      label: 'Expense', sub: full ? 'A new row on the Spending page, filled in from this one' : 'On the Spending page, filled in from this row',
       to: itemPath.newExpense(projectId, {
         account, line: key, description: row.name || accountById.get(account)?.name || '', paidTo: who ? `p:${who}` : null,
         left: row.estimate != null ? row.estimate - (row.kind === 'line' ? row.spent ?? 0 : row.actual ?? 0) : null, name,
-      }),
+      }, full),
     }];
   };
   const delAccount = (a: BudgetAccount): MenuItem => {

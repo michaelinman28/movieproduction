@@ -156,7 +156,9 @@ Budget managers can start an expense straight from the account or line it pays f
 4. Change anything else, then tap **Save expense**. Nothing is saved until you do; **Cancel** drops it.
 5. Tap **‹ Back to Budget** to return. The row's **Actual** includes the expense once it's approved.
 
-Categories and notes don't offer **Expense**: an expense goes on an account. Spending always opens in its normal view for this, since full screen has no forms.
+If the budget table is in full screen, Spending opens in full screen too, and instead of a form the expense is added straight away as a new row in the table, filled in the same way, with its **Amount** cell open to type in. A note above the table says what's left on the line or account. Like any table row, it's saved as you go; it doesn't count in the **Actual** until it's approved.
+
+Categories and notes don't offer **Expense**: an expense goes on an account.
 
 ### See the expenses in an Actual
 

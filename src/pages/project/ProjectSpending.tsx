@@ -205,7 +205,7 @@ export function ProjectSpending() {
     const left = params.get('left');
     const known = accountById.has(account);
     setSelectedId(null);
-    setStart({
+    const from: ExpenseStart = {
       account_id: known ? account : '',
       line_key: known && line && lineChoices.get(account)?.some((l) => l.key === line) ? line : '',
       description: params.get('desc') ?? '',
@@ -213,7 +213,10 @@ export function ProjectSpending() {
       left: left != null && left !== '' && !Number.isNaN(Number(left)) ? Number(left) : null,
       name: params.get('name') || 'a budget row',
       onLine: !!line,
-    });
+    };
+    // Full screen has no forms: add it as a row, filled in, and start on its Amount.
+    if (full && canAdd) void addInTable(from);
+    else setStart(from);
     setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full']) p.delete(k); return p; }, { replace: true, state: location.state });
   }, [params, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const blankExpense = useMemo<Expense>(() => ({
@@ -354,11 +357,21 @@ export function ProjectSpending() {
     }
   }
 
-  // Full screen adds a row and starts typing its description in the table.
-  async function addInTable() {
+  // Full screen adds a row and starts typing its description in the table; one started
+  // from a budget row comes filled in from it, and starts on its Amount.
+  async function addInTable(from?: ExpenseStart) {
     let id = '';
-    if (!await run(async () => { id = (await api.createExpense(projectId, { description: 'New expense', amount: 0, spent_on: today() })).id; },
-      'Added a new expense. Type what it was for, then fill in the rest of its row.')) return;
+    const input: ExpenseInput & { description: string } = { description: from?.description || 'New expense', amount: 0, spent_on: today() };
+    if (from) {
+      if (from.account_id) input.account_id = from.account_id;
+      if (from.line_key) input.line_key = from.line_key;
+      if (from.paid_to) Object.assign(input, paidToPatch(from.paid_to));
+    }
+    const what = from?.onLine ? 'line' : 'account';
+    if (!await run(async () => { id = (await api.createExpense(projectId, input)).id; },
+      from
+        ? `Added ${input.description}, filled in from ${from.name} on the budget. Type its amount${from.left != null ? ` (${money(from.left)} left on this ${what})` : ''}, then fill in the rest of its row.`
+        : 'Added a new expense. Type what it was for, then fill in the rest of its row.')) return;
     setReveal({ id, n: Date.now() });
     // Wait for the table to show the new row (it's rebuilt with the reloaded lists), then edit it.
     let tries = 0;
@@ -368,7 +381,7 @@ export function ProjectSpending() {
       // lattice-grid internals: the shown rows and columns, to edit the new row's Description.
       const g = now as unknown as { display?: { node: { id: unknown } }[]; visible?: { id: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
       const r = g?.display?.findIndex((x) => String(x.node.id) === id) ?? -1;
-      const c = g?.visible?.findIndex((x) => x.id === 'description') ?? -1;
+      const c = g?.visible?.findIndex((x) => x.id === (from ? 'amount' : 'description')) ?? -1;
       if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
       if (++tries < 15) setTimeout(edit, 100);
     };
