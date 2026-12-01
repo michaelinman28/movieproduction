@@ -7,7 +7,7 @@ import { TableHint } from '../TableHint';
 import { api, type BudgetGlobal, type BudgetLevel, type BudgetMarkup, type BudgetSection, type ProjectMember } from '../../lib/api';
 import { BUDGET_LEVELS, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
 import { displayName, errorText } from '../../lib/format';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { scrollToForm } from '../../lib/reveal';
 import type { BudgetCtx } from './context';
 
@@ -107,7 +107,7 @@ function GlobalForm({ ctx, global, used, onDeleted, isAdmin, companyId }: { ctx:
   const [draft, setDraft] = useState(initial);
   const changed = draft.name.trim() !== initial.name || draft.source !== initial.source || draft.value.trim() !== initial.value;
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   async function save(e: FormEvent) {
     e.preventDefault();
     await run(() => api.updateBudgetGlobal(global.id, {
@@ -245,7 +245,7 @@ function MarkupForm({ ctx, markup, sections, onDeleted, isAdmin, companyId }: { 
   const picked = draft.ids ? draft.ids.split(',') : [];
   const changed = draft.name.trim() !== initial.name || draft.percent.trim() !== initial.percent || draft.ids !== initial.ids;
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const toggle = (id: string) => {
     const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
     setDraft({ ...draft, ids: next.sort().join(',') });

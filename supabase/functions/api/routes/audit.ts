@@ -29,10 +29,18 @@ const REFS: Record<string, string> = {
   role_id: 'roles', tag_id: 'task_tags',
   actor_id: 'profiles', stand_in_id: 'profiles', double_id: 'profiles', character_id: 'characters', type_id: 'team_note_types',
   owner_id: 'profiles', person_id: 'profiles', element_id: 'elements', project_type_id: 'project_types',
+  submitted_by: 'profiles', reviewed_by: 'profiles', vendor_id: 'vendors', account_id: 'budget_accounts',
+  section_id: 'budget_sections', budget_id: 'budgets', global_id: 'budget_globals',
+};
+/** Fields named alike that point somewhere else in some tables (a budget account's parent is a category). */
+const REFS_BY_TABLE: Record<string, Record<string, string>> = {
+  elements: { category_id: 'element_categories' },
+  budget_accounts: { parent_id: 'budget_accounts' },
+  budget_lines: { parent_id: 'budget_lines' },
 };
 /** Where a field's id points, when it differs by table (an element's category is an element category). */
-const refOf = (table: string, field: string) => (table === 'elements' && field === 'category_id' ? 'element_categories' : REFS[field]);
-const ENUMS = new Set(['status', 'priority', 'due_part', 'start_part', 'int_ext', 'time_of_day', 'kind', 'visibility', 'casting_status']);
+const refOf = (table: string, field: string) => REFS_BY_TABLE[table]?.[field] ?? REFS[field];
+const ENUMS = new Set(['method', 'status', 'priority', 'due_part', 'start_part', 'int_ext', 'time_of_day', 'kind', 'visibility', 'casting_status']);
 const TIMES = new Set(['crew_call', 'shooting_call', 'lunch', 'wrap', 'sunrise', 'sunset']);
 
 const typeOf = (field: string): 'text' | 'date' | 'time' | 'datetime' =>
@@ -64,6 +72,12 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   team_note_types: { cols: 'id, name', name: (r) => r.name },
   projects: { cols: 'id, name', name: (r) => r.name },
   companies: { cols: 'id, name', name: (r) => r.name },
+  vendors: { cols: 'id, name', name: (r) => r.name },
+  budget_accounts: { cols: 'id, number, name', name: (r) => (r.number ? `${r.number} ${r.name}` : r.name) },
+  budget_sections: { cols: 'id, name', name: (r) => r.name },
+  budgets: { cols: 'id, name', name: (r) => r.name },
+  budget_globals: { cols: 'id, name', name: (r) => r.name },
+  budget_lines: { cols: 'id, description', name: (r) => r.description || 'Budget line' },
 };
 
 const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/i.test(s);

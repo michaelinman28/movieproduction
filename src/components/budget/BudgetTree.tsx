@@ -7,7 +7,7 @@ import { TableHint } from '../TableHint';
 import { api, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
 import { PHASES, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
 import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/budgetCsv';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
@@ -996,7 +996,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   async function save(e: FormEvent) {
@@ -1121,7 +1121,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
   const isDetail = line.kind === 'detail';
   const kindName = isDetail ? 'Line' : line.kind === 'group' ? 'Group' : 'Note';

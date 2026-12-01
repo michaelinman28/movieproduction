@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridMapLink, gridHeight } from './LatticeGrid';
@@ -13,7 +13,7 @@ import { emailOrThrow, emailProblem, formatPhone, phoneOrThrow } from '../lib/co
 const tidyContact = (f: string, v: string): string | null =>
   f === 'contact_phone' ? phoneOrThrow(v) : f === 'contact_email' ? emailOrThrow(v) : v.trim() || null;
 import { useAuth } from '../lib/auth';
-import { confirmDiscard, useUnsaved } from '../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { LOCATION_STATUSES, errorText, labelOf, valueOf } from '../lib/format';
 import { ItemMentions } from './ItemMentions';
@@ -182,7 +182,7 @@ function LocationPanel({ location, run, canDelete, onDeleted }: {
   const changed = FIELDS.some((f) => draft[f].trim() !== initial[f]) || draft.status !== initial.status;
   useUnsaved(changed);
   // Show changes made elsewhere (the table) unless something here is unsaved.
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (f: Field | 'status') => (e: { target: { value: string } }) => setDraft({ ...draft, [f]: e.target.value });
 
   async function save(e: FormEvent) {

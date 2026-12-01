@@ -7,7 +7,7 @@ import { ItemHistory } from '../components/ItemHistory';
 import { PersonContacts } from '../components/PersonContacts';
 import { RolePicker } from '../components/RolePicker';
 import { useAuth } from '../lib/auth';
-import { confirmDiscard, useUnsaved } from '../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { api, type Company, type CompanyMember, type Project, type ProjectType } from '../lib/api';
 import { emailOrThrow, emailProblem, formatPhone, phoneOrThrow } from '../lib/contact';
@@ -410,7 +410,7 @@ function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run
   const rolesChanged = draft.roles.join() !== initial.roles.join();
   const changed = profileChanged || titleChanged || rolesChanged;
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
 
   const toggleRole = (roleId: string, on: boolean) => setDraft((d) => ({
     ...d, roles: (on ? [...d.roles, roleId] : d.roles.filter((r) => r !== roleId)).sort(),

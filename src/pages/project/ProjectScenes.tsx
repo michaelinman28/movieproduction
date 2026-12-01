@@ -16,7 +16,7 @@ import {
   type SceneIntExt, type SceneStatus, type SceneTime,
 } from '../../lib/format';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
@@ -549,7 +549,7 @@ function ShotForm({ shot, n, run, onDeleted }: { shot: Shot; n: number; run: Run
   const keys = Object.keys(initial) as (keyof Draft)[];
   const changed = keys.some((k) => draft[k].trim() !== initial[k]);
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   async function save(e: FormEvent) {

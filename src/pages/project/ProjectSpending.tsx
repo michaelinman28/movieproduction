@@ -15,7 +15,7 @@ import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
-import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { showSpending, useProject } from './ProjectLayout';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
@@ -265,7 +265,7 @@ function ExpensePanel({ expense: ex, accounts, vendors, people, nameOf, companyI
   const keys = Object.keys(initial) as (keyof Draft)[];
   const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   async function save(e: FormEvent) {
@@ -507,7 +507,7 @@ function VendorPanel({ vendor: v, companyId, isManager, isAdmin, run, onDeleted 
   const keys = Object.keys(initial) as (keyof Draft)[];
   const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
   useUnsaved(changed);
-  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   async function save(e: FormEvent) {
