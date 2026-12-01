@@ -1,0 +1,568 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ItemHistory } from '../../components/ItemHistory';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../../components/LatticeGrid';
+import { NoteBox } from '../../components/NoteBox';
+import { NoteText } from '../../components/NoteText';
+import { OpenLink } from '../../components/OpenLink';
+import { Section } from '../../components/Section';
+import { TableHint } from '../../components/TableHint';
+import { api, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
+import { emailProblem, formatPhone } from '../../lib/contact';
+import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
+import { itemPath } from '../../lib/links';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
+import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
+import { showSpending, useProject } from './ProjectLayout';
+
+type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
+
+const today = () => new Date().toLocaleDateString('en-CA');
+/** An amount for a box: 62.4 shows as 62.40, 12 as 12. */
+const amountText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+const accountLabel = (a: Pick<ExpenseAccount, 'number' | 'name'>) => `${a.number ? `${a.number} ` : ''}${a.name}`;
+/** People on the team are told apart from vendors with the same name. */
+const personLabel = (name: string) => `${name} (team)`;
+const statusPill = (label: string) =>
+  `<span class="task-pill task-pill-ex-${valueOf(EXPENSE_STATUSES, label) ?? 'submitted'}">${gridEsc(label)}</span>`;
+/** The categories, each followed by its accounts, in budget order. */
+function accountsInOrder(accounts: ExpenseAccount[]) {
+  const byOrder = (a: ExpenseAccount, b: ExpenseAccount) => a.sort_order - b.sort_order;
+  const cats = accounts.filter((a) => !a.parent_id).sort(byOrder);
+  return cats.flatMap((c) => [c, ...accounts.filter((a) => a.parent_id === c.id).sort(byOrder)]);
+}
+
+interface ExpenseRow {
+  id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; method: string;
+  status: string; by: string; notes: string; notesRaw: string; canChange: boolean;
+}
+
+/**
+ * Spending: the project's expenses and the company's vendors (budgeting, phase 2).
+ * Budget managers add, change and approve every expense; viewers read them; submitters
+ * add their own (from their phone) and see only those, changing them while they wait.
+ * Approved and paid expenses add to their account's Actual on the Budget page.
+ */
+export function ProjectSpending() {
+  const { project, projectId, isAdmin, team } = useProject();
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
+  const [data, setData] = useState<Spending | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const allowed = showSpending(project);
+
+  const load = useCallback(async () => {
+    if (!allowed) return;
+    try { setData(await api.spending(projectId)); } catch (e) { setError(errorText(e)); }
+  }, [projectId, allowed]);
+  useEffect(() => { void load(); }, [load]);
+
+  const run: Run = async (fn, ok) => {
+    setError(null);
+    setNotice(null);
+    try { await fn(); } catch (e) { setError(errorText(e)); await load(); return false; }
+    if (ok) setNotice(ok);
+    await load();
+    return true;
+  };
+
+  const level = data?.level ?? project.budget_level ?? null;
+  const isManager = level === 'manager';
+  const canAdd = level === 'manager' || level === 'submitter';
+  const expenses = useMemo(() => data?.expenses ?? [], [data]);
+  const vendors = useMemo(() => data?.vendors ?? [], [data]);
+  const accounts = useMemo(() => accountsInOrder(data?.accounts ?? []), [data]);
+  const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
+  const people = useMemo(() => team.map((m) => ({ id: m.user_id, name: displayName(m.profile) })).sort((a, b) => a.name.localeCompare(b.name)), [team]);
+  const nameOf = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
+  const canChange = useCallback((e: Expense) => isManager || (e.submitted_by === me && e.status === 'submitted'), [isManager, me]);
+
+  const paidToLabel = useCallback((e: Pick<Expense, 'vendor_id' | 'person_id'>) =>
+    e.vendor_id ? vendorById.get(e.vendor_id)?.name ?? '' : e.person_id ? personLabel(nameOf.get(e.person_id) ?? 'Someone') : '', [vendorById, nameOf]);
+
+  const rows = useMemo<ExpenseRow[]>(() => expenses.map((e) => ({
+    id: e.id, date: e.spent_on, description: e.description, amount: Number(e.amount), tax: e.tax == null ? null : Number(e.tax),
+    paidTo: paidToLabel(e), account: e.account_id ? (accountById.get(e.account_id) ? accountLabel(accountById.get(e.account_id)!) : '') : '',
+    method: e.method ? labelOf(EXPENSE_METHODS, e.method) : '', status: labelOf(EXPENSE_STATUSES, e.status),
+    by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
+  })), [expenses, paidToLabel, accountById, nameOf, canChange]);
+
+  const options = useMemo(() => {
+    const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
+    const paidTo = [NONE, ...vendors.map((v) => v.name), ...people.map((p) => personLabel(p.name))];
+    return {
+      rowId: (r: ExpenseRow) => r.id,
+      toolbar: false, groupPanel: false, statusBar: false,
+      selection: 'single', rowClickSelection: true,
+      totalsRow: true, totalsLabel: 'Total (not counting rejected)',
+      emptyMessage: 'No expenses yet',
+      columns: [
+        { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: ExpenseRow) => r.canChange, sort: 'desc' },
+        { field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange },
+        {
+          field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
+          editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
+        },
+        {
+          field: 'paidTo', header: 'Paid to', width: 180, editable: (r: ExpenseRow) => r.canChange, editor: 'select', editorOptions: paidTo,
+          render: ({ value }: { value: string }) => gridDropdown(gridEsc(value || NONE)),
+        },
+        {
+          field: 'account', header: 'Account', width: 200, editable: (r: ExpenseRow) => r.canChange, editor: 'select',
+          editorOptions: [NONE, ...accounts.map(accountLabel)], render: ({ value }: { value: string }) => gridDropdown(gridEsc(value || NONE)),
+          headerTooltip: 'The budget category or account it\'s coded to',
+        },
+        {
+          field: 'status', header: 'Status', width: 130, editable: isManager, editor: 'select', editorOptions: EXPENSE_STATUSES.map((x) => x.label),
+          render: ({ value }: { value: string }) => (isManager ? gridDropdown(statusPill(value)) : statusPill(value)),
+          headerTooltip: 'Approved and Paid count in the budget\'s Actual',
+        },
+        {
+          field: 'method', header: 'Paid by', width: 150, editable: (r: ExpenseRow) => r.canChange, editor: 'select',
+          editorOptions: [NONE, ...EXPENSE_METHODS.map((x) => x.label)], render: ({ value }: { value: string }) => gridDropdown(gridEsc(value || NONE)),
+        },
+        { field: 'tax', header: 'Tax', type: 'number', width: 100, format: (v: number) => money(v), parse: parseCell, inputMode: 'text', editable: (r: ExpenseRow) => r.canChange },
+        { field: 'by', header: 'Submitted by', width: 150, filter: 'set' },
+        {
+          field: 'notes', header: 'Notes', width: 220, editable: (r: ExpenseRow) => r.canChange, editor: 'textarea',
+          render: ({ data: r }: { data: ExpenseRow }) => gridNoteHtml(r.notesRaw, projectId),
+        },
+      ],
+    };
+  }, [vendors, people, accounts, isManager, projectId]);
+
+  function paidToIds(label: string): Pick<ExpenseInput, 'vendor_id' | 'person_id'> {
+    const v = vendors.find((x) => x.name === label);
+    if (v) return { vendor_id: v.id, person_id: null };
+    const p = people.find((x) => personLabel(x.name) === label);
+    return { vendor_id: null, person_id: p?.id ?? null };
+  }
+
+  async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
+    const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
+    const text = typeof v === 'string' ? v : '';
+    const pick = (name: string) => (name && name !== NONE ? name : null);
+    const patch: ExpenseInput = {};
+    switch (ev.column) {
+      case 'date': if (!text) { await load(); return; } patch.spent_on = text.slice(0, 10); break;
+      case 'description': if (!text) { await load(); return; } patch.description = text; break;
+      case 'amount': { const n = typeof v === 'number' ? v : parseMoney(text); if (n == null || Number.isNaN(n)) { await load(); return; } patch.amount = n; break; }
+      case 'tax': { const n = typeof v === 'number' ? v : parseMoney(text); if (Number.isNaN(n)) { await load(); return; } patch.tax = n ?? null; break; }
+      case 'paidTo': Object.assign(patch, pick(text) ? paidToIds(text) : { vendor_id: null, person_id: null }); break;
+      case 'account': patch.account_id = accounts.find((a) => accountLabel(a) === pick(text))?.id ?? null; break;
+      case 'method': patch.method = (valueOf(EXPENSE_METHODS, text) as ExpenseMethod | undefined) ?? null; break;
+      case 'status': { const s = valueOf(EXPENSE_STATUSES, text); if (!s) { await load(); return; } patch.status = s; break; }
+      case 'notes': patch.notes = relinkMentions(text, ev.data.notesRaw, mentionRef.current) || null; break;
+      default: await load(); return;
+    }
+    await run(() => api.updateExpense(ev.data.id, patch));
+  }
+
+  function open(id: string) {
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+    scrollToForm(id);
+  }
+  useOpenFromLink((id) => expenses.some((x) => x.id === id), open);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const d = description.trim();
+    if (!d || !confirmDiscard()) return;
+    const n = amount.trim() ? parseMoney(amount) : 0;
+    if (n == null || Number.isNaN(n)) { setError('Type the amount as a number, like 42.50.'); return; }
+    let id = '';
+    if (await run(async () => { id = (await api.createExpense(projectId, { description: d, amount: n, spent_on: today() })).id; },
+      `Added ${d}. Add who was paid and the account in the form below the table.`)) {
+      setDescription('');
+      setAmount('');
+      open(id);
+    }
+  }
+
+  if (!allowed) {
+    return <p className="hint">Spending is for company admins and people given budget access, while budgeting is on for this project.</p>;
+  }
+  if (!data) return error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>;
+
+  const selected = expenses.find((x) => x.id === selectedId) ?? null;
+  const waiting = expenses.filter((x) => x.status === 'submitted').length;
+  const counted = expenses.filter((x) => x.status === 'approved' || x.status === 'paid').reduce((s, x) => s + Number(x.amount), 0);
+  const summary = expenses.length
+    ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}, ${money(counted)} approved${waiting ? `, ${waiting} waiting` : ''}`
+    : undefined;
+  const mineOnly = level === 'submitter';
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary}>
+        {canAdd && (
+          <form className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
+            <label className="label">What was it for?
+              <input className="field" placeholder="e.g. Gas for the grip truck" value={description} maxLength={200} required onChange={(e) => setDescription(e.target.value)} />
+            </label>
+            <label className="label">Amount
+              <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </label>
+            <button type="submit" className="btn" data-pin>Add expense</button>
+          </form>
+        )}
+        {error && <p className="error">{error}</p>}
+        {notice && <p className="notice">{notice}</p>}
+        {mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
+        {rows.length > 0 && (
+          <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
+            Select an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
+          </TableHint>
+        )}
+        <div className="flex flex-col gap-4">
+          <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} height={gridHeight(110, rows.length + 1, 520)} reveal={reveal}
+            on={{
+              cellValueChanged: saveCell,
+              selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+          {selected && (
+            <ExpensePanel key={selected.id} expense={selected} accounts={accounts} vendors={vendors} people={people} nameOf={nameOf}
+              companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
+              onDeleted={() => setSelectedId(null)} />
+          )}
+        </div>
+      </Section>
+      {!mineOnly && <Vendors companyId={project.company_id} vendors={vendors} isManager={isManager} isAdmin={isAdmin} reload={load} />}
+      {!mineOnly && (
+        <p className="hint">
+          Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ExpensePanel({ expense: ex, accounts, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted }: {
+  expense: Expense; accounts: ExpenseAccount[]; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
+  companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void;
+}) {
+  const NEW = '__new';
+  const initial = useMemo(() => ({
+    spent_on: ex.spent_on, description: ex.description, amount: amountText(Number(ex.amount)), tax: ex.tax == null ? '' : amountText(Number(ex.tax)),
+    paid_to: ex.vendor_id ? `v:${ex.vendor_id}` : ex.person_id ? `p:${ex.person_id}` : '', new_vendor: '',
+    account_id: ex.account_id ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
+  }), [ex]);
+  type Draft = typeof initial;
+  const [draft, setDraft] = useState(initial);
+  const keys = Object.keys(initial) as (keyof Draft)[];
+  const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const d = Object.fromEntries(keys.map((k) => [k, draft[k].trim()])) as Draft;
+    await run(async () => {
+      if (!d.description) throw new Error('An expense needs a description.');
+      const amount = parseMoney(d.amount);
+      if (amount == null || Number.isNaN(amount)) throw new Error('Type the amount as a number, like 42.50.');
+      const tax = d.tax ? parseMoney(d.tax) : null;
+      if (tax != null && Number.isNaN(tax)) throw new Error('Type the tax as a number, like 3.15.');
+      const patch: ExpenseInput = {};
+      if (d.spent_on !== initial.spent_on) patch.spent_on = d.spent_on || today();
+      if (d.description !== initial.description) patch.description = d.description;
+      if (d.amount !== initial.amount) patch.amount = amount;
+      if (d.tax !== initial.tax) patch.tax = tax;
+      if (d.account_id !== initial.account_id) patch.account_id = d.account_id || null;
+      if (d.method !== initial.method) patch.method = (d.method || null) as ExpenseMethod | null;
+      if (d.status !== initial.status) patch.status = d.status as ExpenseStatus;
+      if (d.notes !== initial.notes) patch.notes = d.notes || null;
+      if (d.paid_to === NEW) {
+        if (!d.new_vendor) throw new Error('Type the new vendor\'s name, or pick who was paid.');
+        const v = vendors.find((x) => x.name.toLowerCase() === d.new_vendor.toLowerCase()) ?? await api.createVendor(companyId, { name: d.new_vendor });
+        Object.assign(patch, { vendor_id: v.id, person_id: null });
+      } else if (d.paid_to !== initial.paid_to) {
+        Object.assign(patch, d.paid_to.startsWith('v:') ? { vendor_id: d.paid_to.slice(2), person_id: null }
+          : d.paid_to.startsWith('p:') ? { vendor_id: null, person_id: d.paid_to.slice(2) } : { vendor_id: null, person_id: null });
+      }
+      if (Object.keys(patch).length) await api.updateExpense(ex.id, patch);
+    }, `Saved ${d.description}.`);
+  }
+
+  // Approve, reject or mark paid straight away (a manager reviewing on their phone).
+  const review = (status: ExpenseStatus, word: string) => run(() => api.updateExpense(ex.id, { status }), `${word} ${ex.description}.`);
+
+  async function remove() {
+    if (window.confirm(`Delete the expense ${ex.description}?`) && await run(() => api.deleteExpense(ex.id), `Deleted ${ex.description}.`)) onDeleted();
+  }
+
+  const vendor = draft.paid_to.startsWith('v:') ? vendors.find((v) => v.id === draft.paid_to.slice(2)) : undefined;
+  const person = draft.paid_to.startsWith('p:') ? people.find((p) => p.id === draft.paid_to.slice(2)) : undefined;
+  const reviewer = ex.reviewed_by ? nameOf.get(ex.reviewed_by) ?? 'someone' : null;
+  const disabled = !canChange;
+
+  return (
+    <aside data-pin-scope data-form-for={ex.id} data-form-label={ex.description} className="card gap-2">
+      <h3>{ex.description}</h3>
+      <p className="hint">
+        {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
+        {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}
+        {reviewer && ex.reviewed_at && ` ${labelOf(EXPENSE_STATUSES, ex.status)} by ${reviewer} on ${longDate(ex.reviewed_at.slice(0, 10))}.`}
+        {!canChange && !isManager && ' It has been reviewed, so only a budget manager can change it now.'}
+      </p>
+      {isManager && ex.status === 'submitted' && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" disabled={changed} onClick={() => review('approved', 'Approved')}>Approve</button>
+          <button type="button" className="btn btn-secondary" disabled={changed} onClick={() => review('rejected', 'Rejected')}>Reject</button>
+          {changed && <span className="hint self-center">Save or undo your changes first.</span>}
+        </div>
+      )}
+      {isManager && ex.status === 'approved' && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" disabled={changed} onClick={() => review('paid', 'Marked paid:')}>Mark paid</button>
+        </div>
+      )}
+      <form className="flex flex-col gap-2" onSubmit={save}>
+        <Section id="project.spending.expense" title="Details" level="h4">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4">
+            <label className="label md:col-span-2">Description
+              <input className="field" value={draft.description} maxLength={200} required disabled={disabled} onChange={set('description')} />
+            </label>
+            <label className="label">Date
+              <input className="field" type="date" value={draft.spent_on} required disabled={disabled} onChange={set('spent_on')} />
+            </label>
+            <label className="label">Amount
+              <input className="field" value={draft.amount} inputMode="text" disabled={disabled} onChange={set('amount')} />
+              <span className="hint font-normal">Tax included. A refund is negative. Sums like 40 + 12.50 work.</span>
+            </label>
+            <label className="label">Tax (part of the amount)
+              <input className="field" value={draft.tax} inputMode="text" placeholder="0.00" disabled={disabled} onChange={set('tax')} />
+            </label>
+            <label className="label">Paid by
+              <select className="field" value={draft.method} disabled={disabled} onChange={set('method')}>
+                <option value="">{NONE}</option>
+                {EXPENSE_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </label>
+            <label className="label">Paid to
+              <select className="field" value={draft.paid_to} disabled={disabled} onChange={set('paid_to')}>
+                <option value="">{NONE}</option>
+                <optgroup label="Vendors">
+                  {vendors.map((v) => <option key={v.id} value={`v:${v.id}`}>{v.name}</option>)}
+                  <option value={NEW}>New vendor…</option>
+                </optgroup>
+                <optgroup label="People on the project">
+                  {people.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}
+                </optgroup>
+              </select>
+              {person && <OpenLink to={itemPath.teamMember(ex.project_id, person.id)}>Open {person.name} on the Team page</OpenLink>}
+              {vendor && <span className="hint font-normal">{[vendor.contact_name, vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'A vendor.'}</span>}
+            </label>
+            {draft.paid_to === NEW && (
+              <label className="label">New vendor's name
+                <input className="field" value={draft.new_vendor} maxLength={120} placeholder="e.g. Camera House Rentals" onChange={set('new_vendor')} />
+              </label>
+            )}
+            <label className="label md:col-span-2">Account
+              <select className="field" value={draft.account_id} disabled={disabled} onChange={set('account_id')}>
+                <option value="">{NONE}</option>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.parent_id ? ' ' : ''}{accountLabel(a)}</option>)}
+              </select>
+              {isManager && draft.account_id && <OpenLink to={itemPath.budget(ex.project_id, draft.account_id)}>Open it on the Budget page</OpenLink>}
+              {!draft.account_id && <span className="hint font-normal">Pick the budget account it's paid from{isManager ? '' : ', or leave it for a budget manager'}.</span>}
+            </label>
+            {isManager && (
+              <label className="label">Status
+                <select className="field" value={draft.status} onChange={set('status')}>
+                  {EXPENSE_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+            )}
+            <div className="label md:col-span-2">Notes
+              {disabled
+                ? <span className="font-normal"><NoteText text={draft.notes || '—'} /></span>
+                : <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={3000} placeholder="Receipt kept by, what it covered (type @ to mention)" onChange={(notes) => setDraft({ ...draft, notes })} />}
+            </div>
+          </div>
+        </Section>
+        {canChange && (
+          <>
+            <div className="flex gap-2">
+              <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save expense</button>
+              <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+            </div>
+            {changed && <p className="hint">Unsaved changes.</p>}
+          </>
+        )}
+      </form>
+      {isAdmin && <ItemHistory companyId={companyId} kind="expenses" id={ex.id} refresh={ex.updated_at} />}
+      {(isManager || (canChange && ex.status === 'submitted')) && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete expense</button>}
+    </aside>
+  );
+}
+
+interface VendorRow { id: string; name: string; contact: string; email: string; phone: string; w9: string; expenses: number }
+
+/** The company's vendors: who gets paid, shared by every project. Managers change them. */
+function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
+  companyId: string; vendors: Vendor[]; isManager: boolean; isAdmin: boolean; reload: () => Promise<void>;
+}) {
+  const [newName, setNewName] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run: Run = async (fn) => {
+    setError(null);
+    try { await fn(); } catch (e) { setError(errorText(e)); await reload(); return false; }
+    await reload();
+    return true;
+  };
+  const rows = useMemo<VendorRow[]>(() => vendors.map((v) => ({
+    id: v.id, name: v.name, contact: v.contact_name ?? '', email: v.email ?? '', phone: v.phone ?? '', w9: v.w9_collected ? 'Yes' : 'No', expenses: v.expense_count,
+  })), [vendors]);
+  const options = useMemo(() => ({
+    rowId: (r: VendorRow) => r.id,
+    toolbar: false, groupPanel: false, statusBar: false,
+    selection: 'single', rowClickSelection: true,
+    emptyMessage: 'No vendors yet',
+    columns: [
+      { field: 'name', header: 'Vendor', width: 200, editable: isManager },
+      { field: 'contact', header: 'Contact', width: 160, editable: isManager },
+      { field: 'phone', header: 'Phone', width: 140, editable: isManager },
+      { field: 'email', header: 'Email', width: 200, editable: isManager },
+      {
+        field: 'w9', header: 'W-9 on file', width: 120, editable: isManager, editor: 'select', editorOptions: ['Yes', 'No'],
+        render: ({ value }: { value: string }) => (isManager ? gridDropdown(gridEsc(value)) : gridEsc(value)),
+        headerTooltip: 'A W-9 (or the local equivalent) is on file. The tax ID itself is never kept here',
+      },
+      { field: 'expenses', header: 'Expenses', type: 'number', width: 110, filter: false },
+    ],
+  }), [isManager]);
+
+  async function saveCell(e: { data: VendorRow; column: string; newValue: unknown }) {
+    const v = String(e.newValue ?? '').trim();
+    const patch: VendorInput = {};
+    switch (e.column) {
+      case 'name': if (!v) { await reload(); return; } patch.name = v; break;
+      case 'contact': patch.contact_name = v || null; break;
+      case 'phone': patch.phone = v || null; break;
+      case 'email': { const p = emailProblem(v); if (p) { setError(p); await reload(); return; } patch.email = v || null; break; }
+      case 'w9': patch.w9_collected = v === 'Yes'; break;
+      default: await reload(); return;
+    }
+    await run(() => api.updateVendor(e.data.id, patch));
+  }
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const name = newName.trim();
+    if (!name || !confirmDiscard()) return;
+    let id = '';
+    if (await run(async () => { id = (await api.createVendor(companyId, { name })).id; })) {
+      setNewName('');
+      setSelectedId(id);
+      setReveal({ id, n: Date.now() });
+      scrollToForm(id);
+    }
+  }
+
+  const selected = vendors.find((v) => v.id === selectedId) ?? null;
+  return (
+    <Section id="project.spending.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2">
+      <p className="hint">Who gets paid: rental houses, stores, caterers. The list is shared by every project in the company. People on the team are picked as themselves.</p>
+      {isManager && (
+        <form className="form-row" onSubmit={add}>
+          <input className="field" placeholder="New vendor, e.g. Camera House Rentals" aria-label="New vendor's name" value={newName} maxLength={120} required onChange={(e) => setNewName(e.target.value)} />
+          <button type="submit" className="btn btn-secondary">Add vendor</button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+      <LatticeGrid stateId="project.spending.vendors" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 360)}
+        on={{
+          cellValueChanged: saveCell,
+          selectionChanged: (r: VendorRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+        }} />
+      {selected && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} />}
+    </Section>
+  );
+}
+
+function VendorPanel({ vendor: v, companyId, isManager, isAdmin, run, onDeleted }: {
+  vendor: Vendor; companyId: string; isManager: boolean; isAdmin: boolean; run: Run; onDeleted: () => void;
+}) {
+  const initial = useMemo(() => ({
+    name: v.name, contact_name: v.contact_name ?? '', phone: v.phone ?? '', email: v.email ?? '', w9: v.w9_collected ? 'yes' : 'no',
+  }), [v]);
+  type Draft = typeof initial;
+  const [draft, setDraft] = useState(initial);
+  const keys = Object.keys(initial) as (keyof Draft)[];
+  const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useEffect(() => { if (!changed) setDraft(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    await run(async () => {
+      const name = draft.name.trim();
+      if (!name) throw new Error('A vendor needs a name.');
+      const problem = emailProblem(draft.email.trim());
+      if (problem) throw new Error(problem);
+      await api.updateVendor(v.id, {
+        name, contact_name: draft.contact_name.trim() || null, phone: draft.phone.trim() ? formatPhone(draft.phone.trim()) : null,
+        email: draft.email.trim() || null, w9_collected: draft.w9 === 'yes',
+      });
+    });
+  }
+
+  async function remove() {
+    if (window.confirm(`Delete the vendor ${v.name}?`) && await run(() => api.deleteVendor(v.id))) onDeleted();
+  }
+
+  return (
+    <aside data-pin-scope data-form-for={v.id} data-form-label={v.name} className="card gap-2">
+      <h3>{v.name}</h3>
+      <p className="hint">{v.expense_count ? `Paid on ${v.expense_count} ${v.expense_count === 1 ? 'expense' : 'expenses'}.` : 'Not paid on any expense yet.'}</p>
+      <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
+        <label className="label">Name
+          <input className="field" value={draft.name} maxLength={120} required disabled={!isManager} onChange={set('name')} />
+        </label>
+        <label className="label">Contact
+          <input className="field" value={draft.contact_name} maxLength={120} disabled={!isManager} onChange={set('contact_name')} />
+        </label>
+        <label className="label">Phone
+          <input className="field" type="tel" value={draft.phone} maxLength={30} disabled={!isManager} onChange={set('phone')} />
+        </label>
+        <label className="label">Email
+          <input className="field" type="email" value={draft.email} maxLength={254} disabled={!isManager} onChange={set('email')} />
+        </label>
+        <label className="label">W-9 on file
+          <select className="field" value={draft.w9} disabled={!isManager} onChange={set('w9')}>
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </select>
+          <span className="hint font-normal">Only whether you have one. The tax ID itself is never kept here.</span>
+        </label>
+        {isManager && (
+          <div className="flex gap-2 md:col-span-2">
+            <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save vendor</button>
+            <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+          </div>
+        )}
+        {changed && <p className="hint md:col-span-2">Unsaved changes.</p>}
+      </form>
+      {isAdmin && <ItemHistory companyId={companyId} kind="vendors" id={v.id} refresh={v.updated_at} />}
+      {isManager && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove} disabled={v.expense_count > 0}
+        title={v.expense_count ? 'It\'s on expenses. Pick another vendor on those first.' : undefined}>Delete vendor</button>}
+    </aside>
+  );
+}

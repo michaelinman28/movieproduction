@@ -20,6 +20,8 @@ export const itemPath = {
    */
   budget: (projectId: string, id: string, versionId?: string) =>
     `/projects/${projectId}/budget${open(id)}${versionId ? `&version=${encodeURIComponent(versionId)}` : ''}`,
+  /** An expense: its form on the project's Spending page (budget managers and viewers, and whoever submitted it). */
+  expense: (projectId: string, id: string) => `/projects/${projectId}/spending${open(id)}`,
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */
   journal: (projectId: string, id: string) => `/projects/${projectId}/journal${open(id)}`,
   /** A person on a project: their line on the project's Team page (which links on to the company's People). */

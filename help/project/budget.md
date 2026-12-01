@@ -56,8 +56,8 @@ The table is where you build the budget. Double-tap (or double-click) a cell to 
 
 A category or account can only be deleted while it's empty, so money is never lost by accident:
 
-- An **account** can't have any lines in any version of the budget (a locked or baseline version included), and its **Actual** must be blank or zero.
-- A **category** can't have any accounts that still have lines or an actual. Its empty accounts are deleted with it.
+- An **account** can't have any lines in any version of the budget (a locked or baseline version included) or any expenses, and its typed **Actual** must be blank or zero.
+- A **category** can't have any accounts that still have lines, expenses or an actual. Its empty accounts are deleted with it.
 
 To delete one, tap **+** on its row and then **Delete this account** (or **Delete this category**), or use **Delete** at the bottom of its Details form. If it isn't empty yet, the option is greyed out and says why, for example "It has 2 lines". Delete those lines in **Detailed** first (in every version that has them), or clear the Actual.
 4. In **Simple**, type an account's **Units** and **Rate** in its row. Its **Estimate** is Units × Rate. For a flat amount, use Units 1 and Rate = the amount.
@@ -125,7 +125,12 @@ Changing a line's role clears the person you picked. If that person later loses 
 
 ## Actuals
 
-Type the spending in **Actual so far** in the form, or in the account's **Actual** cell in the table. (Logging each expense with its receipt comes in a later phase; for now Actual is one running total per account.) Categories, sections and the top sheet add them up, and **Variance** shows what's left.
+An account's **Actual** is what's been spent so far. It comes from two places:
+
+- **Expenses** logged on the [Spending](/help/project/spending) page. Approved and paid ones add to their account's Actual by themselves.
+- **A typed amount**: type it in **Actual so far** in the form, or in the account's **Actual** cell in the table, as in a spreadsheet.
+
+Once an account has approved expenses, its **Actual** cell can't be typed in. Its form shows **Typed actual** and the expenses separately, with a link to them on the Spending page. Categories, sections and the top sheet add everything up, and **Variance** shows what's left.
 
 ## Globals
 
@@ -160,6 +165,6 @@ A company admin opens **Who can see the budget** and taps a person's **Budget ac
 
 - **Manager**: sees and changes the whole budget.
 - **Viewer**: sees the whole budget but can't change it.
-- **Submitter**: for adding expenses (coming later); can't see the budget.
+- **Submitter**: adds their own expenses on the [Spending](/help/project/spending) page; can't see the budget or anyone else's expenses.
 
 Company admins are always managers. Everyone else on the project sees no money at all. See [Who can see and change what](/help/permissions/who-can-see-and-change-what).

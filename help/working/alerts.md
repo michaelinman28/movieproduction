@@ -1,6 +1,6 @@
 ---
 title: Alerts
-summary: The bell in the header: tasks assigned to you, journal entries shared with you, and notes that mention you.
+summary: The bell in the header: tasks assigned to you, journal entries shared with you, notes that mention you, and expenses to approve.
 order: 3
 ---
 The bell at the top of every page opens your **Alerts**. A green number on it shows how many you haven't read yet.
@@ -12,12 +12,13 @@ The bell at the top of every page opens your **Alerts**. A green number on it sh
 You get an alert when someone:
 
 - assigns you a [task](/help/project/tasks) (giving yourself a task doesn't alert you),
-- shares a [journal entry](/help/project/journal) with you, or
+- shares a [journal entry](/help/project/journal) with you,
+- submits an expense for you to approve, if you're a budget manager, or approves, rejects or marks paid an expense you submitted (see [Spending](/help/project/spending#approve-expenses)), or
 - mentions you with **@** in a note or a journal entry you can read (see [Mention people and things in notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes)). Mentioning yourself doesn't alert you.
 
 You only get alerts once you've signed up.
 
-An alert goes away by itself when it no longer applies: the task is given to someone else or nobody, the entry is no longer shared with you, the mention is taken out of the note, or the task, entry or note is deleted.
+An alert goes away by itself when it no longer applies: the task is given to someone else or nobody, the entry is no longer shared with you, the mention is taken out of the note, an expense is no longer waiting for approval, or the task, entry, expense or note is deleted.
 
 ## Read your alerts
 

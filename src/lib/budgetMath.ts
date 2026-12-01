@@ -6,7 +6,7 @@ import type { BudgetAccount, BudgetGlobal, BudgetLine, BudgetMarkup, BudgetSecti
 //   account     = the sum of its top-level lines; category = the sum of its accounts
 //   section     = the sum of its categories; markup = percent of the chosen sections (all when none chosen)
 //   grand total = every section + every markup
-// Actuals are the quick actual typed on each account, summed the same way.
+// Actuals are the quick actual typed on each account plus its approved and paid expenses, summed the same way.
 
 /** A global's value: shoot day globals count the project's shoot days. */
 export const globalValue = (g: Pick<BudgetGlobal, 'source' | 'value'>, shootDays: number) =>
@@ -82,7 +82,7 @@ export function budgetTotals(args: {
   for (const a of accounts) {
     if (a.parent_id) {
       estimate.set(a.id, accountEstimate(a.id));
-      actual.set(a.id, cents(Number(a.quick_actual) || 0));
+      actual.set(a.id, cents((Number(a.quick_actual) || 0) + (Number(a.spent) || 0)));
     }
   }
   for (const c of accounts) {
@@ -90,7 +90,7 @@ export function budgetTotals(args: {
     const kids = accountsOf.get(c.id) ?? [];
     // A category can hold lines of its own too (e.g. imported without accounts).
     estimate.set(c.id, cents(kids.reduce((s, a) => s + (estimate.get(a.id) ?? 0), 0) + accountEstimate(c.id)));
-    actual.set(c.id, cents(kids.reduce((s, a) => s + (actual.get(a.id) ?? 0), 0) + (Number(c.quick_actual) || 0)));
+    actual.set(c.id, cents(kids.reduce((s, a) => s + (actual.get(a.id) ?? 0), 0) + (Number(c.quick_actual) || 0) + (Number(c.spent) || 0)));
   }
   const section = new Map<string, { estimate: number; actual: number }>();
   for (const s of sections) section.set(s.id, { estimate: 0, actual: 0 });
@@ -213,5 +213,23 @@ export const BUDGET_STATUSES: { value: 'draft' | 'bid' | 'approved' | 'revised';
 export const BUDGET_LEVELS: { value: 'manager' | 'viewer' | 'submitter'; label: string; hint: string }[] = [
   { value: 'manager', label: 'Manager', hint: 'Sees and changes the whole budget' },
   { value: 'viewer', label: 'Viewer', hint: 'Sees the whole budget' },
-  { value: 'submitter', label: 'Submitter', hint: 'Will add expenses (coming later); can\'t see the budget' },
+  { value: 'submitter', label: 'Submitter', hint: 'Adds their own expenses on the Spending page; can\'t see the budget' },
+];
+
+/** An expense's status: waiting for a budget manager, counted in the Actual (approved, paid), or not counted. */
+export const EXPENSE_STATUSES: { value: 'submitted' | 'approved' | 'paid' | 'rejected'; label: string }[] = [
+  { value: 'submitted', label: 'Submitted' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'rejected', label: 'Rejected' },
+];
+/** How an expense was paid. */
+export const EXPENSE_METHODS: { value: 'card' | 'cash' | 'check' | 'transfer' | 'app' | 'petty_cash' | 'other'; label: string }[] = [
+  { value: 'card', label: 'Card' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'check', label: 'Check' },
+  { value: 'transfer', label: 'Bank transfer' },
+  { value: 'app', label: 'App (Venmo, Zelle)' },
+  { value: 'petty_cash', label: 'Petty cash' },
+  { value: 'other', label: 'Other' },
 ];

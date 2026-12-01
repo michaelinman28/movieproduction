@@ -108,6 +108,10 @@
       "description": "A project's budget: sections, categories and accounts, versions with their lines, globals and markups, and who can see it. Only company admins and people given access see any of it"
     },
     {
+      "name": "Spending",
+      "description": "A project's expenses (money out, coded to budget accounts, approved by budget managers) and the company's vendors. Submitters add and see only their own expenses"
+    },
+    {
       "name": "Activity",
       "description": "The audit trail: every add, change and delete, sign-ins and call sheet views. Company admins only"
     },
@@ -4894,7 +4898,8 @@
               "team",
               "element",
               "look",
-              "budget"
+              "budget",
+              "expense"
             ],
             "description": "Where the note was taken: a task's, scene's or character's notes, an element's notes or its note for one scene, a character's look in one scene, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, the note on someone's call, or a budget category's, account's or line's notes (only for people who can read the budget)."
           },
@@ -4943,7 +4948,8 @@
                   "character",
                   "team_member",
                   "element",
-                  "budget"
+                  "budget",
+                  "expense"
                 ],
                 "description": "The page that holds the note"
               },
@@ -5547,9 +5553,11 @@
             "enum": [
               "journal_shared",
               "task_assigned",
-              "mentioned"
+              "mentioned",
+              "expense_submitted",
+              "expense_reviewed"
             ],
-            "description": "journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry"
+            "description": "journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid"
           },
           "project_id": {
             "type": [
@@ -5589,7 +5597,8 @@
                   "element",
                   "shoot_day",
                   "person",
-                  "budget"
+                  "budget",
+                  "expense"
                 ]
               },
               "id": {
@@ -5602,7 +5611,10 @@
               "kind",
               "id"
             ],
-            "description": "What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line)"
+            "description": "What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line; expense: an expense on the Spending page)"
+          },
+          "expense_status": {
+            "$ref": "#/components/schemas/ExpenseStatus"
           },
           "actor": {
             "type": "object",
@@ -5651,6 +5663,16 @@
           "created_at",
           "read_at"
         ]
+      },
+      "ExpenseStatus": {
+        "type": "string",
+        "enum": [
+          "submitted",
+          "approved",
+          "paid",
+          "rejected"
+        ],
+        "description": "For expense alerts: the expense's status now"
       },
       "AlertCount": {
         "type": "object",
@@ -5843,6 +5865,14 @@
           "line_count": {
             "type": "integer",
             "description": "Lines in every version of the budget (in the project budget only); a category or account deletes only with none and no actual"
+          },
+          "spent": {
+            "type": "number",
+            "description": "What approved and paid expenses coded to it add to its Actual (in the project budget only)"
+          },
+          "expense_count": {
+            "type": "integer",
+            "description": "Expenses coded to it, any status (in the project budget only); it deletes only with none"
           }
         },
         "required": [
@@ -6603,6 +6633,414 @@
         "required": [
           "name"
         ]
+      },
+      "Spending": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetLevel"
+              },
+              {
+                "description": "Your access to the project's budget. Submitters see only their own expenses"
+              }
+            ]
+          },
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseAccount"
+            },
+            "description": "The budget's categories and accounts, names only, to code expenses to"
+          },
+          "vendors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Vendor"
+            }
+          }
+        },
+        "required": [
+          "level",
+          "expenses",
+          "accounts",
+          "vendors"
+        ]
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The budget category or account it's coded to; blank until someone picks one"
+          },
+          "spent_on": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "description": {
+            "type": "string",
+            "example": "Lens rental, 3 days"
+          },
+          "amount": {
+            "type": "number",
+            "example": 1200,
+            "description": "The whole amount, tax included. A refund is negative"
+          },
+          "tax": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "example": 84,
+            "description": "How much of the amount was tax"
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Paid to this vendor…"
+          },
+          "person_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "…or to this person on the project (never both)"
+          },
+          "method": {
+            "$ref": "#/components/schemas/ExpenseMethod"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExpenseStatus"
+              },
+              {
+                "description": "Submitted: waiting for a budget manager. Approved and Paid count in the budget's Actual. Rejected doesn't."
+              }
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Who approved, rejected or marked it paid"
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "account_id",
+          "spent_on",
+          "description",
+          "amount",
+          "tax",
+          "vendor_id",
+          "person_id",
+          "method",
+          "status",
+          "notes",
+          "submitted_by",
+          "reviewed_by",
+          "reviewed_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ExpenseMethod": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "card",
+          "cash",
+          "check",
+          "transfer",
+          "app",
+          "petty_cash",
+          "other",
+          null
+        ],
+        "description": "How it was paid: card, cash, check, bank transfer, an app (Venmo, Zelle), petty cash, or something else"
+      },
+      "ExpenseAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "number",
+          "name",
+          "sort_order"
+        ]
+      },
+      "Vendor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "name": {
+            "type": "string",
+            "example": "Camera House Rentals"
+          },
+          "contact_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Sam Lee"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "rentals@camerahouse.com"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "919-555-0100"
+          },
+          "w9_collected": {
+            "type": "boolean",
+            "description": "A W-9 (or the local equivalent) is on file. The tax ID itself is never stored"
+          },
+          "expense_count": {
+            "type": "integer",
+            "description": "Expenses paid to it that you can see; a vendor deletes only with none"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "name",
+          "contact_name",
+          "email",
+          "phone",
+          "w9_collected",
+          "expense_count",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ExpenseInput": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "spent_on": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "number",
+            "minimum": -100000000000,
+            "maximum": 100000000000
+          },
+          "tax": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -100000000000,
+            "maximum": 100000000000
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "person_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "method": {
+            "$ref": "#/components/schemas/ExpenseMethod"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExpenseStatus"
+              },
+              {
+                "description": "Only budget managers set anything but submitted"
+              }
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3000
+          }
+        }
+      },
+      "VendorInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "contact_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "type": "string",
+                "maxLength": 254,
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 30
+          },
+          "w9_collected": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "parameters": {}
@@ -17846,6 +18284,635 @@
           },
           "403": {
             "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/spending": {
+      "get": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "A project's expenses, the accounts to code them to, and the company's vendors",
+        "description": "Managers and viewers get every expense; submitters only their own. Everything is empty without budget access or while budgeting is off.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spending"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/expenses": {
+      "post": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add an expense",
+        "description": "Managers add any expense, approved or not. Submitters add their own, as Submitted, and the project's managers get an alert.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "account_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "spent_on": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-10"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amount": {
+                    "type": "number",
+                    "minimum": -100000000000,
+                    "maximum": 100000000000
+                  },
+                  "tax": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": -100000000000,
+                    "maximum": 100000000000
+                  },
+                  "vendor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "person_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "method": {
+                    "$ref": "#/components/schemas/ExpenseMethod"
+                  },
+                  "status": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ExpenseStatus"
+                      },
+                      {
+                        "description": "Only budget managers set anything but submitted"
+                      }
+                    ]
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "description"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/expenses/{id}": {
+      "patch": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change an expense, or approve, reject or mark it paid (managers)",
+        "description": "Submitters change their own only while it's Submitted. Approving, rejecting or marking it paid records who and when, and alerts whoever submitted it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete an expense (managers, or its submitter while it waits)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{id}/vendors": {
+      "get": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The company's vendors (anyone with budget access on one of its projects)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Vendor"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a vendor (anyone with budget access, so a submitter can add who they paid)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "contact_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 30
+                  },
+                  "w9_collected": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vendor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{id}": {
+      "patch": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change a vendor (budget managers)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vendor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spending"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a vendor nobody has been paid through (budget managers)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
             "content": {
               "application/json": {
                 "schema": {

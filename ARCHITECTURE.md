@@ -26,6 +26,7 @@ day to day.
 | Project notes | The Project notes page lists every note on a project, newest first: task notes, scene notes, shot notes, the note under a shoot day's title, shoot day call sheet notes, notes in a day's schedule and notes on people's calls. Each links back to where it was taken (opening that item's form), where it's edited, and shows who wrote it: notes kept in a field (shot, shoot day, schedule, call) record who last set or changed them and when (`note_by`, `note_at`, or `title_note_by`, `title_note_at` for the note under a day's title, stamped by a database trigger). Separate from the journal | Done |
 | Journal | The Journal page: a free, dated log with formatted text (TipTap editor), tags from the company's tag list, and @ mentions of scenes, shoot days, locations, tasks, characters, elements and people. Entries are **private** (only the author, or shared with chosen people from the team) or **public** (the team and company admins). See [Journal](#journal) below | Done |
 | Budget | Phase 1 of budgeting: a company switch and a project switch (both needed), access levels, templates (Feature, Indie A to O, Commercial AICP, Blank), the top sheet, a budget tree (Simple and Detailed), versions (copy, lock, baseline, status), globals, markups, sections, quick actuals and CSV import/export. See [Budget](#budget) below | Done (phase 1) |
+| Spending | Phase 2 of budgeting, part 1: expenses coded to budget accounts (Submitted, Approved, Paid, Rejected), approvals with alerts, Submitters adding their own from a phone, and the company's vendors. Approved and paid expenses add to each account's Actual. See [Spending](#spending) below | Done (phase 2, part 1) |
 
 ### Tasks
 
@@ -307,6 +308,14 @@ day to day.
 - **Later phases** (see the planning doc): expenses and receipts, payments, Money in, fringes, department heads, PO/approvals, compare versions, print/PDF.
 - Migration `20261130010000_budgeting.sql`.
 
+### Spending
+
+- **Tables:** `vendors` (per company: name, contact, phone and email tidied by `format_phone`/`check_email`, `w9_collected`; never a tax ID) and `expenses` (per project: `account_id` → `budget_accounts`, so a new version never orphans spending; `spent_on`, `description`, `amount` with tax included and negative for refunds, `tax`, `vendor_id` or `person_id` (never both), `method`, `status` submitted/approved/paid/rejected, `notes`, `submitted_by`, `reviewed_by`/`reviewed_at`).
+- **Who does what (RLS):** read = `can_read_budget` or your own expense as a Submitter; add/change = `can_edit_budget` or your own as a Submitter; delete = manager, or your own while Submitted. Trigger `expense_rules` (security invoker, so it can tell a person saving from a profile claim) stops non-managers setting any status but Submitted or changing a reviewed expense, and stamps the reviewer. Vendors: read and add with any budget level anywhere in the company (`company_budget_level`), change and delete as a manager. Submitters pick accounts by name only (`expense_accounts(pid)`, security definer).
+- **Into the budget:** `budget_spent(pid)` sums approved and paid expenses per account; `GET /projects/{id}/budget` returns each account's `spent` and `expense_count`, and `budgetMath` adds `spent` to `quick_actual`. An account with spent money can't be typed into in the table. `guard_budget_account_delete` also refuses accounts with expenses; `guard_vendor_delete` refuses vendors on expenses.
+- **Alerts:** `expense_submitted` (to every manager with an account when a non-manager submits; removed once it's reviewed or deleted) and `expense_reviewed` (to the submitter when someone else approves, rejects or marks it paid). Mentions in `expenses.notes` alert `budget_readers` plus the submitter (source `expense`), and expense notes are in Project notes.
+- **Page:** `src/pages/project/ProjectSpending.tsx` (`/projects/:id/spending`, nav item for any budget level; titled "My expenses" for Submitters). API `routes/spending.ts`. Migration `20261201020000_spending.sql`.
+
 ### Alerts
 
 - **Bell:** `AlertBell` in the header (every page) links to `/alerts` (`src/pages/AlertsPage.tsx`) with the unread count; it refreshes on page changes, after any save, when the app comes back into view and once a minute.
@@ -474,6 +483,7 @@ There are three layers, and each one can be run and tested by itself.
 | Alerts | `GET /alerts`, `GET /alerts/count`, `PATCH /alerts/{id}`, `POST /alerts/read-all` |
 | Journal | `GET/POST /projects/{id}/journal` (`?mention=<kind>:<id>` for entries mentioning an item, `?limit=`), `PATCH/DELETE /journal/{id}`; `tag_ids` and `shared_with` are set with the entry |
 | Budget | `GET /budget-templates`, `GET /projects/{id}/budget`, `POST /projects/{id}/budget/start`, `GET/PATCH/DELETE /budgets/{id}`, `POST /projects/{id}/budgets` (empty or `copy_from`), `POST /projects/{id}/budget-sections`, `POST /projects/{id}/budget-accounts`, `POST /budgets/{id}/lines|globals|markups`, `PATCH/DELETE /budget-sections|budget-accounts|budget-lines|budget-globals|budget-markups/{id}`, `GET /projects/{id}/budget-access`, `PUT /projects/{id}/budget-access/{userId}`, `POST /budgets/{id}/import` |
+| Spending | `GET /projects/{id}/spending`, `POST /projects/{id}/expenses`, `PATCH/DELETE /expenses/{id}`, `GET/POST /companies/{id}/vendors`, `PATCH/DELETE /vendors/{id}` |
 
 ### 3. Database (`supabase/migrations`)
 

@@ -1,0 +1,73 @@
+---
+title: Spending
+summary: Log expenses against the budget, approve them, and keep a list of vendors. Crew with Submitter access add their own from their phone.
+order: 17
+---
+The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
+
+{{shots spending}}
+
+**Spending** is in the project's menu while budgeting is on, for company admins and anyone given budget access. Managers see and change every expense, Viewers can only read them, and Submitters see just their own. See [Who can see the budget](/help/project/budget#who-can-see-the-budget).
+
+## Add an expense
+
+1. Open **Spending** in the project's menu.
+2. Type **What was it for?** (for example "Gas for the grip truck") and the **Amount**, then tap **Add expense**.
+3. The expense's form opens under the table. Fill in the rest:
+   - **Date**: when it was spent (today to start with).
+   - **Amount**: the whole amount, tax included. Type a refund as a negative amount, such as **-24**. Sums like **40 + 12.50** work too.
+   - **Tax (part of the amount)**: how much of the amount was tax, if you want to keep it.
+   - **Paid by**: card, cash, check, bank transfer, an app (Venmo, Zelle), petty cash or other.
+   - **Paid to**: a vendor, or someone on the project team. Pick **New vendor…** to add one you haven't paid before.
+   - **Account**: the budget category or account it comes out of. A Submitter can leave it blank for a budget manager to pick.
+   - **Notes**: anything else, such as where the receipt is. Type **@** to mention someone (see [Mention people and things in notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes)).
+4. Tap **Save expense**.
+
+You can also change any of these straight in the table: tap **Paid to**, **Account**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
+
+## Approve expenses
+
+Each expense has a **Status**:
+
+- **Submitted**: waiting for a budget manager. It doesn't count in the budget yet.
+- **Approved**: counts in its account's **Actual**.
+- **Paid**: approved and paid out. Also counts.
+- **Rejected**: doesn't count. It stays in the list, struck through.
+
+An expense a budget manager adds can start as Approved or Paid. One a Submitter adds always starts as Submitted, and every budget manager gets an [alert](/help/working/alerts).
+
+To review one:
+
+1. Tap the alert, or select the expense in the table.
+2. Check its account and amount, then tap **Approve** or **Reject** at the top of its form. Once it's approved, **Mark paid** appears there too.
+
+The person who submitted it gets an alert saying it was approved, rejected or marked paid. The form shows who reviewed it and when. Managers can also change **Status** in the table or the form at any time.
+
+## Add your own expenses (Submitters)
+
+Crew given **Submitter** access see **Spending** in the menu, titled **My expenses**. They can't see the budget or anyone else's expenses.
+
+1. On your phone, open the project and tap **Spending**.
+2. Type what it was for and the amount, and tap **Add expense**.
+3. Pick the date, who you paid and how, and the account if you know it, then tap **Save expense**.
+
+You can change or delete your expense while it's **Submitted**. Once a budget manager has approved, rejected or marked it paid, only a manager can change it.
+
+## The total row
+
+The last row of the expenses table, **Total (not counting rejected)**, adds up the **Amount** of every expense you can see except rejected ones. It follows the filters, so filter **Status** to Approved and Paid to see what's been spent, or **Account** to see one account's spending.
+
+## How expenses reach the budget
+
+On the [Budget](/help/project/budget#actuals) page, an account's **Actual** is anything typed straight into it plus its approved and paid expenses. Once an account has approved expenses, its Actual cell in the table can't be typed in (it shows where the number comes from when you hold the pointer over it), and its Details form shows the **Typed actual** and the expenses separately.
+
+A budget account with expenses can't be deleted. Move its expenses to another account first.
+
+## Vendors
+
+**Vendors** lists who gets paid: rental houses, stores, caterers. The list is shared by every project in the company. People on the project team aren't vendors: pick them under **People on the project** in **Paid to**.
+
+- Budget managers add a vendor with **Add vendor**, and change its name, contact, phone, email and **W-9 on file** in the table or in its form.
+- **W-9 on file** only records that you have one. The tax ID itself is never kept in the app.
+- Anyone adding an expense can add a new vendor from **Paid to** › **New vendor…**.
+- A vendor that's on an expense can't be deleted. Pick another vendor on those expenses first.

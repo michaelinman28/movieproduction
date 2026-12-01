@@ -11,7 +11,7 @@ import type { NoteSource } from '../lib/api';
 // What kind of note it is, in a word or two.
 const NOTE_KIND: Record<NoteSource, string> = {
   task: 'Task note', scene: 'Scene note', shot: 'Shot note', shoot_day: 'Day note', schedule: 'Schedule', call: 'Call note',
-  character: 'Character note', team: 'Team note', element: 'Element note', look: 'Look note', budget: 'Budget note',
+  character: 'Character note', team: 'Team note', element: 'Element note', look: 'Look note', budget: 'Budget note', expense: 'Expense note',
 };
 
 /**

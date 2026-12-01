@@ -56,6 +56,8 @@ interface TreeRow {
   lineId?: string | null;
   /** Simple mode: an account with several lines, which are changed in Detailed. */
   lineCount?: number;
+  /** An account's approved and paid expenses (part of its Actual). */
+  spent?: number;
   /** The category and account ids the row sits under (and its own), comma-separated, for the name filter. */
   under: string;
 }
@@ -213,11 +215,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const only = ownLine(a, lines);
         const simple = mode === 'simple' && (lines.length === 0 || !!only);
         const ae = totals.estimate.get(a.id) ?? 0;
-        const aa = a.quick_actual == null ? null : Number(a.quick_actual);
+        // What's typed on the account plus its approved and paid expenses.
+        const aa = a.quick_actual == null && !a.spent ? null : (Number(a.quick_actual) || 0) + (Number(a.spent) || 0);
         out.push({
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
           ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
-          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null,
+          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null, spent: Number(a.spent) || 0,
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
         if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 });
@@ -366,8 +369,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         },
         { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong, totalValue: sumOf('estimate') },
         {
-          field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'), editable: (d: TreeRow) => canEdit && d.kind === 'account',
-          headerTooltip: 'What\'s been spent so far, typed on each account',
+          field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'),
+          // Typed straight in, until expenses are approved on the Spending page (then they add up there).
+          editable: (d: TreeRow) => canEdit && d?.kind === 'account' && !d.spent,
+          tooltip: (_v: unknown, d?: TreeRow) => (d?.spent ? `Includes ${money(d.spent)} of approved and paid expenses. Change those on the Spending page.` : ''),
+          headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses',
         },
         {
           field: 'variance', header: 'Variance', type: 'number', width: 130, format: money, totalValue: sumOf('variance'),
@@ -1056,9 +1062,15 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
       )}
       {!isCategory && <h4 className="mt-2 font-semibold md:col-span-2">Spent so far</h4>}
       {!isCategory && (
-        <label className="label">Actual so far
+        <label className="label">{account.spent ? 'Typed actual' : 'Actual so far'}
           <input className="field" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
+          {!!account.spent && <span className="hint font-normal">Plus {fmt(account.spent)} of approved and paid expenses, for {fmt((parseMoney(draft.actual) ?? 0) + account.spent)} in all.</span>}
         </label>
+      )}
+      {!isCategory && (account.expense_count ?? 0) > 0 && (
+        <p className="hint md:col-span-2">
+          {account.expense_count} expense{account.expense_count === 1 ? ' is' : 's are'} coded to this account. <OpenLink to={`/projects/${ctx.projectId}/spending`}>See them on the Spending page</OpenLink>
+        </p>
       )}
       <div className="label md:col-span-2">Notes
         {canEdit
@@ -1224,13 +1236,15 @@ function FormTitle({ children, onClose }: { children: React.ReactNode; onClose: 
  * lines in any version or an actual (the database enforces the same rule).
  */
 function deleteBlock(a: BudgetAccount, accounts: BudgetAccount[]): string | null {
-  const own = (x: BudgetAccount) => (x.line_count ?? 0) > 0 || Number(x.quick_actual ?? 0) !== 0;
+  const own = (x: BudgetAccount) => (x.line_count ?? 0) > 0 || Number(x.quick_actual ?? 0) !== 0 || (x.expense_count ?? 0) > 0;
   const n = a.line_count ?? 0;
   if (n) return `It has ${n} line${n === 1 ? '' : 's'} (counting every version). Delete ${n === 1 ? 'it' : 'them'} in Detailed first.`;
+  const e = a.expense_count ?? 0;
+  if (e) return `It has ${e} expense${e === 1 ? '' : 's'}. Move ${e === 1 ? 'it' : 'them'} to another account on the Spending page first.`;
   if (own(a)) return 'It has an actual. Clear its Actual first.';
   if (!a.parent_id) {
     const busy = accounts.filter((x) => x.parent_id === a.id && own(x));
-    if (busy.length) return `${busy.length === 1 ? `Its account ${busy[0].name} has` : `${busy.length} of its accounts have`} lines or an actual. Delete those first.`;
+    if (busy.length) return `${busy.length === 1 ? `Its account ${busy[0].name} has` : `${busy.length} of its accounts have`} lines, expenses or an actual. Delete those first.`;
   }
   return null;
 }

@@ -18,7 +18,7 @@ Open **Project notes** in the project's menu. It lists every note on the project
 - Notes in a day's schedule and on people's calls.
 - Team member notes, for admins and the person they're about.
 - Element notes, each element's note for a scene, and each character's look in a scene.
-- Budget notes on categories, accounts and lines, for people who can see the budget.
+- Budget notes on categories, accounts and lines, for people who can see the budget, and expense notes (also for whoever submitted the expense).
 
 Each line says who wrote it and when, and where it was taken. Select **Where** to open that item with its form open, and edit the note there.
 

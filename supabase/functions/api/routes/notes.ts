@@ -96,6 +96,8 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
     db.from('budget_lines').select('id, budget_id, account_id, description, notes, updated_at').eq('project_id', id).not('notes', 'is', null),
     db.from('budgets').select('id, name').eq('project_id', id),
   ]).then((rs) => rs.map((r) => must<Row[]>(r)));
+  // Expense notes: budget managers and viewers, and each submitter for their own.
+  const expenseNotes = must<Row[]>(await db.from('expenses').select('id, description, spent_on, notes, updated_at').eq('project_id', id).not('notes', 'is', null).limit(5000));
   const accountById = new Map(budgetAccounts.map((a: Row) => [a.id, a]));
   const versionName = new Map(budgetVersions.map((v: Row) => [v.id, v.name]));
   // Only company admins and the person a note is about can read team notes (the database decides).
@@ -194,6 +196,10 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
     const v = versionName.get(l.budget_id);
     out.push({ key: `budget_line:${l.id}`, source: 'budget', note_id: null, body: l.notes, author: null, at: l.updated_at, edited: false,
       item: { kind: 'budget', id: l.id, label: a ? accountLabel(a) : 'Budget', detail: [l.description ? `Line ${l.description}` : 'Line', v].filter(Boolean).join(', '), version_id: l.budget_id } });
+  }
+  for (const e of expenseNotes) {
+    out.push({ key: `expense:${e.id}`, source: 'expense', note_id: null, body: e.notes, author: null, at: e.updated_at, edited: false,
+      item: { kind: 'expense', id: e.id, label: e.description, detail: 'Expense' } });
   }
   out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return out;
