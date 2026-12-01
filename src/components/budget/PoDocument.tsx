@@ -64,7 +64,7 @@ export function PoDocument({ po, vendor, companyName, projectName, account, line
             <h1>Purchase order</h1>
             <table>
               <tbody>
-                <tr><th>PO number</th><td>{number}</td></tr>
+                <tr><th>PO #</th><td>{number}</td></tr>
                 <tr><th>Date</th><td>{longDate(po.issued_on)}</td></tr>
                 <tr><th>Status</th><td>{status}</td></tr>
               </tbody>
