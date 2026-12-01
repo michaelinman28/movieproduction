@@ -30,6 +30,7 @@ import { AlertBell } from './components/AlertBell';
 import { AlertsPage } from './pages/AlertsPage';
 import { PinnedAction } from './components/PinnedAction';
 import { FormScroller } from './components/FormScroller';
+import { ScrollToTop } from './components/ScrollToTop';
 import { UnsavedGuard } from './components/UnsavedGuard';
 import { PreviewBanner } from './components/PreviewBanner';
 import { SaveStatus } from './components/SaveStatus';
@@ -88,6 +89,7 @@ export function App() {
       </header>
       <PinnedAction />
       <FormScroller />
+      <ScrollToTop />
       <UnsavedGuard />
       <SaveStatus />
       <LinkOutTracker />

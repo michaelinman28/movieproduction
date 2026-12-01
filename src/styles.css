@@ -705,3 +705,8 @@ a.mention:hover { text-decoration: underline; }
 .budget-icon:hover { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .budget-icon { width: 2.25rem; height: 2.5rem; } }
 .lg-toolbar-center { display: flex; flex: none; }
+/* The project's left nav (md and up) scrolls by itself when it's taller than the screen.
+   Minimized it's only icons, with names as tips beside it that scrolling would clip, so it doesn't. */
+@media (min-width: 768px) {
+  .project-nav-scroll { max-height: calc(100dvh - 4.5rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}

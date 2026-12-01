@@ -158,7 +158,8 @@ export function ProjectLayout() {
         </h1>
       </div>
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
-        <nav aria-label="Project" className={`-mx-4 md:sticky md:top-16 md:z-[8] md:mx-0 md:shrink-0 ${mini ? 'md:w-11' : 'md:w-44'}`}>
+        {/* Wider screens: the nav stays put and scrolls on its own when it's taller than the screen. */}
+        <nav aria-label="Project" className={`-mx-4 md:sticky md:top-16 md:z-[8] md:mx-0 md:shrink-0 ${mini ? 'md:w-11' : 'project-nav-scroll md:w-44'}`}>
           {/* Wider screens: minimize the left nav to its icons, or bring the names back. */}
           <button
             type="button"
