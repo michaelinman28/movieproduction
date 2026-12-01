@@ -16,6 +16,7 @@ import { useAuth } from '../lib/auth';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { LOCATION_STATUSES, errorText, labelOf, valueOf } from '../lib/format';
+import { ItemMentions } from './ItemMentions';
 
 interface LocationRow {
   id: string; name: string; description: string; address: string;
@@ -253,6 +254,7 @@ function LocationPanel({ location, run, canDelete, onDeleted }: {
           {initial.contact_email && <a href={`mailto:${initial.contact_email}`}>Email {initial.contact_name || 'contact'}</a>}
         </p>
       )}
+      <ItemMentions projectId={location.project_id} kind="location" id={location.id} />
       <ItemJournal projectId={location.project_id} kind="location" id={location.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="project_locations" id={location.id} refresh={location.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete location</button>}

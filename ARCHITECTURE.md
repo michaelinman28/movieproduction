@@ -308,7 +308,8 @@ day to day.
 - **Shown** by `NoteText` (links under today's names, "(deleted)" when gone) on project pages, and by `gridNoteHtml` in table cells. Call sheets, the public call sheet links, print and the call sheet email use `notePlain` ("@Ben Ortiz").
 - **Table cells** edit the plain words (`notePlain`) and `relinkMentions` restores the mentions on save: an `@Name` still there keeps its link, and `@` plus the exact name of one thing on the project becomes a new mention.
 - **What can be mentioned** comes from `useNoteMentionables()` (one shared list per project, reloaded after changes when a box next starts a mention).
-- A new note field uses `NoteBox`/`NoteText`/`gridNoteHtml`, and gets a trigger calling `sync_mention_alerts`.
+- **Mentioned in** (`src/components/ItemMentions.tsx`, Michael 2026-12-01): a collapsible section on every mentionable item's form (like History) listing the notes that mention it, from `GET /projects/{id}/mentions?item=kind:id` (the Project notes list filtered by token, so only notes the caller can read).
+- A new note field uses `NoteBox`/`NoteText`/`gridNoteHtml`, and is added to `projectNotes` in routes/notes.ts (so Project notes and Mentioned in see it), and gets a trigger calling `sync_mention_alerts`.
 
 
 ### How people join

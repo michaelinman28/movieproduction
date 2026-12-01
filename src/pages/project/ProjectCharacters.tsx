@@ -18,6 +18,7 @@ import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
+import { ItemMentions } from '../../components/ItemMentions';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -405,6 +406,7 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
       <CharacterNotes characterId={c.id} canManage={isAdmin} />
+      <ItemMentions projectId={c.project_id} kind="character" id={c.id} />
       <ItemJournal projectId={c.project_id} kind="character" id={c.id} />
       {isAdmin && <ItemHistory companyId={companyId} kind="characters" id={c.id} refresh={c.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete character</button>}

@@ -4843,9 +4843,11 @@
               "schedule",
               "call",
               "character",
-              "team"
+              "team",
+              "element",
+              "look"
             ],
-            "description": "Where the note was taken: a task's, scene's or character's notes, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, or the note on someone's call."
+            "description": "Where the note was taken: a task's, scene's or character's notes, an element's notes or its note for one scene, a character's look in one scene, a shot's Notes field, a shoot day's title note, a shoot day's call sheet notes, a note in a day's schedule, or the note on someone's call."
           },
           "note_id": {
             "type": [
@@ -4890,7 +4892,8 @@
                   "scene",
                   "shoot_day",
                   "character",
-                  "team_member"
+                  "team_member",
+                  "element"
                 ],
                 "description": "The page that holds the note"
               },
@@ -13635,6 +13638,69 @@
         }
       }
     },
+    "/projects/{id}/mentions": {
+      "get": {
+        "tags": [
+          "Project notes"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The notes that mention an item, newest first",
+        "description": "Every note on the project (the same notes as /projects/{id}/notes, so only those the caller may read) whose text mentions the item with @. Journal entries are found with /projects/{id}/journal?mention=.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(scene|shoot_day|location|task|character|element|person):[0-9a-f-]{36}$",
+              "description": "The item, as kind:id",
+              "example": "element:6f1c…"
+            },
+            "required": true,
+            "description": "The item, as kind:id",
+            "name": "item",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectNote"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/notes/page": {
       "get": {
         "tags": [
@@ -13686,10 +13752,10 @@
             "schema": {
               "type": "string",
               "maxLength": 200,
-              "description": "Comma-separated: task, scene, shot, shoot_day, schedule, call, character, team"
+              "description": "Comma-separated: task, scene, shot, shoot_day, schedule, call, character, team, element, look"
             },
             "required": false,
-            "description": "Comma-separated: task, scene, shot, shoot_day, schedule, call, character, team",
+            "description": "Comma-separated: task, scene, shot, shoot_day, schedule, call, character, team, element, look",
             "name": "sources",
             "in": "query"
           },

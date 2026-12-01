@@ -23,6 +23,7 @@ import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { ItemMentions } from '../../components/ItemMentions';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -245,6 +246,7 @@ function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted }: {
       <DayDetails day={day} locations={locations} run={run} />
       <DaySchedule day={day} scenes={scenes} onChanged={onChanged} />
       <DayCalls day={day} onChanged={onChanged} />
+      <ItemMentions projectId={day.project_id} kind="shoot_day" id={day.id} />
       <ItemJournal projectId={day.project_id} kind="shoot_day" id={day.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="shoot_days" id={day.id} refresh={day.updated_at} />}
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete shoot day</button>}

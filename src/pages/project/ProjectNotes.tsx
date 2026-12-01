@@ -18,6 +18,8 @@ export const NOTE_SOURCES: Record<NoteSource, string> = {
   shoot_day: 'Shoot day',
   schedule: 'Day schedule',
   call: 'Call',
+  element: 'Element notes',
+  look: 'Look notes',
 };
 
 interface NoteRow { id: string; at: string; where: string; item: string; detail: string; note: string; raw: string; by: string; to: string; title: string }
@@ -33,12 +35,13 @@ const friendly = (iso: string) => {
 };
 
 /** The page that holds the note, opened with its item's form. */
-function linkFor(projectId: string, n: ProjectNote) {
+export function linkFor(projectId: string, n: ProjectNote) {
   switch (n.item.kind) {
     case 'task': return { to: itemPath.task(projectId, n.item.id), page: 'Tasks' };
     case 'scene': return { to: itemPath.scene(projectId, n.item.id), page: 'Scenes' };
     case 'character': return { to: itemPath.character(projectId, n.item.id), page: 'Characters' };
     case 'team_member': return { to: itemPath.teamMember(projectId, n.item.id), page: 'Team' };
+    case 'element': return { to: itemPath.element(projectId, n.item.id), page: 'Elements' };
     default: return { to: itemPath.shootDay(projectId, n.item.id), page: 'Shoot days' };
   }
 }
