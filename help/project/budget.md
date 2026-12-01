@@ -42,7 +42,7 @@ The **Top sheet** shows each section's categories with their **Estimate**, **Act
 
 The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
 
-1. In **Budget detail**, choose **Simple** or **Detailed**. The page remembers your choice on this device.
+1. In **Budget detail**, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row under **Expand** and **Collapse**). The page remembers your choice on this device.
 2. To add a category, pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**.
 3. Tap the **+** on a row to add below it:
    - On a category: **Account in this category**.
@@ -97,7 +97,7 @@ Tap the round arrow (**Refresh**) beside **Collapse** at any time to load the la
 
 To work on just the table:
 
-1. In **Budget detail**, tap **Full screen**, or the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
+1. In **Budget detail**, tap the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
 2. Switch between **Simple** and **Detailed** in the middle of the table's top bar.
 3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
 4. Tap the round arrow (**Refresh**) beside **Collapse** to load the latest numbers, such as expenses approved since you opened it. **Refreshing…** shows at the bottom of the screen, then **Up to date**. Reloading the page in the browser keeps full screen on too.
@@ -173,6 +173,8 @@ Keep several versions, such as a first draft, a bid and the approved budget.
 - **Delete version** deletes it and its lines. The categories and accounts stay for the other versions.
 
 ## Import and export
+
+**Export CSV** and **Import CSV** are links above the budget table, beside **Columns**.
 
 - **Export CSV** saves the version as a spreadsheet file, one row per line.
 - **Import CSV** reads a spreadsheet saved as CSV: this page's own export, or a sheet laid out like a Google Sheet budget, with a letter row (A, B…) starting each category and columns such as Description, Units, Rate, Estimate and Actual. Categories and accounts the budget doesn't have yet are added, and total rows are skipped.

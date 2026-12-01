@@ -713,6 +713,9 @@ a.mention:hover { text-decoration: underline; }
 .budget-icon:hover { background: var(--color-accent-soft); }
 @media (pointer: coarse) { .budget-icon { width: 2.25rem; height: 2.5rem; } }
 .lg-toolbar-center { display: flex; flex: none; }
+/* Narrower than a laptop, the middle of the toolbar (Simple/Detailed) gets its own row
+   under the filter and buttons, so the buttons stay together. */
+@media (max-width: 1023px) { .lg-toolbar-center { order: 99; flex-basis: 100%; justify-content: center; } }
 /* A picked toolbar button (Simple/Detailed) keeps its colours on hover. */
 .lg-root .lg-btn.lg-active:hover { color: var(--lg-accent-fg); }
 /* The project's left nav (md and up) scrolls by itself when it's taller than the screen.

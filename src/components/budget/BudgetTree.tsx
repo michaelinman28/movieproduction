@@ -352,8 +352,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       toolbar: { quickFilter: true, expandCollapse: true },
       // Full screen keeps everything in the table's toolbar: Simple/Detailed in the middle,
       // then Refresh beside Expand and Collapse. The four-corners button goes in and out of it.
-      toolbarCenter: full ? `<div role="group" aria-label="How much detail to show" class="flex gap-1.5">${(['simple', 'detailed'] as Mode[]).map((m) =>
-        `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="lg-btn${mode === m ? ' lg-active' : ''}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>` : undefined,
+      toolbarCenter: `<div role="group" aria-label="How much detail to show" class="flex gap-1.5">${(['simple', 'detailed'] as Mode[]).map((m) =>
+        `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="lg-btn${mode === m ? ' lg-active' : ''}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>`,
       toolbarButtons: [
         { label: 'Refresh', title: 'Refresh: load the latest numbers, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => void refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
@@ -926,28 +926,6 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           <span ref={setColumnsSlot} className="shrink-0" />
         </div>
       )}
-      {!full && (
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="How much detail to show" className="inline-flex overflow-hidden rounded-md border border-field-line">
-          {(['simple', 'detailed'] as Mode[]).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m}
-              className={`min-h-11 px-4 text-sm ${mode === m ? 'bg-accent text-accent-fg font-semibold' : 'bg-surface text-fg'}`}
-              onClick={() => pickMode(m)}>
-              {m === 'simple' ? 'Simple' : 'Detailed'}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="btn btn-secondary" onClick={enterFull}>Full screen</button>
-        <button type="button" className="btn btn-secondary" onClick={exportCsv}>Export CSV</button>
-        {linesEditable && (
-          <>
-            <button type="button" className="btn btn-secondary" onClick={() => fileRef.current?.click()}>Import CSV</button>
-            <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
-          </>
-        )}
-      </div>
-      )}
       {canEdit && !full && (
         <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={addCategory}>
           <label className="label">Section
@@ -986,13 +964,27 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       </>}>
         {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap the Details icon by a row\'s name for its full form below.' : 'Tap the Details icon by a row\'s name to see everything about it below.'}
       </TableHint>}
+      {/* Above the table: Export CSV, Import CSV and the Columns button (in full screen, Columns is in the top row). */}
+      {!full && (
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+          <button type="button" className="btn-link text-sm" onClick={exportCsv}>Export CSV</button>
+          {linesEditable && (
+            <>
+              <button type="button" className="btn-link text-sm" onClick={() => fileRef.current?.click()}>Import CSV</button>
+              <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
+            </>
+          )}
+          <span ref={setColumnsSlot} className="shrink-0" />
+        </div>
+      )}
       <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => {
           const t = e.target as HTMLElement;
           const m = t.closest<HTMLElement>('[data-budget-mode]')?.dataset.budgetMode as Mode | undefined;
           if (m) { pickMode(m); return; }
           if (t.closest('[data-budget-open],[data-budget-add]')) e.preventDefault();
         }}>
-        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
+        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={columnsSlot} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
           onReady={(g) => { gridRef.current = g; setGridN((n) => n + 1); }}
           on={{ cellValueChanged: onCellChanged }} />
