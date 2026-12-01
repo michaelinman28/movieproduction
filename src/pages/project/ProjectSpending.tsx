@@ -201,10 +201,10 @@ export function ProjectSpending() {
     return {
       rowId: (r: ExpenseRow) => r.id,
       toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
-      // Refresh (full screen only) and Full screen sit at the right of the table's toolbar.
+      // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: [
         ...(full && canAdd ? [{ label: 'Add expense', title: 'Add an expense as a new row, then type its details in the table', onClick: () => addRef.current() }] : []),
-        ...(full ? [{ label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() }] : []),
+        { label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
       selection: 'single', rowClickSelection: true,

@@ -91,6 +91,8 @@ Any number box in the budget (Units, Amount, X, Rate, Actual, a global's value, 
 
 The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.
 
+Tap the round arrow (**Refresh**) beside **Collapse** at any time to load the latest numbers, such as expenses approved since you opened the page.
+
 ## Full screen
 
 To work on just the table:

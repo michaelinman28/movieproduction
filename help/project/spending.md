@@ -40,7 +40,7 @@ Full screen has no forms, so to approve, see the History of an expense or delete
 
 ### Find expenses
 
-Type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. See [Filter and sort](/help/working/tables#filter-and-sort).
+Type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. Tap the round arrow (**Refresh**) at the right of the table's toolbar to load expenses other people added or changed. See [Filter and sort](/help/working/tables#filter-and-sort).
 
 ### Open an expense's account or line on the Budget page
 

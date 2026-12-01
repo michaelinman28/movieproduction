@@ -355,7 +355,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       toolbarCenter: full ? `<div role="group" aria-label="How much detail to show" class="flex gap-1.5">${(['simple', 'detailed'] as Mode[]).map((m) =>
         `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="lg-btn${mode === m ? ' lg-active' : ''}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>` : undefined,
       toolbarButtons: [
-        ...(full ? [{ label: 'Refresh', title: 'Refresh: load the latest numbers, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => void refreshRef.current() }] : []),
+        { label: 'Refresh', title: 'Refresh: load the latest numbers, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => void refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
       statusBar: false,
