@@ -940,11 +940,15 @@ export const JournalQuery = z.object({
 
 export const Alert = z.object({
   id: Uuid,
-  kind: z.enum(['journal_shared', 'task_assigned']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task' }),
+  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry' }),
   project_id: Uuid.nullable(),
   project_name: nullableText,
-  item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, or the task' }),
-  item_label: z.string().openapi({ description: 'The entry\'s or task\'s name', example: 'Day 1 wrap' }),
+  item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),
+  item_label: z.string().openapi({ description: 'The name of what it opens', example: 'Day 1 wrap' }),
+  open: z.object({
+    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person']),
+    id: Uuid,
+  }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about)' }),
   actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
   created_at: z.string(),
   read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),

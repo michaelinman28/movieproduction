@@ -56,6 +56,30 @@ export function mentionPath(projectId: string, kind: string, id: string): string
 
 const keyOf = (kind: MentionKind, id: string) => `${kind}:${id}`;
 
+type Loaded<F extends (...a: never[]) => Promise<unknown>> = Awaited<ReturnType<F>>;
+
+/** The scenes, shoot days, tasks, characters and elements that can be mentioned, with today's names. */
+export function mentionableItems(
+  scenes: Loaded<typeof api.scenes>, days: Loaded<typeof api.shootDays>, tasks: Loaded<typeof api.tasks>,
+  characters: Loaded<typeof api.characters>, elements: Loaded<typeof api.elements>,
+): Mentionable[] {
+  return [
+    ...scenes.map((s) => ({ key: keyOf('scene', s.id), kind: 'scene' as const, id: s.id, label: `Scene ${s.number}${s.set_name ? `: ${s.set_name}` : ''}` })),
+    ...days.map((d) => ({ key: keyOf('shoot_day', d.id), kind: 'shoot_day' as const, id: d.id, label: `Day ${d.day_number}, ${shortDate(d.shoot_date)}${d.title ? `: ${d.title}` : ''}` })),
+    ...tasks.map((t) => ({ key: keyOf('task', t.id), kind: 'task' as const, id: t.id, label: t.title })),
+    ...characters.map((c) => ({ key: keyOf('character', c.id), kind: 'character' as const, id: c.id, label: c.name })),
+    ...elements.map((e) => ({ key: keyOf('element', e.id), kind: 'element' as const, id: e.id, label: e.name })),
+  ];
+}
+
+/** The project's locations and team, which come from the project layout. */
+export function peopleAndPlaces(team: ProjectMember[], locations: Location[]): Mentionable[] {
+  return [
+    ...locations.map((l) => ({ key: keyOf('location', l.id), kind: 'location' as const, id: l.id, label: l.name })),
+    ...team.map((m) => ({ key: keyOf('person', m.user_id), kind: 'person' as const, id: m.user_id, label: displayName(m.profile) })),
+  ];
+}
+
 /**
  * Everything on the project that can be mentioned, with today's names. The team and
  * locations come from the project layout; the rest is loaded here.
@@ -66,23 +90,11 @@ export function useMentionables(projectId: string, team: ProjectMember[], locati
     let live = true;
     Promise.all([
       api.scenes(projectId), api.shootDays(projectId), api.tasks(projectId), api.characters(projectId), api.elements(projectId),
-    ]).then(([scenes, days, tasks, characters, elements]) => {
-      if (!live) return;
-      setLoaded([
-        ...scenes.map((s) => ({ key: keyOf('scene', s.id), kind: 'scene' as const, id: s.id, label: `Scene ${s.number}${s.set_name ? `: ${s.set_name}` : ''}` })),
-        ...days.map((d) => ({ key: keyOf('shoot_day', d.id), kind: 'shoot_day' as const, id: d.id, label: `Day ${d.day_number}, ${shortDate(d.shoot_date)}${d.title ? `: ${d.title}` : ''}` })),
-        ...tasks.map((t) => ({ key: keyOf('task', t.id), kind: 'task' as const, id: t.id, label: t.title })),
-        ...characters.map((c) => ({ key: keyOf('character', c.id), kind: 'character' as const, id: c.id, label: c.name })),
-        ...elements.map((e) => ({ key: keyOf('element', e.id), kind: 'element' as const, id: e.id, label: e.name })),
-      ]);
-    }).catch(() => { if (live) setLoaded([]); });
+    ]).then((all) => { if (live) setLoaded(mentionableItems(...all)); })
+      .catch(() => { if (live) setLoaded([]); });
     return () => { live = false; };
   }, [projectId]);
-  const fromLayout: Mentionable[] = [
-    ...locations.map((l) => ({ key: keyOf('location', l.id), kind: 'location' as const, id: l.id, label: l.name })),
-    ...team.map((m) => ({ key: keyOf('person', m.user_id), kind: 'person' as const, id: m.user_id, label: displayName(m.profile) })),
-  ];
-  return loaded ? [...loaded, ...fromLayout] : null;
+  return loaded ? [...loaded, ...peopleAndPlaces(team, locations)] : null;
 }
 
 /** The items an entry's text mentions, in the order they first appear: [kind:id, the name it was written with]. */

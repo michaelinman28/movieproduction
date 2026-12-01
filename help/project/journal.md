@@ -32,7 +32,7 @@ Type **@** in the text (or tap **@ Mention**), then start typing a name. Pick fr
 - **Me and people I choose**: pick people from the project team. They can read it and see who else has it, but only you change it. Each person you add gets an [alert](/help/working/alerts) under the bell.
 - **Everyone on the project**: the project team and the company's admins.
 
-Mentioning someone doesn't share a private entry with them, so you can write privately about a person. When you save a private entry that newly mentions someone who can't see it, you're asked whether to also share it with them: tap **OK** to share it, or **Cancel** to save it without sharing.
+Mentioning someone doesn't share a private entry with them, so you can write privately about a person. A person you mention gets an [alert](/help/working/alerts) only if they can read the entry: anyone on the project for an entry for everyone, or the people it's shared with. When you save a private entry that newly mentions someone who can't see it, you're asked whether to also share it with them: tap **OK** to share it, or **Cancel** to save it without sharing.
 
 An item's Journal section lists only the entries you're allowed to read, so a mention never shows a private entry to anyone else.
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { SheetElement } from '../lib/api';
 import { SHOOT_ITEM_KINDS, clockLabel, labelOf, longDate, pagesLabel, shortDate } from '../lib/format';
 import type { SheetData } from './CallSheetDocument';
+import { notePlain } from '../lib/mentions';
 
 type SheetCall = SheetData['calls'][number];
 type SheetScene = SheetData['scenes'][number];
@@ -75,7 +76,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
           <h1>{project.name}</h1>
           <p className="cs1-date"><b>Day {day.day_number} of {day.total_days}</b> · {longDate(day.shoot_date)}</p>
           {day.title && <p className="cs1-sub">{day.title}</p>}
-          {day.note && <p className="cs1-note">{day.note}</p>}
+          {day.note && <p className="cs1-note">{notePlain(day.note)}</p>}
         </div>
         <div className="cs1-call">
           <span>Crew call</span>
@@ -101,7 +102,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
           {mine.pickup_time && <> · Pickup {clockLabel(mine.pickup_time)}</>}
           {mine.makeup_time && <> · Makeup {clockLabel(mine.makeup_time)}</>}
           <> · {nameOf(mine)}{castLabel(mine) ? ` as ${castLabel(mine)}` : roleNames(mine) ? `, ${roleNames(mine)}` : ''}</>
-          {mine.note && <> · {mine.note}</>}
+          {mine.note && <> · {notePlain(mine.note)}</>}
         </p>
       )}
 
@@ -153,7 +154,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
                   return (
                     <tr key={i.id} className={`cs1-break cs1-break-${i.kind}`}>
                       <td>{clockLabel(i.at_time)}</td>
-                      <td colSpan={6}><b>{labelOf(SHOOT_ITEM_KINDS, i.kind)}</b>{i.label ? ` · ${i.label}` : ''}</td>
+                      <td colSpan={6}><b>{labelOf(SHOOT_ITEM_KINDS, i.kind)}</b>{i.label ? ` · ${notePlain(i.label)}` : ''}</td>
                     </tr>
                   );
                 }
@@ -197,7 +198,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
                     <td className="cs1-num">{clockLabel(c.pickup_time)}</td>
                     <td className="cs1-num">{clockLabel(c.makeup_time)}</td>
                     <td className="cs1-num"><b>{callOf(c) || '—'}</b></td>
-                    <td className="cs1-muted cs1-cast-notes">{c.note ?? ''}</td>
+                    <td className="cs1-muted cs1-cast-notes">{notePlain(c.note)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -246,7 +247,7 @@ export function CallSheetOnePage({ parts, variant = 'one_page', modernTop }: {
         {(day.notes || food.length > 0) && (
           <section className="cs1-notes">
             <h2 className="cs1-bar">Notes</h2>
-            {day.notes && <p className="cs1-line cs1-pre">{day.notes}</p>}
+            {day.notes && <p className="cs1-line cs1-pre">{notePlain(day.notes)}</p>}
             {food.length > 0 && (
               <p className="cs1-line"><b>{own ? 'Your dietary needs' : 'Dietary'}:</b> {food.map((c) => `${nameOf(c)}: ${c.dietary?.allergy ? 'ALLERGY ' : ''}${c.dietary?.needs}`).join('; ')}</p>
             )}

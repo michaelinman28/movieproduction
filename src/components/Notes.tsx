@@ -4,6 +4,11 @@ import { api, type Note } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { displayName, errorText } from '../lib/format';
 import { useUnsaved } from '../lib/unsaved';
+import { NoteBox } from './NoteBox';
+import { NoteText } from './NoteText';
+
+/** What an empty note box says. */
+export const NOTE_PLACEHOLDER = 'Add a note… (type @ to mention someone or something)';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -104,16 +109,16 @@ function Notes({ sectionId, store, canManage }: { sectionId: string; store: Note
             </p>
             {editing?.id === n.id ? (
               <form className="mt-1 flex flex-col gap-2" onSubmit={saveEdit}>
-                <textarea className="field" rows={3} value={editing.body} maxLength={5000} required autoFocus
-                  aria-label="Edit note" onChange={(e) => setEditing({ id: n.id, body: e.target.value })} />
+                <NoteBox rows={3} value={editing.body} maxLength={5000} autoFocus label="Edit note"
+                  onChange={(body) => setEditing({ id: n.id, body })} />
                 <div className="flex gap-2">
-                  <button type="submit" className="btn">Save</button>
+                  <button type="submit" className="btn" disabled={!editing.body.trim()}>Save</button>
                   <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
                 </div>
               </form>
             ) : (
               <>
-                <p className="mt-1 whitespace-pre-wrap break-words">{n.body}</p>
+                <p className="mt-1"><NoteText text={n.body} /></p>
                 {(n.author_id === me || canManage) && (
                   <div className="mt-1 flex gap-3 text-sm">
                     {n.author_id === me && <button type="button" className="btn-link" onClick={() => setEditing({ id: n.id, body: n.body })}>Edit</button>}
@@ -126,9 +131,8 @@ function Notes({ sectionId, store, canManage }: { sectionId: string; store: Note
         ))}
       </ul>
       <form className="flex flex-col gap-2" onSubmit={add}>
-        <textarea className="field" rows={2} placeholder="Add a note…" aria-label="New note" value={draft} maxLength={5000}
-          onChange={(e) => setDraft(e.target.value)} required />
-        <button type="submit" className="btn btn-secondary">Add note</button>
+        <NoteBox rows={2} placeholder={NOTE_PLACEHOLDER} label="New note" value={draft} maxLength={5000} onChange={setDraft} />
+        <button type="submit" className="btn btn-secondary" disabled={!draft.trim()}>Add note</button>
       </form>
     </Section>
   );

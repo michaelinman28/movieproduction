@@ -184,7 +184,9 @@ notes.openapi(createRoute({
   const all = await projectNotes(db, c.req.valid('param').id);
   const sources = list(f.sources), authors = list(f.author_ids);
   const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  const text = (n: Note) => [n.body, n.item.label, n.item.detail ?? '', n.author ? personName(n.author) : ''].join('\u0001').toLowerCase();
+  // Mentions are searched by their names, not their stored form.
+  const plain = (t: string) => t.replace(/@\[([^\]\n]*)\]\([a-z_]+:[\w-]{1,64}\)/g, '@$1');
+  const text = (n: Note) => [plain(n.body), n.item.label, n.item.detail ?? '', n.author ? personName(n.author) : ''].join('\u0001').toLowerCase();
   const hits = all.filter((n) => (!sources.length || sources.includes(n.source))
     && (!authors.length || authors.includes(n.author?.id ?? 'none'))
     && words.every((w) => text(n).includes(w)));

@@ -898,6 +898,50 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await as(U.b, `update tasks set assignee_id=$2 where id=$1`, [t1.id, U.c]);
   await as(U.b, `delete from tasks where id=$1`, [t1.id]);
   await expect('deleting the task takes its alert away', () => taskAlerts(U.c), len(0));
+  // @ mentions.
+  const tok = (id) => `@[Someone](person:${id})`;
+  const mentions = (u) => as(u, `select item_id, source, target_id, actor_id, read_at from alerts where project_id=$1 and kind='mentioned'`, [ap.id]);
+  const [mt] = await as(U.b, `insert into tasks (project_id,title) values ($1,'Mention me') returning id`, [ap.id]);
+  const [n1] = await as(U.b, `insert into task_notes (task_id,body) values ($1,$2) returning id`, [mt.id, `Ask ${tok(U.c)} and ${tok(U.b)} about ${tok(E)}`]);
+  await expect('mentioning someone in a note alerts them', () => mentions(U.c), (r) => r.length === 1 && r[0].item_id === n1.id && r[0].source === 'task' && r[0].target_id === mt.id && r[0].actor_id === U.b && r[0].read_at === null);
+  await expect('mentioning yourself doesn\'t alert you', () => mentions(U.b), len(0));
+  await expect('nobody off the project is alerted', () => db.query(`select * from alerts where user_id=$1`, [E]).then((r) => r.rows), len(0));
+  await as(U.c, `update alerts set read_at=now() where kind='mentioned'`);
+  await as(U.b, `update task_notes set body=$2 where id=$1`, [n1.id, `Ask ${tok(U.c)} today, and ${tok(U.d)}`]);
+  await expect('editing keeps an earlier mention as it was', () => mentions(U.c), (r) => r.length === 1 && r[0].read_at);
+  await expect('and alerts someone newly mentioned', () => mentions(U.d), len(1));
+  await as(U.b, `update task_notes set body='Nobody now' where id=$1`, [n1.id]);
+  await expect('taking a mention out takes the alert away', () => mentions(U.c), len(0));
+  await as(U.b, `update task_notes set body=$2 where id=$1`, [n1.id, tok(U.c)]);
+  await as(U.b, `delete from task_notes where id=$1`, [n1.id]);
+  await expect('deleting the note takes the alert away', () => mentions(U.c), len(0));
+  await expect('nobody makes a mention alert by hand', () => as(U.c, `insert into alerts (user_id,kind,item_id) values ($1,'mentioned',$2)`, [U.c, mt.id]), isErr);
+  await expect('the alert helper can\'t be called directly', () => as(U.b, `select sync_mention_alerts($1,'task',$1,$2,null,$3)`, [mt.id, ap.id, tok(U.c)]), isErr);
+  // Team notes: only admins and the person they're about can read them.
+  await as(U.a, `insert into team_notes (project_id,user_id,body) values ($1,$2,$3)`, [ap.id, U.c, `Talk to ${tok(U.d)} and ${tok(U.c)}`]);
+  await expect('a team note alerts the person it\'s about', () => as(U.c, `select * from alerts where kind='mentioned' and source='team'`), len(1));
+  await expect('but not someone who can\'t read it', () => as(U.d, `select * from alerts where kind='mentioned' and source='team'`), len(0));
+  // A note kept in a field (a call note).
+  const [sd] = await as(U.a, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-01-05') returning id`, [ap.id]);
+  await as(U.a, `insert into shoot_day_calls (shoot_day_id,user_id,note) values ($1,$2,$3)`, [sd.id, U.d, `Ride with ${tok(U.c)}`]);
+  await expect('a call note alerts the person mentioned', () => as(U.c, `select source, target_id from alerts where kind='mentioned' and source='shoot_day'`), (r) => r.length === 1 && r[0].target_id === sd.id);
+  await as(U.a, `update shoot_days set notes=$2 where id=$1`, [sd.id, `Safety: ${tok(U.c)}`]);
+  await expect('day notes alert separately', () => as(U.c, `select * from alerts where kind='mentioned' and source='shoot_day'`), len(2));
+  await as(U.a, `update shoot_day_calls set note=null where shoot_day_id=$1`, [sd.id]);
+  await expect('clearing the call note takes only its alert away', () => as(U.c, `select * from alerts where kind='mentioned' and source='shoot_day'`), len(1));
+  await as(U.a, `delete from shoot_days where id=$1`, [sd.id]);
+  await expect('deleting the day takes its alerts away', () => as(U.c, `select * from alerts where kind='mentioned' and source='shoot_day'`), len(0));
+  // Journal: a private entry alerts only the people it's shared with.
+  const [je] = await as(U.b, `insert into journal_entries (project_id,body) values ($1,$2) returning id`, [ap.id, `<p><span data-type="mention" data-id="person:${U.c}">@C</span></p>`]);
+  await expect('a private entry alerts nobody it isn\'t shared with', () => as(U.c, `select * from alerts where kind='mentioned' and source='journal'`), len(0));
+  await as(U.b, `insert into journal_entry_shares (entry_id,user_id) values ($1,$2)`, [je.id, U.d]);
+  await as(U.b, `update journal_entries set body=$2 where id=$1`, [je.id, `<p><span data-type="mention" data-id="person:${U.d}">@D</span></p>`]);
+  await expect('but does alert someone it\'s shared with', () => as(U.d, `select * from alerts where kind='mentioned' and source='journal'`), len(1));
+  const [jp] = await as(U.b, `insert into journal_entries (project_id,body,visibility) values ($1,$2,'public') returning id`, [ap.id, `<p><span data-type="mention" data-id="person:${U.c}">@C</span></p>`]);
+  await expect('a public entry alerts anyone on the project', () => as(U.c, `select item_id from alerts where kind='mentioned' and source='journal'`), (r) => r.length === 1 && r[0].item_id === jp.id);
+  // More room for mentions in the short note fields.
+  const [sd2] = await as(U.a, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-01-06') returning id`, [ap.id]);
+  await expect('call notes have room for mentions', () => as(U.a, `insert into shoot_day_calls (shoot_day_id,user_id,note) values ($1,$2,$3) returning note`, [sd2.id, U.c, 'x'.repeat(900)]), len(1));
 }
 // ---- budgeting ----
 {

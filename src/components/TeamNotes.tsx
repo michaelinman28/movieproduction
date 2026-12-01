@@ -4,6 +4,8 @@ import { api, type TeamNote, type TeamNoteType } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { NONE, displayName, errorText } from '../lib/format';
 import { useUnsaved } from '../lib/unsaved';
+import { NoteBox } from './NoteBox';
+import { NoteText } from './NoteText';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -66,7 +68,7 @@ export function TeamNotes({ projectId, userId, name, types, isAdmin }: {
   const own = userId === me;
   return (
     <Section id="project.person.notes" title={own ? 'Notes about you' : 'Team notes'} level="h4" summary={notes.length || undefined} bodyClassName="flex flex-col gap-2">
-      <p className="hint">{own && !isAdmin ? 'Only you and the company\'s admins see these.' : `Only admins and ${name} see these.`}</p>
+      <p className="hint">{own && !isAdmin ? 'Only you and the company\'s admins see these.' : `Only admins and ${name} see these.`} Mentioning someone else here doesn't let them see it.</p>
       {error && <p className="error">{error}</p>}
       {!loaded ? <p className="hint">Loading notes…</p> : !notes.length && <p className="hint">No notes yet.</p>}
       <ul className="flex flex-col gap-2">
@@ -79,16 +81,16 @@ export function TeamNotes({ projectId, userId, name, types, isAdmin }: {
             {editing?.id === n.id ? (
               <form className="mt-1 flex flex-col gap-2" onSubmit={saveEdit}>
                 {typeSelect(editing.type_id, (v) => setEditing({ ...editing, type_id: v }), 'Note type')}
-                <textarea className="field" rows={3} value={editing.body} maxLength={5000} required autoFocus
-                  aria-label="Edit note" onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
+                <NoteBox rows={3} value={editing.body} maxLength={5000} autoFocus label="Edit note"
+                  onChange={(body) => setEditing({ ...editing, body })} />
                 <div className="flex gap-2">
-                  <button type="submit" className="btn">Save</button>
+                  <button type="submit" className="btn" disabled={!editing.body.trim()}>Save</button>
                   <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
                 </div>
               </form>
             ) : (
               <>
-                <p className="mt-1 whitespace-pre-wrap break-words">{n.body}</p>
+                <p className="mt-1"><NoteText text={n.body} /></p>
                 {(n.author_id === me || isAdmin) && (
                   <div className="mt-1 flex gap-3 text-sm">
                     {n.author_id === me && (
@@ -104,9 +106,9 @@ export function TeamNotes({ projectId, userId, name, types, isAdmin }: {
       </ul>
       <form className="flex flex-col gap-2" onSubmit={add}>
         {typeSelect(draft.type_id, (v) => setDraft({ ...draft, type_id: v }), 'New note\'s type')}
-        <textarea className="field" rows={2} placeholder={own ? 'Add a note about yourself…' : `Add a note about ${name}…`} aria-label="New note"
-          value={draft.body} maxLength={5000} onChange={(e) => setDraft({ ...draft, body: e.target.value })} required />
-        <button type="submit" className="btn btn-secondary">Add note</button>
+        <NoteBox rows={2} placeholder={`${own ? 'Add a note about yourself…' : `Add a note about ${name}…`} (type @ to mention)`} label="New note"
+          value={draft.body} maxLength={5000} onChange={(body) => setDraft({ ...draft, body })} />
+        <button type="submit" className="btn btn-secondary" disabled={!draft.body.trim()}>Add note</button>
       </form>
     </Section>
   );

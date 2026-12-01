@@ -22,6 +22,16 @@ Each line says who wrote it and when, and where it was taken. Select **Where** t
 
 Filters and search cover every note, and the list pages under the table.
 
+## Mention people and things in notes
+
+Every note box works like the Journal's: type **@** and start typing a name, then pick from the list. You can mention scenes, shoot days, locations, tasks, characters, elements and people on the project. This works in task, scene, character and team member notes, shot notes, a shoot day's title note and call sheet notes, schedule details, notes on people's calls, element notes and each scene's element and look notes.
+
+- A mention shows as a green link. Tap it to open that item, and **‹ Back to …** brings you back.
+- A person you mention gets an [alert](/help/working/alerts) under the bell, if they've signed up and can read the note. Mentioning someone never lets them see a note they couldn't see before: team member notes, for example, stay with admins and the person they're about.
+- In a table, a note's mentions are links too. Double-tap (or double-click) the note to change its words: mentions you keep stay linked, and typing **@** followed by the exact name of something on the project links it. To pick from the list, use the item's form.
+- Call sheets, the call sheet email and the links people get show a mention as plain words, like "@Ben Ortiz".
+- If a mentioned item is deleted later, its mention reads "(deleted)".
+
 ## Who can change a note
 
 - Notes on tasks, scenes and characters: anyone on the project adds them; the author edits their own; the author or an admin deletes one.

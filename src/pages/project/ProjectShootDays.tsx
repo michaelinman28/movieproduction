@@ -21,6 +21,8 @@ import { itemPath } from '../../lib/links';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { useProject } from './ProjectLayout';
+import { NoteBox } from '../../components/NoteBox';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -48,7 +50,7 @@ const TIME_FIELDS = ['crew_call', 'shooting_call', 'lunch', 'wrap'] as const;
 // ---- Days ---------------------------------------------------------------------
 
 interface DayRow {
-  id: string; day: string; date: string; title: string; note: string; locations: string;
+  id: string; day: string; date: string; title: string; note: string; noteRaw: string; locations: string;
   crew_call: string; shooting_call: string; lunch: string; wrap: string;
   scenes: string; pages: string; sent: string; confirmed: string; open: string;
   locationIds: string[]; sceneIds: string[];
@@ -60,6 +62,9 @@ interface DayRow {
  */
 export function ProjectShootDays() {
   const { project, projectId, isAdmin, locations, reloadLocations } = useProject();
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
   // Cast only read the days and open their own call sheet; crew plan them.
   const readOnly = project.view === 'cast';
   const { session } = useAuth();
@@ -102,7 +107,7 @@ export function ProjectShootDays() {
   // A link from elsewhere (?open=<day>) opens that day's form.
   useOpenFromLink((id) => days.some((d) => d.id === id), open);
   const rows = useMemo(() => days.map((d): DayRow => ({
-    id: d.id, day: `${d.day_number} of ${d.total_days}`, date: d.shoot_date, title: d.title ?? '', note: d.note ?? '',
+    id: d.id, day: `${d.day_number} of ${d.total_days}`, date: d.shoot_date, title: d.title ?? '', note: notePlain(d.note), noteRaw: d.note ?? '',
     locations: d.location_ids.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', '),
     crew_call: clockLabel(d.crew_call), shooting_call: clockLabel(d.shooting_call), lunch: clockLabel(d.lunch), wrap: clockLabel(d.wrap),
     scenes: d.scene_ids.map(sceneNumber).join(', '), pages: pagesLabel(d.pages_eighths || null),
@@ -121,7 +126,10 @@ export function ProjectShootDays() {
       { field: 'date', header: 'Date', type: 'date', width: 130, editable: true, render: ({ value }: { value: string }) => gridEsc(value ? shortDate(value) : '') },
       { field: 'open', header: '', width: 110, sortable: false, filter: false, render: ({ data }: { data: DayRow }) => gridLink('Call sheet', `/projects/${projectId}/shoot-days/${data.id}`) },
       { field: 'title', header: 'Title', width: 160, editable: true },
-      { field: 'note', header: 'Title note', width: 220, editable: true, editor: 'textarea', wrap: true },
+      {
+        field: 'note', header: 'Title note', width: 220, editable: true, editor: 'textarea', wrap: true,
+        render: ({ data }: { data: DayRow }) => gridNoteHtml(data.noteRaw, projectId),
+      },
       {
         // The same list as the Locations box in the day's form; the first is the main one.
         field: 'locations', header: 'Locations', width: 220,
@@ -159,7 +167,7 @@ export function ProjectShootDays() {
     const patch: ShootDayInput = {};
     if (e.column === 'date') { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { await load(); return; } patch.shoot_date = v; }
     else if (e.column === 'title') patch.title = v || null;
-    else if (e.column === 'note') patch.note = v || null;
+    else if (e.column === 'note') patch.note = relinkMentions(v, e.data.noteRaw, mentionRef.current) || null;
     else if (e.column === 'locations') {
       // Keep the order the day already has; newly ticked locations go at the end.
       const picked = Array.isArray(e.newValue) ? e.newValue as string[] : [];
@@ -324,9 +332,9 @@ function DayDetails({ day, locations, run }: { day: ShootDay; locations: Locatio
         <label className="label">Title
           <input className="field" value={draft.title} maxLength={120} placeholder="Diner nights" onChange={set('title')} />
         </label>
-        <label className="label md:col-span-2">Title note
-          <textarea className="field" rows={3} value={draft.note} maxLength={2000} placeholder="Night shoot; company move after lunch" onChange={set('note')} />
-        </label>
+        <div className="label md:col-span-2">Title note
+          <NoteBox rows={3} label="Title note" value={draft.note} maxLength={1500} placeholder="Night shoot; company move after lunch" onChange={(note) => setDraft({ ...draft, note })} />
+        </div>
         <div className="md:col-span-2">
           <DayLocations projectId={projectId} locations={locations} ids={places} saved={day.location_ids} onChange={setPlaces} />
         </div>
@@ -346,9 +354,9 @@ function DayDetails({ day, locations, run }: { day: ShootDay; locations: Locatio
           <span className="hint">Fills in the weather, sunrise and sunset for this date at the main (first) location, from its address, up to about 16 days ahead.</span>
           {weatherNote && <span className="hint">{weatherNote}</span>}
         </div>
-        <label className="label md:col-span-2">Notes for the call sheet
-          <textarea className="field" rows={3} value={draft.notes} maxLength={4000} placeholder="Safety, stunts, special equipment, police on set" onChange={set('notes')} />
-        </label>
+        <div className="label md:col-span-2">Notes for the call sheet
+          <NoteBox rows={3} label="Notes for the call sheet" value={draft.notes} maxLength={3000} placeholder="Safety, stunts, special equipment, police on set" onChange={(notes) => setDraft({ ...draft, notes })} />
+        </div>
         <div className="flex gap-2 md:col-span-2">
           <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save day</button>
           <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => { setDraft(initial); setPlaces(day.location_ids); }}>Undo changes</button>
@@ -413,10 +421,13 @@ function DayLocations({ projectId, locations, ids, saved, onChange }: {
 
 // ---- The day's schedule -------------------------------------------------------
 
-interface ItemRow { id: string; time: string; what: string; set_name: string; dn: string; pages: string; cast: string; synopsis: string; kind: ShootItemKind; sceneId: string | null }
+interface ItemRow { id: string; time: string; what: string; labelRaw: string; set_name: string; dn: string; pages: string; cast: string; synopsis: string; kind: ShootItemKind; sceneId: string | null }
 
 function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[]; onChanged: () => Promise<void> }) {
   const { projectId } = useProject();
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
   const [items, setItems] = useState<ShootDayItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [kind, setKind] = useState<ShootItemKind>('scene');
@@ -443,9 +454,9 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
   const sceneOf = (id: string | null) => scenes.find((s) => s.id === id);
   const rows = useMemo(() => items.map((i): ItemRow => {
     const s = sceneOf(i.scene_id);
-    const what = i.kind === 'scene' ? `Scene ${s?.number ?? '?'}` : `${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${i.label}` : ''}`;
+    const what = i.kind === 'scene' ? `Scene ${s?.number ?? '?'}` : `${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${notePlain(i.label)}` : ''}`;
     return {
-      id: i.id, kind: i.kind, sceneId: i.scene_id, time: clockLabel(i.at_time), what,
+      id: i.id, kind: i.kind, labelRaw: i.label ?? '', sceneId: i.scene_id, time: clockLabel(i.at_time), what,
       set_name: s?.set_name ?? '', dn: s ? [s.int_ext ? labelOf(SCENE_INT_EXT, s.int_ext) : '', s.time_of_day ? labelOf(SCENE_TIMES, s.time_of_day) : ''].filter(Boolean).join(' / ') : '',
       pages: pagesLabel(s?.pages_eighths), cast: s?.characters ?? '', synopsis: s?.synopsis ?? '',
     };
@@ -462,7 +473,8 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
         // A scene links to it on the Scenes page; breaks and moves are typed here.
         field: 'what', header: 'What', width: 220, editable: (r: ItemRow) => r.kind !== 'scene',
         render: ({ value, data }: { value: string; data: ItemRow }) => data.kind === 'scene' && data.sceneId
-          ? gridLinkHtml(value, itemPath.scene(projectId, data.sceneId), `Open ${value.toLowerCase()} on the Scenes page`) : gridEsc(value),
+          ? gridLinkHtml(value, itemPath.scene(projectId, data.sceneId), `Open ${value.toLowerCase()} on the Scenes page`)
+          : data.labelRaw ? `${gridEsc(labelOf(SHOOT_ITEM_KINDS, data.kind))}: ${gridNoteHtml(data.labelRaw, projectId)}` : gridEsc(value),
       },
       { field: 'set_name', header: 'Set', width: 200 },
       { field: 'dn', header: 'I/E, D/N', width: 120, filter: 'set' },
@@ -478,7 +490,8 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
     if (e.column === 'what' && e.data.kind !== 'scene') {
       // The kind's name is shown in front of the words; keep only the words.
       const prefix = `${labelOf(SHOOT_ITEM_KINDS, e.data.kind)}:`;
-      await run(() => api.updateShootDayItem(e.data.id, { label: (v.startsWith(prefix) ? v.slice(prefix.length) : v).trim() || null }));
+      const words = (v.startsWith(prefix) ? v.slice(prefix.length) : v).trim();
+      await run(() => api.updateShootDayItem(e.data.id, { label: relinkMentions(words, e.data.labelRaw, mentionRef.current) || null }));
       return;
     }
     await load();
@@ -494,7 +507,7 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (kind === 'scene' && !sceneId) return;
+    if (kind === 'scene' ? !sceneId : kind !== 'meal' && !label.trim()) return;
     if (!confirmDiscard()) return;
     let id = '';
     if (await run(async () => {
@@ -523,8 +536,10 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
             {free.map((s) => <option key={s.id} value={s.id}>{s.number}{s.set_name ? `  ${s.set_name}` : ''}{s.status === 'shot' ? ' (shot)' : ''}</option>)}
           </select>
         ) : (
-          <input className="field flex-1" aria-label="Details" value={label} maxLength={300} onChange={(e) => setLabel(e.target.value)}
-            required={kind !== 'meal'} placeholder={kind === 'meal' ? 'Hot meal, 1 hour (optional)' : kind === 'move' ? 'Move to the parking lot' : 'Rain tower test'} />
+          <div className="min-w-0 flex-1">
+            <NoteBox singleLine label="Details" value={label} maxLength={300} onChange={setLabel}
+              placeholder={kind === 'meal' ? 'Hot meal, 1 hour (optional)' : kind === 'move' ? 'Move to the parking lot' : 'Rain tower test (@ to mention)'} />
+          </div>
         )}
         <button type="submit" className="btn" data-pin>Add to day</button>
       </form>
@@ -572,9 +587,9 @@ function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?:
           <input className="field" type="time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} />
         </label>
         {item.kind !== 'scene' && (
-          <label className="label">Details
-            <input className="field" value={draft.label} maxLength={300} required={item.kind !== 'meal'} onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
-          </label>
+          <div className="label">Details
+            <NoteBox singleLine label="Details" value={draft.label} maxLength={300} onChange={(label) => setDraft({ ...draft, label })} />
+          </div>
         )}
         {scene && (
           <p className="hint flex flex-col md:col-span-2">
@@ -597,11 +612,14 @@ function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?:
 
 interface CallRow {
   id: string; name: string; department: string; roles: string; character: string; call: string;
-  pickup: string; makeup: string; note: string; status: string;
+  pickup: string; makeup: string; note: string; noteRaw: string; status: string;
 }
 
 function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<void> }) {
   const { projectId, team, roles } = useProject();
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
   const [calls, setCalls] = useState<ShootDayCall[]>([]);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -637,7 +655,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
     id: c.user_id, name: displayName(c.profile), department: castLabel(c) ? 'Cast' : departmentOf(c.role_ids, roles),
     roles: roles.filter((r) => c.role_ids.includes(r.id)).map((r) => r.name).join(', '),
     character: characters.filter((ch) => ch.actor_id === c.user_id).map(characterLabel).join(', ') || (c.character_name ?? ''),
-    call: clockLabel(c.call_time), pickup: clockLabel(c.pickup_time), makeup: clockLabel(c.makeup_time), note: c.note ?? '',
+    call: clockLabel(c.call_time), pickup: clockLabel(c.pickup_time), makeup: clockLabel(c.makeup_time), note: notePlain(c.note), noteRaw: c.note ?? '',
     status: callStatus(day, c),
   })).sort((a, b) => Number(b.department === 'Cast') - Number(a.department === 'Cast') || a.department.localeCompare(b.department) || a.name.localeCompare(b.name)),
   [calls, roles, day, characters]);
@@ -673,7 +691,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
       { field: 'call', header: 'Call', width: 110, editable: true, render: ({ value }: { value: string }) => gridEsc(value || (crewCall ? `${crewCall} (crew)` : '')) },
       { field: 'pickup', header: 'Pickup', width: 100, editable: true },
       { field: 'makeup', header: 'Makeup', width: 100, editable: true },
-      { field: 'note', header: 'Note', width: 200, editable: true },
+      { field: 'note', header: 'Note', width: 200, editable: true, render: ({ data }: { data: CallRow }) => gridNoteHtml(data.noteRaw, projectId) },
       { field: 'status', header: 'Call sheet', width: 130, filter: 'set' },
     ],
   }), [crewCall, projectId, characters, nameOf]);
@@ -685,7 +703,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
       const patch: ShootDayCallInput = {};
       if (timeKey) patch[timeKey] = parseTime(v);
       else if (e.column === 'character') return castAs(e.data.id, e.newValue as string[]);
-      else if (e.column === 'note') patch.note = v || null;
+      else if (e.column === 'note') patch.note = relinkMentions(v, e.data.noteRaw, mentionRef.current) || null;
       else return;
       return api.setShootDayCall(day.id, e.data.id, patch);
     });
@@ -841,9 +859,9 @@ function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
         <label className="label">Makeup and wardrobe
           <input className="field" type="time" value={draft.makeup} onChange={set('makeup')} />
         </label>
-        <label className="label md:col-span-2">Note (on their line of the call sheet)
-          <input className="field" value={draft.note} maxLength={500} placeholder="Bring the 85mm" onChange={set('note')} />
-        </label>
+        <div className="label md:col-span-2">Note (on their line of the call sheet)
+          <NoteBox singleLine label="Note" value={draft.note} maxLength={500} placeholder="Bring the 85mm" onChange={(note) => setDraft({ ...draft, note })} />
+        </div>
         <div className="flex gap-2 md:col-span-2">
           <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save call</button>
           <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => { setDraft(initial); setPlays(playsInitial); }}>Undo changes</button>
