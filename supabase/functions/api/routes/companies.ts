@@ -50,8 +50,8 @@ companies.openapi(createRoute({
 }), async (c) => {
   const { db, userId } = await authed(c);
   const { id } = c.req.valid('param');
-  const [row, admin] = await Promise.all([db.from('companies').select('*').eq('id', id).single(), adminCompanyIds(db, userId)]);
-  return send(c, { ...must<object>(row), is_admin: admin.has(id) }, 200);
+  const [row, admin, level] = await Promise.all([db.from('companies').select('*').eq('id', id).single(), adminCompanyIds(db, userId), db.rpc('company_budget_level', { cid: id })]);
+  return send(c, { ...must<object>(row), is_admin: admin.has(id), budget_level: level.error ? null : level.data ?? null }, 200);
 });
 
 companies.openapi(createRoute({

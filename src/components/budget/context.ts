@@ -1,4 +1,4 @@
-import type { BudgetVersionDetail, ProjectBudget, ProjectMember } from '../../lib/api';
+import type { BudgetVersionDetail, ProjectBudget, ProjectMember, Vendor } from '../../lib/api';
 import type { Role } from '../../lib/database.types';
 import type { BudgetTotals } from '../../lib/budgetMath';
 
@@ -22,6 +22,8 @@ export interface BudgetCtx {
   roles: Role[];
   /** The project team, for who fills each line's role. */
   team: ProjectMember[];
+  /** The company's vendors, for who a line pays (instead of someone in a role). */
+  vendors: Vendor[];
   /** Money in this version's currency. */
   fmt: (n: number | null | undefined) => string;
 }

@@ -6,7 +6,7 @@ import { BudgetTree } from '../../components/budget/BudgetTree';
 import { BudgetTopSheet } from '../../components/budget/BudgetTopSheet';
 import { BudgetAccess, BudgetGlobals, BudgetMarkups, BudgetSections } from '../../components/budget/BudgetSetup';
 import type { BudgetCtx } from '../../components/budget/context';
-import { api, type BudgetStatus, type BudgetTemplateInfo, type BudgetTemplateKey, type BudgetVersion, type BudgetVersionDetail, type ProjectBudget as Budget } from '../../lib/api';
+import { api, type BudgetStatus, type BudgetTemplateInfo, type BudgetTemplateKey, type BudgetVersion, type BudgetVersionDetail, type ProjectBudget as Budget, type Vendor } from '../../lib/api';
 import { BUDGET_STATUSES, budgetTotals, money } from '../../lib/budgetMath';
 import { errorText, longDate } from '../../lib/format';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
@@ -37,6 +37,7 @@ export function ProjectBudget() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openRequest, setOpenRequest] = useState<{ id: string; n: number } | null>(null);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
 
   const on = !!project.company.budgeting_enabled && !!project.budgeting_enabled;
   const level = project.budget_level ?? null;
@@ -45,7 +46,8 @@ export function ProjectBudget() {
   const load = useCallback(async () => {
     if (!allowed) return;
     try {
-      const b = await api.budget(projectId);
+      const [b, v] = await Promise.all([api.budget(projectId), api.vendors(project.company_id).catch(() => [] as Vendor[])]);
+      setVendors(v);
       setData(b);
       const pick = b.versions.find((v) => v.id === versionId) ?? b.versions.find((v) => v.is_baseline) ?? b.versions[0];
       if (pick) {
@@ -53,7 +55,7 @@ export function ProjectBudget() {
         setDetail(await api.budgetVersion(pick.id));
       } else setDetail(null);
     } catch (e) { setError(errorText(e)); }
-  }, [projectId, versionId, allowed]);
+  }, [projectId, versionId, allowed, project.company_id]);
   useEffect(() => { void load(); }, [load]);
 
   const chooseVersion = (id: string) => {
@@ -106,7 +108,7 @@ export function ProjectBudget() {
   const version = detail.version;
   const ctx: BudgetCtx = {
     projectId, companyId: project.company_id, isAdmin, data, detail, totals, canEdit,
-    linesEditable: canEdit && !version.locked, run, reload: load, roles, team,
+    linesEditable: canEdit && !version.locked, run, reload: load, roles, team, vendors,
     fmt: (n) => money(n, version.currency),
   };
   const admins = new Set(companyMembers.filter((m) => m.is_admin).map((m) => m.user_id));

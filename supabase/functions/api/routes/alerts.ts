@@ -19,7 +19,7 @@ const dayLabel = (d: Row) => `Day ${d.day_number}`;
 
 /** What a mention alert opens: kind and id, as the app's links take them. */
 const openKind: Record<string, string> = {
-  task: 'task', scene: 'scene', character: 'character', element: 'element', shoot_day: 'shoot_day', team: 'person', journal: 'journal', budget: 'budget', expense: 'expense',
+  task: 'task', scene: 'scene', character: 'character', element: 'element', shoot_day: 'shoot_day', team: 'person', journal: 'journal', budget: 'budget', expense: 'expense', purchase_order: 'purchase_order',
 };
 
 /** Name each alert from what it points to. An alert whose item you can no longer see is left out. */
@@ -38,7 +38,7 @@ async function present(db: Db, rows: Row[]) {
   };
   const projectIds = [...new Set(rows.map((r) => r.project_id).filter(Boolean))];
   const actorIds = rows.map((r) => r.actor_id).filter(Boolean);
-  const [entries, tasks, scenes, characters, elements, days, teamNotes, projects, budgetAccounts, budgetLines, expenses] = await Promise.all([
+  const [entries, tasks, scenes, characters, elements, days, teamNotes, projects, budgetAccounts, budgetLines, expenses, purchaseOrders] = await Promise.all([
     pick('journal_entries', 'journal', 'id, title, body'),
     pick('tasks', 'task', 'id, title'),
     pick('scenes', 'scene', 'id, number, set_name'),
@@ -53,13 +53,15 @@ async function present(db: Db, rows: Row[]) {
     pick('budget_lines', 'budget', 'id, description'),
     // Expenses: budget managers and viewers, and the person who submitted one.
     pick('expenses', 'expense', 'id, description, status'),
+    // Purchase orders: budget managers and viewers, and whoever requested one.
+    pick('purchase_orders', 'purchase_order', 'id, number, description'),
   ]);
   const byId = (res: Row) => new Map(must<Row[]>(res).map((x) => [x.id, x]));
   const entry = byId(entries);
   const named: Record<string, Map<string, Row>> = {
     task: byId(tasks), scene: byId(scenes), character: byId(characters), element: byId(elements), shoot_day: byId(days), team: byId(teamNotes), journal: entry,
     budget: new Map([...must<Row[]>(budgetAccounts), ...must<Row[]>(budgetLines)].map((x) => [x.id, x])),
-    expense: byId(expenses),
+    expense: byId(expenses), purchase_order: byId(purchaseOrders),
   };
   const project = new Map(must<Row[]>(projects).map((p) => [p.id, p.name]));
   // Who did it, and who team notes are about.
@@ -79,6 +81,7 @@ async function present(db: Db, rows: Row[]) {
       case 'shoot_day': return dayLabel(x);
       case 'team': return personName(person.get(x.user_id)) ?? 'Team member';
       case 'expense': return x.description;
+      case 'purchase_order': return `PO-${String(x.number).padStart(3, '0')}: ${x.description}`;
       case 'budget': return x.name != null ? `${x.number ? `${x.number} ` : ''}${x.name}` : (x.description || 'Budget line');
       default: return label(x);
     }

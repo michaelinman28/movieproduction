@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { holdingForm } from '../lib/reveal';
 
 /**
  * Brings a row's form into view when it opens, on every page and screen size
@@ -32,7 +33,8 @@ export function FormScroller() {
       if (busy() && Date.now() < waitUntil) { timer = window.setTimeout(tryScroll, 250); return; }
       const el = main.querySelector<HTMLElement>(`[data-form-for="${CSS.escape(pending)}"]`);
       pending = null;
-      if (!el) return;
+      // A link from another table shows its table first, not the form under it.
+      if (!el || holdingForm()) return;
       const header = document.querySelector('body header')?.getBoundingClientRect().bottom ?? 0;
       const bar = document.querySelector('.pinned-action')?.getBoundingClientRect().height ?? 0;
       const top = el.getBoundingClientRect().top;

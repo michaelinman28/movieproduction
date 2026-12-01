@@ -187,6 +187,7 @@ export function ProjectLayout() {
               <NavItem to={company} end icon="company" label="Projects and people" mini={mini} />
               <NavItem to={`${company}/roles`} icon="roles" label="Roles" mini={mini} />
               <NavItem to={`${company}/task-settings`} icon="task-settings" label="Task settings" mini={mini} />
+              {showSpending(ctx.project) && <NavItem to={`${company}/vendors`} icon="vendors" label="Vendors" mini={mini} />}
               {ctx.isAdmin && <NavItem to={`${company}/activity`} icon="history" label="Company activity" mini={mini} />}
             </ul>
           </div>

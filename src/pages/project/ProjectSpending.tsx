@@ -6,17 +6,16 @@ import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '..
 import { NoteBox } from '../../components/NoteBox';
 import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
+import { FormTitle } from '../../components/FormTitle';
 import { Section } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
-import { type PickChoice } from '../../components/PickManyMenu';
 import { SearchSelect } from '../../components/SearchSelect';
-import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseLine, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
+import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
-import { emailProblem, formatPhone } from '../../lib/contact';
 import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, MONEY_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
+import { DETAILS_ICON, FULL_ICON, MONEY_FULL_KEY, PO_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -24,63 +23,36 @@ import { showSpending, useProject } from './ProjectLayout';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
-const today = () => new Date().toLocaleDateString('en-CA');
-/** An amount for a box: 62.4 shows as 62.40, 12 as 12. */
-const amountText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
-const accountLabel = (a: Pick<ExpenseAccount, 'number' | 'name'>) => `${a.number ? `${a.number} ` : ''}${a.name}`;
-/** People on the team are told apart from vendors with the same name. */
-const personLabel = (name: string) => `${name} (team)`;
-const statusPill = (label: string) =>
-  `<span class="task-pill task-pill-ex-${valueOf(EXPENSE_STATUSES, label) ?? 'submitted'}">${gridEsc(label)}</span>`;
-/** The categories, each followed by its accounts, in budget order. */
-function accountsInOrder(accounts: ExpenseAccount[]) {
-  const byOrder = (a: ExpenseAccount, b: ExpenseAccount) => a.sort_order - b.sort_order;
-  const cats = accounts.filter((a) => !a.parent_id).sort(byOrder);
-  return cats.flatMap((c) => [c, ...accounts.filter((a) => a.parent_id === c.id).sort(byOrder)]);
-}
-
-/** Search-list choices for who was paid: vendors, then people on the project ('' is none). */
-function paidToChoicesOf(vendors: Vendor[], people: { id: string; name: string }[], newVendor?: string): PickChoice[] {
-  return [
-    { id: '', name: NONE },
-    ...vendors.map((v) => ({ id: `v:${v.id}`, name: v.name, group: 'Vendors' })),
-    ...(newVendor ? [{ id: newVendor, name: 'New vendor…', group: 'Vendors' }] : []),
-    ...people.map((p) => ({ id: `p:${p.id}`, name: p.name, group: 'People on the project' })),
-  ];
-}
-/** The vendor or person a Paid to choice stands for. */
-function paidToPatch(id: string): Pick<ExpenseInput, 'vendor_id' | 'person_id'> {
-  return id.startsWith('v:') ? { vendor_id: id.slice(2), person_id: null } : id.startsWith('p:') ? { vendor_id: null, person_id: id.slice(2) } : { vendor_id: null, person_id: null };
-}
-/** Search-list choices for the account: each category, with its accounts under it. */
-function accountChoicesOf(accounts: ExpenseAccount[]): PickChoice[] {
-  return [{ id: '', name: NONE }, ...accounts.map((a) => ({ id: a.id, name: accountLabel(a), indent: !!a.parent_id }))];
-}
-/** Search-list choices for an account's budget lines. */
-function lineChoicesFor(byAccount: Map<string, { key: string; label: string }[]>, accountId: string | null): PickChoice[] {
-  return [{ id: '', name: NONE }, ...(accountId ? byAccount.get(accountId) ?? [] : []).map((l) => ({ id: l.key, name: l.label }))];
-}
-
-/** Each account's budget lines in order, named so that two lines with the same name differ
- * ("Driver", "Driver (2)"); lines no longer in the current version say so. */
-function linesByAccount(lines: ExpenseLine[]) {
-  const out = new Map<string, { key: string; label: string }[]>();
-  const sorted = [...lines].sort((a, b) => Number(b.current) - Number(a.current) || a.sort_order - b.sort_order);
-  for (const l of sorted) {
-    const list = out.get(l.account_id) ?? [];
-    const base = (l.description || 'Line') + (l.current ? '' : ' (not in this version)');
-    const n = list.filter((x) => x.label === base || x.label.startsWith(`${base} (`)).length;
-    list.push({ key: l.line_key, label: n ? `${base} (${n + 1})` : base });
-    out.set(l.account_id, list);
-  }
-  return out;
-}
+import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
+import type { PickChoice } from '../../components/PickManyMenu';
+import { accountChoicesOf, accountLabel, accountsInOrder, amountText, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, statusPill, today } from '../../lib/spending';
 
 interface ExpenseRow {
   id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; lineKey: string | null; paidToId: string; method: string;
   status: string; by: string; notes: string; notesRaw: string; canChange: boolean;
   /** Another expense has the same date, amount and paid to: maybe the same receipt twice. */
   dup: boolean;
+  /** The purchase order it pays (PO-001), and its id. */
+  po: string; poId: string;
+}
+
+/**
+ * Purchase orders an expense can be put against: approved ones (and the one it's on now),
+ * each named with its vendor. '' is none.
+ */
+export function poChoicesOf(pos: PurchaseOrder[], vendorName: (id: string) => string | undefined, current?: string | null): PickChoice[] {
+  return [
+    { id: '', name: NONE },
+    ...pos.filter((p) => p.status === 'approved' || p.id === current).map((p) => ({ id: p.id, name: poLabel(p, p.vendor_id ? vendorName(p.vendor_id) : null) })),
+  ];
+}
+/** Picking a PO fills in its vendor, account and line (the expense pays it). */
+export function poPatch(po: PurchaseOrder | undefined): ExpenseInput {
+  if (!po) return { po_id: null };
+  const patch: ExpenseInput = { po_id: po.id };
+  if (po.vendor_id) Object.assign(patch, { vendor_id: po.vendor_id, person_id: null });
+  if (po.account_id) Object.assign(patch, { account_id: po.account_id, line_key: po.line_key ?? null });
+  return patch;
 }
 
 /**
@@ -143,6 +115,10 @@ export function ProjectSpending() {
   const seesBudget = level === 'manager' || level === 'viewer';
   const expenses = useMemo(() => data?.expenses ?? [], [data]);
   const vendors = useMemo(() => data?.vendors ?? [], [data]);
+  const pos = useMemo(() => data?.purchase_orders ?? [], [data]);
+  const poById = useMemo(() => new Map(pos.map((p) => [p.id, p])), [pos]);
+  const posRef = useRef(pos);
+  posRef.current = pos;
   const accounts = useMemo(() => accountsInOrder(data?.accounts ?? []), [data]);
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const lineChoices = useMemo(() => linesByAccount(data?.lines ?? []), [data]);
@@ -168,7 +144,8 @@ export function ProjectSpending() {
     method: e.method ? labelOf(EXPENSE_METHODS, e.method) : '', status: labelOf(EXPENSE_STATUSES, e.status),
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
     dup: dups.has(e.id),
-  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange, dups]);
+    po: e.po_id && poById.get(e.po_id) ? poNumber(poById.get(e.po_id)!) : '', poId: e.po_id ?? '',
+  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange, dups, poById]);
 
   // A budget row's Actual links here (?actual=<account or category>&lines=<keys>):
   // filter the table to the approved and paid expenses in it, with its own filters, so
@@ -182,6 +159,9 @@ export function ProjectSpending() {
 
   // Full screen: just the table, filling the screen; add and fill in expenses right in it.
   const { full, setFull, screenH } = useFullScreen(MONEY_FULL_KEY);
+  // The purchase orders' own full screen: only one table is full screen at a time.
+  const poFull = useFullScreen(PO_FULL_KEY, 'pofull');
+  useEffect(() => { if (full && poFull.full) poFull.setFull(false); }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
@@ -224,6 +204,7 @@ export function ProjectSpending() {
     const account = params.get('account') ?? '';
     const line = params.get('line') ?? '';
     const paid = params.get('paid') ?? '';
+    const forPo = params.get('forpo') ?? '';
     const left = params.get('left');
     const known = accountById.has(account);
     setSelectedId(null);
@@ -235,15 +216,16 @@ export function ProjectSpending() {
       left: left != null && left !== '' && !Number.isNaN(Number(left)) ? Number(left) : null,
       name: params.get('name') || 'a budget row',
       onLine: !!line,
+      po_id: poById.has(forPo) ? forPo : '',
     };
     // Full screen has no forms: add it as a row, filled in, and start on its Amount.
     if (full && canAdd) void addInTable(from);
     else setStart(from);
-    setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full']) p.delete(k); return p; }, { replace: true, state: location.state });
+    setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full', 'forpo']) p.delete(k); return p; }, { replace: true, state: location.state });
   }, [params, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const blankExpense = useMemo<Expense>(() => ({
     id: 'new-expense', project_id: projectId, account_id: null, spent_on: today(), description: '', amount: 0, tax: null, vendor_id: null, person_id: null,
-    method: null, status: 'submitted', notes: null, line_key: null, submitted_by: null, reviewed_by: null, reviewed_at: null, created_at: '', updated_at: '',
+    method: null, status: 'submitted', notes: null, line_key: null, po_id: null, submitted_by: null, reviewed_by: null, reviewed_at: null, created_at: '', updated_at: '',
   }), [projectId]);
 
   const options = useMemo(() => {
@@ -259,16 +241,21 @@ export function ProjectSpending() {
         { label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
-      // Full screen has no forms, so no row picking: a trash can on each row deletes it instead.
-      selection: full ? null : 'single', rowClickSelection: !full,
+      // As on the Budget page, tapping a row doesn't open its form: the Details icon at its left
+      // does (full screen has no forms, so a trash can there deletes the row instead).
+      selection: null,
       totalsRow: true, totalsLabel: 'Total (not counting rejected)',
       emptyMessage: 'No expenses yet',
       columns: [
-        ...(full ? [{
+        full ? {
           field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete an expense',
           render: ({ data: r }: { data: ExpenseRow }) => (r && (isManager || (r.canChange && r.status === 'Submitted'))
             ? `<button type="button" class="budget-icon budget-icon-danger" data-expense-delete="${gridEsc(r.id)}" title="Delete this expense" aria-label="Delete ${gridEsc(r.description)}">${TRASH_ICON}</button>` : ''),
-        }] : []),
+        } : {
+          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open an expense\'s details below the table',
+          render: ({ data: r }: { data: ExpenseRow }) => (r
+            ? `<button type="button" class="budget-icon" data-expense-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.description)}">${DETAILS_ICON}</button>` : ''),
+        },
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: ExpenseRow) => r.canChange, sort: 'desc' },
         {
           field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
@@ -287,7 +274,9 @@ export function ProjectSpending() {
           // Someone on the team links to them on the Team page.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
             const who = r?.paidToId.startsWith('p:') ? r.paidToId.slice(2) : null;
-            const to = who ? { to: itemPath.teamMember(projectId, who), title: `Open ${value} on the Team page` } : undefined;
+            const ven = r?.paidToId.startsWith('v:') ? r.paidToId.slice(2) : null;
+            const to = who ? { to: itemPath.teamMember(projectId, who), title: `Open ${value} on the Team page` }
+              : ven ? { to: itemPath.vendor(project.company_id, ven), title: `Open ${value} on the Vendors page` } : undefined;
             if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },
@@ -319,6 +308,20 @@ export function ProjectSpending() {
           },
           headerTooltip: 'Optional: the line in the account\'s budget it pays for, which then shows its own Actual',
         },
+        ...(pos.length ? [{
+          field: 'po', header: 'PO', width: 110,
+          pickMany: {
+            single: true, editable: (r: ExpenseRow) => r.canChange,
+            choices: (r: ExpenseRow) => poChoicesOf(posRef.current, (id) => vendors.find((v) => v.id === id)?.name, r.poId),
+            selected: (r: ExpenseRow) => [r.poId],
+          },
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
+            const to = r?.poId ? { to: itemPath.purchaseOrder(projectId, r.poId, full), title: `Open ${value}` } : undefined;
+            if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
+            return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
+          },
+          headerTooltip: 'Optional: the purchase order it pays. Picking one fills in its vendor, account and line',
+        }] : []),
         {
           field: 'status', header: 'Status', width: 130, editable: isManager, editor: 'select', editorOptions: EXPENSE_STATUSES.map((x) => x.label),
           render: ({ value }: { value: string }) => (isManager ? gridDropdown(statusPill(value)) : statusPill(value)),
@@ -336,7 +339,7 @@ export function ProjectSpending() {
         },
       ],
     };
-  }, [vendors, people, accounts, isManager, projectId, full, canAdd, seesBudget]);
+  }, [vendors, people, accounts, isManager, projectId, full, canAdd, seesBudget, pos.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -357,6 +360,7 @@ export function ProjectSpending() {
         break;
       }
       case 'line': patch.line_key = picked || null; break;
+      case 'po': Object.assign(patch, poPatch(poById.get(picked))); break;
       case 'method': patch.method = (valueOf(EXPENSE_METHODS, text) as ExpenseMethod | undefined) ?? null; break;
       case 'status': { const s = valueOf(EXPENSE_STATUSES, text); if (!s) { await load(); return; } patch.status = s; break; }
       case 'notes': patch.notes = relinkMentions(text, ev.data.notesRaw, mentionRef.current) || null; break;
@@ -399,11 +403,12 @@ export function ProjectSpending() {
       if (from.account_id) input.account_id = from.account_id;
       if (from.line_key) input.line_key = from.line_key;
       if (from.paid_to) Object.assign(input, paidToPatch(from.paid_to));
+      if (from.po_id) input.po_id = from.po_id;
     }
-    const what = from?.onLine ? 'line' : 'account';
+    const what = from?.po_id ? 'PO' : from?.onLine ? 'line' : 'account';
     if (!await run(async () => { id = (await api.createExpense(projectId, input)).id; },
       from
-        ? `Added ${input.description}, filled in from ${from.name} on the budget. Type its amount${from.left != null ? ` (${money(from.left)} left on this ${what})` : ''}, then fill in the rest of its row.`
+        ? `Added ${input.description}, filled in from ${from.name}${from.po_id ? '' : ' on the budget'}. Type its amount${from.left != null ? ` (${money(from.left)} left on this ${what})` : ''}, then fill in the rest of its row.`
         : 'Added a new expense. Type what it was for, then fill in the rest of its row.')) return;
     setReveal({ id, n: Date.now() });
     // Wait for the table to show the new row (it's rebuilt with the reloaded lists), then edit it.
@@ -426,7 +431,29 @@ export function ProjectSpending() {
     if (!e || !window.confirm(`Delete the expense ${e.description}?`)) return;
     if (await run(() => api.deleteExpense(id), `Deleted ${e.description}.`) && selectedId === id) setSelectedId(null);
   }
+  // A row's Details icon opens its form below (again: brings it into view); Close goes back to the row.
+  function openDetails(id: string) {
+    if (id === selectedId) { scrollToForm(id); return; }
+    if (!confirmDiscard()) return;
+    setStart(null);
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+  }
+  function closeDetails() {
+    if (!confirmDiscard()) return;
+    const id = selectedId;
+    setSelectedId(null);
+    if (id) setReveal({ id, n: Date.now() });
+    setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const openBtn = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-open]');
+    if (openBtn && ev.button === 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openDetails(openBtn.dataset.expenseOpen!);
+      return;
+    }
     const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-delete]');
     if (!del || ev.button !== 0) return;
     ev.preventDefault();
@@ -497,16 +524,15 @@ export function ProjectSpending() {
         {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
         {!full && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
-            Select an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
+            Tap the Details icon at the left of an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
         <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
-          onClick={(e) => { if ((e.target as HTMLElement).closest('[data-expense-delete]')) e.preventDefault(); }}>
+          onClick={(e) => { if ((e.target as HTMLElement).closest('[data-expense-delete], [data-expense-open]')) e.preventDefault(); }}>
           <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
               cellValueChanged: saveCell,
-              selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) { setSelectedId(id); if (id) setStart(null); } },
             }} />
         </div>
         </div>
@@ -514,21 +540,28 @@ export function ProjectSpending() {
           <div className="mt-4">
             <ExpensePanel key="new-expense" expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange run={run} seesBudget={seesBudget}
-              start={start} others={expenses} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
+              start={start} others={expenses} pos={pos} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
           </div>
         )}
         {selected && !full && (
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
-              onDeleted={() => setSelectedId(null)} seesBudget={seesBudget} others={expenses} />
+              onDeleted={() => setSelectedId(null)} onClose={closeDetails} seesBudget={seesBudget} others={expenses} pos={pos} />
           </div>
         )}
       </Section>
-      {!mineOnly && <Vendors companyId={project.company_id} vendors={vendors} isManager={isManager} isAdmin={isAdmin} reload={load} />}
+      {/* Always there (behind the expenses' full screen too), so a PO link can open it. */}
+      {(
+        <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
+          lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget}
+          fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
+          reload={() => refreshing(load)} />
+      )}
       {!mineOnly && (
         <p className="hint">
           Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.
+          Who gets paid is kept on the company's <Link to={`/companies/${project.company_id}/vendors`}>Vendors</Link> page.
         </p>
       )}
     </div>
@@ -544,29 +577,35 @@ export interface ExpenseStart {
   name: string;
   /** The row is a budget line (else an account). */
   onLine: boolean;
+  /** A purchase order it pays (started from the PO's form), or ''. */
+  po_id: string;
 }
 
 /**
  * An expense's form. With `start`, a new expense: filled in from a budget row, created by
  * Save expense (Cancel drops it), with no review buttons, History or Delete.
  */
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget, start, onCreated, others }: {
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, onClose, seesBudget, start, onCreated, others, pos }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
   start?: ExpenseStart; onCreated?: (id: string) => void;
   /** Every expense, to warn when this one looks like another logged twice. */
   others: Expense[];
+  /** The project's purchase orders, to put it against one. */
+  pos: PurchaseOrder[];
+  /** Close: back to the row in the table (a new expense's Close drops it, as Cancel does). */
+  onClose?: () => void;
 }) {
   const NEW = '__new';
   const isNew = !!start;
   const initial = useMemo(() => ({
     spent_on: ex.spent_on, description: ex.description, amount: isNew ? '' : amountText(Number(ex.amount)), tax: ex.tax == null ? '' : amountText(Number(ex.tax)),
     paid_to: ex.vendor_id ? `v:${ex.vendor_id}` : ex.person_id ? `p:${ex.person_id}` : '', new_vendor: '',
-    account_id: ex.account_id ?? '', line_key: ex.line_key ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
+    account_id: ex.account_id ?? '', line_key: ex.line_key ?? '', po_id: ex.po_id ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
   }), [ex]);
   type Draft = typeof initial;
   const [draft, setDraft] = useState<Draft>(() => (start
-    ? { ...initial, account_id: start.account_id, line_key: start.line_key, description: start.description, paid_to: start.paid_to }
+    ? { ...initial, account_id: start.account_id, line_key: start.line_key, description: start.description, paid_to: start.paid_to, po_id: start.po_id }
     : initial));
   const keys = Object.keys(initial) as (keyof Draft)[];
   const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
@@ -593,6 +632,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
       if (d.method !== initial.method) patch.method = (d.method || null) as ExpenseMethod | null;
       if (d.status !== initial.status) patch.status = d.status as ExpenseStatus;
       if (d.notes !== initial.notes) patch.notes = d.notes || null;
+      if (d.po_id !== initial.po_id) patch.po_id = d.po_id || null;
       if (isNew && amount == null) throw new Error('Type the amount, like 42.50.');
       if (d.paid_to === NEW) {
         if (!d.new_vendor) throw new Error('Type the new vendor\'s name, or pick who was paid.');
@@ -628,12 +668,13 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
     ? others.filter((o) => o.id !== ex.id && o.status !== 'rejected' && !o.not_duplicate && o.spent_on === draft.spent_on && Number(o.amount).toFixed(2) === typed.toFixed(2)
       && (draft.paid_to === (o.vendor_id ? `v:${o.vendor_id}` : o.person_id ? `p:${o.person_id}` : '')))
     : [];
+  const pickedPo = pos.find((p) => p.id === draft.po_id);
   const over = start?.left != null && typed != null && !Number.isNaN(typed) && typed > start.left ? typed - start.left : 0;
 
   return (
     <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
-      <h3>{isNew ? 'New expense' : ex.description}</h3>
-      {start && <p className="hint">Filled in from {start.name} on the budget. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
+      <FormTitle onClose={() => (isNew ? (!changed || window.confirm('Drop this new expense? It hasn\'t been saved.')) && onDeleted() : onClose?.())}>{isNew ? 'New expense' : ex.description}</FormTitle>
+      {start && <p className="hint">Filled in from {start.name}{start.po_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
       {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
         {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}
@@ -672,8 +713,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
             <label className="label">Amount
               <input className="field" value={draft.amount} inputMode="text" disabled={disabled} onChange={set('amount')} />
               <span className="hint font-normal">Tax included. A refund is negative. Sums like 40 + 12.50 work.</span>
-              {start?.left != null && <span className="hint font-normal">Left on this {start.onLine ? 'line' : 'account'}: {money(start.left)}.</span>}
-              {over > 0 && <span className="font-normal text-danger">That's {money(over)} more than is left on this {start?.onLine ? 'line' : 'account'}.</span>}
+              {start?.left != null && <span className="hint font-normal">{start.po_id ? 'Open on this PO' : `Left on this ${start.onLine ? 'line' : 'account'}`}: {money(start.left)}.</span>}
+              {over > 0 && <span className="font-normal text-danger">That's {money(over)} more than {start?.po_id ? 'is open on this PO' : `is left on this ${start?.onLine ? 'line' : 'account'}`}.</span>}
             </label>
             <label className="label">Tax (part of the amount)
               <input className="field" value={draft.tax} inputMode="text" placeholder="0.00" disabled={disabled} onChange={set('tax')} />
@@ -688,7 +729,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
               <SearchSelect label="Paid to" value={draft.paid_to} disabled={disabled} choices={paidToChoicesOf(vendors, people, NEW)}
                 onChange={(id) => setDraft({ ...draft, paid_to: id })} />
               {person && <OpenLink to={itemPath.teamMember(ex.project_id, person.id)}>Open {person.name} on the Team page</OpenLink>}
-              {vendor && <span className="hint font-normal">{[vendor.contact_name, vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'A vendor.'}</span>}
+              {vendor && <span className="hint font-normal">{[vendor.supplies, vendor.contact_name, vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'A vendor.'}</span>}
+              {vendor && <OpenLink to={itemPath.vendor(companyId, vendor.id)}>Open {vendor.name} on the Vendors page</OpenLink>}
             </div>
             {draft.paid_to === NEW && (
               <label className="label">New vendor's name
@@ -707,6 +749,23 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
                   onChange={(id) => setDraft({ ...draft, line_key: id })} />
                 <span className="hint font-normal">The line in the account it pays for, such as one person's fee. That line then shows its own Actual on the Budget page.</span>
                 {seesBudget && <OpenLink to={itemPath.budgetFor(ex.project_id, draft.account_id, draft.line_key || null)}>{draft.line_key ? 'Open the line' : 'Open the account'} on the Budget page</OpenLink>}
+              </div>
+            )}
+            {(pos.some((p) => p.status === 'approved') || !!draft.po_id) && (
+              <div className="label md:col-span-2">Purchase order (optional)
+                <SearchSelect label="Purchase order" value={draft.po_id} disabled={disabled}
+                  choices={poChoicesOf(pos, (id) => vendors.find((v) => v.id === id)?.name, ex.po_id)}
+                  onChange={(id) => {
+                    // Picking a PO fills in its vendor, account and line.
+                    const po = pos.find((p) => p.id === id);
+                    setDraft({
+                      ...draft, po_id: id,
+                      ...(po?.vendor_id ? { paid_to: `v:${po.vendor_id}` } : {}),
+                      ...(po?.account_id ? { account_id: po.account_id, line_key: po.line_key ?? '' } : {}),
+                    });
+                  }} />
+                {pickedPo && <span className="hint font-normal">{money(poOpen(pickedPo))} open on it{pickedPo.status !== 'approved' ? ` (${pickedPo.status === 'closed' ? 'closed' : pickedPo.status})` : ''}. Its vendor, account and line fill in when you pick it.</span>}
+                {pickedPo && <OpenLink to={itemPath.purchaseOrder(ex.project_id, pickedPo.id)}>Open {poNumber(pickedPo)}</OpenLink>}
               </div>
             )}
             {isManager && (
@@ -737,163 +796,6 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
       </form>
       {!isNew && isAdmin && <ItemHistory companyId={companyId} kind="expenses" id={ex.id} refresh={ex.updated_at} />}
       {!isNew && (isManager || (canChange && ex.status === 'submitted')) && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete expense</button>}
-    </aside>
-  );
-}
-
-interface VendorRow { id: string; name: string; contact: string; email: string; phone: string; w9: string; expenses: number }
-
-/** The company's vendors: who gets paid, shared by every project. Managers change them. */
-function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
-  companyId: string; vendors: Vendor[]; isManager: boolean; isAdmin: boolean; reload: () => Promise<void>;
-}) {
-  const [newName, setNewName] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const run: Run = async (fn) => {
-    setError(null);
-    try { await fn(); } catch (e) { setError(errorText(e)); await reload(); return false; }
-    await reload();
-    return true;
-  };
-  const rows = useMemo<VendorRow[]>(() => vendors.map((v) => ({
-    id: v.id, name: v.name, contact: v.contact_name ?? '', email: v.email ?? '', phone: v.phone ?? '', w9: v.w9_collected ? 'Yes' : 'No', expenses: v.expense_count,
-  })), [vendors]);
-  const options = useMemo(() => ({
-    rowId: (r: VendorRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true,
-    emptyMessage: 'No vendors yet',
-    columns: [
-      { field: 'name', header: 'Vendor', width: 200, editable: isManager },
-      { field: 'contact', header: 'Contact', width: 160, editable: isManager },
-      { field: 'phone', header: 'Phone', width: 140, editable: isManager },
-      { field: 'email', header: 'Email', width: 200, editable: isManager },
-      {
-        field: 'w9', header: 'W-9 on file', width: 120, editable: isManager, editor: 'select', editorOptions: ['Yes', 'No'],
-        render: ({ value }: { value: string }) => (isManager ? gridDropdown(gridEsc(value)) : gridEsc(value)),
-        headerTooltip: 'A W-9 (or the local equivalent) is on file. The tax ID itself is never kept here',
-      },
-      { field: 'expenses', header: 'Expenses', type: 'number', width: 110, filter: false },
-    ],
-  }), [isManager]);
-
-  async function saveCell(e: { data: VendorRow; column: string; newValue: unknown }) {
-    const v = String(e.newValue ?? '').trim();
-    const patch: VendorInput = {};
-    switch (e.column) {
-      case 'name': if (!v) { await reload(); return; } patch.name = v; break;
-      case 'contact': patch.contact_name = v || null; break;
-      case 'phone': patch.phone = v || null; break;
-      case 'email': { const p = emailProblem(v); if (p) { setError(p); await reload(); return; } patch.email = v || null; break; }
-      case 'w9': patch.w9_collected = v === 'Yes'; break;
-      default: await reload(); return;
-    }
-    await run(() => api.updateVendor(e.data.id, patch));
-  }
-
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name || !confirmDiscard()) return;
-    let id = '';
-    if (await run(async () => { id = (await api.createVendor(companyId, { name })).id; })) {
-      setNewName('');
-      setSelectedId(id);
-      setReveal({ id, n: Date.now() });
-      scrollToForm(id);
-    }
-  }
-
-  const selected = vendors.find((v) => v.id === selectedId) ?? null;
-  return (
-    <Section id="project.spending.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2">
-      <p className="hint">Who gets paid: rental houses, stores, caterers. The list is shared by every project in the company. People on the team are picked as themselves.</p>
-      {isManager && (
-        <form className="form-row" onSubmit={add}>
-          <input className="field" placeholder="New vendor, e.g. Camera House Rentals" aria-label="New vendor's name" value={newName} maxLength={120} required onChange={(e) => setNewName(e.target.value)} />
-          <button type="submit" className="btn btn-secondary">Add vendor</button>
-        </form>
-      )}
-      {error && <p className="error">{error}</p>}
-      <LatticeGrid stateId="project.spending.vendors" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 360)}
-        on={{
-          cellValueChanged: saveCell,
-          selectionChanged: (r: VendorRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-        }} />
-      {selected && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} />}
-    </Section>
-  );
-}
-
-function VendorPanel({ vendor: v, companyId, isManager, isAdmin, run, onDeleted }: {
-  vendor: Vendor; companyId: string; isManager: boolean; isAdmin: boolean; run: Run; onDeleted: () => void;
-}) {
-  const initial = useMemo(() => ({
-    name: v.name, contact_name: v.contact_name ?? '', phone: v.phone ?? '', email: v.email ?? '', w9: v.w9_collected ? 'yes' : 'no',
-  }), [v]);
-  type Draft = typeof initial;
-  const [draft, setDraft] = useState(initial);
-  const keys = Object.keys(initial) as (keyof Draft)[];
-  const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
-  useUnsaved(changed);
-  useFollowSaved(initial, draft, () => setDraft(initial));
-  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    await run(async () => {
-      const name = draft.name.trim();
-      if (!name) throw new Error('A vendor needs a name.');
-      const problem = emailProblem(draft.email.trim());
-      if (problem) throw new Error(problem);
-      await api.updateVendor(v.id, {
-        name, contact_name: draft.contact_name.trim() || null, phone: draft.phone.trim() ? formatPhone(draft.phone.trim()) : null,
-        email: draft.email.trim() || null, w9_collected: draft.w9 === 'yes',
-      });
-    });
-  }
-
-  async function remove() {
-    if (window.confirm(`Delete the vendor ${v.name}?`) && await run(() => api.deleteVendor(v.id))) onDeleted();
-  }
-
-  return (
-    <aside data-pin-scope data-form-for={v.id} data-form-label={v.name} className="card gap-2">
-      <h3>{v.name}</h3>
-      <p className="hint">{v.expense_count ? `Paid on ${v.expense_count} ${v.expense_count === 1 ? 'expense' : 'expenses'}.` : 'Not paid on any expense yet.'}</p>
-      <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
-        <label className="label">Name
-          <input className="field" value={draft.name} maxLength={120} required disabled={!isManager} onChange={set('name')} />
-        </label>
-        <label className="label">Contact
-          <input className="field" value={draft.contact_name} maxLength={120} disabled={!isManager} onChange={set('contact_name')} />
-        </label>
-        <label className="label">Phone
-          <input className="field" type="tel" value={draft.phone} maxLength={30} disabled={!isManager} onChange={set('phone')} />
-        </label>
-        <label className="label">Email
-          <input className="field" type="email" value={draft.email} maxLength={254} disabled={!isManager} onChange={set('email')} />
-        </label>
-        <label className="label">W-9 on file
-          <select className="field" value={draft.w9} disabled={!isManager} onChange={set('w9')}>
-            <option value="no">No</option>
-            <option value="yes">Yes</option>
-          </select>
-          <span className="hint font-normal">Only whether you have one. The tax ID itself is never kept here.</span>
-        </label>
-        {isManager && (
-          <div className="flex gap-2 md:col-span-2">
-            <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save vendor</button>
-            <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
-          </div>
-        )}
-        {changed && <p className="hint md:col-span-2">Unsaved changes.</p>}
-      </form>
-      {isAdmin && <ItemHistory companyId={companyId} kind="vendors" id={v.id} refresh={v.updated_at} />}
-      {isManager && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove} disabled={v.expense_count > 0}
-        title={v.expense_count ? 'It\'s on expenses. Pick another vendor on those first.' : undefined}>Delete vendor</button>}
     </aside>
   );
 }

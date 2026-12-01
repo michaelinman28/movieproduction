@@ -1,6 +1,8 @@
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList, gridOpenHtml } from '../LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList, gridOpenHtml } from '../LatticeGrid';
+import { SearchSelect } from '../SearchSelect';
+import { FormTitle } from '../FormTitle';
 import { ItemHistory } from '../ItemHistory';
 import { AssignedExpenses } from './AssignedExpenses';
 import { Section } from '../Section';
@@ -11,13 +13,13 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, PLUS_ICON, REFRESH_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
+import { DETAILS_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
+import { scrollToForm, useOpenFromLink, showTableFirst } from '../../lib/reveal';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ZWSP, type BudgetCtx } from './context';
 
@@ -33,7 +35,6 @@ const NO_ROLE = 'None';
 /** Filled by: no one picked, so the line is for anyone holding its role. */
 const ANYONE = 'Anyone in the role';
 const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
-const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
   id: string;
@@ -50,6 +51,12 @@ interface TreeRow {
   /** Who the line pays, picked when more than one person holds its role (null: anyone in the role). */
   person: { id: string; name: string; inRole: boolean } | null;
   estimate: number | null; actual: number | null; variance: number | null;
+  /** What approved purchase orders still have open on it, and the estimate less actual and committed. */
+  committed: number | null; remaining: number | null;
+  /** A line's Committed: the keys of the detail lines whose POs make it up. */
+  comKeys?: string[];
+  /** The vendor a line pays (instead of someone in its role). */
+  vendor: { id: string; name: string } | null;
   /** Notes as plain words (for filters and editing), and as stored, with @ mentions. */
   notes: string; notesRaw: string;
   /** Simple mode: an account whose units and rate are typed on its row (no lines, or one detail line). */
@@ -115,7 +122,7 @@ function ownLine(account: { name: string }, lines: BudgetLine[]): BudgetLine | n
  * as a tree that's edited in place, with the selected row's form underneath.
  */
 export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: { id: string; n: number } | null }) {
-  const { data, detail, totals, canEdit, linesEditable, run, fmt, projectId } = ctx;
+  const { data, detail, totals, canEdit, linesEditable, run, fmt, projectId, companyId } = ctx;
   const [mode, setModeState] = useState<Mode>(readMode);
   /** Full screen: just the table, filling the screen, edited in place (no forms). */
   // Full screen stays on through a page reload (kept for this browser tab).
@@ -168,6 +175,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const m = personId ? ctx.team.find((t) => t.user_id === personId) : null;
     return m ? { id: m.user_id, name: displayName(m.profile), inRole: !!roleId && m.role_ids.includes(roleId) } : null;
   }, [ctx.team]);
+  const vendorName = useMemo(() => new Map(ctx.vendors.map((v) => [v.id, v.name])), [ctx.vendors]);
+  const vendorsRef = useRef(ctx.vendors);
+  vendorsRef.current = ctx.vendors;
+  /** Some approved purchase order is open in this project: show Committed and Remaining. */
+  const hasCommitted = data.accounts.some((a) => (a.po_count ?? 0) > 0 || Number(a.committed) > 0);
   const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
   const lineById = useMemo(() => new Map(detail.lines.map((l) => [l.id, l])), [detail.lines]);
 
@@ -198,7 +210,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     if (line && mode === 'simple') { setMode('detailed'); return; }
     gridRef.current.setFilterModel({ __group: { type: 'set', values: [acct] } });
     const target = line?.id ?? acct;
-    if (full) setReveal({ id: target, n: Date.now() }); else open(target);
+    // From another table: the filtered table first, the row's form below it.
+    if (full) setReveal({ id: target, n: Date.now() }); else { setSelectedId(target); setReveal({ id: target, n: Date.now() }); showTableFirst(() => tableRef.current); }
     setLinkParams((p) => { p.delete('account'); p.delete('line'); p.delete('full'); return p; }, { replace: true, state: location.state });
   }, [linkParams, accountById, detail.lines, mode, gridN]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -216,7 +229,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       const sb = sections.findIndex((s) => s.id === b.section_id);
       return (sa < 0 ? 1e6 : sa) - (sb < 0 ? 1e6 : sb) || a.sort_order - b.sort_order;
     });
-    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', notesRaw: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
+    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', notesRaw: '', role: '', filledBy: [] as { id: string; name: string }[], person: null, vendor: null };
+    const vendorOf = (id: string | null | undefined) => (id ? { id, name: vendorName.get(id) ?? 'A vendor' } : null);
+    const comKeysOf = (list: BudgetLine[], l: BudgetLine): string[] => (l.kind === 'detail' ? (Number(l.committed) && l.line_key ? [l.line_key] : [])
+      : l.kind === 'group' ? list.filter((x) => x.parent_id === l.id).flatMap((x) => comKeysOf(list, x)) : []);
+    const remain = (est: number | null, act: number | null, com: number | null) => (est == null ? null : est - (act ?? 0) - (com ?? 0));
+    // A line's Committed: what approved POs tagged to it still have open (a group adds up its lines).
+    const lineCommitted = (list: BudgetLine[], l: BudgetLine): number => (l.kind === 'detail' ? Number(l.committed) || 0
+      : l.kind === 'group' ? list.filter((x) => x.parent_id === l.id).reduce((s, x) => s + lineCommitted(list, x), 0) : 0);
     // Accounts and lines carry their category's section (shown only on the category), so
     // filtering on Section keeps everything under the categories in it.
     // Lines are numbered from their account's number by position (23.1, 23.2 … 23.101), counting
@@ -240,11 +260,16 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           ...(() => {
             const est = l.kind === 'note' ? null : totals.line.get(l.id) ?? 0;
             const act = l.kind === 'note' ? 0 : lineActual(list, l);
-            return { estimate: est, actual: act ? act : null, variance: act && est != null ? est - act : null, spent: act, lineKeys: act ? spentKeys(list, l) : undefined, spentAccount: accountId };
+            const com = l.kind === 'note' ? 0 : lineCommitted(list, l);
+            return {
+              estimate: est, actual: act ? act : null, variance: act && est != null ? est - act : null, spent: act, lineKeys: act ? spentKeys(list, l) : undefined, spentAccount: accountId,
+              committed: com || null, remaining: l.kind === 'note' ? null : remain(est, act, com), comKeys: com ? comKeysOf(list, l) : undefined,
+            };
           })(),
           notes: notePlain(l.notes), notesRaw: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
+          vendor: detailLine ? vendorOf(l.vendor_id) : null,
         });
         if (l.kind === 'group') lineRows(list, path, l.id, section, under, num, accountId);
       }
@@ -254,10 +279,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       const cSection = c.section_id ? sectionName.get(c.section_id) ?? NO_SECTION : NO_SECTION;
       const est = totals.estimate.get(c.id) ?? 0;
       const act = totals.actual.get(c.id) ?? 0;
+      const com = (Number(c.committed) || 0) + data.accounts.filter((x) => x.parent_id === c.id).reduce((s, x) => s + (Number(x.committed) || 0), 0);
       out.push({
         ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
         section: cSection, under: c.id,
-        estimate: est, actual: act, variance: est - act, notes: notePlain(c.notes), notesRaw: c.notes ?? '',
+        estimate: est, actual: act, variance: est - act, committed: com || null, remaining: remain(est, act, com), notes: notePlain(c.notes), notesRaw: c.notes ?? '',
         spent: (Number(c.spent) || 0) + data.accounts.filter((x) => x.parent_id === c.id).reduce((s, x) => s + (Number(x.spent) || 0), 0), spentAccount: c.id,
       });
       // Lines kept directly on a category (rare) show under it in Detailed.
@@ -272,8 +298,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         const aa = a.quick_actual == null && !a.spent ? null : (Number(a.quick_actual) || 0) + (Number(a.spent) || 0);
         out.push({
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
-          ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
-          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null, spent: Number(a.spent) || 0, spentAccount: a.id,
+          ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null, vendor: vendorOf(only?.vendor_id) } : {}),
+          estimate: ae, actual: aa, variance: ae - (aa ?? 0), committed: Number(a.committed) || null, remaining: remain(ae, aa, Number(a.committed) || 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null, spent: Number(a.spent) || 0, spentAccount: a.id,
           offLine: (aa ?? 0) - lines.filter((l) => !l.parent_id).reduce((s, l) => s + lineActual(lines, l), 0),
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
@@ -281,7 +307,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       }
     }
     return out;
-  }, [data.accounts, sections, sectionName, totals, globalName, gvalue, mode, roleName, holders, personOf]);
+  }, [data.accounts, sections, sectionName, totals, globalName, gvalue, mode, roleName, holders, personOf, vendorName]);
 
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const rowsRef = useRef(rowById);
@@ -309,7 +335,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const strong = ({ data: d }: { data?: TreeRow }) => (d?.kind === 'category' ? 'font-semibold' : d?.kind === 'line' ? 'text-muted' : '');
     // The totals row adds up the top-most rows the filters keep (a category, or an account or line
     // shown without its category), so nothing is counted twice.
-    const sumOf = (field: 'estimate' | 'actual' | 'variance') => (shown: TreeRow[]) => {
+    const sumOf = (field: 'estimate' | 'actual' | 'variance' | 'committed' | 'remaining') => (shown: TreeRow[]) => {
       const keys = new Set(shown.map((r) => r.path.join('\u0001')));
       let sum = 0;
       for (const r of shown) {
@@ -425,6 +451,23 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           },
           headerTooltip: 'Who on the Team page holds the line\'s role; pick one when more than one does',
         },
+        {
+          // A vendor the line pays (a rental house, a caterer), instead of someone in a role.
+          field: 'vendor', header: 'Vendor', width: 180,
+          getValue: (d: TreeRow) => d.vendor?.name ?? '',
+          pickMany: {
+            single: true, editable: qtyEditable,
+            choices: () => [{ id: '', name: 'None' }, ...vendorsRef.current.map((v) => ({ id: v.id, name: v.name }))],
+            selected: (d: TreeRow) => [d.vendor?.id ?? ''],
+          },
+          render: ({ data: d }: { data: TreeRow }) => {
+            if (!((d.kind === 'line' && d.lineKind === 'detail') || (d.kind === 'account' && d.simple))) return '';
+            const to = d.vendor ? { to: itemPath.vendor(companyId, d.vendor.id), title: `Open ${d.vendor.name} on the Vendors page` } : undefined;
+            if (qtyEditable(d)) return gridDropdown(d.vendor ? gridEsc(d.vendor.name) : '<span class="text-muted">None</span>', to);
+            return d.vendor && to ? gridLinkHtml(d.vendor.name, to.to, to.title) : '';
+          },
+          headerTooltip: 'The vendor the line pays, if it isn\'t someone on the team. Add expense fills it in as Paid to',
+        },
         { field: 'estimate', header: 'Estimate', type: 'number', width: 130, format: money, cellClass: strong, totalValue: sumOf('estimate') },
         {
           field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'),
@@ -451,13 +494,31 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
           headerTooltip: 'Estimate minus actual. Red means over budget',
         },
+        ...(hasCommitted ? [
+          {
+            field: 'committed', header: 'Committed', type: 'number', width: 130, format: money, totalValue: sumOf('committed'),
+            // Links to the purchase orders that make it up on the Spending page (filtered to them).
+            render: ({ value, data: d }: { value: unknown; data?: TreeRow }) => {
+              const text = value == null || value === '' ? '' : money(Number(value));
+              if (!d?.id || !text || !d.spentAccount) return text ? `<span class="cell-link cell-link-end"><span class="cell-dd-value">${gridEsc(text)}</span><span class="cell-open" aria-hidden="true"></span></span>` : '';
+              const name = `${d.number ? `${d.number} ` : ''}${d.name}`.trim();
+              return gridOpenHtml(gridEsc(text), { to: itemPath.committed(projectId, d.spentAccount, name, d.kind === 'line' ? d.comKeys : undefined, full), title: `See the purchase orders in ${name} on the Spending page` }, true);
+            },
+            headerTooltip: 'What approved purchase orders still have open: promised, not billed yet. Tap the arrow to see them',
+          },
+          {
+            field: 'remaining', header: 'Remaining', type: 'number', width: 130, format: money, totalValue: sumOf('remaining'),
+            cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
+            headerTooltip: 'Estimate minus actual and committed: what\'s still free to spend. Red means over',
+          },
+        ] : []),
         {
           field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit),
           render: ({ data: d }: { data: TreeRow }) => gridNoteHtml(d.notesRaw, projectId),
         },
       ],
     };
-  }, [full, mode, canEdit, linesEditable, hasMarkups]);
+  }, [full, mode, canEdit, linesEditable, hasMarkups, hasCommitted]);
 
   /** Changes the one line behind an account's Units / Rate in Simple mode, adding it when there's none. */
   async function simpleLine(row: TreeRow, patch: BudgetLineInput) {
@@ -525,6 +586,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       case 'filled': {
         const pick = v === ANYONE || !v ? null : [...row.filledBy, ...(row.person ? [row.person] : [])].find((p) => p.name === v) ?? null;
         await run(() => (isLine ? api.updateBudgetLine(row.id, { person_id: pick?.id ?? null }) : simpleLine(row, { person_id: pick?.id ?? null })));
+        return;
+      }
+      case 'vendor': {
+        // A vendor replaces any person picked (the database clears it too).
+        const patch: BudgetLineInput = { vendor_id: v || null, ...(v ? { person_id: null } : {}) };
+        await run(() => (isLine ? api.updateBudgetLine(row.id, patch) : simpleLine(row, patch)));
         return;
       }
       case 'phase':
@@ -847,12 +914,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     if (!account) return [];
     const key = line?.kind === 'detail' ? line.line_key ?? null : null;
     const who = row.person?.id ?? (row.filledBy.length === 1 ? row.filledBy[0].id : null);
+    // Paid to: the line's vendor, else the person in its role.
+    const paidTo = row.vendor ? `v:${row.vendor.id}` : who ? `p:${who}` : null;
     const name = `${row.number ? `${row.number} ` : ''}${row.name || (row.kind === 'line' ? 'a line' : 'an account')}`;
     return [{
       label: 'Expense', sub: full ? 'A new row on the Spending page, filled in from this one' : 'On the Spending page, filled in from this row',
       to: itemPath.newExpense(projectId, {
-        account, line: key, description: row.name || accountById.get(account)?.name || '', paidTo: who ? `p:${who}` : null,
-        left: row.estimate != null ? row.estimate - (row.kind === 'line' ? row.spent ?? 0 : row.actual ?? 0) : null, name,
+        account, line: key, description: row.name || accountById.get(account)?.name || '', paidTo,
+        left: row.estimate != null ? row.estimate - (row.kind === 'line' ? row.spent ?? 0 : row.actual ?? 0) - (row.committed ?? 0) : null, name,
       }, full),
     }];
   };
@@ -1059,6 +1128,7 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose, 
       <FormTitle onClose={onClose}>{label}</FormTitle>
       <p className="hint">
         {row.kind === 'category' ? 'Category' : 'Account'}: estimate {fmt(est)}, actual {fmt(act)}, variance <span className={est - act < 0 ? 'budget-over' : ''}>{fmt(est - act)}</span>.
+        {!!row.committed && <> Committed {fmt(row.committed)} on <Link to={itemPath.committed(ctx.projectId, account.id, label)}>purchase orders</Link>, so {fmt(row.remaining ?? 0)} <span className={(row.remaining ?? 0) < 0 ? 'budget-over' : ''}>remaining</span>.</>}
         {row.kind === 'account' && mode === 'simple' && !row.simple && ' This account has several lines; switch to Detailed to change them.'}
         {row.kind === 'account' && !!row.offLine && Math.abs(row.offLine) >= 0.005 && row.offLine !== row.actual && ` ${fmt(row.offLine)} of the actual isn't on a line.`}
       </p>
@@ -1099,7 +1169,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
     number: account.number ?? '', name: account.name, section: account.section_id ?? '',
     actual: account.quick_actual == null ? '' : String(account.quick_actual), notes: account.notes ?? '',
     units: only ? String(globalUnits ?? Number(only.amount) * Number(only.x)) : '', unit: only?.unit ?? '', rate: only ? String(Number(only.rate)) : '',
-    role: only?.role_id ?? '', person: only?.person_id ?? '',
+    role: only?.role_id ?? '', person: only?.person_id ?? '', vendor: only?.vendor_id ?? '',
   }), [account, only, globalUnits]);
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
@@ -1110,7 +1180,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!draft.name.trim()) return;
-    const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate', 'role', 'person'] as const).some((k) => draft[k].trim() !== initial[k].trim());
+    const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate', 'role', 'person', 'vendor'] as const).some((k) => draft[k].trim() !== initial[k].trim());
     await run(async () => {
       await api.updateBudgetAccount(account.id, {
         number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
@@ -1119,7 +1189,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
       const renamed = draft.name.trim() !== account.name;
       if (only && renamed && !moneyChanged) await api.updateBudgetLine(only.id, { description: draft.name.trim() });
       if (!moneyChanged) return;
-      const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0, role_id: draft.role || null, person_id: (draft.role && draft.person) || null };
+      const patch: BudgetLineInput = { ...(global ? {} : { amount: parseMoney(draft.units) ?? 0, x: 1 }), unit: draft.unit.trim() || null, rate: parseMoney(draft.rate) ?? 0, role_id: draft.role || null, person_id: (!draft.vendor && draft.role && draft.person) || null, vendor_id: draft.vendor || null };
       if (only) await api.updateBudgetLine(only.id, { ...patch, ...(renamed ? { description: draft.name.trim() } : {}) });
       else await api.createBudgetLine(detail.version.id, { account_id: account.id, kind: 'detail', description: draft.name.trim(), sort_order: 1, ...patch });
     }, `Saved ${draft.name.trim()}.`);
@@ -1157,7 +1227,8 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
               <label className="label">Rate
                 <input className="field" value={draft.rate} placeholder="0.00" disabled={!linesEditable} onChange={set('rate')} />
               </label>
-              <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} className="sm:col-span-3" />
+              <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person, ...(person ? { vendor: '' } : {}) })} className="sm:col-span-3" />
+              <VendorPicker ctx={ctx} value={draft.vendor} disabled={!linesEditable} onChange={(vendor) => setDraft({ ...draft, vendor, ...(vendor ? { person: '' } : {}) })} className="sm:col-span-3" />
             </div>
           ) : null}
           <p className="label md:col-span-2">Estimate
@@ -1224,7 +1295,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
   const { detail, linesEditable, run, fmt, isAdmin, companyId, totals } = ctx;
   const initial = useMemo(() => ({
     description: line.description, amount: String(line.amount ?? ''), unit: line.unit ?? '', x: String(line.x ?? ''), rate: String(line.rate ?? ''),
-    global: line.global_id ?? '', phase: line.phase ?? '', notes: line.notes ?? '', role: line.role_id ?? '', person: line.person_id ?? '',
+    global: line.global_id ?? '', phase: line.phase ?? '', notes: line.notes ?? '', role: line.role_id ?? '', person: line.person_id ?? '', vendor: line.vendor_id ?? '',
   }), [line]);
   const [draft, setDraft] = useState(initial);
   const changed = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k].trim() !== initial[k].trim());
@@ -1245,7 +1316,8 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
       patch.rate = parseMoney(draft.rate) ?? 0;
       patch.global_id = draft.global || null;
       patch.role_id = draft.role || null;
-      patch.person_id = (draft.role && draft.person) || null;
+      patch.person_id = (!draft.vendor && draft.role && draft.person) || null;
+      patch.vendor_id = draft.vendor || null;
     }
     await run(() => api.updateBudgetLine(line.id, patch), patch.description ? `Saved ${patch.description}.` : 'Saved.');
   }
@@ -1262,6 +1334,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
     <aside data-pin-scope data-form-for={line.id} data-form-label={label} className="card gap-2">
       <FormTitle onClose={onClose}>{kindName}: {label}</FormTitle>
       {line.kind !== 'note' && <p className="hint">Total {fmt(total)}{isDetail ? `: ${global ? `${global.name} (${global.source === 'shoot_days' ? ctx.data.shoot_days : global.value})` : line.amount} × ${line.x} × ${fmt(Number(line.rate))}` : ', the sum of the lines in it'}.</p>}
+      {isDetail && !!Number(line.committed) && <p className="hint">Committed {fmt(Number(line.committed))}: open on approved <Link to={itemPath.committed(line.project_id, line.account_id, line.description || 'Line', line.line_key ? [line.line_key] : [])}>purchase orders</Link> tagged to this line.</p>}
       {isDetail && !!Number(line.spent) && <p className="hint">Actual {fmt(Number(line.spent))}, from <Link to={itemPath.actual(line.project_id, line.account_id, line.description || 'Line', line.line_key ? [line.line_key] : [])}>approved and paid expenses tagged to this line</Link> on the Spending page.</p>}
       {!linesEditable && <p className="hint">This version is locked{ctx.canEdit ? '; unlock it in Version above to change its lines' : ''}.</p>}
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" onSubmit={save}>
@@ -1293,7 +1366,8 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
             </label>
           </>
         )}
-        {isDetail && <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person })} />}
+        {isDetail && <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={!linesEditable} onChange={(role, person) => setDraft({ ...draft, role, person, ...(person ? { vendor: '' } : {}) })} />}
+        {isDetail && <VendorPicker ctx={ctx} value={draft.vendor} disabled={!linesEditable} onChange={(vendor) => setDraft({ ...draft, vendor, ...(vendor ? { person: '' } : {}) })} />}
         {line.kind !== 'note' && (
           <label className="label md:col-span-2">Phase
             <select className="field" value={draft.phase} disabled={!linesEditable} onChange={set('phase')}>
@@ -1333,15 +1407,6 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
   );
 }
 
-/** A form's title with a Close button that goes back to the row in the table. */
-function FormTitle({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="flex items-start justify-between gap-2">
-      <h3 className="min-w-0">{children}</h3>
-      <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={onClose}>Close</button>
-    </div>
-  );
-}
 
 /** A line's Role, with who holds it on the project (from the Team page) under it. */
 /**
@@ -1400,6 +1465,21 @@ function RolePicker({ ctx, value, person, disabled, onChange, className = 'md:co
             : <span className="hint font-normal">Unfilled: no one on the team has this role yet.</span>}
         </p>
       ))}
+    </div>
+  );
+}
+
+/** The vendor a line pays (a rental house, a caterer), instead of someone in its role. */
+function VendorPicker({ ctx, value, disabled, onChange, className = 'md:col-span-2' }: {
+  ctx: BudgetCtx; value: string; disabled: boolean; onChange: (vendor: string) => void; className?: string;
+}) {
+  const vendor = ctx.vendors.find((v) => v.id === value);
+  return (
+    <div className={`label min-w-0 ${className}`}>Vendor (who it pays, if not someone on the team)
+      <SearchSelect label="Vendor" value={value} disabled={disabled} choices={[{ id: '', name: 'None' }, ...ctx.vendors.map((v) => ({ id: v.id, name: v.name }))]} onChange={onChange} />
+      {vendor
+        ? <OpenLink to={itemPath.vendor(ctx.companyId, vendor.id)}>Open {vendor.name} on the Vendors page</OpenLink>
+        : <span className="hint font-normal">Add expense from this line fills it in as Paid to. Vendors are kept on the company's <Link to={`/companies/${ctx.companyId}/vendors`}>Vendors</Link> page.</span>}
     </div>
   );
 }

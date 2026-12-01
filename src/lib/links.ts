@@ -41,9 +41,11 @@ export const itemPath = {
    * (nothing is saved until Save). `left`: what's left on the row, shown beside Amount.
    * `full`: the budget is in full screen, so Spending opens full screen with a new row
    * filled in from it instead (a table saves as you go), ready to type the amount.
+   * `po`: a purchase order it pays (from the PO's form).
    */
-  newExpense: (projectId: string, p: { account: string; line?: string | null; description?: string; paidTo?: string | null; left?: number | null; name?: string }, full = false) => {
+  newExpense: (projectId: string, p: { account: string; line?: string | null; description?: string; paidTo?: string | null; left?: number | null; name?: string; po?: string }, full = false) => {
     const q = new URLSearchParams({ add: '1', account: p.account });
+    if (p.po) q.set('forpo', p.po);
     if (p.line) q.set('line', p.line);
     if (p.description) q.set('desc', p.description);
     if (p.paidTo) q.set('paid', p.paidTo);
@@ -51,6 +53,19 @@ export const itemPath = {
     if (p.name) q.set('name', p.name);
     return `/projects/${projectId}/spending?${q.toString()}&full=${full ? 1 : 0}`;
   },
+  /**
+   * A purchase order: its form in Purchase orders on the project's Spending page, or (`full`,
+   * from a full screen table) its row highlighted in the purchase orders' full screen.
+   */
+  purchaseOrder: (projectId: string, id: string, full = false) => `/projects/${projectId}/spending?po=${encodeURIComponent(id)}&pofull=${full ? 1 : 0}`,
+  /**
+   * The approved purchase orders that make up a budget row's Committed: on a category or
+   * account (and the accounts in a category), or tagged to some of its lines.
+   */
+  committed: (projectId: string, accountId: string, name: string, lineKeys?: string[], full = false) =>
+    `/projects/${projectId}/spending?committed=${encodeURIComponent(accountId)}${lineKeys?.length ? `&lines=${lineKeys.map(encodeURIComponent).join(',')}` : ''}&name=${encodeURIComponent(name)}&pofull=${full ? 1 : 0}`,
+  /** A vendor: its form on the company's Vendors page (people with budget access). */
+  vendor: (companyId: string, id: string) => `/companies/${companyId}/vendors${open(id)}`,
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */
   journal: (projectId: string, id: string) => `/projects/${projectId}/journal${open(id)}`,
   /** A person on a project: their line on the project's Team page (which links on to the company's People). */

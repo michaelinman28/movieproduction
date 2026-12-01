@@ -30,7 +30,7 @@ const REFS: Record<string, string> = {
   actor_id: 'profiles', stand_in_id: 'profiles', double_id: 'profiles', character_id: 'characters', type_id: 'team_note_types',
   owner_id: 'profiles', person_id: 'profiles', element_id: 'elements', project_type_id: 'project_types',
   submitted_by: 'profiles', reviewed_by: 'profiles', vendor_id: 'vendors', account_id: 'budget_accounts',
-  section_id: 'budget_sections', budget_id: 'budgets', global_id: 'budget_globals',
+  section_id: 'budget_sections', budget_id: 'budgets', global_id: 'budget_globals', po_id: 'purchase_orders', approved_by: 'profiles',
 };
 /** Fields named alike that point somewhere else in some tables (a budget account's parent is a category). */
 const REFS_BY_TABLE: Record<string, Record<string, string>> = {
@@ -78,6 +78,7 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   budgets: { cols: 'id, name', name: (r) => r.name },
   budget_globals: { cols: 'id, name', name: (r) => r.name },
   budget_lines: { cols: 'id, description', name: (r) => r.description || 'Budget line' },
+  purchase_orders: { cols: 'id, number, description', name: (r) => `PO-${String(r.number).padStart(3, '0')}${r.description ? `: ${r.description}` : ''}` },
 };
 
 const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/i.test(s);
@@ -131,7 +132,7 @@ export async function present(db: Db, rows: Row[]): Promise<Entry[]> {
   }
   const looked = new Map(await Promise.all([...need].map(async ([t, ids]) => [t, await namesFor(db, t, ids)] as const)));
   // An expense names its budget line by the key the line's copies share.
-  const keys = [...new Set(rows.filter((r) => r.table_name === 'expenses' && !r.private).flatMap((r) => [r.before?.line_key, r.after?.line_key]).filter(isUuid))];
+  const keys = [...new Set(rows.filter((r) => ['expenses', 'purchase_orders'].includes(r.table_name) && !r.private).flatMap((r) => [r.before?.line_key, r.after?.line_key]).filter(isUuid))];
   const lineNames = new Map<string, string>();
   if (keys.length) for (const l of must<Row[]>(await db.from('budget_lines').select('line_key, description').in('line_key', keys))) lineNames.set(l.line_key, l.description || 'Budget line');
   const nameOf = (t: string, id: string) => looked.get(t)?.names.get(id) ?? null;
