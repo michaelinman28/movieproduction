@@ -1,3 +1,4 @@
+import { notePlain } from './mentions';
 import type { BudgetAccount, BudgetImportRow, BudgetLine, BudgetSection } from './api';
 import type { BudgetTotals } from './budgetMath';
 
@@ -162,12 +163,12 @@ export function budgetCsvRows(args: {
         const lines = (totals.linesOf.get(a.id) ?? []).filter((l) => l.kind === 'detail');
         const base = [s.name, c.number ?? '', c.name, a.number ?? '', a.name];
         if (!lines.length) {
-          out.push([...base, '', '', '', '', '', '', '', totals.estimate.get(a.id) ?? 0, a.quick_actual ?? '', a.notes ?? '']);
+          out.push([...base, '', '', '', '', '', '', '', totals.estimate.get(a.id) ?? 0, a.quick_actual ?? '', notePlain(a.notes)]);
           continue;
         }
         lines.forEach((l, i) => out.push([
           ...base, l.description, l.amount, l.unit ?? '', l.x, l.rate, globalName(l.global_id), l.phase ?? '',
-          totals.line.get(l.id) ?? 0, i === 0 ? a.quick_actual ?? '' : '', l.notes ?? '',
+          totals.line.get(l.id) ?? 0, i === 0 ? a.quick_actual ?? '' : '', notePlain(l.notes),
         ]));
       }
     }

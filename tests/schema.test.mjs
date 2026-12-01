@@ -1027,6 +1027,35 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('deleting a role leaves its lines without one', () => as(U.a, `select role_id from budget_lines where id=$1`, [rl.id]), (r) => r[0].role_id === null);
   await db.query(`delete from project_members where project_id=$1 and user_id=$2`, [bp.id, onTeam.user_id]);
   await expect('leaving the team clears the person, keeps the line', () => db.query(`select person_id from budget_lines where id=$1`, [rl.id]).then((r) => r.rows), (r) => r.length === 1 && r[0].person_id === null);
+  // @ mentions in budget notes alert only people who can read the budget.
+  {
+    const tk = (id) => `@[Someone](person:${id})`;
+    await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4) on conflict do nothing`, [bp.id, U.b, U.c, U.d]);
+    await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'viewer') on conflict (project_id,user_id) do update set level='viewer'`, [bp.id, U.b]);
+    await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'manager') on conflict (project_id,user_id) do update set level='manager'`, [bp.id, U.c]);
+    const budgetAlerts = (u) => db.query(`select item_id, target_id, actor_id from alerts where user_id=$1 and kind='mentioned' and source='budget'`, [u]).then((r) => r.rows);
+    const [mc] = await as(U.c, `insert into budget_accounts (project_id,section_id,name) values ($1,$2,'Mention cat') returning id`, [bp.id, sec.id]);
+    const [ma] = await as(U.c, `insert into budget_accounts (project_id,parent_id,name,notes) values ($1,$2,'Mention acct',$3) returning id`, [bp.id, mc.id, `Ask ${tk(U.a)}, ${tk(U.b)}, ${tk(U.d)} and ${tk(U.c)}`]);
+    await expect('a budget note alerts an admin it mentions', () => budgetAlerts(U.a), (r) => r.length === 1 && r[0].target_id === ma.id && r[0].actor_id === U.c);
+    await expect('and a Viewer', () => budgetAlerts(U.b), len(1));
+    await expect('but not someone on the project without budget access', () => budgetAlerts(U.d), len(0));
+    await expect('nor the writer', () => budgetAlerts(U.c), len(0));
+    await as(U.c, `update budget_accounts set notes='No one' where id=$1`, [ma.id]);
+    await expect('taking the mention out of a budget note takes the alert away', () => budgetAlerts(U.b), len(0));
+    const [ml] = await as(U.c, `insert into budget_lines (budget_id,project_id,account_id,description,notes) values ($1,$2,$3,'Mention line',$4) returning id`, [v1.id, bp.id, ma.id, tk(U.b)]);
+    {
+      await expect('a line note alerts too', () => budgetAlerts(U.b), (r) => r.length === 1 && r[0].target_id === ml.id);
+      await as(U.c, `select copy_budget($1,'Copy with mentions')`, [v1.id]);
+      await expect('copying a version doesn\'t alert again', () => budgetAlerts(U.b), len(1));
+      await as(U.c, `delete from budget_lines where id=$1`, [ml.id]);
+      await expect('deleting the line takes its alert away', () => budgetAlerts(U.b), len(0));
+    }
+    await as(U.c, `update budget_accounts set notes=$2 where id=$1`, [ma.id, tk(U.b)]);
+    await as(U.a, `update projects set budgeting_enabled=false where id=$1`, [bp.id]);
+    await db.query(`update budget_accounts set notes=$2 where id=$1`, [ma.id, `${tk(U.b)} ${tk(U.a)}`]);
+    await expect('nobody is alerted while budgeting is off', () => budgetAlerts(U.a), len(0));
+    await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [bp.id]);
+  }
   await expect('deleting the project still clears a budget with lines', () => as(U.a, `delete from projects where id=$1 returning id`, [bp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);

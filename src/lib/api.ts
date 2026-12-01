@@ -128,7 +128,7 @@ export interface Alert {
   id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned'; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
-  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person'; id: string };
+  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget'; id: string };
   actor: { id: string | null; name: string | null };
   created_at: string; read_at: string | null;
 }

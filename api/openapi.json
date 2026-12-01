@@ -5577,7 +5577,8 @@
                   "character",
                   "element",
                   "shoot_day",
-                  "person"
+                  "person",
+                  "budget"
                 ]
               },
               "id": {
@@ -5590,7 +5591,7 @@
               "kind",
               "id"
             ],
-            "description": "What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about)"
+            "description": "What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line)"
           },
           "actor": {
             "type": "object",

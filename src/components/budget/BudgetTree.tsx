@@ -10,6 +10,9 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { NoteBox } from '../NoteBox';
+import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
@@ -43,7 +46,8 @@ interface TreeRow {
   /** Who the line pays, picked when more than one person holds its role (null: anyone in the role). */
   person: { id: string; name: string; inRole: boolean } | null;
   estimate: number | null; actual: number | null; variance: number | null;
-  notes: string;
+  /** Notes as plain words (for filters and editing), and as stored, with @ mentions. */
+  notes: string; notesRaw: string;
   /** Simple mode: an account whose units and rate are typed on its row (no lines, or one detail line). */
   simple?: boolean;
   /** Simple mode: that one line takes its units from a global, so Units isn't typed. */
@@ -113,6 +117,9 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<LatticeGridInstance<TreeRow> | null>(null);
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
 
@@ -166,7 +173,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       const sb = sections.findIndex((s) => s.id === b.section_id);
       return (sa < 0 ? 1e6 : sa) - (sb < 0 ? 1e6 : sb) || a.sort_order - b.sort_order;
     });
-    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
+    const blank = { qty: null, unit: '', x: null, rate: null, global: '', phase: '', notes: '', notesRaw: '', role: '', filledBy: [] as { id: string; name: string }[], person: null };
     // Accounts and lines carry their category's section (shown only on the category), so
     // filtering on Section keeps everything under the categories in it.
     // Lines are numbered from their account's number by position (23.1, 23.2 … 23.101), counting
@@ -181,7 +188,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           // With a global, the amount is the global's value (Shoot days: 3), shown but not typed.
           qty: detailLine ? (l.global_id && gvalue.has(l.global_id) ? gvalue.get(l.global_id)! : Number(l.amount)) : null, globalUnits: detailLine && !!l.global_id, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
-          estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: l.notes ?? '',
+          estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: notePlain(l.notes), notesRaw: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
@@ -196,7 +203,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       out.push({
         ...blank, id: c.id, kind: 'category', path: cPath, name: c.name, number: c.number ?? '',
         section: cSection, under: c.id,
-        estimate: est, actual: act, variance: est - act, notes: c.notes ?? '',
+        estimate: est, actual: act, variance: est - act, notes: notePlain(c.notes), notesRaw: c.notes ?? '',
       });
       // Lines kept directly on a category (rare) show under it in Detailed.
       if (mode === 'detailed') lineRows(totals.linesOf.get(c.id) ?? [], cPath, null, cSection, c.id, { prefix: (c.number ?? '').trim(), n: 0 });
@@ -210,7 +217,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         out.push({
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
           ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
-          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: a.notes ?? '', simple, lineId: only?.id ?? null,
+          estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null,
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
         if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 });
@@ -367,7 +374,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
           headerTooltip: 'Estimate minus actual. Red means over budget',
         },
-        { field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit) },
+        {
+          field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit),
+          render: ({ data: d }: { data: TreeRow }) => gridNoteHtml(d.notesRaw, projectId),
+        },
       ],
     };
   }, [full, mode, canEdit, linesEditable, hasMarkups]);
@@ -402,7 +412,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         await run(() => api.updateBudgetAccount(row.id, { section_id: v === NO_SECTION ? null : sections.find((s) => s.name === v)?.id ?? null }));
         return;
       case 'notes':
-        await run(() => (isLine ? api.updateBudgetLine(row.id, { notes: v || null }) : api.updateBudgetAccount(row.id, { notes: v || null })));
+        {
+          // Keeps the @ mentions the plain text still names.
+          const notes = relinkMentions(v, row.notesRaw, mentionRef.current) || null;
+          await run(() => (isLine ? api.updateBudgetLine(row.id, { notes }) : api.updateBudgetAccount(row.id, { notes })));
+        }
         return;
       case 'actual':
         await run(() => api.updateBudgetAccount(row.id, { quick_actual: parseMoney(v) }));
@@ -1046,9 +1060,11 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
           <input className="field" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
         </label>
       )}
-      <label className="label md:col-span-2">Notes
-        <textarea className="field" rows={2} value={draft.notes} maxLength={2000} disabled={!canEdit} onChange={set('notes')} />
-      </label>
+      <div className="label md:col-span-2">Notes
+        {canEdit
+          ? <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={2000} placeholder="Type @ to mention someone or something" onChange={(notes) => setDraft({ ...draft, notes })} />
+          : <span className="font-normal"><NoteText text={draft.notes || '—'} /></span>}
+      </div>
       {canEdit && (
         <>
           <div className="flex gap-2 md:col-span-2">
@@ -1165,9 +1181,11 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
             </select>
           </label>
         )}
-        <label className="label md:col-span-2 lg:col-span-4">Notes
-          <textarea className="field" rows={2} value={draft.notes} maxLength={500} disabled={!linesEditable} onChange={set('notes')} />
-        </label>
+        <div className="label md:col-span-2 lg:col-span-4">Notes
+          {linesEditable
+            ? <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={500} placeholder="Type @ to mention someone or something" onChange={(notes) => setDraft({ ...draft, notes })} />
+            : <span className="font-normal"><NoteText text={draft.notes || '—'} /></span>}
+        </div>
         {linesEditable && (
           <>
             <div className="flex gap-2 md:col-span-2 lg:col-span-4">

@@ -946,9 +946,9 @@ export const Alert = z.object({
   item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),
   item_label: z.string().openapi({ description: 'The name of what it opens', example: 'Day 1 wrap' }),
   open: z.object({
-    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person']),
+    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person', 'budget']),
     id: Uuid,
-  }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about)' }),
+  }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line)' }),
   actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
   created_at: z.string(),
   read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),

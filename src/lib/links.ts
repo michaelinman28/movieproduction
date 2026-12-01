@@ -14,6 +14,8 @@ export const itemPath = {
   shootDay: (projectId: string, id: string) => `/projects/${projectId}/shoot-days${open(id)}`,
   callSheet: (projectId: string, dayId: string) => `/projects/${projectId}/shoot-days/${dayId}`,
   location: (projectId: string, id: string) => `/projects/${projectId}/locations${open(id)}`,
+  /** A budget category, account or line: its row in the project's Budget detail (only for people who can read the budget). */
+  budget: (projectId: string, id: string) => `/projects/${projectId}/budget${open(id)}`,
   /** A journal entry: its form on the project's Journal page (only if the person may read it). */
   journal: (projectId: string, id: string) => `/projects/${projectId}/journal${open(id)}`,
   /** A person on a project: their line on the project's Team page (which links on to the company's People). */
