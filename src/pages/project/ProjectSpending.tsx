@@ -7,6 +7,8 @@ import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
 import { Section } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
+import { type PickChoice } from '../../components/PickManyMenu';
+import { SearchSelect } from '../../components/SearchSelect';
 import { api, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseLine, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
@@ -35,6 +37,28 @@ function accountsInOrder(accounts: ExpenseAccount[]) {
   return cats.flatMap((c) => [c, ...accounts.filter((a) => a.parent_id === c.id).sort(byOrder)]);
 }
 
+/** Search-list choices for who was paid: vendors, then people on the project ('' is none). */
+function paidToChoicesOf(vendors: Vendor[], people: { id: string; name: string }[], newVendor?: string): PickChoice[] {
+  return [
+    { id: '', name: NONE },
+    ...vendors.map((v) => ({ id: `v:${v.id}`, name: v.name, group: 'Vendors' })),
+    ...(newVendor ? [{ id: newVendor, name: 'New vendor…', group: 'Vendors' }] : []),
+    ...people.map((p) => ({ id: `p:${p.id}`, name: p.name, group: 'People on the project' })),
+  ];
+}
+/** The vendor or person a Paid to choice stands for. */
+function paidToPatch(id: string): Pick<ExpenseInput, 'vendor_id' | 'person_id'> {
+  return id.startsWith('v:') ? { vendor_id: id.slice(2), person_id: null } : id.startsWith('p:') ? { vendor_id: null, person_id: id.slice(2) } : { vendor_id: null, person_id: null };
+}
+/** Search-list choices for the account: each category, with its accounts under it. */
+function accountChoicesOf(accounts: ExpenseAccount[]): PickChoice[] {
+  return [{ id: '', name: NONE }, ...accounts.map((a) => ({ id: a.id, name: accountLabel(a), indent: !!a.parent_id }))];
+}
+/** Search-list choices for an account's budget lines. */
+function lineChoicesFor(byAccount: Map<string, { key: string; label: string }[]>, accountId: string | null): PickChoice[] {
+  return [{ id: '', name: NONE }, ...(accountId ? byAccount.get(accountId) ?? [] : []).map((l) => ({ id: l.key, name: l.label }))];
+}
+
 /** Each account's budget lines in order, named so that two lines with the same name differ
  * ("Driver", "Driver (2)"); lines no longer in the current version say so. */
 function linesByAccount(lines: ExpenseLine[]) {
@@ -51,7 +75,7 @@ function linesByAccount(lines: ExpenseLine[]) {
 }
 
 interface ExpenseRow {
-  id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; method: string;
+  id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; lineKey: string | null; paidToId: string; method: string;
   status: string; by: string; notes: string; notesRaw: string; canChange: boolean;
 }
 
@@ -114,14 +138,16 @@ export function ProjectSpending() {
   const rows = useMemo<ExpenseRow[]>(() => expenses.map((e) => ({
     id: e.id, date: e.spent_on, description: e.description, amount: Number(e.amount), tax: e.tax == null ? null : Number(e.tax),
     paidTo: paidToLabel(e), account: e.account_id ? (accountById.get(e.account_id) ? accountLabel(accountById.get(e.account_id)!) : '') : '',
-    accountId: e.account_id, line: e.line_key ? lineLabel.get(e.line_key) ?? '' : '',
+    accountId: e.account_id, line: e.line_key ? lineLabel.get(e.line_key) ?? '' : '', lineKey: e.line_key ?? null,
+    paidToId: e.vendor_id ? `v:${e.vendor_id}` : e.person_id ? `p:${e.person_id}` : '',
     method: e.method ? labelOf(EXPENSE_METHODS, e.method) : '', status: labelOf(EXPENSE_STATUSES, e.status),
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
   })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange]);
 
   const options = useMemo(() => {
     const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
-    const paidTo = [NONE, ...vendors.map((v) => v.name), ...people.map((p) => personLabel(p.name))];
+    const paidToChoices = paidToChoicesOf(vendors, people);
+    const accountChoices = accountChoicesOf(accounts);
     return {
       rowId: (r: ExpenseRow) => r.id,
       toolbar: false, groupPanel: false, statusBar: false,
@@ -135,19 +161,26 @@ export function ProjectSpending() {
           field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
           editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
         },
+        // Paid to, Account and Budget line pick from long lists, so each opens a list with a search box.
         {
-          field: 'paidTo', header: 'Paid to', width: 180, editable: (r: ExpenseRow) => r.canChange, editor: 'select', editorOptions: paidTo,
-          render: ({ value }: { value: string }) => gridDropdown(gridEsc(value || NONE)),
+          field: 'paidTo', header: 'Paid to', width: 180,
+          pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => paidToChoices, selected: (r: ExpenseRow) => [r.paidToId] },
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.canChange ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
         },
         {
-          field: 'account', header: 'Account', width: 200, editable: (r: ExpenseRow) => r.canChange, editor: 'select',
-          editorOptions: [NONE, ...accounts.map(accountLabel)], render: ({ value }: { value: string }) => gridDropdown(gridEsc(value || NONE)),
+          field: 'account', header: 'Account', width: 200,
+          pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => accountChoices, selected: (r: ExpenseRow) => [r.accountId ?? ''] },
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.canChange ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
           headerTooltip: 'The budget category or account it\'s coded to',
         },
         {
-          field: 'line', header: 'Budget line', width: 180, editor: 'select',
-          editable: (r: ExpenseRow) => r.canChange && !!r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0,
-          editorOptions: (r: ExpenseRow) => [NONE, ...(r.accountId ? lineChoicesRef.current.get(r.accountId) ?? [] : []).map((l) => l.label)],
+          field: 'line', header: 'Budget line', width: 180,
+          pickMany: {
+            single: true,
+            editable: (r: ExpenseRow) => r.canChange && !!r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0,
+            choices: (r: ExpenseRow) => lineChoicesFor(lineChoicesRef.current, r.accountId),
+            selected: (r: ExpenseRow) => [r.lineKey ?? ''],
+          },
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) =>
             (r?.canChange && r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0 ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
           headerTooltip: 'Optional: the line in the account\'s budget it pays for, which then shows its own Actual',
@@ -171,31 +204,25 @@ export function ProjectSpending() {
     };
   }, [vendors, people, accounts, isManager, projectId]);
 
-  function paidToIds(label: string): Pick<ExpenseInput, 'vendor_id' | 'person_id'> {
-    const v = vendors.find((x) => x.name === label);
-    if (v) return { vendor_id: v.id, person_id: null };
-    const p = people.find((x) => personLabel(x.name) === label);
-    return { vendor_id: null, person_id: p?.id ?? null };
-  }
-
   async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
     const text = typeof v === 'string' ? v : '';
-    const pick = (name: string) => (name && name !== NONE ? name : null);
+    // Search lists (Paid to, Account, Budget line) give the picked id in a list.
+    const picked = Array.isArray(ev.newValue) ? String(ev.newValue[0] ?? '') : '';
     const patch: ExpenseInput = {};
     switch (ev.column) {
       case 'date': if (!text) { await load(); return; } patch.spent_on = text.slice(0, 10); break;
       case 'description': if (!text) { await load(); return; } patch.description = text; break;
       case 'amount': { const n = typeof v === 'number' ? v : parseMoney(text); if (n == null || Number.isNaN(n)) { await load(); return; } patch.amount = n; break; }
       case 'tax': { const n = typeof v === 'number' ? v : parseMoney(text); if (Number.isNaN(n)) { await load(); return; } patch.tax = n ?? null; break; }
-      case 'paidTo': Object.assign(patch, pick(text) ? paidToIds(text) : { vendor_id: null, person_id: null }); break;
+      case 'paidTo': Object.assign(patch, paidToPatch(picked)); break;
       case 'account': {
-        patch.account_id = accounts.find((a) => accountLabel(a) === pick(text))?.id ?? null;
+        patch.account_id = picked || null;
         // A line belongs to one account, so a new account clears it.
         if (patch.account_id !== ev.data.accountId) patch.line_key = null;
         break;
       }
-      case 'line': patch.line_key = (ev.data.accountId && lineChoices.get(ev.data.accountId)?.find((l) => l.label === pick(text))?.key) || null; break;
+      case 'line': patch.line_key = picked || null; break;
       case 'method': patch.method = (valueOf(EXPENSE_METHODS, text) as ExpenseMethod | undefined) ?? null; break;
       case 'status': { const s = valueOf(EXPENSE_STATUSES, text); if (!s) { await load(); return; } patch.status = s; break; }
       case 'notes': patch.notes = relinkMentions(text, ev.data.notesRaw, mentionRef.current) || null; break;
@@ -388,41 +415,29 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
                 {EXPENSE_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
               </select>
             </label>
-            <label className="label">Paid to
-              <select className="field" value={draft.paid_to} disabled={disabled} onChange={set('paid_to')}>
-                <option value="">{NONE}</option>
-                <optgroup label="Vendors">
-                  {vendors.map((v) => <option key={v.id} value={`v:${v.id}`}>{v.name}</option>)}
-                  <option value={NEW}>New vendor…</option>
-                </optgroup>
-                <optgroup label="People on the project">
-                  {people.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}
-                </optgroup>
-              </select>
+            <div className="label">Paid to
+              <SearchSelect label="Paid to" value={draft.paid_to} disabled={disabled} choices={paidToChoicesOf(vendors, people, NEW)}
+                onChange={(id) => setDraft({ ...draft, paid_to: id })} />
               {person && <OpenLink to={itemPath.teamMember(ex.project_id, person.id)}>Open {person.name} on the Team page</OpenLink>}
               {vendor && <span className="hint font-normal">{[vendor.contact_name, vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'A vendor.'}</span>}
-            </label>
+            </div>
             {draft.paid_to === NEW && (
               <label className="label">New vendor's name
                 <input className="field" value={draft.new_vendor} maxLength={120} placeholder="e.g. Camera House Rentals" onChange={set('new_vendor')} />
               </label>
             )}
-            <label className="label md:col-span-2">Account
-              <select className="field" value={draft.account_id} disabled={disabled} onChange={(e) => setDraft({ ...draft, account_id: e.target.value, line_key: '' })}>
-                <option value="">{NONE}</option>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{a.parent_id ? ' ' : ''}{accountLabel(a)}</option>)}
-              </select>
+            <div className="label md:col-span-2">Account
+              <SearchSelect label="Account" value={draft.account_id} disabled={disabled} choices={accountChoicesOf(accounts)}
+                onChange={(id) => setDraft({ ...draft, account_id: id, line_key: '' })} />
               {isManager && draft.account_id && <OpenLink to={itemPath.budget(ex.project_id, draft.account_id)}>Open it on the Budget page</OpenLink>}
               {!draft.account_id && <span className="hint font-normal">Pick the budget account it's paid from{isManager ? '' : ', or leave it for a budget manager'}.</span>}
-            </label>
+            </div>
             {!!draft.account_id && !!lineChoices.get(draft.account_id)?.length && (
-              <label className="label md:col-span-2">Budget line (optional)
-                <select className="field" value={draft.line_key} disabled={disabled} onChange={set('line_key')}>
-                  <option value="">{NONE}</option>
-                  {lineChoices.get(draft.account_id)!.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
-                </select>
+              <div className="label md:col-span-2">Budget line (optional)
+                <SearchSelect label="Budget line" value={draft.line_key} disabled={disabled} choices={lineChoicesFor(lineChoices, draft.account_id)}
+                  onChange={(id) => setDraft({ ...draft, line_key: id })} />
                 <span className="hint font-normal">The line in the account it pays for, such as one person's fee. That line then shows its own Actual on the Budget page.</span>
-              </label>
+              </div>
             )}
             {isManager && (
               <label className="label">Status

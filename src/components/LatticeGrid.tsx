@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tableDate } from '../lib/format';
 import { useNavigate } from 'react-router-dom';
-import { PickManyMenu, type PickManyOpen } from './PickManyMenu';
+import { PickManyMenu, type PickChoice, type PickManyOpen } from './PickManyMenu';
 import { useTheme } from '../lib/theme';
 import { confirmDiscard } from '../lib/unsaved';
 import { linkOut, wantsBack } from '../lib/backLink';
@@ -26,9 +26,15 @@ type Handlers = Record<string, (payload: any) => void>;
  * filter of each name (its value should be the names, comma-separated).
  */
 export interface PickMany<Row> {
-  choices: (row: Row) => { id: string; name: string }[];
+  choices: (row: Row) => PickChoice[];
   selected: (row: Row) => string[];
   editable?: boolean | ((row: Row) => boolean);
+  /**
+   * Pick one from a long list, with a search box (accounts, vendors): tapping a choice
+   * saves it, with `newValue` set to `[id]`. Render the cell with `gridDropdown`; the
+   * column's dropdown filter lists whole names (it isn't split at commas).
+   */
+  single?: boolean;
 }
 
 interface Props<Row> {
@@ -126,7 +132,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       // Date columns show dates as 'Mar 12, 2027' (the value, filters and editor stay ISO).
       columns: (options.columns as { editor?: string; filter?: unknown; pickMany?: unknown; filterSplit?: string; type?: string; format?: unknown }[] | undefined)?.map((c) =>
         c.type === 'date' && !c.format ? { ...c, format: (v: unknown) => (v ? tableDate(String(v)) : '') } : c).map((c) =>
-        c.pickMany && c.filter === undefined ? { ...c, filter: 'set', filterSplit: c.filterSplit ?? ',' }
+        c.pickMany && c.filter === undefined ? { ...c, filter: 'set', filterSplit: (c.pickMany as { single?: boolean }).single ? undefined : c.filterSplit ?? ',' }
           : c.editor === 'select' && c.filter === undefined ? { ...c, filter: 'set' } : c) as LatticeGridOptions<Row>['columns'],
       rows: rowsRef.current,
     });
@@ -172,7 +178,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       if (!cell) return false;
       const selected = pm.selected(row);
       setPicker({
-        rect: cell.getBoundingClientRect(), choices: pm.choices(row), selected,
+        rect: cell.getBoundingClientRect(), choices: pm.choices(row), selected, single: pm.single,
         done: (ids) => {
           setPicker(null);
           (grid as unknown as { viewport?: HTMLElement }).viewport?.focus({ preventScroll: true });

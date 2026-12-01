@@ -26,6 +26,8 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
 
 You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
+**Paid to**, **Account** and **Budget line** can be long lists, so tapping one opens the list with a search box at the top: type part of a name, such as **camera** or **D1**, then tap the one you want.
+
 ## Approve expenses
 
 Each expense has a **Status**:

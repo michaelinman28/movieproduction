@@ -702,3 +702,6 @@ button.budget-details { font-size: 1.125rem; font-weight: 600; line-height: 1; }
 .budget-full .budget-fs .fs-exit { display: block; }
 @media (pointer: coarse) { .lg-root .lg-btn.budget-fs { min-width: 44px; height: 44px; } }
 .btn.budget-icon-btn { display: inline-flex; width: 44px; min-width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; flex-shrink: 0; }
+/* A form pick-list with a search box (SearchSelect): a .field that looks like a select. */
+.field.search-select { display: flex; align-items: center; gap: 0.5rem; text-align: left; cursor: pointer; }
+.field.search-select:disabled { cursor: default; }
