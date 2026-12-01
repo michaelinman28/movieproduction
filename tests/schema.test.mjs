@@ -1126,6 +1126,24 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('the submitter can be mentioned', () => as(U.d, `select target_id from alerts where kind='mentioned' and source='expense'`), len(1));
   await expect('audit logs expenses', () => as(U.a, `select item_label from audit_log where table_name='expenses' and action='insert' and row_key=$1`, [e1.id]), (r) => r[0]?.item_label?.endsWith('Lens rental'));
   await expect('budgeting off hides expenses', async () => { await as(U.a, `update projects set budgeting_enabled=false where id=$1`, [sp.id]); const r = await as(U.a, `select * from expenses where project_id=$1`, [sp.id]); await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [sp.id]); return r; }, len(0));
+  // Tagging an expense to a budget line: the line's key follows copies of the version.
+  const [v1] = await as(U.b, `insert into budgets (project_id,name,is_baseline) values ($1,'v1',true) returning id`, [sp.id]);
+  const [ln] = await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,description,rate) values ($1,$2,$3,'Lens package',400) returning id, line_key`, [v1.id, sp.id, acc.id]);
+  const [grp] = await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,kind,description) values ($1,$2,$3,'group','Lenses') returning line_key`, [v1.id, sp.id, acc.id]);
+  await expect('every line has a key', () => as(U.b, `select line_key from budget_lines where id=$1`, [ln.id]), (r) => !!r[0]?.line_key);
+  await expect('an expense names a line in its account', () => as(U.b, `update expenses set line_key=$2 where id=$1 returning line_key`, [e1.id, ln.line_key]), (r) => r[0]?.line_key === ln.line_key);
+  await expect('a group is not a line to tag', () => as(U.b, `update expenses set line_key=$2 where id=$1`, [e2.id, grp.line_key]), isErr);
+  await expect('a line needs the account', () => as(U.b, `insert into expenses (project_id,description,line_key) values ($1,'X',$2)`, [sp.id, ln.line_key]), isErr);
+  await expect('a line in another account is refused', () => as(U.b, `update expenses set account_id=$2 where id=$1`, [e1.id, cat.id]), isErr);
+  await expect('the line shows its actual', () => as(U.b, `select amount from budget_line_spent($1) where line_key=$2`, [sp.id, ln.line_key]), (r) => Number(r[0]?.amount) === 1200);
+  await expect('submitter cannot read line actuals', () => as(U.d, `select * from budget_line_spent($1)`, [sp.id]), len(0));
+  await expect('submitter picks from line names', () => as(U.d, `select description, current from expense_lines($1)`, [sp.id]), (r) => r.length === 1 && r[0].description === 'Lens package' && r[0].current);
+  const [cp] = await as(U.b, `select copy_budget($1,'v2') as id`, [v1.id]);
+  await expect('a copied line keeps its key', () => as(U.b, `select line_key from budget_lines where budget_id=$1 and kind='detail'`, [cp.id]), (r) => r[0]?.line_key === ln.line_key);
+  await expect('so the tag follows it', () => as(U.b, `select l.description from budget_lines l join expenses e on e.line_key=l.line_key where l.budget_id=$1`, [cp.id]), (r) => r[0]?.description === 'Lens package');
+  await as(U.b, `delete from budget_lines where id=$1`, [ln.id]);
+  await expect('deleting the line in one version keeps the tag', () => as(U.b, `select line_key from expenses where id=$1`, [e1.id]), (r) => r[0]?.line_key === ln.line_key);
+  await expect('and its name for the pick list', () => as(U.d, `select description from expense_lines($1)`, [sp.id]), (r) => r.some((x) => x.description === 'Lens package'));
   await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);

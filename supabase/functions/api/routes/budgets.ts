@@ -118,13 +118,19 @@ budgets.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   const id = c.req.valid('param').id;
-  const [version, lines, globals, markups] = await Promise.all([
+  const [version, lines, globals, markups, lineSpent] = await Promise.all([
     db.from('budgets').select('*').eq('id', id).single(),
     db.from('budget_lines').select('*').eq('budget_id', id).order('sort_order'),
     db.from('budget_globals').select('id, budget_id, name, value, source, sort_order').eq('budget_id', id).order('sort_order'),
     db.from('budget_markups').select('id, budget_id, name, percent, section_ids, sort_order').eq('budget_id', id).order('sort_order'),
+    // Approved and paid expenses tagged to each line (by its key, which copies share).
+    db.from('budgets').select('project_id').eq('id', id).maybeSingle().then(async (r: { data: { project_id: string } | null }) =>
+      r.data ? db.rpc('budget_line_spent', { pid: r.data.project_id }) : { data: [], error: null }),
   ]);
-  return send(c, { version: must(version), lines: must(lines), globals: must(globals), markups: must(markups) }, 200);
+  const spent = new Map<string, number>();
+  for (const r of must<{ line_key: string; amount: number }[] | null>(lineSpent) ?? []) spent.set(r.line_key, Number(r.amount));
+  const withSpent = must<{ line_key: string }[]>(lines).map((l) => ({ ...l, spent: spent.get(l.line_key) ?? 0 }));
+  return send(c, { version: must(version), lines: withSpent, globals: must(globals), markups: must(markups) }, 200);
 });
 
 budgets.openapi(createRoute({

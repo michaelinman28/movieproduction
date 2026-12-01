@@ -167,6 +167,10 @@ export interface BudgetLine {
   role_id?: string | null;
   /** Who this line pays, when more than one person holds its role (blank: anyone in the role). */
   person_id?: string | null;
+  /** Kept by this line's copies in other versions; an expense names a line by it. */
+  line_key?: string;
+  /** Approved and paid expenses tagged to this line. */
+  spent?: number;
 }
 export type BudgetLineInput = Partial<Pick<BudgetLine, 'account_id' | 'parent_id' | 'kind' | 'description' | 'amount' | 'unit' | 'x' | 'rate' | 'global_id' | 'phase' | 'notes' | 'sort_order' | 'role_id' | 'person_id'>>;
 export interface BudgetGlobal { id: string; budget_id: string; name: string; value: number; source: 'manual' | 'shoot_days'; sort_order: number }
@@ -186,12 +190,16 @@ export type VendorInput = Partial<Pick<Vendor, 'name' | 'contact_name' | 'email'
 export interface Expense {
   id: string; project_id: string; account_id: string | null; spent_on: string; description: string; amount: number; tax: number | null;
   vendor_id: string | null; person_id: string | null; method: ExpenseMethod | null; status: ExpenseStatus; notes: string | null;
+  /** The budget line it pays for (optional), in its account. */
+  line_key?: string | null;
   submitted_by: string | null; reviewed_by: string | null; reviewed_at: string | null; created_at: string; updated_at: string;
 }
-export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'method' | 'status' | 'notes'>>;
+export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes'>>;
 /** A budget category or account by name only, to code an expense to. */
 export interface ExpenseAccount { id: string; parent_id: string | null; number: string | null; name: string; sort_order: number }
-export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; vendors: Vendor[] }
+/** A budget line by name only, to tag an expense to. current: in the baseline (or newest) version. */
+export interface ExpenseLine { line_key: string; account_id: string; description: string; sort_order: number; current: boolean }
+export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; lines: ExpenseLine[]; vendors: Vendor[] }
 
 export interface BudgetImportRow {
   category_number?: string | null; category_name?: string | null; number?: string | null; name: string; description?: string | null;

@@ -6124,6 +6124,17 @@
             "format": "uuid",
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
             "description": "Who this line pays, when more than one person holds its role; blank means anyone in the role"
+          },
+          "line_key": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Kept by copies of this line in other versions; expenses name a line by it"
+          },
+          "spent": {
+            "type": "number",
+            "example": 13500,
+            "description": "Approved and paid expenses tagged to this line"
           }
         },
         "required": [
@@ -6660,6 +6671,13 @@
             },
             "description": "The budget's categories and accounts, names only, to code expenses to"
           },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseLine"
+            },
+            "description": "Budget lines an expense can name, names only"
+          },
           "vendors": {
             "type": "array",
             "items": {
@@ -6671,6 +6689,7 @@
           "level",
           "expenses",
           "accounts",
+          "lines",
           "vendors"
         ]
       },
@@ -6735,6 +6754,15 @@
             "format": "uuid",
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
             "description": "…or to this person on the project (never both)"
+          },
+          "line_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The budget line it pays for (optional), in its account; it follows the line into copied versions"
           },
           "method": {
             "$ref": "#/components/schemas/ExpenseMethod"
@@ -6859,6 +6887,38 @@
           "sort_order"
         ]
       },
+      "ExpenseLine": {
+        "type": "object",
+        "properties": {
+          "line_key": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "In the baseline version (or the newest, when none is the baseline); others are lines an expense already names"
+          }
+        },
+        "required": [
+          "line_key",
+          "account_id",
+          "description",
+          "sort_order",
+          "current"
+        ]
+      },
       "Vendor": {
         "type": "object",
         "properties": {
@@ -6968,6 +7028,14 @@
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
           },
           "person_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "line_key": {
             "type": [
               "string",
               "null"
@@ -18414,6 +18482,14 @@
                     "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
                   },
                   "person_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+                  },
+                  "line_key": {
                     "type": [
                       "string",
                       "null"

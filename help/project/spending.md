@@ -20,10 +20,11 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
    - **Paid by**: card, cash, check, bank transfer, an app (Venmo, Zelle), petty cash or other.
    - **Paid to**: a vendor, or someone on the project team. Pick **New vendor…** to add one you haven't paid before.
    - **Account**: the budget category or account it comes out of. A Submitter can leave it blank for a budget manager to pick.
+   - **Budget line (optional)**: once an account is picked, the line in that account it pays for, such as one person's fee (see [Tag an expense to a budget line](#tag-an-expense-to-a-budget-line)).
    - **Notes**: anything else, such as where the receipt is. Type **@** to mention someone (see [Mention people and things in notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes)).
 4. Tap **Save expense**.
 
-You can also change any of these straight in the table: tap **Paid to**, **Account**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
+You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
 ## Approve expenses
 
@@ -62,6 +63,17 @@ The last row of the expenses table, **Total (not counting rejected)**, adds up t
 On the [Budget](/help/project/budget#actuals) page, an account's **Actual** is anything typed straight into it plus its approved and paid expenses. Once an account has approved expenses, its Actual cell in the table can't be typed in (it shows where the number comes from when you hold the pointer over it), and its Details form shows the **Typed actual** and the expenses separately.
 
 A budget account with expenses can't be deleted. Move its expenses to another account first.
+
+## Tag an expense to a budget line
+
+An account can hold several lines, such as **DP** and **DP prep** under Director of photography. To see what each line has cost, tag the expense to its line:
+
+1. Tap the expense, then pick its **Account**.
+2. Pick the line in **Budget line (optional)**, then tap **Save expense**. In the table, tap the **Budget line** cell instead.
+
+The list shows the lines of the baseline version (or the newest version when none is the baseline). Lines with the same name are numbered, such as **Driver (2)**. Picking another account clears the line, since each line belongs to one account.
+
+A tagged line shows its own **Actual** and **Variance** on the [Budget](/help/project/budget#actuals) page. The tag follows the line into every version copied from it, so a new version shows the same actuals. If a version doesn't have the line (it was deleted there, or the version was started from a template), the money still counts in the account's Actual, and the account's form says how much of it isn't on a line.
 
 ## Vendors
 

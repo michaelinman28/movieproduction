@@ -95,10 +95,10 @@ The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Var
 
 To work on just the table:
 
-1. In **Budget detail**, tap **Full screen**. The table fills the screen, with the version's name and total at the top.
+1. In **Budget detail**, tap **Full screen**, or the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total at the top.
 2. Switch between **Simple** and **Detailed** at the top, as on the page.
 3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
-4. Tap **Exit full screen** (or press Escape on a keyboard) to go back to the page.
+4. Tap **Exit full screen**, the button beside **Collapse** again, or press Escape on a keyboard, to go back to the page.
 
 ## Details form
 
@@ -129,6 +129,8 @@ An account's **Actual** is what's been spent so far. It comes from two places:
 
 - **Expenses** logged on the [Spending](/help/project/spending) page. Approved and paid ones add to their account's Actual by themselves.
 - **A typed amount**: type it in **Actual so far** in the form, or in the account's **Actual** cell in the table, as in a spreadsheet.
+
+In **Detailed**, a line shows an **Actual** too when expenses are tagged to it (see [Tag an expense to a budget line](/help/project/spending#tag-an-expense-to-a-budget-line)), and a group adds up its lines. The account's Actual still counts everything, tagged or not.
 
 Once an account has approved expenses, its **Actual** cell can't be typed in. Its form shows **Typed actual** and the expenses separately, with a link to them on the Spending page. Categories, sections and the top sheet add everything up, and **Variance** shows what's left.
 

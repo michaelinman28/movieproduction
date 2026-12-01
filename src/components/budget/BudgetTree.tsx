@@ -14,6 +14,7 @@ import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '..
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
+import { Link } from 'react-router-dom';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ZWSP, type BudgetCtx } from './context';
@@ -29,6 +30,9 @@ const NO_ROLE = 'None';
 /** Filled by: no one picked, so the line is for anyone holding its role. */
 const ANYONE = 'Anyone in the role';
 const DRAG_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+// The table's full screen button (next to Collapse) shows "enter" or "exit" by CSS (.budget-full).
+const svg = (d: string, cls: string) => `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const FULL_ICON = svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'fs-enter') + svg('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 'fs-exit');
 const DETAILS_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M8 18h8"/></svg>';
 
 interface TreeRow {
@@ -58,6 +62,8 @@ interface TreeRow {
   lineCount?: number;
   /** An account's approved and paid expenses (part of its Actual). */
   spent?: number;
+  /** An account's Actual that no line in this version shows (typed, or expenses not tagged to one of its lines). */
+  offLine?: number;
   /** The category and account ids the row sits under (and its own), comma-separated, for the name filter. */
   under: string;
 }
@@ -109,6 +115,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const [mode, setModeState] = useState<Mode>(readMode);
   /** Full screen: just the table, filling the screen, edited in place (no forms). */
   const [full, setFull] = useState(false);
+  const fullToggle = useRef<() => void>(() => {});
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(0);
@@ -180,6 +187,9 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     // filtering on Section keeps everything under the categories in it.
     // Lines are numbered from their account's number by position (23.1, 23.2 … 23.101), counting
     // lines inside groups too and skipping notes; numbers follow the order, so they never go stale.
+    // A line's Actual: approved and paid expenses tagged to it (a group adds up its lines).
+    const lineActual = (list: BudgetLine[], l: BudgetLine): number => (l.kind === 'detail' ? Number(l.spent) || 0
+      : l.kind === 'group' ? list.filter((x) => x.parent_id === l.id).reduce((s, x) => s + lineActual(list, x), 0) : 0);
     const lineRows = (list: BudgetLine[], parentPath: string[], parentLine: string | null, section: string, under: string, num: { prefix: string; n: number }) => {
       for (const l of list.filter((x) => x.parent_id === parentLine).sort(byOrder)) {
         const path = seg(parentPath, l.description || (l.kind === 'note' ? 'Note' : l.kind === 'group' ? 'Group' : 'Line'));
@@ -190,7 +200,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           // With a global, the amount is the global's value (Shoot days: 3), shown but not typed.
           qty: detailLine ? (l.global_id && gvalue.has(l.global_id) ? gvalue.get(l.global_id)! : Number(l.amount)) : null, globalUnits: detailLine && !!l.global_id, unit: l.unit ?? '', x: detailLine ? Number(l.x) : null, rate: detailLine ? Number(l.rate) : null,
           global: detailLine ? (l.global_id ? globalName.get(l.global_id) ?? '' : '') : '', phase: l.phase ? PHASES.find((p) => p.value === l.phase)?.label ?? '' : '',
-          estimate: l.kind === 'note' ? null : totals.line.get(l.id) ?? 0, actual: null, variance: null, notes: notePlain(l.notes), notesRaw: l.notes ?? '',
+          ...(() => {
+            const est = l.kind === 'note' ? null : totals.line.get(l.id) ?? 0;
+            const act = l.kind === 'note' ? 0 : lineActual(list, l);
+            return { estimate: est, actual: act ? act : null, variance: act && est != null ? est - act : null, spent: act };
+          })(),
+          notes: notePlain(l.notes), notesRaw: l.notes ?? '',
           role: detailLine && l.role_id ? roleName.get(l.role_id) ?? '' : '', filledBy: detailLine ? holders(l.role_id) : [],
           person: detailLine && l.role_id ? personOf(l.person_id, l.role_id) : null,
         });
@@ -221,6 +236,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           ...blank, id: a.id, kind: 'account', path: aPath, name: a.name, number: a.number ?? '', section: cSection, under: `${c.id},${a.id}`,
           ...(simple ? { qty: only ? (only.global_id && gvalue.has(only.global_id) ? gvalue.get(only.global_id)! : Number(only.amount)) * Number(only.x) : null, globalUnits: !!only?.global_id, unit: only?.unit ?? '', rate: only ? Number(only.rate) : null, role: only?.role_id ? roleName.get(only.role_id) ?? '' : '', filledBy: holders(only?.role_id), person: only?.role_id ? personOf(only.person_id, only.role_id) : null } : {}),
           estimate: ae, actual: aa, variance: ae - (aa ?? 0), notes: notePlain(a.notes), notesRaw: a.notes ?? '', simple, lineId: only?.id ?? null, spent: Number(a.spent) || 0,
+          offLine: (aa ?? 0) - lines.filter((l) => !l.parent_id).reduce((s, l) => s + lineActual(lines, l), 0),
           lineCount: mode === 'simple' && !simple ? lines.length : undefined,
         });
         if (mode === 'detailed') lineRows(lines, aPath, null, cSection, `${c.id},${a.id}`, { prefix: (a.number ?? '').trim(), n: 0 });
@@ -292,6 +308,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       groupPanel: false,
       readOnly: !canEdit,
       toolbar: { quickFilter: true, expandCollapse: true },
+      toolbarButtons: [{ label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() }],
       statusBar: false,
       emptyMessage: 'No categories yet. Add one above.',
       columns: [
@@ -372,7 +389,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'),
           // Typed straight in, until expenses are approved on the Spending page (then they add up there).
           editable: (d: TreeRow) => canEdit && d?.kind === 'account' && !d.spent,
-          tooltip: (_v: unknown, d?: TreeRow) => (d?.spent ? `Includes ${money(d.spent)} of approved and paid expenses. Change those on the Spending page.` : ''),
+          tooltip: (_v: unknown, d?: TreeRow) => {
+            if (!d?.spent) return '';
+            if (d.kind === 'line') return `${money(d.spent)} of approved and paid expenses tagged to this line, on the Spending page.`;
+            const off = d.offLine && d.offLine !== d.actual && Math.abs(d.offLine) >= 0.005 ? ` ${money(d.offLine)} of it isn't on a line.` : '';
+            return `Includes ${money(d.spent)} of approved and paid expenses. Change those on the Spending page.${off}`;
+          },
           headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses',
         },
         {
@@ -680,6 +702,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     setTimeout(() => tableRef.current?.scrollIntoView({ block: 'start' }), 50);
   }
 
+  fullToggle.current = () => (full ? exitFull() : enterFull());
+
   function closeDetails() {
     if (!confirmDiscard()) return;
     const id = selectedId;
@@ -837,7 +861,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
 
   return (
     <Section id="budget.detail" title="Budget detail" summary={counts} bodyClassName="flex flex-col gap-2">
-      <div className={full ? 'fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
+      <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
         aria-modal={full || undefined} aria-label={full ? `Budget detail, full screen: ${detail.version.name}` : undefined}>
       <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
       {full && (
@@ -956,6 +980,7 @@ function RowForm({ ctx, row, mode, onAddAccount, onAddLine, onDeleted, onClose }
       <p className="hint">
         {row.kind === 'category' ? 'Category' : 'Account'}: estimate {fmt(est)}, actual {fmt(act)}, variance <span className={est - act < 0 ? 'budget-over' : ''}>{fmt(est - act)}</span>.
         {row.kind === 'account' && mode === 'simple' && !row.simple && ' This account has several lines; switch to Detailed to change them.'}
+        {row.kind === 'account' && !!row.offLine && Math.abs(row.offLine) >= 0.005 && row.offLine !== row.actual && ` ${fmt(row.offLine)} of the actual isn't on a line.`}
       </p>
       <AccountForm ctx={ctx} account={account} />
       {ctx.canEdit && (
@@ -1154,6 +1179,7 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose }: {
     <aside data-pin-scope data-form-for={line.id} data-form-label={label} className="card gap-2">
       <FormTitle onClose={onClose}>{kindName}: {label}</FormTitle>
       {line.kind !== 'note' && <p className="hint">Total {fmt(total)}{isDetail ? `: ${global ? `${global.name} (${global.source === 'shoot_days' ? ctx.data.shoot_days : global.value})` : line.amount} × ${line.x} × ${fmt(Number(line.rate))}` : ', the sum of the lines in it'}.</p>}
+      {isDetail && !!Number(line.spent) && <p className="hint">Actual {fmt(Number(line.spent))}, from approved and paid expenses tagged to this line on the <Link to={`/projects/${line.project_id}/spending`}>Spending</Link> page.</p>}
       {!linesEditable && <p className="hint">This version is locked{ctx.canEdit ? '; unlock it in Version above to change its lines' : ''}.</p>}
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" onSubmit={save}>
         <label className="label md:col-span-2 lg:col-span-4">Description

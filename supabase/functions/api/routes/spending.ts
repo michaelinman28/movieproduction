@@ -46,16 +46,17 @@ spending.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   const pid = c.req.valid('param').id;
-  const [level, project, accounts, expenses] = await Promise.all([
+  const [level, project, accounts, lines, expenses] = await Promise.all([
     db.rpc('budget_level', { pid }),
     db.from('projects').select('company_id').eq('id', pid).maybeSingle(),
     db.rpc('expense_accounts', { pid }),
+    db.rpc('expense_lines', { pid }),
     all(() => db.from('expenses').select('*').eq('project_id', pid).order('spent_on', { ascending: false }).order('created_at', { ascending: false })),
   ]);
   const lvl = must<string | null>(level) ?? null;
   const cid = must<Row>(project)?.company_id;
   return send(c, {
-    level: lvl, expenses, accounts: must<Row[] | null>(accounts) ?? [],
+    level: lvl, expenses, accounts: must<Row[] | null>(accounts) ?? [], lines: must<Row[] | null>(lines) ?? [],
     vendors: lvl && cid ? await vendorsOf(db, cid) : [],
   }, 200);
 });

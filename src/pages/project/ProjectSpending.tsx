@@ -7,7 +7,7 @@ import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
 import { Section } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
-import { api, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
+import { api, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseLine, type ExpenseMethod, type ExpenseStatus, type Spending, type Vendor, type VendorInput } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { emailProblem, formatPhone } from '../../lib/contact';
@@ -35,8 +35,23 @@ function accountsInOrder(accounts: ExpenseAccount[]) {
   return cats.flatMap((c) => [c, ...accounts.filter((a) => a.parent_id === c.id).sort(byOrder)]);
 }
 
+/** Each account's budget lines in order, named so that two lines with the same name differ
+ * ("Driver", "Driver (2)"); lines no longer in the current version say so. */
+function linesByAccount(lines: ExpenseLine[]) {
+  const out = new Map<string, { key: string; label: string }[]>();
+  const sorted = [...lines].sort((a, b) => Number(b.current) - Number(a.current) || a.sort_order - b.sort_order);
+  for (const l of sorted) {
+    const list = out.get(l.account_id) ?? [];
+    const base = (l.description || 'Line') + (l.current ? '' : ' (not in this version)');
+    const n = list.filter((x) => x.label === base || x.label.startsWith(`${base} (`)).length;
+    list.push({ key: l.line_key, label: n ? `${base} (${n + 1})` : base });
+    out.set(l.account_id, list);
+  }
+  return out;
+}
+
 interface ExpenseRow {
-  id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; method: string;
+  id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; method: string;
   status: string; by: string; notes: string; notesRaw: string; canChange: boolean;
 }
 
@@ -84,6 +99,10 @@ export function ProjectSpending() {
   const vendors = useMemo(() => data?.vendors ?? [], [data]);
   const accounts = useMemo(() => accountsInOrder(data?.accounts ?? []), [data]);
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const lineChoices = useMemo(() => linesByAccount(data?.lines ?? []), [data]);
+  const lineLabel = useMemo(() => new Map([...lineChoices.values()].flat().map((l) => [l.key, l.label])), [lineChoices]);
+  const lineChoicesRef = useRef(lineChoices);
+  lineChoicesRef.current = lineChoices;
   const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
   const people = useMemo(() => team.map((m) => ({ id: m.user_id, name: displayName(m.profile) })).sort((a, b) => a.name.localeCompare(b.name)), [team]);
   const nameOf = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
@@ -95,9 +114,10 @@ export function ProjectSpending() {
   const rows = useMemo<ExpenseRow[]>(() => expenses.map((e) => ({
     id: e.id, date: e.spent_on, description: e.description, amount: Number(e.amount), tax: e.tax == null ? null : Number(e.tax),
     paidTo: paidToLabel(e), account: e.account_id ? (accountById.get(e.account_id) ? accountLabel(accountById.get(e.account_id)!) : '') : '',
+    accountId: e.account_id, line: e.line_key ? lineLabel.get(e.line_key) ?? '' : '',
     method: e.method ? labelOf(EXPENSE_METHODS, e.method) : '', status: labelOf(EXPENSE_STATUSES, e.status),
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
-  })), [expenses, paidToLabel, accountById, nameOf, canChange]);
+  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange]);
 
   const options = useMemo(() => {
     const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
@@ -123,6 +143,14 @@ export function ProjectSpending() {
           field: 'account', header: 'Account', width: 200, editable: (r: ExpenseRow) => r.canChange, editor: 'select',
           editorOptions: [NONE, ...accounts.map(accountLabel)], render: ({ value }: { value: string }) => gridDropdown(gridEsc(value || NONE)),
           headerTooltip: 'The budget category or account it\'s coded to',
+        },
+        {
+          field: 'line', header: 'Budget line', width: 180, editor: 'select',
+          editable: (r: ExpenseRow) => r.canChange && !!r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0,
+          editorOptions: (r: ExpenseRow) => [NONE, ...(r.accountId ? lineChoicesRef.current.get(r.accountId) ?? [] : []).map((l) => l.label)],
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) =>
+            (r?.canChange && r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0 ? gridDropdown(gridEsc(value || NONE)) : gridEsc(value)),
+          headerTooltip: 'Optional: the line in the account\'s budget it pays for, which then shows its own Actual',
         },
         {
           field: 'status', header: 'Status', width: 130, editable: isManager, editor: 'select', editorOptions: EXPENSE_STATUSES.map((x) => x.label),
@@ -161,7 +189,13 @@ export function ProjectSpending() {
       case 'amount': { const n = typeof v === 'number' ? v : parseMoney(text); if (n == null || Number.isNaN(n)) { await load(); return; } patch.amount = n; break; }
       case 'tax': { const n = typeof v === 'number' ? v : parseMoney(text); if (Number.isNaN(n)) { await load(); return; } patch.tax = n ?? null; break; }
       case 'paidTo': Object.assign(patch, pick(text) ? paidToIds(text) : { vendor_id: null, person_id: null }); break;
-      case 'account': patch.account_id = accounts.find((a) => accountLabel(a) === pick(text))?.id ?? null; break;
+      case 'account': {
+        patch.account_id = accounts.find((a) => accountLabel(a) === pick(text))?.id ?? null;
+        // A line belongs to one account, so a new account clears it.
+        if (patch.account_id !== ev.data.accountId) patch.line_key = null;
+        break;
+      }
+      case 'line': patch.line_key = (ev.data.accountId && lineChoices.get(ev.data.accountId)?.find((l) => l.label === pick(text))?.key) || null; break;
       case 'method': patch.method = (valueOf(EXPENSE_METHODS, text) as ExpenseMethod | undefined) ?? null; break;
       case 'status': { const s = valueOf(EXPENSE_STATUSES, text); if (!s) { await load(); return; } patch.status = s; break; }
       case 'notes': patch.notes = relinkMentions(text, ev.data.notesRaw, mentionRef.current) || null; break;
@@ -234,7 +268,7 @@ export function ProjectSpending() {
               selectionChanged: (r: ExpenseRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
             }} />
           {selected && (
-            <ExpensePanel key={selected.id} expense={selected} accounts={accounts} vendors={vendors} people={people} nameOf={nameOf}
+            <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
               onDeleted={() => setSelectedId(null)} />
           )}
@@ -250,15 +284,15 @@ export function ProjectSpending() {
   );
 }
 
-function ExpensePanel({ expense: ex, accounts, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted }: {
-  expense: Expense; accounts: ExpenseAccount[]; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted }: {
+  expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void;
 }) {
   const NEW = '__new';
   const initial = useMemo(() => ({
     spent_on: ex.spent_on, description: ex.description, amount: amountText(Number(ex.amount)), tax: ex.tax == null ? '' : amountText(Number(ex.tax)),
     paid_to: ex.vendor_id ? `v:${ex.vendor_id}` : ex.person_id ? `p:${ex.person_id}` : '', new_vendor: '',
-    account_id: ex.account_id ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
+    account_id: ex.account_id ?? '', line_key: ex.line_key ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
   }), [ex]);
   type Draft = typeof initial;
   const [draft, setDraft] = useState(initial);
@@ -283,6 +317,7 @@ function ExpensePanel({ expense: ex, accounts, vendors, people, nameOf, companyI
       if (d.amount !== initial.amount) patch.amount = amount;
       if (d.tax !== initial.tax) patch.tax = tax;
       if (d.account_id !== initial.account_id) patch.account_id = d.account_id || null;
+      if (d.line_key !== initial.line_key || d.account_id !== initial.account_id) patch.line_key = d.line_key || null;
       if (d.method !== initial.method) patch.method = (d.method || null) as ExpenseMethod | null;
       if (d.status !== initial.status) patch.status = d.status as ExpenseStatus;
       if (d.notes !== initial.notes) patch.notes = d.notes || null;
@@ -373,13 +408,22 @@ function ExpensePanel({ expense: ex, accounts, vendors, people, nameOf, companyI
               </label>
             )}
             <label className="label md:col-span-2">Account
-              <select className="field" value={draft.account_id} disabled={disabled} onChange={set('account_id')}>
+              <select className="field" value={draft.account_id} disabled={disabled} onChange={(e) => setDraft({ ...draft, account_id: e.target.value, line_key: '' })}>
                 <option value="">{NONE}</option>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.parent_id ? ' ' : ''}{accountLabel(a)}</option>)}
               </select>
               {isManager && draft.account_id && <OpenLink to={itemPath.budget(ex.project_id, draft.account_id)}>Open it on the Budget page</OpenLink>}
               {!draft.account_id && <span className="hint font-normal">Pick the budget account it's paid from{isManager ? '' : ', or leave it for a budget manager'}.</span>}
             </label>
+            {!!draft.account_id && !!lineChoices.get(draft.account_id)?.length && (
+              <label className="label md:col-span-2">Budget line (optional)
+                <select className="field" value={draft.line_key} disabled={disabled} onChange={set('line_key')}>
+                  <option value="">{NONE}</option>
+                  {lineChoices.get(draft.account_id)!.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
+                </select>
+                <span className="hint font-normal">The line in the account it pays for, such as one person's fee. That line then shows its own Actual on the Budget page.</span>
+              </label>
+            )}
             {isManager && (
               <label className="label">Status
                 <select className="field" value={draft.status} onChange={set('status')}>

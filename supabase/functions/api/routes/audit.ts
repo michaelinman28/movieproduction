@@ -20,7 +20,7 @@ type Entry = z.infer<typeof AuditEntry>;
 /** Fields that aren't worth showing: ids, stamps and things the entry already says. */
 const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'project_id', 'company_id', 'note_at', 'note_by', 'title_note_at', 'title_note_by', 'task_id', 'entry_id',
   'shoot_day_id', 'link_token', 'share_token', 'share_phones', 'viewed_version', 'viewed_at', 'shared_at', 'joined_at']);
-const HIDDEN_ON_ADD = new Set(['created_by', 'author_id', 'sort_order', 'version', 'has_account', 'confirmed_version']);
+const HIDDEN_ON_ADD = new Set(['line_key', 'created_by', 'author_id', 'sort_order', 'version', 'has_account', 'confirmed_version']);
 
 /** Fields holding the id of another item, and where to find its name. */
 const REFS: Record<string, string> = {
@@ -130,12 +130,17 @@ export async function present(db: Db, rows: Row[]): Promise<Entry[]> {
     if (t) add(t[0], t[1]);
   }
   const looked = new Map(await Promise.all([...need].map(async ([t, ids]) => [t, await namesFor(db, t, ids)] as const)));
+  // An expense names its budget line by the key the line's copies share.
+  const keys = [...new Set(rows.filter((r) => r.table_name === 'expenses' && !r.private).flatMap((r) => [r.before?.line_key, r.after?.line_key]).filter(isUuid))];
+  const lineNames = new Map<string, string>();
+  if (keys.length) for (const l of must<Row[]>(await db.from('budget_lines').select('line_key, description').in('line_key', keys))) lineNames.set(l.line_key, l.description || 'Budget line');
   const nameOf = (t: string, id: string) => looked.get(t)?.names.get(id) ?? null;
 
   const show = (table: string, field: string, v: unknown): string | null => {
     if (v === null || v === undefined || v === '') return null;
     const ref = refOf(table, field);
     if (ref && isUuid(v)) return nameOf(ref, v) ?? '(removed)';
+    if (field === 'line_key' && isUuid(v)) return lineNames.get(v) ?? '(removed)';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (Array.isArray(v)) return v.join(', ');
     if (typeof v === 'object') return JSON.stringify(v);

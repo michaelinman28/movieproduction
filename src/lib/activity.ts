@@ -29,7 +29,7 @@ const FIELD_LABELS: Record<string, string> = {
   sent_by: 'Sent by', is_admin: 'Admin', int_ext: 'Int/Ext', pages_eighths: 'Pages (eighths)', est_minutes: 'Minutes',
   due_part: 'Due part of day', start_part: 'Start part of day', at_time: 'Time', sort_order: 'Order', full_name: 'Name',
   dietary: 'Dietary needs', dietary_allergy: 'Allergy', project_type_id: 'Project type', type_id: 'Note type', actor_id: 'Actor', stand_in_id: 'Stand-in', double_id: 'Stunt double', hair_makeup: 'Hair and makeup', traits: 'Traits and arc', look_note: 'Look in this scene', character_id: 'Character', owner_id: 'Owner', person_id: 'Filled by',
-  spent_on: 'Date', vendor_id: 'Vendor', submitted_by: 'Submitted by', reviewed_by: 'Reviewed by', reviewed_at: 'Reviewed', account_id: 'Account', quick_actual: 'Actual', w9_collected: 'W-9 on file', method: 'Paid by',
+  spent_on: 'Date', vendor_id: 'Vendor', submitted_by: 'Submitted by', reviewed_by: 'Reviewed by', reviewed_at: 'Reviewed', account_id: 'Account', quick_actual: 'Actual', w9_collected: 'W-9 on file', method: 'Paid by', line_key: 'Budget line',
   confirmed_version: 'Confirmed version', confirmed_at: 'Confirmed', sent_at: 'Sent', version: 'Version', body: 'Text',
 };
 export function fieldLabel(f: string) {

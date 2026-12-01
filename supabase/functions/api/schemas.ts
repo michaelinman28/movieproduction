@@ -1028,6 +1028,8 @@ export const BudgetLine = z.object({
   phase: BudgetPhase.nullable(), notes: nullableText, sort_order: z.number().int(),
   role_id: Uuid.nullable().openapi({ description: 'The role this line pays for; who fills it comes from the project team' }),
   person_id: Uuid.nullable().optional().openapi({ description: 'Who this line pays, when more than one person holds its role; blank means anyone in the role' }),
+  line_key: Uuid.optional().openapi({ description: 'Kept by copies of this line in other versions; expenses name a line by it' }),
+  spent: money.optional().openapi({ description: 'Approved and paid expenses tagged to this line' }),
 }).openapi('BudgetLine');
 export const BudgetLineInput = z.object({
   account_id: Uuid.optional(), parent_id: Uuid.nullable().optional(), kind: z.enum(['detail', 'group', 'note']).optional(),
@@ -1106,6 +1108,7 @@ export const Expense = z.object({
   tax: money.nullable().openapi({ description: 'How much of the amount was tax', example: 84 }),
   vendor_id: Uuid.nullable().openapi({ description: 'Paid to this vendor…' }),
   person_id: Uuid.nullable().openapi({ description: '…or to this person on the project (never both)' }),
+  line_key: Uuid.nullable().optional().openapi({ description: 'The budget line it pays for (optional), in its account; it follows the line into copied versions' }),
   method: ExpenseMethod.nullable(),
   status: ExpenseStatus,
   notes: nullableText,
@@ -1122,6 +1125,7 @@ export const ExpenseInput = z.object({
   tax: z.number().min(-1e11).max(1e11).nullable().optional(),
   vendor_id: Uuid.nullable().optional(),
   person_id: Uuid.nullable().optional(),
+  line_key: Uuid.nullable().optional(),
   method: ExpenseMethod.nullable().optional(),
   status: ExpenseStatus.optional().openapi({ description: 'Only budget managers set anything but submitted' }),
   notes: z.string().max(3000).nullable().optional(),
@@ -1129,9 +1133,14 @@ export const ExpenseInput = z.object({
 export const ExpenseAccount = z.object({
   id: Uuid, parent_id: Uuid.nullable(), number: nullableText, name: z.string(), sort_order: z.number().int(),
 }).openapi('ExpenseAccount');
+export const ExpenseLine = z.object({
+  line_key: Uuid, account_id: Uuid, description: z.string(), sort_order: z.number().int(),
+  current: z.boolean().openapi({ description: 'In the baseline version (or the newest, when none is the baseline); others are lines an expense already names' }),
+}).openapi('ExpenseLine');
 export const Spending = z.object({
   level: BudgetLevel.nullable().openapi({ description: 'Your access to the project\'s budget. Submitters see only their own expenses' }),
   expenses: z.array(Expense),
   accounts: z.array(ExpenseAccount).openapi({ description: 'The budget\'s categories and accounts, names only, to code expenses to' }),
+  lines: z.array(ExpenseLine).openapi({ description: 'Budget lines an expense can name, names only' }),
   vendors: z.array(Vendor),
 }).openapi('Spending');

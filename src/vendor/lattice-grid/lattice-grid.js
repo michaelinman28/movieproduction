@@ -1266,6 +1266,13 @@
       tb.append(el('div', 'lg-spacer'));
       if (has('undoRedo')) tb.append(mkBtn('↶', 'Undo (Ctrl+Z)', () => this.undo()), mkBtn('↷', 'Redo (Ctrl+Y)', () => this.redo()));
       if (has('expandCollapse')) tb.append(mkBtn('Expand', 'Expand all groups', () => this.expandAll()), mkBtn('Collapse', 'Collapse all groups', () => this.collapseAll()));
+      // Local patch (movieproduction): extra buttons from the page, after Expand/Collapse.
+      // { label, title, html?, className?, onClick }
+      for (const b of this.o.toolbarButtons || []) {
+        const btn = mkBtn(b.label, b.title, (e) => b.onClick(e), b.className);
+        if (b.html) { btn.innerHTML = b.html; btn.setAttribute('aria-label', b.label); }
+        tb.append(btn);
+      }
       if (has('export')) tb.append(mkBtn('CSV', 'Export to CSV', () => this.exportCsv()), mkBtn('Excel', 'Export to Excel (.xlsx)', () => this.exportExcel()));
       if (this.o.sideBar && has('panels')) tb.append(mkBtn('☰ Panels', 'Toggle columns & filters panel', () => this.toggleSideBar()));
       return tb;
