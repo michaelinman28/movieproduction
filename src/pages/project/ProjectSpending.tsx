@@ -90,7 +90,7 @@ interface ExpenseRow {
 export function duplicatesOf(expenses: Expense[]): Map<string, Expense[]> {
   const groups = new Map<string, Expense[]>();
   for (const e of expenses) {
-    if (e.status === 'rejected' || !Number(e.amount) || (!e.vendor_id && !e.person_id)) continue;
+    if (e.status === 'rejected' || e.not_duplicate || !Number(e.amount) || (!e.vendor_id && !e.person_id)) continue;
     const k = `${e.spent_on}|${Number(e.amount).toFixed(2)}|${e.vendor_id ?? ''}|${e.person_id ?? ''}`;
     groups.set(k, [...(groups.get(k) ?? []), e]);
   }
@@ -622,8 +622,10 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   const disabled = !canChange;
   const typed = parseMoney(draft.amount);
   // The same date, amount and paid to as another expense: maybe the same receipt twice.
-  const twins = typed && !Number.isNaN(typed) && draft.paid_to && draft.paid_to !== NEW && draft.status !== 'rejected'
-    ? others.filter((o) => o.id !== ex.id && o.status !== 'rejected' && o.spent_on === draft.spent_on && Number(o.amount).toFixed(2) === typed.toFixed(2)
+  // Marked "Not a duplicate" (by a manager): no warning, unless the date, amount or payee is changed here.
+  const keyChanged = draft.spent_on !== initial.spent_on || draft.amount.trim() !== initial.amount.trim() || draft.paid_to !== initial.paid_to;
+  const twins = typed && !Number.isNaN(typed) && draft.paid_to && draft.paid_to !== NEW && draft.status !== 'rejected' && (!ex.not_duplicate || keyChanged)
+    ? others.filter((o) => o.id !== ex.id && o.status !== 'rejected' && !o.not_duplicate && o.spent_on === draft.spent_on && Number(o.amount).toFixed(2) === typed.toFixed(2)
       && (draft.paid_to === (o.vendor_id ? `v:${o.vendor_id}` : o.person_id ? `p:${o.person_id}` : '')))
     : [];
   const over = start?.left != null && typed != null && !Number.isNaN(typed) && typed > start.left ? typed - start.left : 0;
@@ -654,8 +656,10 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
         <p className="error">
           Possible duplicate: {twins.length === 1 ? 'another expense has' : `${twins.length} other expenses have`} the same date, amount and paid to
           ({twins.map((t, n) => <span key={t.id}>{n ? ', ' : ''}<Link to={itemPath.expense(ex.project_id, t.id)}>{t.description}</Link></span>)}). Check it isn't the same receipt twice.
+          {isManager && !isNew && !changed && <>{' '}<button type="button" className="btn-link text-sm" onClick={() => run(() => api.updateExpense(ex.id, { not_duplicate: true }), `Marked ${ex.description} as not a duplicate.`)}>Not a duplicate</button></>}
         </p>
       )}
+      {ex.not_duplicate && !twins.length && <p className="hint">Checked: not a duplicate{isManager ? <>{' · '}<button type="button" className="btn-link text-sm" onClick={() => run(() => api.updateExpense(ex.id, { not_duplicate: false }), `${ex.description} can be flagged as a duplicate again.`)}>Undo</button></> : null}.</p>}
       <form className="flex flex-col gap-2" onSubmit={save}>
         <Section id="project.spending.expense" title="Details" level="h4">
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4">

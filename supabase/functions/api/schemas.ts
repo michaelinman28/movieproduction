@@ -1112,6 +1112,7 @@ export const Expense = z.object({
   method: ExpenseMethod.nullable(),
   status: ExpenseStatus,
   notes: nullableText,
+  not_duplicate: z.boolean().optional().openapi({ description: 'A budget manager checked it isn\'t the same as another expense with its date, amount and payee' }),
   submitted_by: Uuid.nullable(),
   reviewed_by: Uuid.nullable().openapi({ description: 'Who approved, rejected or marked it paid' }),
   reviewed_at: z.string().nullable(),
@@ -1129,6 +1130,7 @@ export const ExpenseInput = z.object({
   method: ExpenseMethod.nullable().optional(),
   status: ExpenseStatus.optional().openapi({ description: 'Only budget managers set anything but submitted' }),
   notes: z.string().max(3000).nullable().optional(),
+  not_duplicate: z.boolean().optional().openapi({ description: 'Budget managers only. Cleared when the date, amount or payee changes' }),
 }).openapi('ExpenseInput');
 export const ExpenseAccount = z.object({
   id: Uuid, parent_id: Uuid.nullable(), number: nullableText, name: z.string(), sort_order: z.number().int(),

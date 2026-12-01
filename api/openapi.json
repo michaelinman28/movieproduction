@@ -6783,6 +6783,10 @@
               "null"
             ]
           },
+          "not_duplicate": {
+            "type": "boolean",
+            "description": "A budget manager checked it isn't the same as another expense with its date, amount and payee"
+          },
           "submitted_by": {
             "type": [
               "string",
@@ -7062,6 +7066,10 @@
               "null"
             ],
             "maxLength": 3000
+          },
+          "not_duplicate": {
+            "type": "boolean",
+            "description": "Budget managers only. Cleared when the date, amount or payee changes"
           }
         }
       },
@@ -18516,6 +18524,10 @@
                       "null"
                     ],
                     "maxLength": 3000
+                  },
+                  "not_duplicate": {
+                    "type": "boolean",
+                    "description": "Budget managers only. Cleared when the date, amount or payee changes"
                   }
                 },
                 "required": [

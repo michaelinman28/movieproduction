@@ -198,9 +198,11 @@ export interface Expense {
   vendor_id: string | null; person_id: string | null; method: ExpenseMethod | null; status: ExpenseStatus; notes: string | null;
   /** The budget line it pays for (optional), in its account. */
   line_key?: string | null;
+  /** A budget manager checked it isn't the same as another with its date, amount and payee. */
+  not_duplicate?: boolean;
   submitted_by: string | null; reviewed_by: string | null; reviewed_at: string | null; created_at: string; updated_at: string;
 }
-export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes'>>;
+export type ExpenseInput = Partial<Pick<Expense, 'account_id' | 'spent_on' | 'description' | 'amount' | 'tax' | 'vendor_id' | 'person_id' | 'line_key' | 'method' | 'status' | 'notes' | 'not_duplicate'>>;
 /** A budget category or account by name only, to code an expense to. */
 export interface ExpenseAccount { id: string; parent_id: string | null; number: string | null; name: string; sort_order: number }
 /** A budget line by name only, to tag an expense to. current: in the baseline (or newest) version. */

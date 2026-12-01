@@ -52,7 +52,7 @@ An expense with no **Account** isn't in any **Actual** on the budget yet. When t
 
 ### Possible duplicates
 
-When two expenses have the same date, amount and **Paid to**, they may be the same receipt logged twice. Both show a red **⚠** before their description in the table, and the expense's form says "Possible duplicate" with a link to the other one. It's only a warning: if they really are two purchases, leave them. Otherwise reject or delete the extra one. Rejected expenses don't count as duplicates.
+When two expenses have the same date, amount and **Paid to**, they may be the same receipt logged twice. Both show a red **⚠** before their description in the table, and the expense's form says "Possible duplicate" with a link to the other one. It's only a warning. If they really are two purchases, a budget manager taps **Not a duplicate** at the end of the warning in either one's form, and the warning goes from both. The form then says "Checked: not a duplicate", with **Undo** to bring the warning back. Changing that expense's date, amount or **Paid to** clears the check, so it's looked at again. If it is the same receipt twice, reject or delete the extra one. Rejected expenses don't count as duplicates.
 
 ### Open an expense's account or line on the Budget page
 

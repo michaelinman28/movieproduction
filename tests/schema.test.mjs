@@ -1144,6 +1144,10 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await as(U.b, `delete from budget_lines where id=$1`, [ln.id]);
   await expect('deleting the line in one version keeps the tag', () => as(U.b, `select line_key from expenses where id=$1`, [e1.id]), (r) => r[0]?.line_key === ln.line_key);
   await expect('and its name for the pick list', () => as(U.d, `select description from expense_lines($1)`, [sp.id]), (r) => r.some((x) => x.description === 'Lens package'));
+  // Not a duplicate: managers mark it; changing the date, amount or payee clears it.
+  await expect('submitter cannot mark not a duplicate', () => as(U.d, `insert into expenses (project_id,description,amount,not_duplicate) values ($1,'Dup',5,true)`, [sp.id]), isErr);
+  await expect('manager marks not a duplicate', () => as(U.b, `update expenses set not_duplicate=true where id=$1 returning not_duplicate`, [e1.id]), (r) => r[0]?.not_duplicate === true);
+  await expect('changing the amount clears it', () => as(U.b, `update expenses set amount=1250 where id=$1 returning not_duplicate`, [e1.id]), (r) => r[0]?.not_duplicate === false);
   await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);
