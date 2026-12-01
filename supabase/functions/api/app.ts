@@ -112,8 +112,14 @@ export function createApp(config: ApiConfig) {
     ],
   }));
   const docsUrl = config.publicUrl ? `${config.publicUrl}/openapi.json` : `${base}/openapi.json`;
-  api.get('/docs', swaggerUI({ url: docsUrl, version: '5.34.1', persistAuthorization: true, title: 'Movie Production API' }));
-  api.get('/', (c) => c.redirect(config.publicUrl ? `${config.publicUrl}/docs` : `${base}/docs`));
+  if (config.docsPageUrl) {
+    const page = config.docsPageUrl;
+    api.get('/docs', (c) => c.redirect(page));
+    api.get('/', (c) => c.redirect(page));
+  } else {
+    api.get('/docs', swaggerUI({ url: docsUrl, version: '5.34.1', persistAuthorization: true, title: 'Movie Production API' }));
+    api.get('/', (c) => c.redirect(config.publicUrl ? `${config.publicUrl}/docs` : `${base}/docs`));
+  }
 
   if (!base) return api;
   return new OpenAPIHono<Env>().route(base, api);

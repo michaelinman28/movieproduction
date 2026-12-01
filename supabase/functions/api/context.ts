@@ -8,6 +8,10 @@ export interface ApiConfig {
   /** Public address of the API, when it differs from the request URL (e.g. behind
    * Supabase's /functions/v1 prefix). Used for Swagger links and the spec's server. */
   publicUrl?: string;
+  /** Where /docs sends browsers instead of serving Swagger UI itself. Supabase Edge
+   * Functions serve HTML as plain text, so there Swagger UI lives on the web app's
+   * host (/api-docs/). Left out locally, where /docs serves Swagger UI directly. */
+  docsPageUrl?: string;
   supabaseUrl: string;
   /** The project's publishable (anon) key. Never the secret key: the database's
    * row-level security decides what each caller can see and change. */

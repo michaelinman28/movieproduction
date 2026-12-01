@@ -452,6 +452,14 @@ There are three layers, and each one can be run and tested by itself.
   OpenAPI document.
 - **Swagger UI** is served at `/docs` and the spec at `/openapi.json`. A copy of
   the spec is kept in the repo at `api/openapi.json` (`npm run api:spec`).
+- **Live Swagger UI is on the web app's host:** https://movie-prod.netlify.app/api-docs/
+  (`api-docs/index.html` + `src/apiDocs/main.ts`, built by Vite as a second page with
+  `swagger-ui-dist`, reading `VITE_API_URL/openapi.json`). Supabase Edge Functions send
+  HTML to browsers as `text/plain` with a sandbox CSP, so a page served by the function
+  shows as source code. On Supabase the API's `/docs` (and `/`) therefore redirect to
+  that page (`docsPageUrl` in `index.ts`, override with the `API_DOCS_PAGE` secret).
+  Locally, `npm run api` still serves Swagger UI itself at http://localhost:8787/docs,
+  and `npm run dev` also serves the page at http://localhost:5173/api-docs/.
 - The same code runs in two places:
   - **Locally on Node:** `npm run api` serves it at http://localhost:8787.
   - **On Supabase Edge Functions (Deno):** deployed as the function `api`, at
@@ -766,7 +774,7 @@ Checks: `npm run typecheck` (app and API), `npm run test:db` (security rules), `
 |---|---|
 | Web app | https://movie-prod.netlify.app/ (rebuilt on every push to `main`) |
 | PR previews | `https://deploy-preview-<number>--movie-prod.netlify.app/` (one per pull request, linked on the PR) |
-| API | https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api (Swagger at [/docs](https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api/docs)) |
+| API | https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api (Swagger at https://movie-prod.netlify.app/api-docs/) |
 | Database | Supabase project `qixblelhruxdzxfaeamz` |
 
 ## Roadmap
