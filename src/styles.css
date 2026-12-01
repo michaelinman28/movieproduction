@@ -702,6 +702,8 @@ a.mention:hover { text-decoration: underline; }
 .budget-fs .fs-exit, .budget-full .budget-fs .fs-enter { display: none; }
 .budget-full .budget-fs .fs-exit { display: block; }
 @media (pointer: coarse) { .lg-root .lg-btn.budget-fs { min-width: 44px; height: 44px; } }
+/* Phones: the toolbar wraps, so Refresh and the full screen icon go to the right of their own row. */
+@media (max-width: 639px) { .lg-toolbar .lg-btn.budget-fs:not(.budget-fs + .budget-fs) { margin-left: auto; } }
 /* A form pick-list with a search box (SearchSelect): a .field that looks like a select. */
 .field.search-select { display: flex; align-items: center; gap: 0.5rem; text-align: left; cursor: pointer; }
 .field.search-select:disabled { cursor: default; }
