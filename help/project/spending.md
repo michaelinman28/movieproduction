@@ -38,11 +38,21 @@ To enter a batch of expenses, such as a stack of receipts, work right in the tab
 4. Repeat for each expense. Tap the **Refresh** icon to load changes other people made.
 5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page.
 
-Full screen has no forms, so to approve, see the History of an expense or delete it, leave full screen and tap its row.
+In full screen each row has a trash can at the far left in place of the tick box. Tap it to delete that expense (it asks first). Budget managers can delete any expense; anyone else only their own until it's reviewed.
+
+Full screen has no forms, so to approve an expense or see its History, leave full screen and tap its row.
 
 ### Find expenses
 
 Type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. Tap the round arrow (**Refresh**) at the right of the table's toolbar to load expenses other people added or changed. See [Filter and sort](/help/working/tables#filter-and-sort).
+
+### Expenses that need an account
+
+An expense with no **Account** isn't in any **Actual** on the budget yet. When there are some, a line above the table says how many, such as "2 expenses need an account". Tap **Show them** to filter the table to just those, then pick each one's **Account**. Tap **Clear filters** to see everything again.
+
+### Possible duplicates
+
+When two expenses have the same date, amount and **Paid to**, they may be the same receipt logged twice. Both show a red **⚠** before their description in the table, and the expense's form says "Possible duplicate" with a link to the other one. It's only a warning: if they really are two purchases, leave them. Otherwise reject or delete the extra one. Rejected expenses don't count as duplicates.
 
 ### Open an expense's account or line on the Budget page
 

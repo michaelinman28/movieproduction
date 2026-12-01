@@ -16,7 +16,7 @@ import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from 
 import { emailProblem, formatPhone } from '../../lib/contact';
 import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { FULL_ICON, MONEY_FULL_KEY, REFRESH_ICON, useFullScreen } from '../../lib/fullScreen';
+import { FULL_ICON, MONEY_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -79,6 +79,24 @@ function linesByAccount(lines: ExpenseLine[]) {
 interface ExpenseRow {
   id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; lineKey: string | null; paidToId: string; method: string;
   status: string; by: string; notes: string; notesRaw: string; canChange: boolean;
+  /** Another expense has the same date, amount and paid to: maybe the same receipt twice. */
+  dup: boolean;
+}
+
+/**
+ * Expenses that look like the same receipt logged twice: the same date, amount and who was
+ * paid (not counting rejected ones, or $0 rows still being filled in). Maps each to the others.
+ */
+export function duplicatesOf(expenses: Expense[]): Map<string, Expense[]> {
+  const groups = new Map<string, Expense[]>();
+  for (const e of expenses) {
+    if (e.status === 'rejected' || !Number(e.amount) || (!e.vendor_id && !e.person_id)) continue;
+    const k = `${e.spent_on}|${Number(e.amount).toFixed(2)}|${e.vendor_id ?? ''}|${e.person_id ?? ''}`;
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+  const out = new Map<string, Expense[]>();
+  for (const list of groups.values()) if (list.length > 1) for (const e of list) out.set(e.id, list.filter((x) => x.id !== e.id));
+  return out;
 }
 
 /**
@@ -139,6 +157,9 @@ export function ProjectSpending() {
   const paidToLabel = useCallback((e: Pick<Expense, 'vendor_id' | 'person_id'>) =>
     e.vendor_id ? vendorById.get(e.vendor_id)?.name ?? '' : e.person_id ? personLabel(nameOf.get(e.person_id) ?? 'Someone') : '', [vendorById, nameOf]);
 
+  const dups = useMemo(() => duplicatesOf(expenses), [expenses]);
+  /** Expenses with no account yet (not rejected): they aren't in any Actual until coded. */
+  const uncoded = expenses.filter((e) => !e.account_id && e.status !== 'rejected').length;
   const rows = useMemo<ExpenseRow[]>(() => expenses.map((e) => ({
     id: e.id, date: e.spent_on, description: e.description, amount: Number(e.amount), tax: e.tax == null ? null : Number(e.tax),
     paidTo: paidToLabel(e), account: e.account_id ? (accountById.get(e.account_id) ? accountLabel(accountById.get(e.account_id)!) : '') : '',
@@ -146,7 +167,8 @@ export function ProjectSpending() {
     paidToId: e.vendor_id ? `v:${e.vendor_id}` : e.person_id ? `p:${e.person_id}` : '',
     method: e.method ? labelOf(EXPENSE_METHODS, e.method) : '', status: labelOf(EXPENSE_STATUSES, e.status),
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
-  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange]);
+    dup: dups.has(e.id),
+  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange, dups]);
 
   // A budget row's Actual links here (?actual=<account or category>&lines=<keys>):
   // filter the table to the approved and paid expenses in it, with its own filters, so
@@ -237,12 +259,23 @@ export function ProjectSpending() {
         { label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
-      selection: 'single', rowClickSelection: true,
+      // Full screen has no forms, so no row picking: a trash can on each row deletes it instead.
+      selection: full ? null : 'single', rowClickSelection: !full,
       totalsRow: true, totalsLabel: 'Total (not counting rejected)',
       emptyMessage: 'No expenses yet',
       columns: [
+        ...(full ? [{
+          field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete an expense',
+          render: ({ data: r }: { data: ExpenseRow }) => (r && (isManager || (r.canChange && r.status === 'Submitted'))
+            ? `<button type="button" class="budget-icon budget-icon-danger" data-expense-delete="${gridEsc(r.id)}" title="Delete this expense" aria-label="Delete ${gridEsc(r.description)}">${TRASH_ICON}</button>` : ''),
+        }] : []),
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: ExpenseRow) => r.canChange, sort: 'desc' },
-        { field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange },
+        {
+          field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
+          // Flags a possible duplicate (same date, amount and paid to as another).
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.dup
+            ? `<span class="expense-dup" title="Possible duplicate: another expense has the same date, amount and paid to">⚠</span> ${gridEsc(value)}` : gridEsc(value)),
+        },
         {
           field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
           editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
@@ -387,6 +420,23 @@ export function ProjectSpending() {
     };
     setTimeout(edit, 100);
   }
+  // Full screen: the trash can on a row deletes it (after asking).
+  async function removeRow(id: string) {
+    const e = expenses.find((x) => x.id === id);
+    if (!e || !window.confirm(`Delete the expense ${e.description}?`)) return;
+    if (await run(() => api.deleteExpense(id), `Deleted ${e.description}.`) && selectedId === id) setSelectedId(null);
+  }
+  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-delete]');
+    if (!del || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    void removeRow(del.dataset.expenseDelete!);
+  }
+  /** Show just the expenses with no account (Account filtered to blank). */
+  function showUncoded() {
+    grid?.setFilterModel({ account: { type: 'set', values: [''] } });
+  }
   function enterFull() {
     if (!confirmDiscard()) return;
     setSelectedId(null);
@@ -407,6 +457,12 @@ export function ProjectSpending() {
     ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}, ${money(counted)} approved${waiting ? `, ${waiting} waiting` : ''}`
     : undefined;
   const mineOnly = level === 'submitter';
+  const uncodedNote = uncoded > 0 && !mineOnly && (
+    <p className={`hint ${full ? '' : 'mb-2'}`}>
+      {uncoded === 1 ? '1 expense needs an account' : `${uncoded} expenses need an account`}, so {uncoded === 1 ? 'it isn\'t' : 'they aren\'t'} in any Actual on the budget yet.{' '}
+      <button type="button" className="btn-link text-sm" onClick={showUncoded}>Show {uncoded === 1 ? 'it' : 'them'}</button>
+    </p>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -421,6 +477,7 @@ export function ProjectSpending() {
             </div>
             {error && <p className="error">{error}</p>}
             {notice && <p className="notice">{notice}</p>}
+            {uncodedNote}
           </div>
         )}
         {canAdd && !full && (
@@ -436,13 +493,15 @@ export function ProjectSpending() {
         )}
         {!full && error && <p className="error">{error}</p>}
         {!full && notice && <p className="notice">{notice}</p>}
+        {!full && uncodedNote}
         {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
         {!full && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
             Select an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
-        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''}>
+        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
+          onClick={(e) => { if ((e.target as HTMLElement).closest('[data-expense-delete]')) e.preventDefault(); }}>
           <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
@@ -455,14 +514,14 @@ export function ProjectSpending() {
           <div className="mt-4">
             <ExpensePanel key="new-expense" expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange run={run} seesBudget={seesBudget}
-              start={start} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
+              start={start} others={expenses} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
           </div>
         )}
         {selected && !full && (
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
-              onDeleted={() => setSelectedId(null)} seesBudget={seesBudget} />
+              onDeleted={() => setSelectedId(null)} seesBudget={seesBudget} others={expenses} />
           </div>
         )}
       </Section>
@@ -491,10 +550,12 @@ export interface ExpenseStart {
  * An expense's form. With `start`, a new expense: filled in from a budget row, created by
  * Save expense (Cancel drops it), with no review buttons, History or Delete.
  */
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget, start, onCreated }: {
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, seesBudget, start, onCreated, others }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
   start?: ExpenseStart; onCreated?: (id: string) => void;
+  /** Every expense, to warn when this one looks like another logged twice. */
+  others: Expense[];
 }) {
   const NEW = '__new';
   const isNew = !!start;
@@ -560,6 +621,11 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   const reviewer = ex.reviewed_by ? nameOf.get(ex.reviewed_by) ?? 'someone' : null;
   const disabled = !canChange;
   const typed = parseMoney(draft.amount);
+  // The same date, amount and paid to as another expense: maybe the same receipt twice.
+  const twins = typed && !Number.isNaN(typed) && draft.paid_to && draft.paid_to !== NEW && draft.status !== 'rejected'
+    ? others.filter((o) => o.id !== ex.id && o.status !== 'rejected' && o.spent_on === draft.spent_on && Number(o.amount).toFixed(2) === typed.toFixed(2)
+      && (draft.paid_to === (o.vendor_id ? `v:${o.vendor_id}` : o.person_id ? `p:${o.person_id}` : '')))
+    : [];
   const over = start?.left != null && typed != null && !Number.isNaN(typed) && typed > start.left ? typed - start.left : 0;
 
   return (
@@ -583,6 +649,12 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={changed} onClick={() => review('paid', 'Marked paid:')}>Mark paid</button>
         </div>
+      )}
+      {twins.length > 0 && (
+        <p className="error">
+          Possible duplicate: {twins.length === 1 ? 'another expense has' : `${twins.length} other expenses have`} the same date, amount and paid to
+          ({twins.map((t, n) => <span key={t.id}>{n ? ', ' : ''}<Link to={itemPath.expense(ex.project_id, t.id)}>{t.description}</Link></span>)}). Check it isn't the same receipt twice.
+        </p>
       )}
       <form className="flex flex-col gap-2" onSubmit={save}>
         <Section id="project.spending.expense" title="Details" level="h4">
