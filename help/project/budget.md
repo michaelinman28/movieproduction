@@ -84,7 +84,7 @@ You can also type it in **To complete (cost report)** in the account's form unde
 ### Print or save the cost report as a PDF
 
 1. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Cost report table.
-2. The whole report prints as sections, categories and accounts with their totals, whatever grouping or filters the table has. The company, project, the baseline it compares with and today's date are at the top, and To complete amounts a budget manager typed are marked *.
+2. It prints landscape. The grand total is under the title. Accounts with nothing budgeted or spent are left off, and so are empty categories, empty sections and markups that come to nothing. The totals still include them. To complete amounts a budget manager typed are marked *, and an amount over budget is red, in parentheses.
 3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
 If no version is the baseline yet, the report compares with the version you're looking at and says so. Tap **Make baseline** on the approved budget to fix that.
