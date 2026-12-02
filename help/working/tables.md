@@ -38,7 +38,7 @@ Tap **Columns** above a table to show or hide columns, or **Show all columns**. 
 
 ## Full screen and Refresh
 
-Every main table (Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity, Budget and Spending) has two icons at the right of its toolbar:
+Every main table (Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity, Budget, Spending and Petty cash) has two icons at the right of its toolbar:
 
 - **Refresh** (a circular arrow) loads the latest rows, including changes other people made since you opened the page. **Refreshing…** shows at the bottom of the screen while it works.
 - **Full screen** (four corners) shows just the table, filling the screen, so you can see more rows and columns.
@@ -46,7 +46,7 @@ Every main table (Tasks, Scenes, Characters, Elements, Shoot days, Locations, Te
 In full screen:
 
 1. Change values right in the table, the same way as on the page. **Columns** is at the top right.
-2. To add a row, tap **+ Add** in the table's toolbar, beside Refresh (for example **Add scene** or **Add character**; on a phone it's just the **+**). The new row gets a starting value (such as the next scene number, the day after the last shoot day, or New character) and you start typing in it right away. On Team, **+ Add to project** opens a list of company members who aren't on the project yet: type to search, then tap a name to add them. Activity and Project notes have no Add: they list things made elsewhere.
+2. To add a row, tap **+ Add** in the table's toolbar, beside Refresh (for example **Add scene** or **Add character**; on a phone it's just the **+**). The new row gets a starting value (such as the next scene number, the day after the last shoot day, or New character) and you start typing in it right away. On Team, **+ Add to project** opens a list of company members who aren't on the project yet: type to search, then tap a name to add them. Petty cash's **+ Give float** works the same way, with the people who can hold a float. Activity and Project notes have no Add: they list things made elsewhere.
 3. Tables have no forms in full screen. To see a row's form, leave full screen and select the row.
 4. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back.
 

@@ -610,7 +610,9 @@ export function ProjectSpending() {
           reload={() => refreshing(load)} />
       )}
       <PettyCash projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
-        people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} />
+        people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} reload={load}
+        onEnterFull={() => { setFull(false); poFull.setFull(false); }}
+        messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>} />
       {!mineOnly && (
         <p className="hint">
           Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.

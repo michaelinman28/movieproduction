@@ -222,6 +222,16 @@ The float's form lists every bit of cash under **Cash given and returned**, with
 
 A float can be closed only when nothing is on hand: record the cash returned, or add the missing receipts, then tap **Close float**. A closed float takes no more receipts or cash; **Reopen float** opens it again. A float with receipts can't be deleted; close it instead.
 
+### Petty cash in full screen
+
+1. Tap the **Full screen** icon (four corners) at the right of the Petty cash table's toolbar.
+2. Budget managers tap **+ Give float** (just **+** on a phone), then tap who holds it in the list (type to search). A float named New float is added; type what it's for right in the row. Add the cash given in its details, after you leave full screen.
+3. Tap the round arrow (**Refresh**) to load changes other people made.
+4. Tap a float's **Details** icon to leave full screen and open its form.
+5. Tap the **Full screen** icon again (or press **Esc**) to go back.
+
+Only one Spending table is full screen at a time. See also [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## Vendors
 
 Who gets paid is kept on the company's [Vendors](/help/company/vendors) page, shared by every project. People on the project team aren't vendors: pick them under **People on the project** in **Paid to**.

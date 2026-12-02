@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FormTitle } from '../FormTitle';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTable';
 import { ItemHistory } from '../ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
+import { PickManyMenu } from '../PickManyMenu';
 import { SearchSelect } from '../SearchSelect';
 import { Section, openSection } from '../Section';
 import { TableHint } from '../TableHint';
@@ -39,12 +41,18 @@ export function receiptForFloat(f: PettyCashFloat, holder: string | null): strin
  * other. On hand is what the holder should still have: cash given, less cash returned,
  * less receipts. A float closes once nothing is on hand.
  */
-export function PettyCash({ projectId, companyId, level, me, floats, expenses, people, budgetPeople, nameOf, isAdmin, run }: {
+export function PettyCash({ projectId, companyId, level, me, floats, expenses, people, budgetPeople, nameOf, isAdmin, run, reload, onEnterFull, messages }: {
   projectId: string; companyId: string; level: string | null; me: string | undefined; floats: PettyCashFloat[]; expenses: Expense[];
   people: { id: string; name: string }[];
   /** Who has budget access (managers only know this): only they can hold a float. */
   budgetPeople: Set<string>;
   nameOf: Map<string, string>; isAdmin: boolean; run: Run;
+  /** Reloads the Spending page's data (Refresh). */
+  reload: () => Promise<unknown>;
+  /** Going full screen here leaves the page's other full screen tables. */
+  onEnterFull?: () => void;
+  /** The page's error and notice, shown in the full screen bar (the page's own are behind it). */
+  messages?: ReactNode;
 }) {
   const isManager = level === 'manager';
   const { mentionables } = useNoteMentionables();
@@ -65,6 +73,27 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     status: labelOf(FLOAT_STATUSES, f.status), opened: f.created_at.slice(0, 10), notes: notePlain(f.notes), notesRaw: f.notes ?? '',
   })), [floats, nameOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Full screen has no forms: + Give float opens a list of who can hold one, adds the float
+  // for them and starts typing what it's for in the new row.
+  const [pickAt, setPickAt] = useState<DOMRect | null>(null);
+  const gridRef = useRef<unknown>(null);
+  const fs = useTableFullScreen('mp-pettycash-full', {
+    what: 'petty cash floats', refresh: reload,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); onEnterFull?.(); },
+    add: isManager && holders.length ? {
+      label: 'Give float',
+      onAdd: () => { const b = document.querySelector('.budget-full .fs-add'); setPickAt(b ? b.getBoundingClientRect() : null); },
+    } : undefined,
+  });
+  async function addInTable(holderId: string) {
+    let id = '';
+    if (await run(async () => { id = (await api.createFloat(projectId, { holder_id: holderId, purpose: 'New float' })).id; },
+      `Gave ${holderName(holderId)} a float. Type what it's for, then add the cash given in its details.`)) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => gridRef.current, id, 'purpose');
+    }
+  }
+
   const options = useMemo(() => {
     const holderChoices = [...holders.map((p) => ({ id: p.id, name: p.name }))];
     const sum = (field: 'given' | 'spent' | 'returned' | 'onHand') => (list: FloatRow[]) => list.reduce((s, r) => s + r[field], 0);
@@ -74,6 +103,8 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     return {
       rowId: (r: FloatRow) => r.id,
       toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      // Refresh and Full screen sit at the right of the table's toolbar.
+      toolbarButtons: fs.toolbarButtons,
       // As with expenses and POs, the Details icon at the left opens a float's form.
       selection: null,
       totalsRow: true, totalsLabel: 'Total',
@@ -111,7 +142,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
         },
       ],
     };
-  }, [holders, isManager, projectId]);
+  }, [holders, isManager, projectId, fs.toolbarButtons]);
 
   async function saveCell(ev: { data: FloatRow; column: string; newValue: unknown }) {
     const text = typeof ev.newValue === 'string' ? ev.newValue.trim() : '';
@@ -129,6 +160,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
 
   // A float link (?float=<id>), from an expense, an alert or the activity log: its form.
   useOpenFromLink((id) => floats.some((f) => f.id === id), (id) => {
+    fs.setFull(false);
     openSection('project.spending.pettycash');
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
@@ -155,6 +187,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   }
 
   function openDetails(id: string) {
+    if (fs.full) fs.setFull(false);
     if (id === selectedId) { scrollToForm(id); return; }
     if (!confirmDiscard()) return;
     setSelectedId(id);
@@ -207,12 +240,21 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
           Tap the Details icon at the left of a float to see its cash and receipts{isManager ? ', top it up or close it' : ' and add a receipt'}.
         </TableHint>
       )}
-      <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
-        onClick={(e) => { if ((e.target as HTMLElement).closest('[data-float-open]')) e.preventDefault(); }}>
-        <LatticeGrid stateId="project.spending.pettycash" options={options} rows={rows} reveal={reveal} height={gridHeight(165, rows.length + 1, 400)}
-          on={{ cellValueChanged: saveCell }} />
-      </div>
-      {selected && (
+      <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
+        {(t) => (
+          <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
+            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-float-open]')) e.preventDefault(); }}>
+            <LatticeGrid stateId="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+              onReady={(g: unknown) => { gridRef.current = g; }}
+              height={t.height ?? gridHeight(165, rows.length + 1, 400)} on={{ cellValueChanged: saveCell }} />
+          </div>
+        )}
+      </FullScreenTable>
+      {pickAt && fs.full && (
+        <PickManyMenu single rect={pickAt} choices={holders.map((p) => ({ id: p.id, name: p.name }))} selected={[]}
+          done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
+      )}
+      {selected && !fs.full && (
         <div className="mt-2">
           <FloatPanel key={selected.id} f={selected} companyId={companyId} holders={holders} nameOf={nameOf} me={me}
             receipts={expenses.filter((x) => x.float_id === selected.id)} isManager={isManager} isAdmin={isAdmin} run={run}
