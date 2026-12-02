@@ -40,7 +40,7 @@ The day's run, in order. Add scenes from the Scenes page, meal breaks, company m
 ### Schedule in full screen
 
 1. Tap the **Full screen** icon (four corners) at the right of the Schedule table's toolbar to see just the day's run.
-2. Tap **+ Add to day** (just **+** on a phone), then tap what to add: **Meal break**, **Company move**, **Note** or a scene that isn't on this day yet (type to search). It's added at the end; type its time (or the move's or note's details) right in the row.
+2. Tap **+ Add to day** (just **+** on a phone), then tap what to add: **Meal break**, **Company move**, **Note** or a scene that isn't on this day yet (type to search). It's added at the end. A meal break starts with its time to type; a company move or note starts as New move or New note, so type what it is over that.
 3. Drag rows to reorder and change times in the table. **Refresh** loads changes other people made.
 4. Tap the **Full screen** icon again (or press **Esc**) to go back.
 

@@ -145,7 +145,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
 
   // Full screen: just the table, filling the screen, edited in place (no forms), as on
   // the Budget and Spending pages. It stays on through a reload (kept for this browser tab).
-  const { full: fullAsked, setFull, screenH } = useFullScreen(TASKS_FULL_KEY);
+  const { full: fullAsked, setFull, screenH } = useFullScreen(TASKS_FULL_KEY, 'full', 'project.tasks');
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);

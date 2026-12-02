@@ -91,7 +91,7 @@ export function ProjectNotes() {
   byAt.current = useMemo(() => new Map(notes.map((n) => [n.key, n])), [notes]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-project-notes-full', { what: 'notes', refresh: reload });
+  const fs = useTableFullScreen('mp-project-notes-full', { what: 'notes', section: 'project.notes', refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: NoteRow) => r.id,
     toolbar: { quickFilter: true },

@@ -103,7 +103,7 @@ export function ProjectJournal() {
   }), [entries, me]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', section: 'project.journal', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const rows = useMemo<EntryRow[]>(() => shown.map((e) => {

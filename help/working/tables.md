@@ -51,7 +51,7 @@ In full screen:
 4. Tables have no forms in full screen, so the tick boxes at the left that pick a row aren't there either (Tasks keeps them for **Email** and **Copy** summaries; a shot's **Done** box stays). To see a row's form, leave full screen and select the row.
 5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back.
 
-Full screen stays on if you reload the page or come back to it with **‹ Back**. Tasks, Budget and Spending can also delete rows in full screen; see [Tasks](/help/project/tasks), [Budget](/help/project/budget) and [Spending](/help/project/spending).
+Full screen stays on if you reload the page or come back to it with **‹ Back**. If you had folded the table's section, full screen opens it again. Tasks, Budget and Spending can also delete rows in full screen; see [Tasks](/help/project/tasks), [Budget](/help/project/budget) and [Spending](/help/project/spending).
 
 ## Long lists
 

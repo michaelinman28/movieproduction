@@ -120,7 +120,7 @@ export function ProjectTeam() {
   }
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-team-full', { what: 'team', refresh: async () => { await Promise.all([reload(), loadCharacters()]); }, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+  const fs = useTableFullScreen('mp-team-full', { what: 'team', section: 'project.team', refresh: async () => { await Promise.all([reload(), loadCharacters()]); }, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
     // Full screen: "+ Add to project" in the toolbar opens a searchable list of company members not on it yet.
     add: isAdmin && available.length ? { label: 'Add to project', onAdd: () => {
       const b = document.querySelector('.budget-full .fs-add');

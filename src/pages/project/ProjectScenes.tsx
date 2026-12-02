@@ -101,7 +101,7 @@ export function ProjectScenes() {
   const rows = useMemo(() => scenes.map((s) => sceneRow(s, locations)), [scenes, locations]);
   const locationNames = useMemo(() => locationChoices(locations).map((l) => l.name), [locations]);
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add scene', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', section: 'project.scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add scene', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
@@ -497,7 +497,7 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
 
   // Full screen: just the shot list (no forms); + Add shot adds New shot and starts typing it.
   const fs = useTableFullScreen('mp-shots-full', {
-    what: 'shots', refresh: load,
+    what: 'shots', section: 'project.scenes.shots', refresh: load,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
     add: { label: 'Add shot', onAdd: () => void addInTable() },
     back: onBack ? { label: 'Scenes', onBack } : undefined,

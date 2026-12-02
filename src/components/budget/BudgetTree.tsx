@@ -5,7 +5,7 @@ import { SearchSelect } from '../SearchSelect';
 import { FormTitle } from '../FormTitle';
 import { ItemHistory } from '../ItemHistory';
 import { AssignedExpenses } from './AssignedExpenses';
-import { Section } from '../Section';
+import { Section, openSection } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, refreshing, type BudgetAccount, type BudgetLine, type BudgetLineInput, type BudgetPhase } from '../../lib/api';
 import { PHASES, globalValue, parseCell, parseMoney, plainNumber } from '../../lib/budgetMath';
@@ -128,6 +128,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   // Full screen stays on through a page reload (kept for this browser tab).
   const [full, setFull] = useState(() => startFull(FULL_KEY));
   useEffect(() => { try { if (full) sessionStorage.setItem(FULL_KEY, '1'); else sessionStorage.removeItem(FULL_KEY); } catch { /* storage unavailable */ } }, [full]);
+  // A folded Budget detail section doesn't draw the table: open it, or full screen would lock the page and show nothing.
+  useEffect(() => { if (full) openSection('budget.detail'); }, [full]);
   const refreshBusy = useRef(false);
   async function refresh() {
     if (refreshBusy.current) return;
