@@ -152,6 +152,8 @@ export interface BudgetSection { id: string; project_id: string; name: string; s
 export interface BudgetAccount {
   id: string; project_id: string; section_id: string | null; parent_id: string | null;
   number: string | null; name: string; sort_order: number; quick_actual: number | null; notes: string | null;
+  /** Estimate to complete on the cost report; null = automatic. */
+  to_complete?: number | null;
   /** Lines in every version (from the project budget); it deletes only with none and no actual. */
   line_count?: number;
   /** What approved and paid expenses add to its Actual (from the project budget). */
@@ -163,7 +165,7 @@ export interface BudgetAccount {
   /** Purchase orders coded to it, any status; it deletes only with none. */
   po_count?: number;
 }
-export type BudgetAccountInput = Partial<Pick<BudgetAccount, 'section_id' | 'parent_id' | 'number' | 'name' | 'sort_order' | 'quick_actual' | 'notes'>>;
+export type BudgetAccountInput = Partial<Pick<BudgetAccount, 'section_id' | 'parent_id' | 'number' | 'name' | 'sort_order' | 'quick_actual' | 'notes' | 'to_complete'>>;
 export type BudgetStatus = 'draft' | 'bid' | 'approved' | 'revised';
 export interface BudgetVersion {
   id: string; project_id: string; name: string; status: BudgetStatus; is_baseline: boolean; locked: boolean;

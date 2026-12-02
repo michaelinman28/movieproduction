@@ -994,6 +994,7 @@ export const BudgetAccount = z.object({
   name: z.string().openapi({ example: '2nd unit director' }),
   sort_order: z.number().int(),
   quick_actual: money.nullable().openapi({ description: 'An actual typed straight into the account' }),
+  to_complete: money.nullable().optional().openapi({ description: 'Estimate to complete on the cost report, typed by a manager; null = automatic (budget less actual and committed, at least 0)' }),
   notes: nullableText,
   line_count: z.number().int().optional().openapi({ description: 'Lines in every version of the budget (in the project budget only); a category or account deletes only with none and no actual' }),
   spent: z.number().optional().openapi({ description: 'What approved and paid expenses coded to it add to its Actual (in the project budget only)' }),
@@ -1005,6 +1006,7 @@ export const BudgetAccountInput = z.object({
   section_id: Uuid.nullable().optional(), parent_id: Uuid.nullable().optional(),
   number: z.string().trim().max(20).nullable().optional(), name: z.string().trim().min(1).max(120).optional(),
   sort_order: z.number().int().optional(), quick_actual: z.number().nullable().optional(), notes: z.string().max(2000).nullable().optional(),
+  to_complete: z.number().min(0).max(999999999999).nullable().optional().openapi({ description: 'Estimate to complete (null = automatic)' }),
 }).openapi('BudgetAccountInput');
 export const BudgetStatus = z.enum(['draft', 'bid', 'approved', 'revised']).openapi('BudgetStatus');
 export const BudgetVersion = z.object({

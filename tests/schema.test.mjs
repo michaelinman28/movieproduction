@@ -975,6 +975,11 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('viewer reads the budget', () => as(U.b, `select * from budget_lines`), len(2));
   await expect('viewer cannot change it', () => as(U.b, `update budget_lines set rate=1 returning id`), len(0));
   await expect('manager changes it', () => as(U.c, `update budget_lines set rate=14000 where kind='detail' returning id`), len(1));
+  // The cost report's estimate to complete: typed by managers, never negative, empty = automatic.
+  await expect('manager types an estimate to complete', () => as(U.c, `update budget_accounts set to_complete=2500 where id=$1 returning to_complete`, [acc.id]), (r) => Number(r[0]?.to_complete) === 2500);
+  await expect('viewer cannot change the estimate to complete', () => as(U.b, `update budget_accounts set to_complete=1 where id=$1 returning id`, [acc.id]), len(0));
+  await expect('estimate to complete cannot be negative', () => as(U.c, `update budget_accounts set to_complete=-5 where id=$1`, [acc.id]), isErr);
+  await expect('clearing it goes back to automatic', () => as(U.c, `update budget_accounts set to_complete=null where id=$1 returning to_complete`, [acc.id]), (r) => r[0]?.to_complete === null);
   await expect('d (not on project) sees nothing', () => as(U.d, `select * from budgets`), len(0));
   // Versions.
   const [copy] = await as(U.c, `select copy_budget($1,'Bid') id`, [v1.id]);

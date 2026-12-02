@@ -732,6 +732,9 @@ a.mention:hover { text-decoration: underline; }
 .budget-top-section { font-weight: 700; color: var(--color-accent-strong); }
 .budget-top-subtotal { font-weight: 600; background: color-mix(in srgb, var(--color-accent-soft) 45%, transparent); }
 .budget-top-markup { font-style: italic; }
+.cost-indent { padding-left: 1rem; }
+.cost-auto { color: var(--color-muted); }
+.cost-typed { font-weight: 600; }
 .budget-top-total { font-weight: 800; background: var(--color-accent-soft); color: var(--color-accent-strong); }
 /* The budget table's Details button (opens a row's form below). */
 .budget-row-actions { display: inline-flex; gap: 0.25rem; align-items: center; }

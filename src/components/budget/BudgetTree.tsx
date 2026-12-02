@@ -1135,6 +1135,7 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   const initial = useMemo(() => ({
     number: account.number ?? '', name: account.name, section: account.section_id ?? '',
     actual: account.quick_actual == null ? '' : String(account.quick_actual), notes: account.notes ?? '',
+    toComplete: account.to_complete == null ? '' : String(Number(account.to_complete)),
     units: only ? String(globalUnits ?? Number(only.amount) * Number(only.x)) : '', unit: only?.unit ?? '', rate: only ? String(Number(only.rate)) : '',
     role: only?.role_id ?? '', person: only?.person_id ?? '', vendor: only?.vendor_id ?? '',
   }), [account, only, globalUnits]);
@@ -1143,15 +1144,19 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
   useUnsaved(changed);
   useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof typeof initial) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  // The cost report's estimate to complete: on an account, or a category with no accounts.
+  const canType = !isCategory || !data.accounts.some((a) => a.parent_id === account.id);
+  const badToComplete = !!draft.toComplete.trim() && (parseMoney(draft.toComplete) == null || (parseMoney(draft.toComplete) ?? 0) < 0);
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!draft.name.trim()) return;
+    if (!draft.name.trim() || badToComplete) return;
     const moneyChanged = simple && linesEditable && (['units', 'unit', 'rate', 'role', 'person', 'vendor'] as const).some((k) => draft[k].trim() !== initial[k].trim());
     await run(async () => {
       await api.updateBudgetAccount(account.id, {
         number: draft.number.trim() || null, name: draft.name.trim(), notes: draft.notes.trim() || null,
         ...(isCategory ? { section_id: draft.section || null } : { quick_actual: parseMoney(draft.actual) }),
+        ...(canType && draft.toComplete.trim() !== initial.toComplete.trim() ? { to_complete: draft.toComplete.trim() ? Math.max(0, parseMoney(draft.toComplete) ?? 0) : null } : {}),
       });
       const renamed = draft.name.trim() !== account.name;
       if (only && renamed && !moneyChanged) await api.updateBudgetLine(only.id, { description: draft.name.trim() });
@@ -1211,6 +1216,14 @@ function AccountForm({ ctx, account }: { ctx: BudgetCtx; account: BudgetAccount 
         <label className="label">{account.spent ? 'Typed actual' : 'Actual so far'}
           <input className="field" value={draft.actual} disabled={!canEdit} placeholder="0.00" onChange={set('actual')} />
           {!!account.spent && <span className="hint font-normal">Plus <Link to={itemPath.actual(account.project_id, account.id, `${account.number ? `${account.number} ` : ''}${account.name}`)}>{fmt(account.spent)} of approved and paid expenses</Link>, for {fmt((parseMoney(draft.actual) ?? 0) + account.spent)} in all.</span>}
+        </label>
+      )}
+      {canType && (
+        <label className="label">To complete (cost report)
+          <input className="field" value={draft.toComplete} disabled={!canEdit} placeholder="Automatic" inputMode="decimal" onChange={set('toComplete')} />
+          <span className={badToComplete ? 'error font-normal' : 'hint font-normal'}>{badToComplete
+            ? 'Type an amount of 0 or more, or leave it empty.'
+            : 'What\'s still to spend beyond actual and committed. Leave it empty for automatic: what\'s left of the budget.'}</span>
         </label>
       )}
       {!isCategory && (account.expense_count ?? 0) > 0 && (

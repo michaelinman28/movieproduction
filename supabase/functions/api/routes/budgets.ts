@@ -40,7 +40,7 @@ async function projectBudget(db: Db, pid: string) {
     db.rpc('budget_level', { pid }),
     db.rpc('budget_shoot_day_count', { pid }),
     db.from('budget_sections').select('*').eq('project_id', pid).order('sort_order'),
-    db.from('budget_accounts').select('id, project_id, section_id, parent_id, number, name, sort_order, quick_actual, notes').eq('project_id', pid).order('sort_order'),
+    db.from('budget_accounts').select('id, project_id, section_id, parent_id, number, name, sort_order, quick_actual, to_complete, notes').eq('project_id', pid).order('sort_order'),
     db.from('budgets').select('*').eq('project_id', pid).order('created_at'),
     db.rpc('budget_line_counts', { pid }),
   ]);
@@ -204,7 +204,7 @@ function crud(opts: {
 }
 
 crud({ table: 'budget_sections', path: '/budget-sections/{id}', parentPath: '/projects/{id}/budget-sections', parentKey: 'project_id', noun: 'section (a top sheet group)', schema: BudgetSection, input: BudgetSectionInput, create: BudgetSectionInput.required({ name: true }) });
-crud({ table: 'budget_accounts', path: '/budget-accounts/{id}', parentPath: '/projects/{id}/budget-accounts', parentKey: 'project_id', noun: 'category (with a section) or account (with a parent category)', schema: BudgetAccount, input: BudgetAccountInput, create: BudgetAccountInput.required({ name: true }), select: 'id, project_id, section_id, parent_id, number, name, sort_order, quick_actual, notes' });
+crud({ table: 'budget_accounts', path: '/budget-accounts/{id}', parentPath: '/projects/{id}/budget-accounts', parentKey: 'project_id', noun: 'category (with a section) or account (with a parent category)', schema: BudgetAccount, input: BudgetAccountInput, create: BudgetAccountInput.required({ name: true }), select: 'id, project_id, section_id, parent_id, number, name, sort_order, quick_actual, to_complete, notes' });
 crud({ table: 'budgets', path: '/budgets/{id}', parentPath: '', parentKey: 'project_id', noun: 'version (deleting one deletes its lines)', schema: BudgetVersion, input: BudgetVersionInput });
 crud({ table: 'budget_lines', path: '/budget-lines/{id}', parentPath: '/budgets/{id}/lines', parentKey: 'budget_id', noun: 'line: a detail line, a group of lines or a note', schema: BudgetLine, input: BudgetLineInput, create: BudgetLineInput.required({ account_id: true }) });
 crud({ table: 'budget_globals', path: '/budget-globals/{id}', parentPath: '/budgets/{id}/globals', parentKey: 'budget_id', noun: 'global (a named number such as Shoot weeks)', schema: BudgetGlobal, input: BudgetGlobalInput, create: BudgetGlobalInput.required({ name: true }), select: 'id, budget_id, name, value, source, sort_order' });
