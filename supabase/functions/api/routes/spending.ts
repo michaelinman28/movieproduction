@@ -1,6 +1,9 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
-import { Expense, ExpenseInput, IdParam, PurchaseOrder, PurchaseOrderInput, Spending, Vendor, VendorInput } from '../schemas.ts';
+import {
+  Expense, ExpenseInput, IdParam, NewPettyCashFloat, PettyCashFloat, PettyCashFloatInput, PettyCashMove, PettyCashMoveInput,
+  PurchaseOrder, PurchaseOrderInput, Spending, Vendor, VendorInput,
+} from '../schemas.ts';
 import { body, errors, ok, router, secured, send } from './common.ts';
 
 // Spending (budgeting phase 2): a project's expenses and the company's vendors. Budget
@@ -37,6 +40,29 @@ async function vendorsOf(db: Db, companyId: string) {
   return must<Row[]>(rows).map((v) => ({ ...v, expense_count: n.get(v.id) ?? 0 }));
 }
 
+/** The project's floats you can see, with their money and their cash given and returned. */
+async function floatsOf(db: Db, pid: string, only?: string) {
+  let q = db.from('petty_cash_floats').select('*').eq('project_id', pid).order('number', { ascending: false });
+  if (only) q = q.eq('id', only);
+  const [rows, totals, moves] = await Promise.all([
+    q,
+    db.rpc('petty_cash_totals', { pid }),
+    all(() => {
+      const m = db.from('petty_cash_moves').select('*').eq('project_id', pid).order('moved_on').order('created_at').order('id');
+      return only ? m.eq('float_id', only) : m;
+    }),
+  ]);
+  const t = new Map((must<Row[] | null>(totals) ?? []).map((r: Row) => [r.float_id, r]));
+  return must<Row[]>(rows).map((f) => {
+    const x = t.get(f.id);
+    return {
+      ...f, given: Number(x?.given ?? 0), returned: Number(x?.returned ?? 0), spent: Number(x?.spent ?? 0), on_hand: Number(x?.on_hand ?? 0),
+      receipt_count: x?.n ?? 0, moves: moves.filter((m: Row) => m.float_id === f.id),
+    };
+  });
+}
+const oneFloat = async (db: Db, row: Row) => (await floatsOf(db, row.project_id, row.id))[0];
+
 spending.openapi(createRoute({
   method: 'get', path: '/projects/{id}/spending', tags, security: secured,
   summary: 'A project\'s expenses, the accounts to code them to, and the company\'s vendors',
@@ -63,6 +89,8 @@ spending.openapi(createRoute({
     level: lvl, expenses, accounts: must<Row[] | null>(accounts) ?? [], lines: must<Row[] | null>(lines) ?? [],
     vendors: lvl && cid ? await vendorsOf(db, cid) : [],
     purchase_orders: pos.map((p: Row) => ({ ...p, billed: bill.get(p.id)?.billed ?? 0, expense_count: bill.get(p.id)?.n ?? 0 })),
+    floats: lvl ? await floatsOf(db, pid) : [],
+    budget_people: lvl === 'manager' ? must<Row[] | null>(await db.rpc('budget_people', { pid })) ?? [] : [],
   }, 200);
 });
 
@@ -139,6 +167,86 @@ spending.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   found(must(await db.from('purchase_orders').delete().eq('id', c.req.valid('param').id).select('id')));
+  return c.body(null, 204);
+});
+
+// ---- Petty cash ---------------------------------------------------------------------------
+
+spending.openapi(createRoute({
+  method: 'post', path: '/projects/{id}/petty-cash', tags, security: secured,
+  summary: 'Give someone a petty cash float (budget managers)',
+  description: 'The holder must have budget access. An amount records the first Cash given.',
+  request: { params: IdParam, ...body(NewPettyCashFloat) },
+  responses: { 201: ok(PettyCashFloat, 'Created'), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { amount, given_on, ...input } = c.req.valid('json');
+  const row = must<Row>(await db.from('petty_cash_floats').insert({ ...clean(input), project_id: c.req.valid('param').id }).select('*').single());
+  if (amount) {
+    const { error } = await db.from('petty_cash_moves').insert({ float_id: row.id, project_id: row.project_id, kind: 'given', amount, ...(given_on ? { moved_on: given_on } : {}) });
+    if (error) {
+      await db.from('petty_cash_floats').delete().eq('id', row.id);
+      must({ data: null, error });
+    }
+  }
+  return send(c, await oneFloat(db, row), 201);
+});
+
+spending.openapi(createRoute({
+  method: 'patch', path: '/petty-cash/{id}', tags, security: secured,
+  summary: 'Change, close or reopen a float (budget managers)',
+  description: 'Closing needs nothing on hand: record the cash returned (or the missing receipts) first.',
+  request: { params: IdParam, ...body(PettyCashFloatInput) },
+  responses: { 200: ok(PettyCashFloat), 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const row = found(must<Row[]>(await db.from('petty_cash_floats').update(clean(c.req.valid('json'))).eq('id', c.req.valid('param').id).select('*')));
+  return send(c, await oneFloat(db, row), 200);
+});
+
+spending.openapi(createRoute({
+  method: 'delete', path: '/petty-cash/{id}', tags, security: secured,
+  summary: 'Delete a float with no receipts (budget managers)',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Deleted' }, 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('petty_cash_floats').delete().eq('id', c.req.valid('param').id).select('id')));
+  return c.body(null, 204);
+});
+
+spending.openapi(createRoute({
+  method: 'post', path: '/petty-cash/{id}/moves', tags, security: secured,
+  summary: 'Record cash given to the holder (a top-up) or handed back (budget managers)',
+  request: { params: IdParam, ...body(PettyCashMoveInput.required({ kind: true, amount: true })) },
+  responses: { 201: ok(PettyCashMove, 'Created'), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const fid = c.req.valid('param').id;
+  const f = found(must<Row[]>(await db.from('petty_cash_floats').select('project_id').eq('id', fid)));
+  const row = must<Row>(await db.from('petty_cash_moves').insert({ ...clean(c.req.valid('json')), float_id: fid, project_id: f.project_id }).select('*').single());
+  return send(c, row, 201);
+});
+
+spending.openapi(createRoute({
+  method: 'patch', path: '/petty-cash-moves/{id}', tags, security: secured,
+  summary: 'Change cash given or returned (budget managers, while the float is open)',
+  request: { params: IdParam, ...body(PettyCashMoveInput) },
+  responses: { 200: ok(PettyCashMove), 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const row = found(must<Row[]>(await db.from('petty_cash_moves').update(clean(c.req.valid('json'))).eq('id', c.req.valid('param').id).select('*')));
+  return send(c, row, 200);
+});
+
+spending.openapi(createRoute({
+  method: 'delete', path: '/petty-cash-moves/{id}', tags, security: secured,
+  summary: 'Delete cash given or returned (budget managers, while the float is open)',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Deleted' }, 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('petty_cash_moves').delete().eq('id', c.req.valid('param').id).select('id')));
   return c.body(null, 204);
 });
 

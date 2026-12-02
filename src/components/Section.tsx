@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 
 // '1' closed, '0' opened by hand; nothing stored means the section's default.
 const read = (key: string, byDefault: boolean) => {
@@ -10,6 +10,14 @@ const write = (key: string, collapsed: boolean, byDefault: boolean) => {
     else localStorage.setItem(key, collapsed ? '1' : '0');
   } catch { /* storage unavailable */ }
 };
+
+/**
+ * Opens a section (by its `id`) that the person had folded, because something is about to
+ * open inside it, such as a form started from a link elsewhere on the page.
+ */
+export function openSection(id: string) {
+  window.dispatchEvent(new CustomEvent('mp:open-section', { detail: id }));
+}
 
 /**
  * A page section whose heading opens and closes it. Whether it's closed is
@@ -31,6 +39,15 @@ export function Section({ id, title, summary, children, level = 'h2', bodyClassN
   const [collapsed, setCollapsed] = useState(() => read(key, defaultCollapsed));
   const bodyId = useId();
   const toggle = () => { setCollapsed(!collapsed); write(key, !collapsed, defaultCollapsed); };
+  useEffect(() => {
+    const open = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== id) return;
+      setCollapsed(false);
+      write(key, false, defaultCollapsed);
+    };
+    window.addEventListener('mp:open-section', open);
+    return () => window.removeEventListener('mp:open-section', open);
+  }, [id, key, defaultCollapsed]);
 
   return (
     <section className={`flex flex-col ${className}`} data-pin-scope>

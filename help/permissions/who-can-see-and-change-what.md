@@ -77,10 +77,12 @@ What you can do depends on who you are in a company and a project. The rules are
 | See the budget | Company admins, and people given Manager or Viewer access |
 | Change the budget, its versions, globals and markups | Company admins, and people given Manager access |
 | Choose who sees the budget | Company admins |
-| See every expense and purchase order | Company admins, and people given Manager or Viewer access |
+| See every expense, purchase order and petty cash float | Company admins, and people given Manager or Viewer access |
 | See the vendor list | Company admins, and anyone with budget access on one of the company's projects |
 | Add, change, approve and delete expenses and purchase orders; change vendors | Company admins, and people given Manager access |
 | Add your own expenses and request purchase orders, and change or delete them until they're reviewed | People given Submitter access |
+| Give, top up, close and delete petty cash floats | Company admins, and people given Manager access |
+| See your own petty cash float and its receipts, and add receipts to it | Whoever holds it (they need budget access) |
 
 See [Budget](/help/project/budget#who-can-see-the-budget), [Spending](/help/project/spending) and [Vendors](/help/company/vendors).
 

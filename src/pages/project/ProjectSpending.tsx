@@ -7,10 +7,10 @@ import { NoteBox } from '../../components/NoteBox';
 import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
 import { FormTitle } from '../../components/FormTitle';
-import { Section } from '../../components/Section';
+import { Section, openSection } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
 import { SearchSelect } from '../../components/SearchSelect';
-import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
+import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PettyCashFloat, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
@@ -23,9 +23,10 @@ import { showSpending, useProject } from './ProjectLayout';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
+import { PettyCash } from '../../components/budget/PettyCash';
 import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
 import type { PickChoice } from '../../components/PickManyMenu';
-import { accountChoicesOf, accountLabel, accountsInOrder, amountText, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, statusPill, today } from '../../lib/spending';
+import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, statusPill, today } from '../../lib/spending';
 
 interface ExpenseRow {
   id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; lineKey: string | null; paidToId: string; method: string;
@@ -34,6 +35,16 @@ interface ExpenseRow {
   dup: boolean;
   /** The purchase order it pays (PO-001), and its id. */
   po: string; poId: string;
+  /** The petty cash float it was paid from (PC-01), and its id. */
+  float: string; floatId: string;
+}
+
+/** Floats a receipt can go on: open ones you can see (and the one it's on now), each with who holds it. '' is none. */
+export function floatChoicesOf(floats: PettyCashFloat[], holderName: (id: string) => string | undefined, current?: string | null): PickChoice[] {
+  return [
+    { id: '', name: NONE },
+    ...floats.filter((f) => f.status === 'open' || f.id === current).map((f) => ({ id: f.id, name: floatLabel(f, f.holder_id ? holderName(f.holder_id) : null) })),
+  ];
 }
 
 /**
@@ -116,6 +127,11 @@ export function ProjectSpending() {
   const expenses = useMemo(() => data?.expenses ?? [], [data]);
   const vendors = useMemo(() => data?.vendors ?? [], [data]);
   const pos = useMemo(() => data?.purchase_orders ?? [], [data]);
+  const floats = useMemo(() => data?.floats ?? [], [data]);
+  const floatById = useMemo(() => new Map(floats.map((f) => [f.id, f])), [floats]);
+  const floatsRef = useRef(floats);
+  floatsRef.current = floats;
+  const budgetPeople = useMemo(() => new Set((data?.budget_people ?? []).map((p) => p.user_id)), [data]);
   const poById = useMemo(() => new Map(pos.map((p) => [p.id, p])), [pos]);
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -145,7 +161,8 @@ export function ProjectSpending() {
     by: e.submitted_by ? nameOf.get(e.submitted_by) ?? 'Someone' : '', notes: notePlain(e.notes), notesRaw: e.notes ?? '', canChange: canChange(e),
     dup: dups.has(e.id),
     po: e.po_id && poById.get(e.po_id) ? poNumber(poById.get(e.po_id)!) : '', poId: e.po_id ?? '',
-  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange, dups, poById]);
+    float: e.float_id && floatById.get(e.float_id) ? floatNumber(floatById.get(e.float_id)!) : '', floatId: e.float_id ?? '',
+  })), [expenses, paidToLabel, accountById, lineLabel, nameOf, canChange, dups, poById, floatById]);
 
   // A budget row's Actual links here (?actual=<account or category>&lines=<keys>):
   // filter the table to the approved and paid expenses in it, with its own filters, so
@@ -199,12 +216,15 @@ export function ProjectSpending() {
   // A budget row's + menu (or its Assigned expenses) links here with ?add=1: open the
   // Add expense form filled in from it. Nothing is saved until Save expense.
   const [start, setStart] = useState<ExpenseStart | null>(null);
+  // Each start gets a fresh form, even when one is already open.
+  const [startN, setStartN] = useState(0);
   useEffect(() => {
     if (params.get('add') !== '1' || !data) return;
     const account = params.get('account') ?? '';
     const line = params.get('line') ?? '';
     const paid = params.get('paid') ?? '';
     const forPo = params.get('forpo') ?? '';
+    const forFloat = params.get('forfloat') ?? '';
     const left = params.get('left');
     const known = accountById.has(account);
     setSelectedId(null);
@@ -217,15 +237,29 @@ export function ProjectSpending() {
       name: params.get('name') || 'a budget row',
       onLine: !!line,
       po_id: poById.has(forPo) ? forPo : '',
+      float_id: floatById.has(forFloat) ? forFloat : '',
     };
     // Full screen has no forms: add it as a row, filled in, and start on its Amount.
     if (full && canAdd) void addInTable(from);
-    else setStart(from);
-    setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full', 'forpo']) p.delete(k); return p; }, { replace: true, state: location.state });
+    else {
+      openSection('project.spending.expenses');
+      setStart(from);
+      setStartN((n) => n + 1);
+      // The form opens under the expenses table, often far above the link that started it
+      // (a PO's or float's form lower down), so bring it into view whatever else is going on.
+      setTimeout(() => {
+        const el = document.querySelector('[data-form-for="new-expense"]');
+        if (!el) return;
+        const header = document.querySelector('body header')?.getBoundingClientRect().bottom ?? 0;
+        const bar = document.querySelector('.pinned-action')?.getBoundingClientRect().height ?? 0;
+        window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - header - Math.max(bar, 60) - 8, behavior: 'smooth' });
+      }, 350);
+    }
+    setParams((p) => { for (const k of ['add', 'account', 'line', 'desc', 'paid', 'left', 'name', 'full', 'forpo', 'forfloat']) p.delete(k); return p; }, { replace: true, state: location.state });
   }, [params, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const blankExpense = useMemo<Expense>(() => ({
     id: 'new-expense', project_id: projectId, account_id: null, spent_on: today(), description: '', amount: 0, tax: null, vendor_id: null, person_id: null,
-    method: null, status: 'submitted', notes: null, line_key: null, po_id: null, submitted_by: null, reviewed_by: null, reviewed_at: null, created_at: '', updated_at: '',
+    method: null, status: 'submitted', notes: null, line_key: null, po_id: null, float_id: null, submitted_by: null, reviewed_by: null, reviewed_at: null, created_at: '', updated_at: '',
   }), [projectId]);
 
   const options = useMemo(() => {
@@ -322,6 +356,20 @@ export function ProjectSpending() {
           },
           headerTooltip: 'Optional: the purchase order it pays. Picking one fills in its vendor, account and line',
         }] : []),
+        ...(floats.length ? [{
+          field: 'float', header: 'Petty cash', width: 120,
+          pickMany: {
+            single: true, editable: (r: ExpenseRow) => r.canChange,
+            choices: (r: ExpenseRow) => floatChoicesOf(floatsRef.current, (id) => nameOf.get(id), r.floatId),
+            selected: (r: ExpenseRow) => [r.floatId],
+          },
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
+            const to = r?.floatId ? { to: itemPath.pettyCash(projectId, r.floatId), title: `Open ${value}` } : undefined;
+            if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
+            return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
+          },
+          headerTooltip: 'Optional: the petty cash float it was paid from. Paid by is then Petty cash',
+        }] : []),
         {
           field: 'status', header: 'Status', width: 130, editable: isManager, editor: 'select', editorOptions: EXPENSE_STATUSES.map((x) => x.label),
           render: ({ value }: { value: string }) => (isManager ? gridDropdown(statusPill(value)) : statusPill(value)),
@@ -339,7 +387,7 @@ export function ProjectSpending() {
         },
       ],
     };
-  }, [vendors, people, accounts, isManager, projectId, full, canAdd, seesBudget, pos.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vendors, people, accounts, isManager, projectId, full, canAdd, seesBudget, pos.length > 0, floats.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveCell(ev: { data: ExpenseRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -361,6 +409,7 @@ export function ProjectSpending() {
       }
       case 'line': patch.line_key = picked || null; break;
       case 'po': Object.assign(patch, poPatch(poById.get(picked))); break;
+      case 'float': patch.float_id = picked || null; if (picked) patch.method = 'petty_cash'; break;
       case 'method': patch.method = (valueOf(EXPENSE_METHODS, text) as ExpenseMethod | undefined) ?? null; break;
       case 'status': { const s = valueOf(EXPENSE_STATUSES, text); if (!s) { await load(); return; } patch.status = s; break; }
       case 'notes': patch.notes = relinkMentions(text, ev.data.notesRaw, mentionRef.current) || null; break;
@@ -373,6 +422,7 @@ export function ProjectSpending() {
     // A link opens the expense's form, which full screen doesn't have.
     setFull(false);
     setStart(null);
+    openSection('project.spending.expenses');
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -404,11 +454,12 @@ export function ProjectSpending() {
       if (from.line_key) input.line_key = from.line_key;
       if (from.paid_to) Object.assign(input, paidToPatch(from.paid_to));
       if (from.po_id) input.po_id = from.po_id;
+      if (from.float_id) Object.assign(input, { float_id: from.float_id, method: 'petty_cash' });
     }
-    const what = from?.po_id ? 'PO' : from?.onLine ? 'line' : 'account';
+    const what = from?.float_id ? 'float' : from?.po_id ? 'PO' : from?.onLine ? 'line' : 'account';
     if (!await run(async () => { id = (await api.createExpense(projectId, input)).id; },
       from
-        ? `Added ${input.description}, filled in from ${from.name}${from.po_id ? '' : ' on the budget'}. Type its amount${from.left != null ? ` (${money(from.left)} left on this ${what})` : ''}, then fill in the rest of its row.`
+        ? `Added ${input.description}, filled in from ${from.name}${from.po_id || from.float_id ? '' : ' on the budget'}. Type its amount${from.left != null ? ` (${money(from.left)} ${from.float_id ? 'on hand' : 'left'} on this ${what})` : ''}, then fill in the rest of its row.`
         : 'Added a new expense. Type what it was for, then fill in the rest of its row.')) return;
     setReveal({ id, n: Date.now() });
     // Wait for the table to show the new row (it's rebuilt with the reloaded lists), then edit it.
@@ -538,16 +589,16 @@ export function ProjectSpending() {
         </div>
         {start && canAdd && !selected && !full && (
           <div className="mt-4">
-            <ExpensePanel key="new-expense" expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
+            <ExpensePanel key={`new-expense-${startN}`} expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange run={run} seesBudget={seesBudget}
-              start={start} others={expenses} pos={pos} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
+              start={start} others={expenses} pos={pos} floats={floats} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
           </div>
         )}
         {selected && !full && (
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
-              onDeleted={() => setSelectedId(null)} onClose={closeDetails} seesBudget={seesBudget} others={expenses} pos={pos} />
+              onDeleted={() => setSelectedId(null)} onClose={closeDetails} seesBudget={seesBudget} others={expenses} pos={pos} floats={floats} />
           </div>
         )}
       </Section>
@@ -558,6 +609,8 @@ export function ProjectSpending() {
           fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
       )}
+      <PettyCash projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
+        people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} />
       {!mineOnly && (
         <p className="hint">
           Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.
@@ -579,13 +632,15 @@ export interface ExpenseStart {
   onLine: boolean;
   /** A purchase order it pays (started from the PO's form), or ''. */
   po_id: string;
+  /** A petty cash float it was paid from (started from the float's form), or ''. */
+  float_id: string;
 }
 
 /**
  * An expense's form. With `start`, a new expense: filled in from a budget row, created by
  * Save expense (Cancel drops it), with no review buttons, History or Delete.
  */
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, onClose, seesBudget, start, onCreated, others, pos }: {
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, onClose, seesBudget, start, onCreated, others, pos, floats }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
   start?: ExpenseStart; onCreated?: (id: string) => void;
@@ -593,6 +648,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   others: Expense[];
   /** The project's purchase orders, to put it against one. */
   pos: PurchaseOrder[];
+  /** Petty cash floats you can see, to put a receipt on one. */
+  floats: PettyCashFloat[];
   /** Close: back to the row in the table (a new expense's Close drops it, as Cancel does). */
   onClose?: () => void;
 }) {
@@ -601,11 +658,11 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   const initial = useMemo(() => ({
     spent_on: ex.spent_on, description: ex.description, amount: isNew ? '' : amountText(Number(ex.amount)), tax: ex.tax == null ? '' : amountText(Number(ex.tax)),
     paid_to: ex.vendor_id ? `v:${ex.vendor_id}` : ex.person_id ? `p:${ex.person_id}` : '', new_vendor: '',
-    account_id: ex.account_id ?? '', line_key: ex.line_key ?? '', po_id: ex.po_id ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
+    account_id: ex.account_id ?? '', line_key: ex.line_key ?? '', po_id: ex.po_id ?? '', float_id: ex.float_id ?? '', method: (ex.method ?? '') as string, status: ex.status as string, notes: ex.notes ?? '',
   }), [ex]);
   type Draft = typeof initial;
   const [draft, setDraft] = useState<Draft>(() => (start
-    ? { ...initial, account_id: start.account_id, line_key: start.line_key, description: start.description, paid_to: start.paid_to, po_id: start.po_id }
+    ? { ...initial, account_id: start.account_id, line_key: start.line_key, description: start.description, paid_to: start.paid_to, po_id: start.po_id, float_id: start.float_id, ...(start.float_id ? { method: 'petty_cash' } : {}) }
     : initial));
   const keys = Object.keys(initial) as (keyof Draft)[];
   const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
@@ -633,6 +690,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
       if (d.status !== initial.status) patch.status = d.status as ExpenseStatus;
       if (d.notes !== initial.notes) patch.notes = d.notes || null;
       if (d.po_id !== initial.po_id) patch.po_id = d.po_id || null;
+      if (d.float_id !== initial.float_id) patch.float_id = d.float_id || null;
       if (isNew && amount == null) throw new Error('Type the amount, like 42.50.');
       if (d.paid_to === NEW) {
         if (!d.new_vendor) throw new Error('Type the new vendor\'s name, or pick who was paid.');
@@ -669,12 +727,13 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
       && (draft.paid_to === (o.vendor_id ? `v:${o.vendor_id}` : o.person_id ? `p:${o.person_id}` : '')))
     : [];
   const pickedPo = pos.find((p) => p.id === draft.po_id);
+  const pickedFloat = floats.find((f) => f.id === draft.float_id);
   const over = start?.left != null && typed != null && !Number.isNaN(typed) && typed > start.left ? typed - start.left : 0;
 
   return (
     <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
       <FormTitle onClose={() => (isNew ? (!changed || window.confirm('Drop this new expense? It hasn\'t been saved.')) && onDeleted() : onClose?.())}>{isNew ? 'New expense' : ex.description}</FormTitle>
-      {start && <p className="hint">Filled in from {start.name}{start.po_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
+      {start && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
       {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
         {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}
@@ -713,8 +772,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
             <label className="label">Amount
               <input className="field" value={draft.amount} inputMode="text" disabled={disabled} onChange={set('amount')} />
               <span className="hint font-normal">Tax included. A refund is negative. Sums like 40 + 12.50 work.</span>
-              {start?.left != null && <span className="hint font-normal">{start.po_id ? 'Open on this PO' : `Left on this ${start.onLine ? 'line' : 'account'}`}: {money(start.left)}.</span>}
-              {over > 0 && <span className="font-normal text-danger">That's {money(over)} more than {start?.po_id ? 'is open on this PO' : `is left on this ${start?.onLine ? 'line' : 'account'}`}.</span>}
+              {start?.left != null && <span className="hint font-normal">{start.float_id ? 'On hand on this float' : start.po_id ? 'Open on this PO' : `Left on this ${start.onLine ? 'line' : 'account'}`}: {money(start.left)}.</span>}
+              {over > 0 && <span className="font-normal text-danger">That's {money(over)} more than {start?.float_id ? 'is on hand on this float' : start?.po_id ? 'is open on this PO' : `is left on this ${start?.onLine ? 'line' : 'account'}`}.</span>}
             </label>
             <label className="label">Tax (part of the amount)
               <input className="field" value={draft.tax} inputMode="text" placeholder="0.00" disabled={disabled} onChange={set('tax')} />
@@ -766,6 +825,15 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
                   }} />
                 {pickedPo && <span className="hint font-normal">{money(poOpen(pickedPo))} open on it{pickedPo.status !== 'approved' ? ` (${pickedPo.status === 'closed' ? 'closed' : pickedPo.status})` : ''}. Its vendor, account and line fill in when you pick it.</span>}
                 {pickedPo && <OpenLink to={itemPath.purchaseOrder(ex.project_id, pickedPo.id)}>Open {poNumber(pickedPo)}</OpenLink>}
+              </div>
+            )}
+            {(floats.some((f) => f.status === 'open') || !!draft.float_id) && (
+              <div className="label md:col-span-2">Petty cash float (optional)
+                <SearchSelect label="Petty cash float" value={draft.float_id} disabled={disabled}
+                  choices={floatChoicesOf(floats, (id) => nameOf.get(id), ex.float_id)}
+                  onChange={(id) => setDraft({ ...draft, float_id: id, ...(id ? { method: 'petty_cash' } : {}) })} />
+                {pickedFloat && <span className="hint font-normal">{money(Number(pickedFloat.on_hand))} on hand{pickedFloat.status === 'closed' ? ' (closed)' : ''}. Paid by is set to Petty cash.</span>}
+                {pickedFloat && <OpenLink to={itemPath.pettyCash(ex.project_id, pickedFloat.id)}>Open {floatNumber(pickedFloat)}</OpenLink>}
               </div>
             )}
             {isManager && (

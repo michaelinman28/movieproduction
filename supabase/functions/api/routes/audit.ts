@@ -31,6 +31,7 @@ const REFS: Record<string, string> = {
   owner_id: 'profiles', person_id: 'profiles', element_id: 'elements', project_type_id: 'project_types',
   submitted_by: 'profiles', reviewed_by: 'profiles', vendor_id: 'vendors', account_id: 'budget_accounts',
   section_id: 'budget_sections', budget_id: 'budgets', global_id: 'budget_globals', po_id: 'purchase_orders', approved_by: 'profiles',
+  float_id: 'petty_cash_floats', holder_id: 'profiles',
 };
 /** Fields named alike that point somewhere else in some tables (a budget account's parent is a category). */
 const REFS_BY_TABLE: Record<string, Record<string, string>> = {
@@ -79,6 +80,7 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   budget_globals: { cols: 'id, name', name: (r) => r.name },
   budget_lines: { cols: 'id, description', name: (r) => r.description || 'Budget line' },
   purchase_orders: { cols: 'id, number, description', name: (r) => `PO-${String(r.number).padStart(3, '0')}${r.description ? `: ${r.description}` : ''}` },
+  petty_cash_floats: { cols: 'id, number, purpose', name: (r) => `PC-${String(r.number).padStart(2, '0')}${r.purpose ? `: ${r.purpose}` : ''}` },
 };
 
 const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/i.test(s);

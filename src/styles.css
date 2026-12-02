@@ -148,6 +148,8 @@
 .task-pill-po-approved { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
 .task-pill-po-closed { color: var(--color-muted); }
 .task-pill-po-cancelled { color: var(--color-muted); text-decoration: line-through; }
+.task-pill-pc-open { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
+.task-pill-pc-closed { color: var(--color-muted); }
 :root[data-theme='dark'] .task-pill-po-draft { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 :root[data-theme='dark'] .task-pill-ex-submitted { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 /* A tick box inside a grid cell (a shot's Done): big enough to tap on set. */

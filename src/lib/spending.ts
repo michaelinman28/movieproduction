@@ -1,6 +1,6 @@
 import type { PickChoice } from '../components/PickManyMenu';
 import { gridEsc } from '../components/LatticeGrid';
-import type { ExpenseAccount, ExpenseInput, ExpenseLine, PurchaseOrder, Vendor } from './api';
+import type { ExpenseAccount, ExpenseInput, ExpenseLine, PettyCashFloat, PurchaseOrder, Vendor } from './api';
 import { EXPENSE_STATUSES, PO_STATUSES } from './budgetMath';
 import { NONE, valueOf } from './format';
 
@@ -67,3 +67,14 @@ export const poOpen = (po: Pick<PurchaseOrder, 'status' | 'amount' | 'billed'>) 
   (po.status === 'approved' ? Math.max(Number(po.amount) - Number(po.billed ?? 0), 0) : 0);
 /** A PO's name in lists: "PO-001 Camera package (Camera House)". */
 export const poLabel = (po: PurchaseOrder, vendorName?: string | null) => `${poNumber(po)} ${po.description}${vendorName ? ` (${vendorName})` : ''}`;
+
+/** PC-01: a petty cash float's number as people see it. */
+export const floatNumber = (f: Pick<PettyCashFloat, 'number'>) => `PC-${String(f.number).padStart(2, '0')}`;
+export const FLOAT_STATUSES: { value: 'open' | 'closed'; label: string }[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'closed', label: 'Closed' },
+];
+export const floatStatusPill = (label: string) =>
+  `<span class="task-pill task-pill-pc-${valueOf(FLOAT_STATUSES, label) ?? 'open'}">${gridEsc(label)}</span>`;
+/** A float's name in lists: "PC-01 Art department (Sam Lee)". */
+export const floatLabel = (f: PettyCashFloat, holderName?: string | null) => `${floatNumber(f)} ${f.purpose}${holderName ? ` (${holderName})` : ''}`;
