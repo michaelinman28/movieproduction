@@ -10,7 +10,7 @@ day to day.
 
 | Area | What people can do | Status |
 |---|---|---|
-| Accounts | Create an account (name, email, phone, password), confirm the email, sign in, edit their profile | Done |
+| Accounts | Create an account (name, email, phone, password), confirm the email, sign in, reset a forgotten password from the sign-in page, and edit their profile (including the password) | Done |
 | Companies | Create a production company. The creator becomes its first admin | Done |
 | People | Company admins add people who already have an account, by email. They can give people a title, admin rights and company roles | Done |
 | Projects | Admins create several projects per company, each with a status (development to released), dates and a logline | Done |
@@ -440,8 +440,9 @@ There are three layers, and each one can be run and tested by itself.
 - A React single-page app built with Vite.
 - It reads and writes **all data through the API** (`src/lib/api.ts`). It never
   queries the database directly.
-- It uses Supabase Auth in the browser only to sign people in and keep their
-  session. The session's access token is sent to the API with every request.
+- It uses Supabase Auth in the browser to sign people in, email a password-reset
+  link, and keep their session. The session's access token is sent to the API with every request.
+  A reset link signs them in and stops on a new-password screen (`SetPassword`) until they save one.
 - Tables use Michael's [lattice-grid](https://github.com/michaelinman28/lattice-grid)
   library through a React wrapper (`src/components/LatticeGrid.tsx`). Tasks use
   its tree mode for sub-tasks (`src/components/TaskTree.tsx`).

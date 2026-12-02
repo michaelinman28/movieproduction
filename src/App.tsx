@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import { SignIn } from './pages/SignIn';
+import { SetPassword } from './pages/SetPassword';
 import { Home } from './pages/Home';
 import { CompanyPage } from './pages/CompanyPage';
 import { ProjectLayout } from './pages/project/ProjectLayout';
@@ -54,7 +55,7 @@ function sheetToken() {
 }
 
 export function App() {
-  const { session, loading } = useAuth();
+  const { session, loading, recovery } = useAuth();
   const token = sheetToken();
 
   if (!supabaseConfigured)
@@ -75,6 +76,8 @@ export function App() {
     );
   if (loading) return <main className="grid flex-1 place-items-center p-4"><p className="text-muted">Loading…</p></main>;
   if (!session) return <><PreviewBanner /><SignIn /></>;
+  // A reset link signs them in. They choose a new password before the rest of the app opens.
+  if (recovery) return <><PreviewBanner /><SetPassword /></>;
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>

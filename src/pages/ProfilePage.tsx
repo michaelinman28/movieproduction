@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { emailProblem, formatPhone, phoneOrThrow } from '../lib/contact';
-import { supabase } from '../lib/supabase';
+import { authRedirect, supabase } from '../lib/supabase';
+import { PasswordField } from '../components/PasswordField';
 import { useAuth } from '../lib/auth';
 import { PersonContacts } from '../components/PersonContacts';
 import { Section } from '../components/Section';
@@ -16,6 +17,19 @@ export function ProfilePage() {
   // Changing your sign-in email: only you can, and the new address must be confirmed.
   const [newEmail, setNewEmail] = useState('');
   const [emailMessage, setEmailMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  async function changePassword(e: FormEvent) {
+    e.preventDefault();
+    setPasswordMessage(null);
+    if (newPassword !== confirmPassword) { setPasswordMessage({ kind: 'error', text: 'Those passwords don\'t match.' }); return; }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) { setPasswordMessage({ kind: 'error', text: error.message }); return; }
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordMessage({ kind: 'info', text: 'Password saved. Use it the next time you sign in.' });
+  }
   async function changeEmail(e: FormEvent) {
     e.preventDefault();
     const address = newEmail.trim().toLowerCase();
@@ -23,7 +37,7 @@ export function ProfilePage() {
     const problem = emailProblem(address);
     if (problem) { setEmailMessage({ kind: 'error', text: problem }); return; }
     setEmailMessage(null);
-    const { error } = await supabase.auth.updateUser({ email: address }, { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL });
+    const { error } = await supabase.auth.updateUser({ email: address }, { emailRedirectTo: authRedirect() });
     if (error) { setEmailMessage({ kind: 'error', text: error.message }); return; }
     setNewEmail('');
     setEmailMessage({ kind: 'info', text: `Check ${address} (and your current inbox) for a confirmation link. Your email changes once you confirm it.` });
@@ -67,6 +81,15 @@ export function ProfilePage() {
         {emailMessage && <p className={emailMessage.kind === 'error' ? 'error' : 'notice'}>{emailMessage.text}</p>}
         <div><button type="submit" className="btn btn-secondary">Send confirmation</button></div>
       </form>
+      </Section>
+      <Section id="profile.password" title="Password">
+        <form className="card w-full max-w-xl" onSubmit={changePassword}>
+          <p className="hint m-0">Choose a new password for this account. If you can't sign in, use Forgot password on the sign-in page.</p>
+          <label className="label">New password<PasswordField value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} autoComplete="new-password" /></label>
+          <label className="label">Confirm new password<PasswordField value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} autoComplete="new-password" /></label>
+          {passwordMessage && <p className={passwordMessage.kind === 'error' ? 'error' : 'notice'}>{passwordMessage.text}</p>}
+          <div><button type="submit" className="btn btn-secondary">Save password</button></div>
+        </form>
       </Section>
       {me && <div className="card w-full max-w-xl"><PersonContacts userId={me} name="you" canEdit /></div>}
     </section>
