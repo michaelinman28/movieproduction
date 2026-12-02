@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LatticeGrid, gridEsc, gridLinkHtml } from './LatticeGrid';
 import { Section } from './Section';
+import { FullScreenTable, useTableFullScreen } from './FullScreenTable';
 import { api, type AuditEntry, type CompanyMember } from '../lib/api';
 import { setValues, useServerPages, type PageRequest } from '../lib/serverPages';
 import { ACTION_LABELS, KIND_LABELS, changesText, entryLink, friendlyTime, itemText, kindLabel, sortableTime } from '../lib/activity';
@@ -56,9 +57,13 @@ export function ActivityLog({ companyId, projectId, projects }: {
   choices.current.who = [...members.map((m) => ({ key: m.user_id, label: displayName(m.profile) })).sort((a, b) => a.label.localeCompare(b.label)), { key: 'system', label: 'System' }];
   choices.current.project = (projects ?? []).map((p) => ({ key: p.id, label: p.name }));
 
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen(`mp-${stateId}-full`, { what: 'activity', refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: Row) => r.id,
     toolbar: { quickFilter: true },
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
     groupPanel: false, statusBar: false,
     emptyMessage: 'Nothing logged',
     columns: [
@@ -93,7 +98,12 @@ export function ActivityLog({ companyId, projectId, projects }: {
           Only company admins can see this. Private journal entries show only that something happened, never what they say. Select an item to open it, if it still exists.
           Filters and search cover the whole log; the search looks in item names, who did it and details.
         </p>
-        <LatticeGrid stateId={stateId} options={options} rows={rows} paging={paging} height={Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
+        <FullScreenTable fs={fs} title="Activity" summary={summary} messages={error && <p className="error">{error}</p>}>
+          {(t) => (
+            <LatticeGrid stateId={stateId} options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
+              height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
+          )}
+        </FullScreenTable>
       </Section>
       <ActivityCleanup companyId={companyId} projectId={projectId} projects={projects} onDone={reload} />
     </>

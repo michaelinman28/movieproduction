@@ -36,6 +36,21 @@ On the [Budget](/help/project/budget) and [Spending](/help/project/spending) tab
 
 Tap **Columns** above a table to show or hide columns, or **Show all columns**. Drag a header to move a column, or its edge to resize it. Your view of each table is kept until you close the browser tab.
 
+## Full screen and Refresh
+
+Every main table (Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity, Budget and Spending) has two icons at the right of its toolbar:
+
+- **Refresh** (a circular arrow) loads the latest rows, including changes other people made since you opened the page. **Refreshing…** shows at the bottom of the screen while it works.
+- **Full screen** (four corners) shows just the table, filling the screen, so you can see more rows and columns.
+
+In full screen:
+
+1. Change values right in the table, the same way as on the page. **Columns** is at the top right.
+2. Tables have no forms in full screen. To see a row's form, leave full screen and select the row.
+3. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back.
+
+Full screen stays on if you reload the page or come back to it with **‹ Back**. Tasks, Budget and Spending can also add and delete rows in full screen; see [Tasks](/help/project/tasks), [Budget](/help/project/budget) and [Spending](/help/project/spending).
+
 ## Long lists
 
 Most tables load everything and scroll. The two that keep growing, the Activity log and Project notes, come a page at a time with a pager under the table.

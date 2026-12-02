@@ -1,3 +1,4 @@
+import { FullScreenTable, useTableFullScreen } from './FullScreenTable';
 import { useMemo, useState, type FormEvent } from 'react';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
@@ -71,10 +72,14 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
   };
 
   const unused = locations.filter((l) => l.status === 'not_using').length;
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-locations-full', { what: 'locations', refresh: onChanged, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
   const rows = useMemo(() => locations.filter((l) => showUnused || l.status !== 'not_using').map(toRow), [locations, showUnused]);
   const options = useMemo(() => ({
     rowId: (r: LocationRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
     selection: 'single', rowClickSelection: true,
     emptyMessage: locations.length ? 'Every location is marked Not using' : 'No locations yet',
     columns: [
@@ -125,6 +130,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
 
   /** Selects a location, highlights it and opens its form. */
   function open(id: string) {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -159,9 +165,13 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
         <TableHint more="Assign tasks to a location on the Tasks page.">Double-tap (or double-click) a cell to change it, or select a location to edit it in a form.</TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.locations" options={options} rows={rows} height={gridHeight(80, rows.length, 360)} reveal={reveal}
-          on={{ cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
-        {selected && (
+        <FullScreenTable fs={fs} title="Locations" summary={locations.length ? `${locations.length - unused} in use${unused ? `, ${unused} not` : ''}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          {(t) => (
+          <LatticeGrid stateId="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+            on={{ cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && (
           <LocationPanel key={selected.id} location={selected} run={run}
             canDelete={canManage || selected.created_by === me} onDeleted={() => setSelectedId(null)} />
         )}

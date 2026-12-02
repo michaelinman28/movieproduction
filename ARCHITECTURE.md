@@ -444,7 +444,12 @@ There are three layers, and each one can be run and tested by itself.
 - Tables use Michael's [lattice-grid](https://github.com/michaelinman28/lattice-grid)
   library through a React wrapper (`src/components/LatticeGrid.tsx`). Tasks use
   its tree mode for sub-tasks (`src/components/TaskTree.tsx`).
-- Full screen tables (Budget, Spending's expenses and POs, Tasks) share `src/lib/fullScreen.ts`:
+- **Full screen tables.** Every major table has Full screen and Refresh (a CLAUDE.md standard). Scenes,
+  Characters, Elements, Shoot days, Locations, Team, Journal, Project notes and Activity use
+  `src/components/FullScreenTable.tsx` (`useTableFullScreen` + `<FullScreenTable>`; each keeps its mode under
+  its own `mp-<table>-full` key). Budget, Spending's expenses and POs, and Tasks build theirs by hand on
+  the same pieces, adding Add and Delete in full screen.
+- Full screen tables (Budget, Spending's expenses and POs, Tasks, and `FullScreenTable`) share `src/lib/fullScreen.ts`:
   `useFullScreen(key)` keeps the mode per browser tab, locks page scroll, leaves on Esc and
   follows the visual viewport (on-screen keyboard). The table's toolbar carries Refresh
   (wrapped in `refreshing()`) and the Full screen toggle; full screen has no forms, so rows

@@ -1,3 +1,4 @@
+import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -101,6 +102,7 @@ export function ProjectShootDays() {
   const sceneNumber = useCallback((id: string) => scenes.find((s) => s.id === id)?.number ?? '?', [scenes]);
   /** Selects a day, highlights it and opens its form. */
   function open(id: string) {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -115,11 +117,15 @@ export function ProjectShootDays() {
     sent: d.version ? `Version ${d.version}` : 'Not sent', confirmed: d.version ? `${d.confirmed} of ${d.called}` : '', open: 'Call sheet',
     locationIds: d.location_ids, sceneIds: d.scene_ids,
   })), [days, locations, sceneNumber]);
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
 
   const options = useMemo(() => ({
     rowId: (r: DayRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
     selection: 'single', rowClickSelection: true,
     emptyMessage: 'No shoot days yet',
     columns: [
@@ -214,12 +220,16 @@ export function ProjectShootDays() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.shootDays" options={options} rows={rows} height={gridHeight(80, rows.length, 420)} reveal={reveal}
-          on={{
-            cellValueChanged: saveCell,
-            selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && !readOnly && (
+        <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          {(t) => (
+          <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            on={{
+              cellValueChanged: saveCell,
+              selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && !readOnly && (
           <DayPanel key={selected.id} day={selected} scenes={scenes} run={run} onChanged={load}
             canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)} />
         )}

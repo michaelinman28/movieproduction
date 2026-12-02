@@ -1,3 +1,4 @@
+import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -99,10 +100,14 @@ export function ProjectScenes() {
 
   const rows = useMemo(() => scenes.map((s) => sceneRow(s, locations)), [scenes, locations]);
   const locationNames = useMemo(() => locationChoices(locations).map((l) => l.name), [locations]);
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
   const options = useMemo(() => ({
     rowId: (r: SceneRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
     selection: 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'No scenes yet',
     columns: [
@@ -179,6 +184,7 @@ export function ProjectScenes() {
 
   /** Selects a scene, highlights it and opens its form. */
   function open(id: string) {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -210,14 +216,18 @@ export function ProjectScenes() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.scenes" options={options} rows={rows} height={gridHeight(80, rows.length, 420)} reveal={reveal}
-          onReady={(g) => { gridRef.current = g; }}
-          on={{
-            cellValueChanged: saveCell,
-            rowsReordered: reordered,
-            selectionChanged: (r: SceneRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && (
+        <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          {(t) => (
+          <LatticeGrid stateId="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            onReady={(g) => { gridRef.current = g; }}
+            on={{
+              cellValueChanged: saveCell,
+              rowsReordered: reordered,
+              selectionChanged: (r: SceneRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && (
           <ScenePanel key={selected.id} scene={selected} locations={locations} characters={characters} elements={elements} run={run} reloadCharacters={load}
             isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)} onShotsChanged={load} />
         )}

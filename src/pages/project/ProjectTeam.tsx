@@ -1,3 +1,4 @@
+import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -114,6 +115,8 @@ export function ProjectTeam() {
     scrollToForm(id);
   }
 
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-team-full', { what: 'team', refresh: async () => { await Promise.all([reload(), loadCharacters()]); }, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
   const teamRows = useMemo<TeamRow[]>(() => team.map((t) => ({
     id: t.user_id, name: displayName(t.profile), nickname: t.profile.nickname ?? '', email: t.profile.email ?? '', phone: t.profile.phone ?? '',
     roles: roleNames(t.role_ids, roles), joined: t.joined_at.slice(0, 10), account: t.profile.has_account === false ? 'Not yet' : 'Yes',
@@ -123,7 +126,9 @@ export function ProjectTeam() {
 
   const teamOptions = useMemo(() => ({
     rowId: (r: TeamRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
     selection: 'single', rowClickSelection: true,
     emptyMessage: 'Nobody is assigned yet',
     // Name, email and phone belong to each person's own profile. Admins set roles;
@@ -193,6 +198,7 @@ export function ProjectTeam() {
   const selected = team.find((t) => t.user_id === selectedId) ?? null;
   // A link from elsewhere (?open=<person>, e.g. from a call sheet or a task) opens their form.
   useOpenFromLink((id) => team.some((t) => t.user_id === id), (id) => {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -246,15 +252,19 @@ export function ProjectTeam() {
         )}
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid
-            stateId="project.team"
-            options={teamOptions}
-            rows={teamRows}
-            reveal={reveal}
-            height={gridHeight(80, teamRows.length, 420)}
-            on={{ selectionChanged: (rows: TeamRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: saveTeamCell }}
-          />
-          {selected && (
+          <FullScreenTable fs={fs} title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+            {(t) => (
+            <LatticeGrid
+              stateId="project.team"
+              options={teamOptions}
+              rows={teamRows}
+              reveal={reveal}
+              columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, teamRows.length, 420 + 56)}
+              on={{ selectionChanged: (rows: TeamRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: saveTeamCell }}
+            />
+            )}
+          </FullScreenTable>
+          {selected && !fs.full && (
             <TeamPanel
               key={selected.user_id}
               projectId={projectId}

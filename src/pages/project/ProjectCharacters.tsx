@@ -1,3 +1,4 @@
+import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -116,6 +117,8 @@ export function ProjectCharacters() {
     actorId: c.actor_id, standInId: c.stand_in_id, doubleId: c.double_id,
   })), [chars, who, sceneById, elements]);
 
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-characters-full', { what: 'characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
   const options = useMemo(() => {
     const names = withNone(people.map((p) => p.name));
     const personCol = (field: 'actor' | 'stand_in' | 'double', header: string, idKey: 'actorId' | 'standInId' | 'doubleId') => ({
@@ -127,7 +130,9 @@ export function ProjectCharacters() {
     });
     return {
       rowId: (r: CharRow) => r.id,
-      toolbar: false, groupPanel: false, statusBar: false,
+      toolbar: {}, groupPanel: false, statusBar: false,
+      // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+      toolbarButtons: fs.toolbarButtons,
       selection: 'single', rowClickSelection: true,
       emptyMessage: 'No characters yet',
       columns: [
@@ -194,6 +199,7 @@ export function ProjectCharacters() {
   }
 
   function open(id: string) {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -221,12 +227,16 @@ export function ProjectCharacters() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.characters" options={options} rows={rows} height={gridHeight(80, rows.length, 420)} reveal={reveal}
-          on={{
-            cellValueChanged: saveCell,
-            selectionChanged: (r: CharRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && (
+        <FullScreenTable fs={fs} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          {(t) => (
+          <LatticeGrid stateId="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            on={{
+              cellValueChanged: saveCell,
+              selectionChanged: (r: CharRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && (
           <CharacterPanel key={selected.id} character={selected} scenes={scenes} elements={elements.filter((e) => e.character_id === selected.id)} people={people} run={run}
             isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} companyId={project.company_id}
             onDeleted={() => setSelectedId(null)} />
