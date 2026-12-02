@@ -1268,6 +1268,8 @@
       if (this.o.toolbarCenter) { const c = el('div', 'lg-toolbar-center'); c.innerHTML = this.o.toolbarCenter; tb.append(c, el('div', 'lg-spacer')); }
       if (has('undoRedo')) tb.append(mkBtn('↶', 'Undo (Ctrl+Z)', () => this.undo()), mkBtn('↷', 'Redo (Ctrl+Y)', () => this.redo()));
       if (has('expandCollapse')) tb.append(mkBtn('Expand', 'Expand all groups', () => this.expandAll()), mkBtn('Collapse', 'Collapse all groups', () => this.collapseAll()));
+      // Local patch (movieproduction): `toolbarEnd` (HTML, e.g. a view picker) sits just before the page's buttons.
+      if (this.o.toolbarEnd) { const c = el('div', 'lg-toolbar-end'); c.innerHTML = this.o.toolbarEnd; tb.append(c); }
       // Local patch (movieproduction): extra buttons from the page, after Expand/Collapse.
       // { label, title, html?, className?, onClick }
       for (const b of this.o.toolbarButtons || []) {
@@ -1704,7 +1706,7 @@
         d.appendChild(ch);
       }
       d.appendChild(span);
-      if ((!isAgg || (total && col.def.totalValue)) && col.def.cellClass) { // movieproduction patch: totalValue cells take cellClass too
+      if ((!isAgg || (total && col.def.totalValue) || (isAgg && col.def.groupCellClass)) && col.def.cellClass) { // movieproduction patch: totalValue cells (and group totals with `groupCellClass`) take cellClass too
         const cc = typeof col.def.cellClass === 'function' ? col.def.cellClass({ value: val, data: n.data }) : col.def.cellClass;
         if (cc) String(cc).split(/\s+/).filter(Boolean).forEach((c) => d.classList.add(c));
       }

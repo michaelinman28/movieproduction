@@ -33,6 +33,10 @@ export interface CostReportRow extends Partial<CostFigures> {
   categoryId?: string;
   /** Some account in the row's total has a typed estimate to complete. */
   anyTyped?: boolean;
+  /** For the table's rows (`leaves`): the section and category they're in, to group and filter by. */
+  section?: string; category?: string;
+  /** In the grand total (not a category without a section). */
+  counted?: boolean;
 }
 
 const autoLeft = (budget: number, actual: number, committed: number) => Math.max(0, cents(budget - actual - committed));
@@ -56,7 +60,7 @@ function add(rows: CostFigures[]): CostFigures {
  */
 export function costReport(args: {
   sections: BudgetSection[]; accounts: BudgetAccount[]; budget: BudgetTotals; markups: BudgetMarkup[];
-}): { rows: CostReportRow[]; total: CostFigures; over: number } {
+}): { rows: CostReportRow[]; leaves: CostReportRow[]; total: CostFigures; over: number } {
   const { sections, accounts, budget, markups } = args;
   const sortedSections = [...sections].sort((a, b) => a.sort_order - b.sort_order);
   const cats = accounts.filter((a) => !a.parent_id).sort((a, b) => a.sort_order - b.sort_order);
@@ -73,6 +77,8 @@ export function costReport(args: {
   const rows: CostReportRow[] = [];
   let over = 0;
   const catFigures = new Map<string, CostFigures>();
+  // A category's own figures beside its accounts (lines or actual on the category itself).
+  const ownParts = new Map<string, CostReportRow>();
   for (const c of cats) {
     const kids = kidsOf(c.id);
     const kidRows: CostReportRow[] = kids.map((a) => {
@@ -83,6 +89,9 @@ export function costReport(args: {
     // A category's own lines and actual (e.g. imported without accounts) count too.
     const ownEst = cents((budget.estimate.get(c.id) ?? 0) - kids.reduce((n, a) => n + (budget.estimate.get(a.id) ?? 0), 0));
     const self = leaf(c, ownEst, !kids.length);
+    if (kids.length && (self.f.budget || self.f.actual || self.f.committed)) {
+      ownParts.set(c.id, { id: `o:${c.id}`, kind: 'account', number: c.number ?? '', name: `${c.name} (on the category)`, accountId: c.id, categoryId: c.id, typed: null, ...self.f });
+    }
     const f = add([self.f, ...kidRows.map((r) => r as CostFigures)]);
     catFigures.set(c.id, f);
     rows.push({
@@ -100,6 +109,17 @@ export function costReport(args: {
   const groups = sortedSections.map((s) => ({ id: s.id, name: s.name, cats: cats.filter((c) => c.section_id === s.id), counted: true }));
   const loose = cats.filter((c) => !c.section_id || !sortedSections.some((s) => s.id === c.section_id));
   if (loose.length) groups.push({ id: 'none', name: 'No section (not in the total)', cats: loose, counted: false });
+  // The table's rows: each account (a category with no accounts is its own row), grouped by
+  // section and category in the table itself, then the markups.
+  const leaves: CostReportRow[] = [];
+  for (const g of groups) {
+    for (const c of g.cats) {
+      const category = `${c.number ? `${c.number} ` : ''}${c.name}`;
+      const own = rows.filter((r) => r.categoryId === c.id);
+      const mine = own.length ? [...own, ...(ownParts.has(c.id) ? [ownParts.get(c.id)!] : [])] : rows.filter((r) => r.accountId === c.id && r.kind === 'category');
+      for (const r of mine) leaves.push({ ...r, section: g.name, category, counted: g.counted });
+    }
+  }
   for (const g of groups) {
     out.push({ id: `s:${g.id}`, kind: 'section', number: '', name: g.name });
     for (const c of g.cats) out.push(...rows.filter((r) => r.accountId === c.id || r.categoryId === c.id));
@@ -121,8 +141,9 @@ export function costReport(args: {
     const f = figures(budget.markup.get(m.id) ?? 0, 0, 0, projected);
     markupRows.push(f);
     out.push({ id: `m:${m.id}`, kind: 'markup', number: '', name: `${m.name} (${Number(m.percent)}% of ${on})`, ...f, used: null });
+    leaves.push({ id: `m:${m.id}`, kind: 'markup', number: '', name: `${m.name} (${Number(m.percent)}% of ${on})`, ...f, used: null, section: 'Markups', category: 'Markups', counted: true });
   }
   const total = add([sub, ...markupRows]);
   out.push({ id: 'grand', kind: 'total', number: '', name: 'Grand total', ...total });
-  return { rows: out, total, over };
+  return { rows: out, leaves, total, over };
 }

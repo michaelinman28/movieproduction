@@ -48,9 +48,18 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
     return costReport({ sections: data.sections, accounts: data.accounts, budget, markups: against.markups });
   }, [against, detail, totals, data]);
 
+  // Show: every account, the categories (their groups folded), or only what's heading over.
   const [show, setShowState] = useState<Show>(readShow);
+  const showRef = useRef(show);
+  showRef.current = show;
   const setShow = (s: Show) => { setShowState(s); try { localStorage.setItem(SHOW_KEY, s); } catch { /* storage unavailable */ } };
+  /** The table's rows: accounts (grouped in the table by section and category) and markups. */
   const rows = useMemo(() => {
+    const all = report?.leaves ?? [];
+    return show === 'over' ? all.filter((r) => r.kind !== 'markup' && (r.overUnder ?? 0) < 0) : all;
+  }, [report, show]);
+  /** The printed report: sections, categories, accounts and totals, as Show picks. */
+  const printRows = useMemo(() => {
     const all = report?.rows ?? [];
     if (show === 'categories') return all.filter((r) => r.kind !== 'account');
     if (show === 'over') return all.filter((r) => ((r.kind === 'category' || r.kind === 'account') && (r.overUnder ?? 0) < 0) || r.kind === 'total');
@@ -66,63 +75,110 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
   const fullRef = useRef(fs.full);
   fullRef.current = fs.full;
 
+  // Categories only folds the category groups and leaves the sections open; the others open every
+  // group. `_walkGroups`, `expandState`, `_flatten` and `_afterModelChange` are lattice-grid internals.
+  const fold = () => {
+    const g = gridRef.current as unknown as { _walkGroups?: (fn: (n: { id: string; level: number }) => void) => void; expandState?: Map<string, boolean>; _flatten?: () => void; _afterModelChange?: () => void } | null;
+    if (!g?._walkGroups || !g.expandState) return;
+    const cats = showRef.current === 'categories';
+    g._walkGroups((n) => g.expandState!.set(n.id, !cats || n.level < 1));
+    g._flatten?.();
+    g._afterModelChange?.();
+  };
+  useEffect(() => { fold(); }, [show, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The Show picker sits in the table's toolbar, by Refresh and Full screen (in full screen too).
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const onChange = (e: Event) => {
+      const t = e.target as HTMLSelectElement;
+      if (t.matches?.('[data-cost-show]')) setShow(t.value as Show);
+    };
+    box.addEventListener('change', onChange);
+    return () => box.removeEventListener('change', onChange);
+  });
+
   const options = useMemo(() => {
     const cash = (v: unknown) => (v == null || v === '' ? '' : fmtRef.current(Number(v)));
     const label = (d: CostReportRow) => `${d.number ? `${d.number} ` : ''}${d.name}`.trim();
     const red = ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : '');
     const leafish = (d?: CostReportRow) => d?.kind === 'category' || d?.kind === 'account';
+    const sum = (k: keyof CostReportRow) => (shown: CostReportRow[]) => shown.filter((r) => r.counted).reduce((n, r) => n + (Number(r[k]) || 0), 0);
+    const opt = (v: Show, text: string) => `<option value="${v}"${showRef.current === v ? ' selected' : ''}>${text}</option>`;
+    const money = (field: keyof CostReportRow, header: string, extra: Record<string, unknown> = {}) => ({
+      field, header, type: 'number', width: 125, format: cash, aggregate: 'sum', totalValue: sum(field), ...extra,
+    });
     return {
       rowId: (r: CostReportRow) => r.id,
-      toolbar: {}, toolbarButtons: fs.toolbarButtons,
-      groupPanel: false, statusBar: false, floatingFilters: false,
-      rowClass: (r: CostReportRow) => (r.kind === 'account' ? 'cost-account' : `budget-top-${r.kind}`),
-      emptyMessage: show === 'over' ? 'Nothing is heading over budget' : 'No categories yet',
+      toolbar: {},
+      toolbarEnd: `<label class="cost-show"><span class="sr-only">Show</span><select class="field" data-cost-show aria-label="Show" title="What the cost report shows">${opt('all', 'All accounts')}${opt('categories', 'Categories only')}${opt('over', 'Heading over')}</select></label>`,
+      toolbarButtons: fs.toolbarButtons,
+      // Grouped by section, then category: each group adds up its accounts. Drag a header into the
+      // bar above the table to group differently, or drag a group out to list the accounts flat.
+      groupBy: ['section', 'category'],
+      groupPanel: true,
+      groupDefaultExpanded: -1,
+      groupColumnHeader: 'Section / category',
+      groupColumnWidth: window.innerWidth < 640 ? 170 : 230,
+      floatingFilters: true,
+      statusBar: false,
+      totalsRow: true,
+      totalsLabel: 'Total',
+      rowClass: (r: CostReportRow) => (r.kind === 'markup' ? 'budget-top-markup' : ''),
+      emptyMessage: showRef.current === 'over' ? 'Nothing is heading over budget' : 'No categories yet',
       columns: [
-        { field: 'number', header: '#', width: 70, pinned: 'left', sortable: false, filter: false },
+        { field: 'section', header: 'Section', width: 170, filter: 'set' },
+        { field: 'category', header: 'Category', width: 190, filter: 'set' },
+        { field: 'number', header: '#', width: 75 },
         {
-          field: 'name', header: 'Category / account', width: window.innerWidth < 640 ? 170 : 220, pinned: 'left', sortable: false, filter: false,
-          render: ({ value, data: d }: { value: unknown; data?: CostReportRow }) => (d?.kind === 'account' ? `<span class="cost-indent">${gridEsc(String(value ?? ''))}</span>` : gridEsc(String(value ?? ''))),
+          field: 'name', header: 'Account', width: window.innerWidth < 640 ? 170 : 210,
           tooltip: (_v: unknown, d?: CostReportRow) => (leafish(d) ? 'Tap to find it in Budget detail' : ''),
         },
-        { field: 'budget', header: 'Budget', type: 'number', width: 120, format: cash, sortable: false, filter: false, headerTooltip: 'The estimate in the baseline version' },
-        {
-          field: 'actual', header: 'Actual', type: 'number', width: 120, sortable: false, filter: false,
+        money('budget', 'Budget', { headerTooltip: 'The estimate in the baseline version' }),
+        money('actual', 'Actual', {
           headerTooltip: 'Spent so far: approved and paid expenses (petty cash receipts too), plus any actual typed on the account',
           render: ({ value, data: d }: { value: unknown; data?: CostReportRow }) => {
             const text = cash(value);
             if (!text || !leafish(d) || !Number(value) || !d!.accountId) return gridEsc(text);
             return gridOpenHtml(gridEsc(text), { to: itemPath.actual(projectId, d!.accountId, label(d!), undefined, fullRef.current), title: `See the expenses in ${label(d!)} on the Spending page` }, true);
           },
-        },
-        {
-          field: 'committed', header: 'Committed', type: 'number', width: 120, sortable: false, filter: false,
+        }),
+        money('committed', 'Committed', {
           headerTooltip: 'What approved purchase orders still have open (not yet billed)',
           render: ({ value, data: d }: { value: unknown; data?: CostReportRow }) => {
             const text = cash(value);
             if (!text || !leafish(d) || !Number(value) || !d!.accountId) return gridEsc(text);
             return gridOpenHtml(gridEsc(text), { to: itemPath.committed(projectId, d!.accountId, label(d!), undefined, fullRef.current), title: `See the purchase orders in ${label(d!)} on the Spending page` }, true);
           },
-        },
-        {
-          field: 'toComplete', header: 'To complete', type: 'number', width: 140, sortable: false, filter: false, parse: parseCell, inputMode: 'text',
+        }),
+        money('toComplete', 'To complete', {
+          width: 140, parse: parseCell, inputMode: 'text',
           editable: (d: CostReportRow) => canEdit && !!d?.typable,
           headerTooltip: 'Estimate to complete: what\'s still to spend. Automatic (grey) is what\'s left of the budget; double-tap to type your own, clear it to go back to automatic',
           render: ({ value, data: d }: { value: unknown; data?: CostReportRow }) => {
             const text = gridEsc(cash(value));
-            if (!d || !text) return text;
-            if (d.typable) return d.typed != null ? `<span class="cost-typed">${text}</span>` : `<span class="cost-auto">${text}</span>`;
-            return text;
+            if (!d || !text || !d.typable) return text;
+            return d.typed != null ? `<span class="cost-typed">${text}</span>` : `<span class="cost-auto">${text}</span>`;
           },
           tooltip: (_v: unknown, d?: CostReportRow) => (!d?.typable ? '' : d.typed != null ? 'Typed by a budget manager. Clear it to go back to automatic' : 'Automatic: the budget less actual and committed'),
+        }),
+        money('projected', 'Projected', { width: 130, cellClass: () => 'font-semibold', headerTooltip: 'Actual + committed + to complete: what it\'s going to cost' }),
+        money('overUnder', 'Over / under', { width: 140, cellClass: red, groupCellClass: true, headerTooltip: 'Budget minus projected. Red means it\'s heading over budget' }),
+        {
+          field: 'used', header: '% used', type: 'number', width: 115, format: (v: unknown) => (v == null ? '' : `${v}%`), headerTooltip: 'Actual and committed as a share of the budget',
+          totalValue: (shown: CostReportRow[]) => {
+            const c = shown.filter((r) => r.counted && r.kind !== 'markup');
+            const b = c.reduce((n, r) => n + (r.budget ?? 0), 0);
+            return b ? Math.round((c.reduce((n, r) => n + (r.actual ?? 0) + (r.committed ?? 0), 0) / b) * 1000) / 10 : null;
+          },
         },
-        { field: 'projected', header: 'Projected', type: 'number', width: 120, format: cash, sortable: false, filter: false, cellClass: () => 'font-semibold', headerTooltip: 'Actual + committed + to complete: what it\'s going to cost' },
-        { field: 'overUnder', header: 'Over / under', type: 'number', width: 140, format: cash, sortable: false, filter: false, cellClass: red, headerTooltip: 'Budget minus projected. Red means it\'s heading over budget' },
-        { field: 'used', header: '% used', type: 'number', width: 115, sortable: false, filter: false, format: (v: unknown) => (v == null ? '' : `${v}%`), headerTooltip: 'Actual and committed as a share of the budget' },
       ],
     };
-  }, [canEdit, projectId, show]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canEdit, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tapping a category's or account's name finds it in Budget detail. `display` and `visible` are lattice-grid internals.
+  // Tapping an account's name finds it in Budget detail. `display` and `visible` are lattice-grid internals.
   const onRange = (r: { r1: number; c1: number }) => {
     if (fullRef.current) return;
     const g = gridRef.current as unknown as { display?: { node?: { data?: CostReportRow } }[]; visible?: { id: string }[] } | null;
@@ -143,22 +199,13 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
 
   const total = report?.total;
   const summary = total ? `Projected ${fmt(total.projected)} · ${total.overUnder < 0 ? `${fmt(-total.overUnder)} over` : `${fmt(total.overUnder)} under`}` : undefined;
-  const picker = (
-    <label className="flex min-w-0 items-center gap-2 text-sm">
-      <span className="shrink-0">Show</span>
-      <select className="field w-auto min-w-0" value={show} onChange={(e) => setShow(e.target.value as Show)}>
-        <option value="all">All accounts</option>
-        <option value="categories">Categories only</option>
-        <option value="over">Heading over</option>
-      </select>
-    </label>
-  );
 
   return (
     <Section id="budget.costReport" title="Cost report" summary={summary} bodyClassName="flex flex-col gap-2">
       <TableHint more={<>
         Projected is Actual + Committed + To complete; Over / under is Budget minus Projected, red when it's heading over. Actual includes petty cash receipts once they're approved.{' '}
         To complete starts out automatic (grey): what's left of the budget after actual and committed, never below zero. {canEdit ? 'Double-tap (or double-click) it to type your own when you know better, say three more days of a rental; clear it to go back to automatic.' : 'Budget managers can type their own.'}{' '}
+        Accounts are grouped by section and category, each group adding up its accounts; drag a column header into the bar above the table to group by it, or a group out of the bar to stop. Type in the boxes under the headers to filter. The Total row adds up what's showing (categories without a section aren't counted).{' '}
         Markups (contingency, fees) are projected as the same percent of the projected cost. Tap a name to find it in Budget detail, or an amount's arrow to see its expenses or purchase orders.
       </>}>
         The baseline budget against what each account is now going to cost.
@@ -169,30 +216,28 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
       {!report && !error && <p className="hint">Loading the baseline…</p>}
       {report && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {picker}
-            <div className="flex flex-wrap items-center gap-3">
-              {report.over > 0 && <span className="task-pill task-pill-blocked">{report.over} heading over</span>}
-              <button type="button" className="btn-link min-h-11 underline" onClick={printCostReport}
-                title="Print the cost report as it's showing, or save it as a PDF to share">
-                <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {report.over > 0 && <span className="task-pill task-pill-blocked">{report.over} heading over</span>}
+            <button type="button" className="btn-link min-h-11 underline" onClick={printCostReport}
+              title="Print the cost report as Show picks, or save it as a PDF to share">
+              <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
+            </button>
           </div>
           {/* The cost report in a printed layout, printed or saved as a PDF. */}
-          <CostReportDocument rows={rows} fmt={fmt} companyName={project.company.name} projectName={project.name}
+          <CostReportDocument rows={printRows} fmt={fmt} companyName={project.company.name} projectName={project.name}
             baselineName={(baseline ?? detail.version).name} currency={(baseline ?? detail.version).currency}
             filtered={show === 'categories' ? 'Categories only' : show === 'over' ? 'Heading over' : null} />
-          <FullScreenTable fs={fs} title="Cost report" summary={summary} bar={picker} messages={error && <p className="error">{error}</p>}>
-            {(t) => (
-              <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget}
-                height={t.height ?? gridHeight(90, rows.length, 900)}
-                onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange, cellValueChanged: onCellChanged }} />
-            )}
-          </FullScreenTable>
+          <div ref={boxRef} className="contents">
+            <FullScreenTable fs={fs} title="Cost report" summary={summary} messages={error && <p className="error">{error}</p>}>
+              {(t) => (
+                <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget}
+                  height={t.height ?? gridHeight(190, rows.length + 12, 900)}
+                  onReady={(g) => { gridRef.current = g; fold(); }} on={{ rangeChanged: onRange, cellValueChanged: onCellChanged }} />
+              )}
+            </FullScreenTable>
+          </div>
         </>
       )}
     </Section>
   );
 }
-

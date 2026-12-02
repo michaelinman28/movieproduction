@@ -826,3 +826,6 @@ a.mention:hover { text-decoration: underline; }
 @media (min-width: 768px) {
   .project-nav-scroll { max-height: calc(100dvh - 4.5rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
+/* The cost report's Show picker, in the table's toolbar beside Refresh and Full screen. */
+.lg-toolbar-end { display: flex; flex: none; align-items: center; }
+.cost-show .field { width: auto; min-height: 2.5rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
