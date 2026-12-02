@@ -76,18 +76,16 @@ You can also type it in **To complete (cost report)** in the account's form unde
 
 - Accounts are grouped by section, then category, and each group row adds up its accounts. Tap a group's arrow to fold or open it.
 - To group differently, drag a column header (such as **Section** or **Over / under**) into the bar above the table. Tap the **×** on a group in the bar to stop grouping by it, and with no groups the accounts list on their own.
-- Type in the boxes under the headers to filter: part of a name, or an amount such as `>1000` or `<0` under **Over / under**. **Section** and **Category** filter with a list to tick.
-- **Show**, in the table's top bar beside **Refresh** and **Full screen**, picks **All accounts**, **Categories only** (category groups folded) or **Heading over** (just the accounts heading over). A red pill above the table counts the accounts heading over.
+- Type in the boxes under the headers to filter: part of a name, or an amount such as `>1000`. To see only what's heading over, type `<0` under **Over / under**. **Section** and **Category** filter with a list to tick. A red pill above the table counts the accounts heading over.
 - The **Total** row at the bottom adds up what's showing. Categories without a section aren't counted.
 - Tap an account's name to find it in **Budget detail**, or the arrow in an **Actual** or **Committed** amount to see its expenses or purchase orders on the [Spending](/help/project/spending) page.
-- **Refresh** loads the latest spending, and **Full screen** shows just the report, with **Show** still in its top bar. Esc or the icon leaves it.
+- **Refresh** loads the latest spending, and **Full screen** shows just the report. Esc or the icon leaves it.
 
 ### Print or save the cost report as a PDF
 
-1. Pick what to include with **Show** (all accounts, categories only, or just what's heading over).
-2. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Cost report table.
-3. The report prints as sections, categories and accounts with their totals, whatever grouping or filters the table has. The company, project, the baseline it compares with and today's date are at the top, and To complete amounts a budget manager typed are marked *.
-4. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
+1. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Cost report table.
+2. The whole report prints as sections, categories and accounts with their totals, whatever grouping or filters the table has. The company, project, the baseline it compares with and today's date are at the top, and To complete amounts a budget manager typed are marked *.
+3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
 If no version is the baseline yet, the report compares with the version you're looking at and says so. Tap **Make baseline** on the approved budget to fix that.
 
