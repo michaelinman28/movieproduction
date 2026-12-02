@@ -24,6 +24,61 @@ function useSelect() {
   return { id, setId, reveal, open, pick };
 }
 
+// ---- Categories --------------------------------------------------------------------------
+
+/**
+ * Add a category to the budget (every version shares it). The new category shows
+ * highlighted in Budget detail, where its accounts are added from its + menu.
+ */
+export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id: string) => void }) {
+  const { projectId, data, canEdit, run } = ctx;
+  const sections = useMemo(() => [...data.sections].sort(byOrder), [data.sections]);
+  const [section, setSection] = useState(sections[0]?.id ?? '');
+  const [number, setNumber] = useState('');
+  const [name, setName] = useState('');
+  useEffect(() => { if (!section && sections[0]) setSection(sections[0].id); }, [sections, section]);
+  const categories = data.accounts.filter((a) => !a.parent_id).length;
+  if (!canEdit) return null;
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n || !confirmDiscard()) return;
+    const order = Math.max(0, ...data.accounts.filter((a) => !a.parent_id).map((a) => a.sort_order)) + 1;
+    let id = '';
+    if (await run(async () => {
+      id = (await api.createBudgetAccount(projectId, { name: n, number: number.trim() || null, section_id: section || null, sort_order: order })).id;
+    }, `Added the ${n} category. It's highlighted in Budget detail; add its accounts from its + menu.`)) {
+      setNumber('');
+      setName('');
+      onAdded(id);
+    }
+  }
+
+  return (
+    <Section id="budget.categories" title="Add a category" summary={categories} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+      <TableHint more="Every version of the budget shares its categories and accounts. Rename, renumber or move a category in Budget detail; add its accounts from the + by its name there.">
+        A new category, such as Camera, under one of the top sheet's sections.
+      </TableHint>
+      <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={add}>
+        <label className="label">Section
+          <select className="field" value={section} onChange={(e) => setSection(e.target.value)}>
+            {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <option value="">No section</option>
+          </select>
+        </label>
+        <label className="label">Number
+          <input className="field" value={number} maxLength={20} placeholder="e.g. 37-00" onChange={(e) => setNumber(e.target.value)} />
+        </label>
+        <label className="label">New category
+          <input className="field" value={name} maxLength={120} required placeholder="e.g. Camera" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <button type="submit" className="btn" data-pin>Add category</button>
+      </form>
+    </Section>
+  );
+}
+
 // ---- Globals -----------------------------------------------------------------------------
 
 interface GlobalRow { id: string; name: string; source: string; value: number; used: number }
