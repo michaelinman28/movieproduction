@@ -5875,6 +5875,14 @@
             "example": 13500,
             "description": "An actual typed straight into the account"
           },
+          "to_complete": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "example": 13500,
+            "description": "Estimate to complete on the cost report, typed by a manager; null = automatic (budget less actual and committed, at least 0)"
+          },
           "notes": {
             "type": [
               "string",
@@ -6373,6 +6381,15 @@
               "null"
             ],
             "maxLength": 2000
+          },
+          "to_complete": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999999999999,
+            "description": "Estimate to complete (null = automatic)"
           }
         }
       },
@@ -17807,6 +17824,15 @@
                       "null"
                     ],
                     "maxLength": 2000
+                  },
+                  "to_complete": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 999999999999,
+                    "description": "Estimate to complete (null = automatic)"
                   }
                 },
                 "required": [

@@ -1,6 +1,6 @@
 ---
 title: Budget
-summary: Plan the project's money: a top sheet, categories and accounts, versions, globals and markups, with actuals beside the estimate.
+summary: Plan the project's money: a top sheet, categories and accounts, versions, globals and markups, with actuals beside the estimate and a cost report of where it's heading.
 order: 16
 ---
 The **Budget** page holds the project's budget: what each part of the production should cost, and what's been spent so far. Only company admins and the people they choose see it.
@@ -45,6 +45,49 @@ The **Top sheet** shows each section's categories with their **Estimate**, **Act
 3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
 It prints the version you're looking at. A locked or baseline version says so beside its name.
+
+## The cost report
+
+The top sheet says what the film should cost. The **Cost report** says what it's now going to cost, so you can see early which accounts are heading over. Check it every week while you're spending.
+
+For each category and account it shows:
+
+- **Budget**: the estimate in the baseline version (see [Versions](#versions)). It stays the same whichever version you're looking at.
+- **Actual**: what's been spent, the same as in the budget table (approved and paid expenses, petty cash receipts included, plus any actual typed in).
+- **Committed**: what approved purchase orders still have open.
+- **To complete**: what's still to spend beyond actual and committed.
+- **Projected**: Actual + Committed + To complete, what the account is going to cost.
+- **Over / under**: Budget minus Projected. Red means it's heading over.
+- **% used**: actual and committed as a share of the budget.
+
+Sections, categories, the **Subtotal**, markups and the **Grand total** add up as on the top sheet. Markups such as contingency are projected as the same percent of the projected cost.
+
+### Your own estimate to complete
+
+**To complete** starts out automatic, shown in grey: what's left of the budget after actual and committed, never less than zero. So an account that's already over projects at what it's cost so far. When you know better, type your own (budget managers only):
+
+1. Double-tap (or double-click) the account's **To complete** cell.
+2. Type what's still to spend, such as three more days of a camera rental, and tap away. It turns bold, and **Projected** and **Over / under** follow it.
+3. To go back to automatic, clear the cell.
+
+You can also type it in **To complete (cost report)** in the account's form under **Budget detail**.
+
+### Find what you need
+
+- Accounts are grouped by section, then category, and each group row adds up its accounts. Tap a group's arrow to fold or open it.
+- To group differently, drag a column header (such as **Section** or **Over / under**) into the bar above the table. Tap the **×** on a group in the bar to stop grouping by it, and with no groups the accounts list on their own.
+- Type in the boxes under the headers to filter: part of a name, or an amount such as `>1000`. To see only what's heading over, type `<0` under **Over / under**. **Section** and **Category** filter with a list to tick. A red pill above the table counts the accounts heading over.
+- The **Total** row at the bottom adds up what's showing. Categories without a section aren't counted.
+- Tap an account's name to find it in **Budget detail**, or the arrow in an **Actual** or **Committed** amount to see its expenses or purchase orders on the [Spending](/help/project/spending) page.
+- **Refresh** loads the latest spending, and **Full screen** shows just the report. Esc or the icon leaves it.
+
+### Print or save the cost report as a PDF
+
+1. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Cost report table.
+2. The whole report prints as sections, categories and accounts with their totals, whatever grouping or filters the table has. The company, project, the baseline it compares with and today's date are at the top, and To complete amounts a budget manager typed are marked *.
+3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
+
+If no version is the baseline yet, the report compares with the version you're looking at and says so. Tap **Make baseline** on the approved budget to fix that.
 
 ## Fill in the budget
 
@@ -210,7 +253,7 @@ Keep several versions, such as a first draft, a bid and the approved budget.
 - **Showing version** switches between them.
 - **Copy to a new version** copies the lines, globals and markups into a new version.
 - **Edit version** changes its name, **Status** (Draft, Bid, Approved or Revised), estimate date, currency and notes.
-- **Make baseline** marks the version the project measures against. One version is the baseline.
+- **Make baseline** marks the version the project measures against: the **Budget** column of the [cost report](#the-cost-report). One version is the baseline.
 - **Lock** stops anyone changing the version's lines, globals and markups until it's unlocked. Actuals can still be typed.
 - **Delete version** deletes it and its lines. The categories and accounts stay for the other versions.
 

@@ -1704,7 +1704,7 @@
         d.appendChild(ch);
       }
       d.appendChild(span);
-      if ((!isAgg || (total && col.def.totalValue)) && col.def.cellClass) { // movieproduction patch: totalValue cells take cellClass too
+      if ((!isAgg || (total && col.def.totalValue) || (isAgg && col.def.groupCellClass)) && col.def.cellClass) { // movieproduction patch: totalValue cells (and group totals with `groupCellClass`) take cellClass too
         const cc = typeof col.def.cellClass === 'function' ? col.def.cellClass({ value: val, data: n.data }) : col.def.cellClass;
         if (cc) String(cc).split(/\s+/).filter(Boolean).forEach((c) => d.classList.add(c));
       }
