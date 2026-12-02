@@ -13,6 +13,10 @@ order: 10
 2. Type the name and tap **Add location**.
 3. Fill in the form and tap **Save**.
 
+## Full screen
+
+Tap the **Full screen** icon at the right of the Locations table's toolbar to see just the table. There, **+ Add location** adds a row named New location and you type the name right in it. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## What a location holds
 
 | Field | Notes |

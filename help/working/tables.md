@@ -36,6 +36,23 @@ On the [Budget](/help/project/budget) and [Spending](/help/project/spending) tab
 
 Tap **Columns** above a table to show or hide columns, or **Show all columns**. Drag a header to move a column, or its edge to resize it. Your view of each table is kept until you close the browser tab.
 
+## Full screen and Refresh
+
+Every main table (Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity, Budget, Spending and Petty cash, plus a scene's Shot list and a shoot day's Schedule) has two icons at the right of its toolbar:
+
+- **Refresh** (a circular arrow) loads the latest rows, including changes other people made since you opened the page. **Refreshing…** shows at the bottom of the screen while it works.
+- **Full screen** (four corners) shows just the table, filling the screen, so you can see more rows and columns.
+
+In full screen:
+
+1. Change values right in the table, the same way as on the page. **Columns** is at the top right.
+2. To add a row, tap **+ Add** in the table's toolbar, beside Refresh (for example **Add scene** or **Add character**; on a phone it's just the **+**). The new row gets a starting value (such as the next scene number, the day after the last shoot day, or New character) and you start typing in it right away. On Team, **+ Add to project** opens a list of company members who aren't on the project yet: type to search, then tap a name to add them. Petty cash's **+ Give float** works the same way, with the people who can hold a float, and so does a shoot day's **+ Add to day**, with meal breaks, moves, notes and scenes. Activity and Project notes have no Add: they list things made elsewhere.
+3. Where a row has a table of its own (a scene's shot list, a shoot day's schedule), its **Shots** or **Schedule** button opens that table in full screen; **‹ Back** at the top left returns to the first table.
+4. Tables have no forms in full screen, so the tick boxes at the left that pick a row aren't there either (Tasks keeps them for **Email** and **Copy** summaries; a shot's **Done** box stays). To see a row's form, leave full screen and select the row.
+5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back.
+
+Full screen stays on if you reload the page or come back to it with **‹ Back**. Tasks, Budget and Spending can also delete rows in full screen; see [Tasks](/help/project/tasks), [Budget](/help/project/budget) and [Spending](/help/project/spending).
+
 ## Long lists
 
 Most tables load everything and scroll. The two that keep growing, the Activity log and Project notes, come a page at a time with a pager under the table.

@@ -13,7 +13,7 @@ import { TableHint } from '../TableHint';
 import { api, type Expense, type ExpenseAccount, type PurchaseOrder, type PurchaseOrderInput, type PurchaseOrderStatus, type Vendor } from '../../lib/api';
 import { EXPENSE_STATUSES, PO_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, labelOf, longDate, valueOf } from '../../lib/format';
-import { DETAILS_ICON, FULL_ICON, REFRESH_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { DETAILS_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, showTableFirst, useOpenFromLink } from '../../lib/reveal';
@@ -137,7 +137,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
       toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: [
-        ...(full && canAdd ? [{ label: isManager ? 'Add PO' : 'Request PO', title: 'Add a purchase order as a new row, then type its details in the table', onClick: () => addRef.current() }] : []),
+        ...(full && canAdd ? [{ label: isManager ? 'Add PO' : 'Request PO', title: 'Add a purchase order as a new row, then type its details in the table', className: 'budget-fs fs-add', html: `${PLUS_ICON}<span class="fs-add-label">${isManager ? 'Add PO' : 'Request PO'}</span>`, onClick: () => addRef.current() }] : []),
         { label: 'Refresh', title: 'Refresh: load the latest purchase orders, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],

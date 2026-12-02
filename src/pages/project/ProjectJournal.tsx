@@ -1,3 +1,4 @@
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -101,6 +102,10 @@ export function ProjectJournal() {
     project: entries.filter((e) => e.visibility === 'public').length,
   }), [entries, me]);
 
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const rows = useMemo<EntryRow[]>(() => shown.map((e) => {
     const mentions = mentionsIn(e.body);
     const text = plainText(e.body);
@@ -119,7 +124,9 @@ export function ProjectJournal() {
   const options = useMemo(() => ({
     rowId: (r: EntryRow) => r.id,
     toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No entries to show',
     columns: [
       { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: EntryRow) => r.mine, sort: 'desc' },
@@ -157,7 +164,7 @@ export function ProjectJournal() {
         render: ({ value }: { value: string }) => gridEsc(value.length > 160 ? `${value.slice(0, 157).trimEnd()}…` : value),
       },
     ],
-  }), [people, me, byKey, projectId, mentionables]);
+  }), [people, me, byKey, projectId, mentionables, fs.full]);
 
   /** Tag names (comma-separated) to tag ids, adding names the company doesn't have yet. */
   async function tagIdsFor(text: string) {
@@ -202,6 +209,16 @@ export function ProjectJournal() {
     });
   }
 
+  // Full screen has no forms: add a private entry dated today as a row and start typing its title.
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createJournalEntry(projectId, { title: null, entry_date: today(), visibility: 'private', body: '' })).id; },
+      'Added an entry. Type its title here; write it, and choose who else sees it, in its form once you leave full screen.')) {
+      setShow('all');
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'title');
+    }
+  }
   async function add(e?: FormEvent, start?: Mentionable) {
     e?.preventDefault();
     if (!confirmDiscard()) return false;
@@ -219,6 +236,7 @@ export function ProjectJournal() {
   }
 
   function open(id: string) {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -266,12 +284,16 @@ export function ProjectJournal() {
           </TableHint>
         ) : <p className="hint mb-2">A log of how the production is going. Entries start private: only you see them until you choose who else does.</p>}
         <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="project.journal" options={options} rows={rows} height={gridHeight(124, rows.length, 460)} reveal={reveal}
-            on={{
-              cellValueChanged: saveCell,
-              selectionChanged: (r: EntryRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-            }} />
-          {selected && (
+          <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+            {(t) => (
+            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
+              on={{
+                cellValueChanged: saveCell,
+                selectionChanged: (r: EntryRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+              }} />
+            )}
+          </FullScreenTable>
+          {selected && !fs.full && (
             <EntryPanel key={selected.id} entry={selected} me={me} isAdmin={isAdmin} companyId={project.company_id} projectId={projectId}
               people={people} tags={tags} mentionables={mentionables} run={run} onDeleted={() => setSelectedId(null)} />
           )}

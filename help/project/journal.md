@@ -17,6 +17,10 @@ The **Journal** is a free log for the production: what happened on a day, worrie
 
 A new entry is private until you choose otherwise.
 
+## Full screen
+
+Tap the **Full screen** icon at the right of the Journal table's toolbar to see just the table. There, **+ Add entry** adds a private entry dated today and you type its title right in the row. **Refresh** loads entries other people shared. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## Mention a scene, day or person
 
 Type **@** in the text (or tap **@ Mention**), then start typing a name. Pick from the list: scenes, shoot days, locations, tasks, characters, elements and people on the project.

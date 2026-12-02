@@ -1,3 +1,4 @@
+import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -99,14 +100,25 @@ export function ProjectScenes() {
 
   const rows = useMemo(() => scenes.map((s) => sceneRow(s, locations)), [scenes, locations]);
   const locationNames = useMemo(() => locationChoices(locations).map((l) => l.name), [locations]);
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add scene', onAdd: () => void addInTable() } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
   const options = useMemo(() => ({
     rowId: (r: SceneRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true, rowReorder: true,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
+    selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'No scenes yet',
     columns: [
       { field: 'number', header: 'Scene', width: 90, editable: true, pinned: 'left' },
+      // Full screen has no forms: this opens the scene's shot list in full screen instead.
+      ...(fs.full ? [{
+        field: 'shotList', header: 'Shot list', width: 130, filter: false, sortable: false,
+        render: ({ data }: { data: SceneRow }) => (data ? subFullButton('open-shots', data.id, 'Shots', `Open scene ${data.number}'s shot list in full screen`) : ''),
+      }] : []),
       { field: 'set_name', header: 'Set', width: 200, editable: true },
       { field: 'int_ext', header: 'I/E', width: 100, editable: true, editor: 'select', editorOptions: withNone(SCENE_INT_EXT.map((x) => x.label)), render: dd },
       { field: 'time_of_day', header: 'D/N', width: 100, editable: true, editor: 'select', editorOptions: withNone(SCENE_TIMES.map((x) => x.label)), render: dd },
@@ -139,7 +151,7 @@ export function ProjectScenes() {
       },
       { field: 'needs', header: 'Other needs', width: 240, editable: true, editor: 'textarea' },
     ],
-  }), [locationNames, projectId, elements, elementById]);
+  }), [locationNames, projectId, elements, elementById, fs.full]);
 
   async function saveCell(e: { data: SceneRow; column: string; newValue: unknown }) {
     const v = typeof e.newValue === 'string' ? e.newValue.trim() : '';
@@ -166,6 +178,17 @@ export function ProjectScenes() {
     if (ids.length) await run(() => api.orderScenes(projectId, ids));
   }
 
+  // Full screen has no forms: add the next scene number as a row and start typing its set.
+  async function addInTable() {
+    const top = Math.max(0, ...scenes.map((s) => parseInt(s.number, 10)).filter((n) => !Number.isNaN(n)));
+    let number = String(top + 1);
+    while (scenes.some((s) => s.number === number)) number = String(Number(number) + 1);
+    let id = '';
+    if (await run(async () => { id = (await api.createScene(projectId, { number })).id; }, `Added scene ${number}. Type its set, then fill in the rest of the row (change the number if you need to).`)) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'set_name');
+    }
+  }
   async function add(e: FormEvent) {
     e.preventDefault();
     const number = newNumber.trim();
@@ -177,8 +200,33 @@ export function ProjectScenes() {
     }
   }
 
+  // From Scenes' full screen, a row's Shots button opens its shot list in full screen; leaving
+  // that comes back here, still in full screen.
+  const [shotsFrom, setShotsFrom] = useState<string | null>(null);
+  function openShots(id: string) {
+    openSubFull('mp-shots-full');
+    setShotsFrom(id);
+    setSelectedId(id);
+    fs.setFull(false);
+  }
+  function backFromShots() {
+    const id = shotsFrom;
+    setShotsFrom(null);
+    setSelectedId(null);
+    fs.setFull(true);
+    if (id) setReveal({ id, n: Date.now() });
+  }
+  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-open-shots]');
+    if (!b || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    openShots(b.dataset.openShots!);
+  }
+
   /** Selects a scene, highlights it and opens its form. */
   function open(id: string) {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -210,25 +258,34 @@ export function ProjectScenes() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.scenes" options={options} rows={rows} height={gridHeight(80, rows.length, 420)} reveal={reveal}
-          onReady={(g) => { gridRef.current = g; }}
-          on={{
-            cellValueChanged: saveCell,
-            rowsReordered: reordered,
-            selectionChanged: (r: SceneRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && (
+        <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          {(t) => (
+          <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-shots]')) e.preventDefault(); }}>
+          <LatticeGrid stateId="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            onReady={(g) => { gridRef.current = g; fsGrid.current = g; }}
+            on={{
+              cellValueChanged: saveCell,
+              rowsReordered: reordered,
+              selectionChanged: (r: SceneRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+          </div>
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && (
           <ScenePanel key={selected.id} scene={selected} locations={locations} characters={characters} elements={elements} run={run} reloadCharacters={load}
-            isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)} onShotsChanged={load} />
+            isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)} onShotsChanged={load}
+            onShotsBack={shotsFrom === selected.id ? backFromShots : undefined} />
         )}
       </div>
     </Section>
   );
 }
 
-function ScenePanel({ scene, locations, characters, elements, run, reloadCharacters, isAdmin, canDelete, onDeleted, onShotsChanged }: {
+function ScenePanel({ scene, locations, characters, elements, run, reloadCharacters, isAdmin, canDelete, onDeleted, onShotsChanged, onShotsBack }: {
   scene: Scene; locations: Location[]; characters: Character[]; elements: Element[]; run: Run; reloadCharacters: () => Promise<void>;
   isAdmin: boolean; canDelete: boolean; onDeleted: () => void; onShotsChanged: () => Promise<void>;
+  /** Set when the shot list was opened from Scenes' full screen: leaving its full screen goes back there. */
+  onShotsBack?: () => void;
 }) {
   const { project } = useProject();
   // Every field here is held until Save.
@@ -379,7 +436,7 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       </Section>
       {/* Notes have their own section, so they stay at hand with Details and the shot list folded away. */}
       <SceneNotes sceneId={scene.id} canManage={isAdmin} />
-      <ShotList scene={scene} onChanged={onShotsChanged} />
+      <ShotList scene={scene} onChanged={onShotsChanged} onBack={onShotsBack} />
       <ItemMentions projectId={scene.project_id} kind="scene" id={scene.id} />
       <ItemJournal projectId={scene.project_id} kind="scene" id={scene.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="scenes" id={scene.id} refresh={`${scene.updated_at}${scene.shots}`} />}
@@ -410,7 +467,7 @@ function parseMinutes(text: string): number | null {
 }
 
 /** A scene's shot list: shots in shooting order, ticked off on set. */
-function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise<void> }) {
+function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () => Promise<void>; onBack?: () => void }) {
   const { projectId } = useProject();
   const { mentionables } = useNoteMentionables();
   const mentionRef = useRef(mentionables);
@@ -438,11 +495,26 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
   const runRef = useRef(run);
   runRef.current = run;
 
+  // Full screen: just the shot list (no forms); + Add shot adds New shot and starts typing it.
+  const fs = useTableFullScreen('mp-shots-full', {
+    what: 'shots', refresh: load,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    add: { label: 'Add shot', onAdd: () => void addInTable() },
+    back: onBack ? { label: 'Scenes', onBack } : undefined,
+  });
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createShot(scene.id, { description: 'New shot' })).id; })) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => gridRef.current, id, 'description');
+    }
+  }
+
   const rows = useMemo(() => shots.map(shotRow), [shots]);
   const options = useMemo(() => ({
     rowId: (r: ShotRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true, rowReorder: true,
+    toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
+    selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'No shots yet',
     columns: [
       { field: 'n', header: '#', type: 'number', width: 60, filter: false },
@@ -473,7 +545,7 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
         render: ({ data }: { data: ShotRow }) => gridNoteHtml(data.notesRaw, projectId),
       },
     ],
-  }), [projectId]);
+  }), [projectId, fs.toolbarButtons, fs.full]);
 
   async function saveCell(e: { data: ShotRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();
@@ -523,16 +595,21 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
           onChange={(e) => setNewShot(e.target.value)} required />
         <button type="submit" className="btn" data-pin>Add shot</button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.scenes.shots" options={options} rows={rows} height={gridHeight(80, rows.length, 360)} reveal={reveal}
-          onReady={(g) => { gridRef.current = g; }}
-          on={{
-            cellValueChanged: saveCell,
-            rowsReordered: reordered,
-            selectionChanged: (r: ShotRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} />}
+        <FullScreenTable fs={fs} title={`Shot list, scene ${scene.number}`} summary={summary} messages={error && <p className="error">{error}</p>}>
+          {(t) => (
+            <LatticeGrid stateId="project.scenes.shots" options={options} rows={rows} columnsTarget={t.columnsTarget}
+              height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+              onReady={(g) => { gridRef.current = g; }}
+              on={{
+                cellValueChanged: saveCell,
+                rowsReordered: reordered,
+                selectionChanged: (r: ShotRow[]) => { if (fs.full) return; const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+              }} />
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} />}
       </div>
       {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured. Drag the handle at the left of a row to change the shooting order.</p>}
     </Section>

@@ -1,3 +1,5 @@
+import { PickManyMenu } from '../../components/PickManyMenu';
+import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -73,11 +75,14 @@ export function ProjectTeam() {
 
   async function assign(e: FormEvent) {
     e.preventDefault();
-    if (!addUser) return;
-    const name = available.find((a) => a.id === addUser)?.name ?? 'them';
-    const hasCompanyRoles = (companyMembers.find((m) => m.user_id === addUser)?.role_ids.length ?? 0) > 0;
+    await assignPerson(addUser);
+  }
+  /** Adds someone from the company (the form's Assign, or full screen's Add to project list). */
+  async function assignPerson(id: string) {
+    if (!id) return;
+    const name = available.find((a) => a.id === id)?.name ?? 'them';
+    const hasCompanyRoles = (companyMembers.find((m) => m.user_id === id)?.role_ids.length ?? 0) > 0;
     if (!confirmDiscard()) return;
-    const id = addUser;
     if (await run(() => api.assign(projectId, id), hasCompanyRoles
       ? `Added ${name} to the project with their company roles. Change their project roles in the form if needed.`
       : `Added ${name} to the project. Pick their project roles in the form.`)) {
@@ -114,6 +119,14 @@ export function ProjectTeam() {
     scrollToForm(id);
   }
 
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-team-full', { what: 'team', refresh: async () => { await Promise.all([reload(), loadCharacters()]); }, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    // Full screen: "+ Add to project" in the toolbar opens a searchable list of company members not on it yet.
+    add: isAdmin && available.length ? { label: 'Add to project', onAdd: () => {
+      const b = document.querySelector('.budget-full .fs-add');
+      setPickAt(b ? b.getBoundingClientRect() : null);
+    } } : undefined });
+  const [pickAt, setPickAt] = useState<DOMRect | null>(null);
   const teamRows = useMemo<TeamRow[]>(() => team.map((t) => ({
     id: t.user_id, name: displayName(t.profile), nickname: t.profile.nickname ?? '', email: t.profile.email ?? '', phone: t.profile.phone ?? '',
     roles: roleNames(t.role_ids, roles), joined: t.joined_at.slice(0, 10), account: t.profile.has_account === false ? 'Not yet' : 'Yes',
@@ -123,8 +136,10 @@ export function ProjectTeam() {
 
   const teamOptions = useMemo(() => ({
     rowId: (r: TeamRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'Nobody is assigned yet',
     // Name, email and phone belong to each person's own profile. Admins set roles;
     // admins and each person set their own dietary needs.
@@ -165,7 +180,7 @@ export function ProjectTeam() {
         tooltip: (r: TeamRow) => r.account === 'Yes' ? 'Signed up' : 'Added before signing up. They join when they sign up with this email.' },
       { field: 'joined', header: 'Assigned', type: 'date', width: 120 },
     ],
-  }), [isAdmin, me, playsOf, projectId, characters, nameOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [isAdmin, me, playsOf, projectId, characters, nameOf, fs.toolbarButtons, fs.full]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveTeamCell(e: { data: TeamRow; column: string; newValue: unknown }) {
     if (e.column === 'plays') {
@@ -193,6 +208,7 @@ export function ProjectTeam() {
   const selected = team.find((t) => t.user_id === selectedId) ?? null;
   // A link from elsewhere (?open=<person>, e.g. from a call sheet or a task) opens their form.
   useOpenFromLink((id) => team.some((t) => t.user_id === id), (id) => {
+    fs.setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
@@ -246,15 +262,23 @@ export function ProjectTeam() {
         )}
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid
-            stateId="project.team"
-            options={teamOptions}
-            rows={teamRows}
-            reveal={reveal}
-            height={gridHeight(80, teamRows.length, 420)}
-            on={{ selectionChanged: (rows: TeamRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: saveTeamCell }}
-          />
-          {selected && (
+          <FullScreenTable fs={fs} title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+            {(t) => (
+            <LatticeGrid
+              stateId="project.team"
+              options={teamOptions}
+              rows={teamRows}
+              reveal={reveal}
+              columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, teamRows.length, 420 + 56)}
+              on={{ selectionChanged: (rows: TeamRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: saveTeamCell }}
+            />
+            )}
+          </FullScreenTable>
+          {pickAt && fs.full && (
+            <PickManyMenu single rect={pickAt} choices={available.map((a) => ({ id: a.id, name: a.name }))} selected={[]}
+              done={(ids) => { setPickAt(null); if (ids?.[0]) void assignPerson(ids[0]); }} />
+          )}
+          {selected && !fs.full && (
             <TeamPanel
               key={selected.user_id}
               projectId={projectId}

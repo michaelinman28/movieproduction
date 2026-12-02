@@ -749,6 +749,21 @@ a.mention:hover { text-decoration: underline; }
 @media (pointer: coarse) { .lg-root .lg-btn.budget-fs { min-width: 44px; height: 44px; } }
 /* Phones: the toolbar wraps, so Refresh and the full screen icon go to the right of their own row. */
 @media (max-width: 639px) { .lg-toolbar .lg-btn.budget-fs:not(.budget-fs + .budget-fs) { margin-left: auto; } }
+/* Full screen Add ("+ Add scene"), before Refresh: only in full screen, in the accent colour as the
+   main action, and just the + on phones so the row keeps Refresh and Full screen beside it. */
+.lg-root .lg-btn.fs-add { display: none; gap: 6px; color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
+.budget-full .lg-root .lg-btn.fs-add { display: inline-flex; }
+@media (max-width: 639px) {
+  .fs-add-label { display: none; }
+  /* Out of full screen Add is hidden, so Refresh starts the right-hand group. */
+  .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: auto; }
+  .budget-full .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: 0; }
+}
+/* Narrow phones (360px): a tree table's Expand and Collapse plus Add, Refresh and Full screen just fit on one row. */
+@media (max-width: 399px) {
+  .budget-full .lg-toolbar { gap: 4px; }
+  .budget-full .lg-toolbar .lg-btn:not(.budget-fs) { padding: 0 8px; }
+}
 /* A form pick-list with a search box (SearchSelect): a .field that looks like a select. */
 .field.search-select { display: flex; align-items: center; gap: 0.5rem; text-align: left; cursor: pointer; }
 .field.search-select:disabled { cursor: default; }
@@ -757,6 +772,10 @@ a.mention:hover { text-decoration: underline; }
 .budget-icon { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; color: var(--color-accent-strong); background: none; border: 0; cursor: pointer; }
 .budget-icon:hover { background: var(--color-accent-soft); }
 .budget-icon-danger { color: var(--color-danger); }
+/* Full screen: a row's button that opens its sub-table (a scene's shot list) in full screen. */
+.fs-sub { display: inline-flex; align-items: center; gap: 4px; min-height: 2rem; padding: 0 10px; border-radius: 9999px; border: 1px solid var(--color-accent); color: var(--color-accent-strong); background: none; font-weight: 600; font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
+.fs-sub:hover { background: var(--color-accent-soft); }
+@media (pointer: coarse) { .fs-sub { min-height: 2.5rem; } }
 .budget-icon-danger:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 .expense-dup { color: var(--color-danger); font-weight: 700; cursor: help; }
 @media (pointer: coarse) { .budget-icon { width: 2.25rem; height: 2.5rem; } }

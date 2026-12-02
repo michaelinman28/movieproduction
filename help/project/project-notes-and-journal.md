@@ -24,6 +24,10 @@ Each line says who wrote it and when, and where it was taken. Select **Where** t
 
 Filters and search cover every note, and the list pages under the table.
 
+### Full screen
+
+Tap the **Full screen** icon at the right of the Project notes table's toolbar to see just the table, and **Refresh** to load notes other people added. Full screen has no Add here, because notes are written on their scenes, tasks and other items. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## Mention people and things in notes
 
 Every note box works like the Journal's: type **@** and start typing a name, then pick from the list. You can mention scenes, shoot days, locations, tasks, characters, elements and people on the project. This works in task, scene, character and team member notes, shot notes, a shoot day's title note and call sheet notes, schedule details, notes on people's calls, element notes, each scene's element and look notes, and budget notes on categories, accounts and lines. A person mentioned in a budget note gets an alert only if they can see the budget.

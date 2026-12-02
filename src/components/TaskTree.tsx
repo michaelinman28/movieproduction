@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
@@ -16,13 +16,14 @@ import { OpenLink } from './OpenLink';
 import { useAuth } from '../lib/auth';
 import { mapsLinkProps } from '../lib/maps';
 import {
-  api, type DayPart, type Location, type ProjectMember, type Task, type TaskCategory, type TaskInput, type TaskPriority, type TaskStatus, type TaskTag,
+  api, refreshing, type DayPart, type Location, type ProjectMember, type Task, type TaskCategory, type TaskInput, type TaskPriority, type TaskStatus, type TaskTag,
 } from '../lib/api';
 import {
   DAY_PARTS, HALF_HOURS, TASK_PRIORITIES, TASK_STATUSES, displayName, dueWhen, errorText, startWhen, isOverdue, labelOf, timeLabel, valueOf,
 } from '../lib/format';
 import type { LatticeGridInstance } from '../vendor/lattice-grid/lattice-grid';
 import { ItemMentions } from './ItemMentions';
+import { FULL_ICON, PLUS_ICON, REFRESH_ICON, TASKS_FULL_KEY, TRASH_ICON, useFullScreen } from '../lib/fullScreen';
 
 interface TaskRow {
   id: string;
@@ -134,11 +135,26 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   /** Selects a task, highlights it in the grid and shows its form. */
   function open(id: string) {
+    // A task's form opens below the table, which full screen doesn't have.
+    setFull(false);
     setSelectedId(id);
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
   }
   const gridRef = useRef<LatticeGridInstance<TaskRow> | null>(null);
+
+  // Full screen: just the table, filling the screen, edited in place (no forms), as on
+  // the Budget and Spending pages. It stays on through a reload (kept for this browser tab).
+  const { full: fullAsked, setFull, screenH } = useFullScreen(TASKS_FULL_KEY);
+  const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const tableBoxRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(0);
+  const [gridTop, setGridTop] = useState(0);
+  const fullToggle = useRef<() => void>(() => {});
+  const refreshRef = useRef<() => void>(() => {});
+  const refreshBusy = useRef(false);
+  const addRef = useRef<() => void>(() => {});
 
   const load = useCallback(async () => {
     try {
@@ -219,6 +235,9 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const calendar = view === 'calendar';
   const [calMode, setCalModeState] = useState(readCalMode);
   const gantt = calendar && calMode === 'gantt';
+  // Full screen is for the table; the calendar and Gantt chart show as usual.
+  const full = fullAsked && !calendar;
+  useEffect(() => { if (fullAsked && calendar) setFull(false); }, [fullAsked, calendar]); // eslint-disable-line react-hooks/exhaustive-deps
   function setCalMode(m: 'month' | 'gantt') {
     setCalModeState(m);
     try { localStorage.setItem(CAL_MODE_KEY, m); } catch { /* storage unavailable */ }
@@ -264,6 +283,12 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       return byIdRef.current.has(id) ? { to: itemPath.task(projectId, id), title: `Open ${name}` } : null;
     };
     const columns = [
+      // Full screen has no forms, so a trash can at the left of each row deletes it.
+      ...(full ? [{
+        field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete a task',
+        render: ({ data: r }: { data: TaskRow }) => (r
+          ? `<button type="button" class="budget-icon budget-icon-danger" data-task-delete="${gridEsc(r.id)}" title="Delete this task" aria-label="Delete ${gridEsc(r.title)}">${TRASH_ICON}</button>` : ''),
+      }] : []),
       // In the tree the task's name is the tree column; a flat list needs its own.
       ...(flat ? [{ field: 'title', header: 'Task', width: window.innerWidth < 640 ? 170 : 240, editable: true }] : []),
       {
@@ -330,6 +355,16 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       rowId: (r: TaskRow) => r.id,
       groupDefaultExpanded: -1,
       toolbar: { quickFilter: true, expandCollapse: true },
+      // Refresh and Full screen sit at the right of the table's toolbar, in normal and full screen alike;
+      // full screen adds "+ Add task" before them (just + on phones), as every full screen table does.
+      toolbarButtons: [
+        {
+          label: 'Add task', title: 'Add task: a new row, then type its name in the table', className: 'budget-fs fs-add',
+          html: `${PLUS_ICON}<span class="fs-add-label">Add task</span>`, onClick: () => addRef.current(),
+        },
+        { label: 'Refresh', title: 'Refresh: load the latest tasks, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
+        { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
+      ],
       statusBar: false,
       // Tick boxes pick tasks to email or copy a summary of (ticking a parent ticks its
       // sub-tasks too). Opening a task's form still follows the focused cell.
@@ -358,7 +393,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         groupColumnWidth: window.innerWidth < 640 ? 190 : 260,
         groupPanel: false,
       };
-  }, [people, categories, locationList, groupBy, flat, overdue, mine, projectId, companyId, nameOf]);
+  }, [people, categories, locationList, groupBy, flat, overdue, mine, projectId, companyId, nameOf, full]);
 
   // The due-date renderer reads the latest tasks without rebuilding the grid.
   const byIdRef = useRef(byId);
@@ -412,6 +447,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     // `display` is a lattice-grid internal that isn't in its type declarations.
     const g = gridRef.current as unknown as { display?: { node?: { data?: TaskRow } }[] } | null;
     const id: string | undefined = g?.display?.[r.r1]?.node?.data?.id;
+    // Full screen has no form to open.
+    if (full) return;
     // Moving to another task with unsaved changes in the panel asks first.
     if (id && id !== selectedId && confirmDiscard()) setSelectedId(id);
   }
@@ -431,6 +468,66 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       if (id) open(id);
     }
   }
+
+  // Full screen adds a row named "New task" and starts typing its name in the table.
+  async function addInTable() {
+    let id = '';
+    const meOnTeam = mine && !!me && people.some((p) => p.id === me);
+    const input: TaskInput & { title: string } = { title: 'New task', ...(meOnTeam ? { assignee_id: me } : {}) };
+    if (!await run(async () => { id = (await api.createTask(projectId, input)).id; },
+      `Added a new task. Type its name, then fill in the rest of its row.${overdue ? " It isn't overdue, so it won't stay in this list." : ''}`)) return;
+    setReveal({ id, n: Date.now() });
+    // Wait for the table to show the new row, then edit its name. `display`, `visible`
+    // and `startEdit` are lattice-grid internals.
+    let tries = 0;
+    const edit = () => {
+      const now = gridRef.current;
+      if (now && Object.keys(now.getFilterModel()).length) now.clearFilters();
+      const g = now as unknown as { display?: { node?: { id?: unknown; data?: TaskRow } }[]; visible?: { id: string; special?: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
+      const r = g?.display?.findIndex((x) => x.node?.data?.id === id) ?? -1;
+      const c = g?.visible?.findIndex((x) => x.id === 'title' || x.special === 'group') ?? -1;
+      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+      if (++tries < 15) setTimeout(edit, 100);
+    };
+    setTimeout(edit, 100);
+  }
+  // Full screen: the trash can on a row deletes it, with its sub-tasks (after asking).
+  async function removeRow(id: string) {
+    const t = byId.get(id);
+    if (!t) return;
+    const n = subtree(id, kids).size - 1;
+    if (!window.confirm(n ? `Delete "${t.title}" and its ${n} sub-task${n === 1 ? '' : 's'}?` : `Delete "${t.title}"?`)) return;
+    if (await run(() => api.deleteTask(id), `Deleted "${t.title}".`) && selectedId === id) setSelectedId(null);
+  }
+  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-task-delete]');
+    if (!del || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    void removeRow(del.dataset.taskDelete!);
+  }
+  function enterFull() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setFull(true);
+  }
+  function exitFull() {
+    setFull(false);
+    setTimeout(() => tableBoxRef.current?.scrollIntoView({ block: 'nearest' }), 50);
+  }
+  fullToggle.current = () => (full ? exitFull() : enterFull());
+  addRef.current = () => void addInTable();
+  refreshRef.current = async () => {
+    if (refreshBusy.current) return;
+    refreshBusy.current = true;
+    try { await refreshing(load); } finally { refreshBusy.current = false; }
+  };
+  useLayoutEffect(() => {
+    if (!full) return;
+    setBarH(barRef.current?.offsetHeight ?? 0);
+    const box = tableBoxRef.current, g = box?.querySelector('.lg-root');
+    if (box && g) setGridTop(Math.round(g.getBoundingClientRect().top - box.getBoundingClientRect().top));
+  }, [full, screenH, error, notice, picked.length, groupBy]);
 
   /** Calendar: choosing another day closes the open task unless it's due that day. */
   function chooseDay(d: string) {
@@ -517,9 +614,9 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           onChange={(e) => setNewTitle(e.target.value)} required />
         <button type="submit" className="btn" data-pin>Add task</button>
       </form>
-      {error && <p className="error">{error}</p>}
-      {notice && <p className="notice">{notice}</p>}
-      {!calendar && loaded && (chosen.length ? (
+      {!full && error && <p className="error">{error}</p>}
+      {!full && notice && <p className="notice">{notice}</p>}
+      {!calendar && !full && loaded && (chosen.length ? (
         <TaskSummaryBar chosen={chosen} ctx={summaryCtx} onClear={() => (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.()} />
       ) : tasks.length > 0 && <p className="hint">Tick tasks to email or copy a summary of them.</p>)}
       {/* The task's form opens under the table or calendar, which keeps the full width. */}
@@ -542,11 +639,31 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             )}
           </div>
         ) : (
+          <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
+            aria-modal={full || undefined} aria-label={full ? 'Tasks, full screen' : undefined}>
+          {full && (
+            <div ref={barRef} className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <p className="min-w-0 flex-1 truncate font-semibold">Tasks <span className="hidden font-normal text-muted sm:inline">{tasks.length ? `· ${done} of ${tasks.length} done` : ''}</span></p>
+                {/* On phones Show takes its own row under the title and Columns. */}
+                <select className="field order-last w-full sm:order-none sm:w-auto sm:max-w-[40%]" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
+                  {VIEWS.filter((v) => v.value !== 'calendar').map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
+                </select>
+                <span ref={setColumnsSlot} className="shrink-0" />
+              </div>
+              {error && <p className="error">{error}</p>}
+              {notice && <p className="notice">{notice}</p>}
+              {chosen.length > 0 && <TaskSummaryBar chosen={chosen} ctx={summaryCtx} onClear={() => (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.()} />}
+            </div>
+          )}
+          <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
+            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-task-delete]')) e.preventDefault(); }}>
           <LatticeGrid
             stateId="project.tasks"
             options={options}
             rows={shown}
-            height={gridHeight(160 + (flat ? 44 : 0), shown.length + groupCount, 640)}
+            columnsTarget={full ? columnsSlot : null}
+            height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(160 + (flat ? 44 : 0), shown.length + groupCount, 640)}
             on={{ cellValueChanged: onCellChanged, rangeChanged: onRange, selectionChanged: (r: TaskRow[]) => { pickedRef.current = r.map((x) => x.id); setPicked(pickedRef.current); } }}
             reveal={reveal}
             onReady={(g) => {
@@ -560,8 +677,10 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
               }
             }}
           />
+          </div>
+          </div>
         )}
-        {selected && (
+        {selected && !full && (
           <TaskPanel
             key={selected.id}
             task={selected}

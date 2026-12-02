@@ -1,3 +1,4 @@
+import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LatticeGrid, gridEsc, gridLinkHtml } from '../../components/LatticeGrid';
 import { Section } from '../../components/Section';
@@ -74,7 +75,7 @@ export function ProjectNotes() {
     }).then((p) => { facets.current = p.facets; setAll(p.facets.sources.reduce((n, x) => n + x.count, 0)); return { items: p.notes, total: p.total }; });
   }, [projectId]);
   const [all, setAll] = useState(0);
-  const { items: notes, total, loaded, error, paging } = useServerPages<ProjectNote>('project.notes', fetchPage, { sorts: [{ id: 'at', dir: 'desc' }] });
+  const { items: notes, total, loaded, error, paging, reload } = useServerPages<ProjectNote>('project.notes', fetchPage, { sorts: [{ id: 'at', dir: 'desc' }] });
 
   const rows = useMemo<NoteRow[]>(() => notes.map((n) => {
     const { to, page } = linkFor(projectId, n);
@@ -89,9 +90,13 @@ export function ProjectNotes() {
   projectIdRef.current = projectId;
   byAt.current = useMemo(() => new Map(notes.map((n) => [n.key, n])), [notes]);
 
+  // Full screen and Refresh, the standard for every major table.
+  const fs = useTableFullScreen('mp-project-notes-full', { what: 'notes', refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: NoteRow) => r.id,
     toolbar: { quickFilter: true },
+    // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
+    toolbarButtons: fs.toolbarButtons,
     groupPanel: false, statusBar: false,
     emptyMessage: 'No notes yet',
     columns: [
@@ -136,7 +141,12 @@ export function ProjectNotes() {
         Every note on the project, newest first: notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on
         people's calls. Select where a note was taken to open it there, where you can edit it. Filters and search cover every note.
       </p>
-      <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} height={Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
+      <FullScreenTable fs={fs} title="Project notes" summary={summary} messages={error && <p className="error">{error}</p>}>
+        {(t) => (
+          <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
+            height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
+        )}
+      </FullScreenTable>
     </Section>
   );
 }
