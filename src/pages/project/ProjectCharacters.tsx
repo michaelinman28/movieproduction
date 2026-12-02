@@ -1,5 +1,5 @@
-import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
@@ -119,6 +119,8 @@ export function ProjectCharacters() {
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-characters-full', { what: 'characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const options = useMemo(() => {
     const names = withNone(people.map((p) => p.name));
     const personCol = (field: 'actor' | 'stand_in' | 'double', header: string, idKey: 'actorId' | 'standInId' | 'doubleId') => ({
@@ -187,6 +189,14 @@ export function ProjectCharacters() {
     });
   }
 
+  // Full screen has no forms: add a row and start typing its name.
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createCharacter(projectId, { name: 'New character' })).id; }, 'Added a new character. Type their name, then fill in the rest of the row.')) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'name');
+    }
+  }
   async function add(e: FormEvent) {
     e.preventDefault();
     const name = newName.trim();
@@ -227,9 +237,9 @@ export function ProjectCharacters() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        <FullScreenTable fs={fs} add={{ label: 'Add character', onAdd: () => void addInTable() }} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <LatticeGrid stateId="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: CharRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

@@ -68,7 +68,7 @@ export type TableFullScreen = ReturnType<typeof useTableFullScreen>;
 /** What the table inside gets: where its Columns button goes, and its height in full screen. */
 export interface FullScreenSlot { columnsTarget: HTMLElement | null; height: number | undefined }
 
-export function FullScreenTable({ fs, title, summary, bar, messages, children }: {
+export function FullScreenTable({ fs, title, summary, bar, messages, add, children }: {
   fs: TableFullScreen;
   title: string;
   summary?: ReactNode;
@@ -76,6 +76,8 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
   bar?: ReactNode;
   /** Errors and notices, shown in the bar in full screen (the page's own are behind it). */
   messages?: ReactNode;
+  /** Full screen's way to add a row (it has no forms): a button in the bar, e.g. Add scene. */
+  add?: { label: string; title?: string; onAdd: () => void };
   children: (slot: FullScreenSlot) => ReactNode;
 }) {
   const { full, screenH } = fs;
@@ -112,6 +114,7 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <p className="min-w-0 flex-1 truncate font-semibold">{title}{summary != null && summary !== '' && <span className="hidden font-normal text-muted sm:inline"> · {summary}</span>}</p>
             {bar}
+            {add && <button type="button" className="btn btn-secondary w-auto shrink-0" title={add.title ?? `${add.label} as a new row, then type its details in the table`} onClick={add.onAdd}>{add.label}</button>}
             <span ref={setColumnsSlot} className="shrink-0" />
           </div>
           {messages}
@@ -122,4 +125,21 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
       </div>
     </div>
   );
+}
+
+/**
+ * After a full screen Add: once the new row is in the table, clear any filters hiding it and
+ * start typing in its `field` cell. `display`, `visible` and `startEdit` are lattice-grid internals.
+ */
+export function editNewRow(grid: () => unknown, id: string, field: string) {
+  let tries = 0;
+  const edit = () => {
+    const g = grid() as { getFilterModel?: () => object; clearFilters?: () => void; display?: { node?: { id?: unknown; data?: { id?: string } } }[]; visible?: { id: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
+    if (g?.getFilterModel && Object.keys(g.getFilterModel()).length) g.clearFilters?.();
+    const r = g?.display?.findIndex((x) => x.node?.data?.id === id || String(x.node?.id) === id) ?? -1;
+    const c = g?.visible?.findIndex((x) => x.id === field) ?? -1;
+    if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+    if (++tries < 15) setTimeout(edit, 100);
+  };
+  setTimeout(edit, 100);
 }

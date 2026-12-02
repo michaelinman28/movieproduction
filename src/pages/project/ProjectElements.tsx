@@ -1,4 +1,4 @@
-import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -114,6 +114,8 @@ export function ProjectElements() {
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-elements-full', { what: 'elements', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const options = useMemo(() => {
     const sceneChoices = scenes.map((s) => ({ id: s.id, name: sceneName(s) }));
     return {
@@ -190,6 +192,14 @@ export function ProjectElements() {
     });
   }
 
+  // Full screen has no forms: add a row and start typing its name.
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createElement(projectId, { name: 'New element' })).id; }, 'Added a new element. Type its name, then fill in the rest of the row.')) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'name');
+    }
+  }
   async function add(e: FormEvent) {
     e.preventDefault();
     const name = newName.trim();
@@ -231,9 +241,9 @@ export function ProjectElements() {
           </TableHint>
         ) : <p className="hint mb-2">Elements are the things the shoot needs: props, wardrobe, vehicles, animals, effects. You can also add them from a scene's form on the Scenes page.</p>}
         <div className="flex flex-col gap-4">
-          <FullScreenTable fs={fs} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          <FullScreenTable fs={fs} add={{ label: 'Add element', onAdd: () => void addInTable() }} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            <LatticeGrid stateId="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
               on={{
                 cellValueChanged: saveCell,
                 selectionChanged: (r: ElementRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

@@ -74,11 +74,14 @@ export function ProjectTeam() {
 
   async function assign(e: FormEvent) {
     e.preventDefault();
-    if (!addUser) return;
-    const name = available.find((a) => a.id === addUser)?.name ?? 'them';
-    const hasCompanyRoles = (companyMembers.find((m) => m.user_id === addUser)?.role_ids.length ?? 0) > 0;
+    await assignPerson(addUser);
+  }
+  /** Adds someone from the company (the form's Assign, or full screen's Add to project list). */
+  async function assignPerson(id: string) {
+    if (!id) return;
+    const name = available.find((a) => a.id === id)?.name ?? 'them';
+    const hasCompanyRoles = (companyMembers.find((m) => m.user_id === id)?.role_ids.length ?? 0) > 0;
     if (!confirmDiscard()) return;
-    const id = addUser;
     if (await run(() => api.assign(projectId, id), hasCompanyRoles
       ? `Added ${name} to the project with their company roles. Change their project roles in the form if needed.`
       : `Added ${name} to the project. Pick their project roles in the form.`)) {
@@ -252,7 +255,14 @@ export function ProjectTeam() {
         )}
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <FullScreenTable fs={fs} title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          <FullScreenTable fs={fs} bar={isAdmin && available.length > 0 && (
+            // Full screen has no forms: picking someone adds them to the project at once.
+            <select className="field order-last w-full sm:order-none sm:w-auto sm:max-w-[40%]" value="" aria-label="Add someone from the company to the project"
+              onChange={(e) => void assignPerson(e.target.value)}>
+              <option value="">Add to project…</option>
+              {available.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          )} title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
             <LatticeGrid
               stateId="project.team"

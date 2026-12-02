@@ -1,4 +1,4 @@
-import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -119,6 +119,8 @@ export function ProjectShootDays() {
   })), [days, locations, sceneNumber]);
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
 
   const options = useMemo(() => ({
@@ -188,6 +190,18 @@ export function ProjectShootDays() {
     });
   }
 
+  // Full screen has no forms: add the day after the last shoot day (or today) as a row and start on its date.
+  async function addInTable() {
+    const last = days.map((d) => d.shoot_date).sort().at(-1);
+    const d = last ? new Date(`${last}T12:00:00`) : new Date();
+    if (last) d.setDate(d.getDate() + 1);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let id = '';
+    if (await run(async () => { id = (await api.createShootDay(projectId, { shoot_date: date })).id; }, `Added ${shortDate(date)}. Change its date if you need to, then fill in the rest of the row.`)) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'date');
+    }
+  }
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!newDate || !confirmDiscard()) return;
@@ -220,9 +234,9 @@ export function ProjectShootDays() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        <FullScreenTable fs={fs} add={{ label: 'Add shoot day', onAdd: () => void addInTable() }} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

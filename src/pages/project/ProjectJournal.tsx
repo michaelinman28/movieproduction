@@ -1,4 +1,4 @@
-import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -104,6 +104,8 @@ export function ProjectJournal() {
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const rows = useMemo<EntryRow[]>(() => shown.map((e) => {
     const mentions = mentionsIn(e.body);
     const text = plainText(e.body);
@@ -207,6 +209,16 @@ export function ProjectJournal() {
     });
   }
 
+  // Full screen has no forms: add a private entry dated today as a row and start typing its title.
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createJournalEntry(projectId, { title: null, entry_date: today(), visibility: 'private', body: '' })).id; },
+      'Added an entry. Type its title here; write it, and choose who else sees it, in its form once you leave full screen.')) {
+      setShow('all');
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'title');
+    }
+  }
   async function add(e?: FormEvent, start?: Mentionable) {
     e?.preventDefault();
     if (!confirmDiscard()) return false;
@@ -272,9 +284,9 @@ export function ProjectJournal() {
           </TableHint>
         ) : <p className="hint mb-2">A log of how the production is going. Entries start private: only you see them until you choose who else does.</p>}
         <div className="flex flex-col gap-4">
-          <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          <FullScreenTable fs={fs} add={{ label: 'Add entry', onAdd: () => void addInTable() }} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
+            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
               on={{
                 cellValueChanged: saveCell,
                 selectionChanged: (r: EntryRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

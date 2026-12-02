@@ -1,4 +1,4 @@
-import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -102,6 +102,8 @@ export function ProjectScenes() {
   const locationNames = useMemo(() => locationChoices(locations).map((l) => l.name), [locations]);
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  // The table, for starting to type in a row added in full screen.
+  const fsGrid = useRef<unknown>(null);
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
   const options = useMemo(() => ({
     rowId: (r: SceneRow) => r.id,
@@ -171,6 +173,17 @@ export function ProjectScenes() {
     if (ids.length) await run(() => api.orderScenes(projectId, ids));
   }
 
+  // Full screen has no forms: add the next scene number as a row and start typing its set.
+  async function addInTable() {
+    const top = Math.max(0, ...scenes.map((s) => parseInt(s.number, 10)).filter((n) => !Number.isNaN(n)));
+    let number = String(top + 1);
+    while (scenes.some((s) => s.number === number)) number = String(Number(number) + 1);
+    let id = '';
+    if (await run(async () => { id = (await api.createScene(projectId, { number })).id; }, `Added scene ${number}. Type its set, then fill in the rest of the row (change the number if you need to).`)) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => fsGrid.current, id, 'set_name');
+    }
+  }
   async function add(e: FormEvent) {
     e.preventDefault();
     const number = newNumber.trim();
@@ -216,10 +229,10 @@ export function ProjectScenes() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        <FullScreenTable fs={fs} add={{ label: 'Add scene', onAdd: () => void addInTable() }} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
-            onReady={(g) => { gridRef.current = g; }}
+            onReady={(g) => { gridRef.current = g; fsGrid.current = g; }}
             on={{
               cellValueChanged: saveCell,
               rowsReordered: reordered,

@@ -46,10 +46,11 @@ Every main table (Tasks, Scenes, Characters, Elements, Shoot days, Locations, Te
 In full screen:
 
 1. Change values right in the table, the same way as on the page. **Columns** is at the top right.
-2. Tables have no forms in full screen. To see a row's form, leave full screen and select the row.
-3. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back.
+2. To add a row, tap the **Add** button at the top (for example **Add scene** or **Add character**). The new row gets a starting value (such as the next scene number, the day after the last shoot day, or New character) and you start typing in it right away. On Team, pick someone from **Add to project…** instead. Activity and Project notes have no Add: they list things made elsewhere.
+3. Tables have no forms in full screen. To see a row's form, leave full screen and select the row.
+4. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back.
 
-Full screen stays on if you reload the page or come back to it with **‹ Back**. Tasks, Budget and Spending can also add and delete rows in full screen; see [Tasks](/help/project/tasks), [Budget](/help/project/budget) and [Spending](/help/project/spending).
+Full screen stays on if you reload the page or come back to it with **‹ Back**. Tasks, Budget and Spending can also delete rows in full screen; see [Tasks](/help/project/tasks), [Budget](/help/project/budget) and [Spending](/help/project/spending).
 
 ## Long lists
 
