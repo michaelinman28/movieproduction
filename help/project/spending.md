@@ -1,6 +1,6 @@
 ---
 title: Spending
-summary: Log expenses against the budget, approve them, and commit money to vendors with purchase orders. Crew with Submitter access add their own from their phone.
+summary: Log expenses against the budget, approve them, commit money to vendors with purchase orders, and keep track of petty cash. Crew with Submitter access add their own from their phone.
 order: 17
 ---
 The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
@@ -22,6 +22,7 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
    - **Account**: the budget category or account it comes out of. A Submitter can leave it blank for a budget manager to pick.
    - **Budget line (optional)**: once an account is picked, the line in that account it pays for, such as one person's fee (see [Tag an expense to a budget line](#tag-an-expense-to-a-budget-line)).
    - **Purchase order (optional)**: the purchase order it pays, if there is one (see **Pay a purchase order** under [Purchase orders](#purchase-orders)). This shows once the project has an approved purchase order.
+   - **Petty cash float (optional)**: the float it was paid from, for a receipt bought with petty cash (see [Petty cash](#petty-cash)). Picking one sets **Paid by** to **Petty cash**. This shows once someone holds an open float you can see.
    - **Notes**: anything else, such as where the receipt is. Type **@** to mention someone (see [Mention people and things in notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes)).
 4. Tap **Save expense**.
 
@@ -179,6 +180,47 @@ The purchase orders table has its own full screen, which works like the expenses
 ### Open a purchase order from an expense
 
 An expense's **PO** cell has a small open arrow beside it. Tap it to see that purchase order in the purchase orders table, filtered to just it, with its form open below (from full screen, the purchase orders open in full screen with its row highlighted). **Clear filters** above the table shows them all again. On the [Budget](/help/project/budget) page, a **Committed** amount opens the same way, filtered to the approved POs in that row.
+
+## Petty cash
+
+A petty cash float is cash handed to one person on the production, such as the art department or a PA, to pay for small things. A budget manager gives the cash, tops it up when receipts come in, and takes back what's left at the end. Each receipt is an expense on the float, coded to a budget account like any other, so it reaches the account's **Actual** once approved. The cash itself isn't spending: only the receipts are.
+
+{{shots petty-cash}}
+
+The **Petty cash** section is under the purchase orders. Each float gets a number in order, **PC-01**, **PC-02** and so on. Its table shows, for each float:
+
+- **Given**: all the cash handed over, top-ups included.
+- **Receipts**: the expenses on it, not counting rejected ones.
+- **Returned**: cash handed back.
+- **On hand**: what the holder should still have: given, less receipts, less returned.
+
+The holder sees only their own floats, under **My petty cash**, with every receipt on them. Budget managers and viewers see them all.
+
+### Give someone a float (budget managers)
+
+1. Under **Petty cash**, pick who holds it in **Held by**. Only people with budget access are listed; **Submitter** is enough (see [Who can see the budget](/help/project/budget#who-can-see-the-budget)).
+2. Type **What's it for?** (for example "Art department") and the **Cash given**.
+3. Tap **Give float**. Its form opens under the table.
+
+### Add a receipt
+
+The holder (or a budget manager) adds each receipt as an expense on the float:
+
+1. Tap the float's **Details** icon, then **Add a receipt** (under **Receipts**).
+2. A **New expense** form opens with the float picked and **Paid by** set to **Petty cash**. Beside **Amount** it shows what's **On hand on this float**.
+3. Type what it was for and the amount, pick who was paid and the account, then tap **Save expense**.
+
+You can also pick the float on any expense, in its **Petty cash float (optional)** box or the table's **Petty cash** column. A Submitter can only use a float they hold. Their receipts wait for a budget manager to approve, like any expense (see [Approve expenses](#approve-expenses)). A rejected receipt doesn't come off the float.
+
+### Top up, take back and close a float (budget managers)
+
+The float's form lists every bit of cash under **Cash given and returned**, with its date:
+
+1. To top it up (usually by the amount of the receipts the holder turned in), pick **Cash given**, type the amount and tap **Add**.
+2. When cash comes back, pick **Cash returned** instead.
+3. Change a date, amount or note right in the list, or tap the trash can to delete one.
+
+A float can be closed only when nothing is on hand: record the cash returned, or add the missing receipts, then tap **Close float**. A closed float takes no more receipts or cash; **Reopen float** opens it again. A float with receipts can't be deleted; close it instead.
 
 ## Vendors
 

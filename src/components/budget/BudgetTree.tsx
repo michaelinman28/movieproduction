@@ -834,24 +834,6 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   }
 
   // ---- Adding --------------------------------------------------------------------------
-  const [newCat, setNewCat] = useState({ section: sections[0]?.id ?? '', number: '', name: '' });
-  useEffect(() => {
-    if (!newCat.section && sections[0]) setNewCat((c) => ({ ...c, section: sections[0].id }));
-  }, [sections, newCat.section]);
-  async function addCategory(e: FormEvent) {
-    e.preventDefault();
-    const name = newCat.name.trim();
-    if (!name || !confirmDiscard()) return;
-    const order = Math.max(0, ...data.accounts.filter((a) => !a.parent_id).map((a) => a.sort_order)) + 1;
-    let id = '';
-    if (await run(async () => {
-      id = (await api.createBudgetAccount(projectId, { name, number: newCat.number.trim() || null, section_id: newCat.section || null, sort_order: order })).id;
-    }, `Added the ${name} category.`)) {
-      setNewCat({ ...newCat, number: '', name: '' });
-      setReveal({ id, n: Date.now() });
-    }
-  }
-
   /**
    * Adding from the table (the + on a row) highlights the new row and starts typing its
    * name there; adding from a form opens the new item's form.
@@ -1018,23 +1000,6 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           </p>
           <span ref={setColumnsSlot} className="shrink-0" />
         </div>
-      )}
-      {canEdit && !full && (
-        <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={addCategory}>
-          <label className="label">Section
-            <select className="field" value={newCat.section} onChange={(e) => setNewCat({ ...newCat, section: e.target.value })}>
-              {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              <option value="">{NO_SECTION}</option>
-            </select>
-          </label>
-          <label className="label">Number
-            <input className="field" value={newCat.number} maxLength={20} placeholder="e.g. 37-00" onChange={(e) => setNewCat({ ...newCat, number: e.target.value })} />
-          </label>
-          <label className="label">New category
-            <input className="field" value={newCat.name} maxLength={120} required placeholder="e.g. Camera" onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} />
-          </label>
-          <button type="submit" className="btn" data-pin>Add category</button>
-        </form>
       )}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}

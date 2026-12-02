@@ -8,7 +8,7 @@ import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
 import { SearchSelect } from '../SearchSelect';
-import { Section } from '../Section';
+import { Section, openSection } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type Expense, type ExpenseAccount, type PurchaseOrder, type PurchaseOrderInput, type PurchaseOrderStatus, type Vendor } from '../../lib/api';
 import { EXPENSE_STATUSES, PO_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
@@ -254,6 +254,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   const [onlyPo, setOnlyPo] = useState<{ number: string; n: number } | null>(null);
   useOpenFromLink((id) => pos.some((p) => p.id === id), (id) => {
     const p = pos.find((x) => x.id === id)!;
+    openSection('project.spending.pos');
     setOnlyPo({ number: poNumber(p), n: Date.now() });
     // Full screen highlights its row; otherwise the filtered table shows first, its form below.
     if (params.get('pofull') === '1') { setSelectedId(null); fs.enter(); setReveal({ id, n: Date.now() }); }
@@ -282,6 +283,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
     if (accts.length) model.account = { type: 'set', values: accts };
     const lines = keys.map((k) => lineLabel.get(k)).filter((x): x is string => !!x);
     if (lines.length) model.line = { type: 'set', values: lines };
+    openSection('project.spending.pos');
     if (params.get('pofull') === '1') fs.enter(); else { fs.exit(); showTableFirst(() => tableBoxRef.current); }
     // Going full screen rebuilds the table, so filter the one that's there once it settles.
     setTimeout(() => gridNow.current?.setFilterModel(model), 250);

@@ -4,7 +4,7 @@ import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
 import { BudgetTree } from '../../components/budget/BudgetTree';
 import { BudgetTopSheet } from '../../components/budget/BudgetTopSheet';
-import { BudgetAccess, BudgetGlobals, BudgetMarkups, BudgetSections } from '../../components/budget/BudgetSetup';
+import { BudgetAccess, BudgetCategories, BudgetGlobals, BudgetMarkups, BudgetSections } from '../../components/budget/BudgetSetup';
 import type { BudgetCtx } from '../../components/budget/context';
 import { api, type BudgetStatus, type BudgetTemplateInfo, type BudgetTemplateKey, type BudgetVersion, type BudgetVersionDetail, type ProjectBudget as Budget, type Vendor } from '../../lib/api';
 import { BUDGET_STATUSES, budgetTotals, money } from '../../lib/budgetMath';
@@ -120,9 +120,10 @@ export function ProjectBudget() {
       {notice && <p className="notice">{notice}</p>}
       <BudgetTopSheet ctx={ctx} onOpen={(id) => setOpenRequest({ id, n: Date.now() })} />
       <BudgetTree {...ctx} openRequest={openRequest} />
+      <BudgetCategories {...ctx} onAdded={(id) => setOpenRequest({ id, n: Date.now() })} />
+      <BudgetSections {...ctx} />
       <BudgetGlobals {...ctx} />
       <BudgetMarkups {...ctx} />
-      <BudgetSections {...ctx} />
       {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
     </div>
   );

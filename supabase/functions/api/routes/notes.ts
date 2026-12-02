@@ -100,6 +100,8 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
   const expenseNotes = must<Row[]>(await db.from('expenses').select('id, description, spent_on, notes, updated_at').eq('project_id', id).not('notes', 'is', null).limit(5000));
   // Purchase order notes: the same people, and each requester for their own.
   const poNotes = must<Row[]>(await db.from('purchase_orders').select('id, number, description, notes, updated_at').eq('project_id', id).not('notes', 'is', null).limit(5000));
+  // Petty cash float notes: the same people, and each holder for their own float.
+  const floatNotes = must<Row[]>(await db.from('petty_cash_floats').select('id, number, purpose, notes, updated_at').eq('project_id', id).not('notes', 'is', null).limit(5000));
   const accountById = new Map(budgetAccounts.map((a: Row) => [a.id, a]));
   const versionName = new Map(budgetVersions.map((v: Row) => [v.id, v.name]));
   // Only company admins and the person a note is about can read team notes (the database decides).
@@ -206,6 +208,10 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
   for (const p of poNotes) {
     out.push({ key: `purchase_order:${p.id}`, source: 'purchase_order', note_id: null, body: p.notes, author: null, at: p.updated_at, edited: false,
       item: { kind: 'purchase_order', id: p.id, label: `PO-${String(p.number).padStart(3, '0')}: ${p.description}`, detail: 'Purchase order' } });
+  }
+  for (const f of floatNotes) {
+    out.push({ key: `petty_cash:${f.id}`, source: 'petty_cash', note_id: null, body: f.notes, author: null, at: f.updated_at, edited: false,
+      item: { kind: 'petty_cash', id: f.id, label: `PC-${String(f.number).padStart(2, '0')}: ${f.purpose}`, detail: 'Petty cash float' } });
   }
   out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return out;

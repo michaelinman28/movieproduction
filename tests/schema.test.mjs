@@ -1177,6 +1177,34 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('an account with POs cannot be deleted', () => as(U.b, `delete from budget_accounts where id=$1`, [acc.id]), isErr);
   await expect('audit logs POs', () => as(U.a, `select item_label from audit_log where table_name='purchase_orders' and row_key=$1 limit 1`, [po1.id]), (r) => r[0]?.item_label?.includes('PO-001'));
   await expect('the PO number never changes', () => as(U.b, `update purchase_orders set number=9 where id=$1`, [po1.id]), isErr);
+  // Petty cash floats.
+  await expect('only managers give a float', () => as(U.d, `insert into petty_cash_floats (project_id,holder_id,purpose) values ($1,$2,'Crafty')`, [sp.id, U.d]), isErr);
+  await expect('the holder needs budget access', () => as(U.b, `insert into petty_cash_floats (project_id,holder_id,purpose) values ($1,$2,'Crafty')`, [sp.id, '00000000-0000-0000-0000-0000000000ff']), isErr);
+  await expect('a manager sees who has budget access', () => as(U.b, `select user_id, level from budget_people($1)`, [sp.id]), (r) => r.some((x) => x.user_id === U.d && x.level === 'submitter') && r.some((x) => x.user_id === U.a && x.level === 'manager'));
+  await expect('a submitter does not', () => as(U.d, `select * from budget_people($1)`, [sp.id]), len(0));
+  const [fl] = await as(U.b, `insert into petty_cash_floats (project_id,holder_id,purpose) values ($1,$2,' Art department ') returning id, number, purpose`, [sp.id, U.d]);
+  await expect('floats are numbered and tidied', () => Promise.resolve([fl]), (r) => r[0].number === 1 && r[0].purpose === 'Art department');
+  await as(U.b, `insert into petty_cash_moves (float_id,project_id,kind,amount) values ($1,$2,'given',500)`, [fl.id, sp.id]);
+  await expect('submitter cannot give cash', () => as(U.d, `insert into petty_cash_moves (float_id,project_id,kind,amount) values ($1,$2,'given',50)`, [fl.id, sp.id]), isErr);
+  await expect('the holder sees their float and its cash', async () => [...await as(U.d, `select id from petty_cash_floats`), ...await as(U.d, `select id from petty_cash_moves`)], len(2));
+  const [r1] = await as(U.d, `insert into expenses (project_id,description,amount,float_id) values ($1,'Paint',120,$2) returning id, method, status`, [sp.id, fl.id]);
+  await expect('a receipt on a float is paid by petty cash', () => Promise.resolve([r1]), (r) => r[0].method === 'petty_cash' && r[0].status === 'submitted');
+  await as(U.b, `insert into expenses (project_id,description,amount,float_id,status) values ($1,'Tape',30,$2,'approved')`, [sp.id, fl.id]);
+  await expect('the holder sees receipts a manager added', () => as(U.d, `select id from expenses where float_id=$1`, [fl.id]), len(2));
+  await expect('on hand is given less receipts', () => as(U.d, `select given, spent, on_hand, n from petty_cash_totals($1)`, [sp.id]), (r) => Number(r[0]?.given) === 500 && Number(r[0]?.spent) === 150 && Number(r[0]?.on_hand) === 350 && r[0]?.n === 2);
+  await expect('a viewer sees floats', () => as(U.c, `select on_hand from petty_cash_totals($1)`, [sp.id]), (r) => Number(r[0]?.on_hand) === 350);
+  const [fl2] = await as(U.b, `insert into petty_cash_floats (project_id,holder_id,purpose) values ($1,$2,'Grip') returning id, number`, [sp.id, U.b]);
+  await expect('a submitter cannot use someone else\'s float', () => as(U.d, `insert into expenses (project_id,description,amount,float_id) values ($1,'Gloves',10,$2)`, [sp.id, fl2.id]), isErr);
+  await expect('nor see it', () => as(U.d, `select id from petty_cash_floats where id=$1`, [fl2.id]), len(0));
+  await expect('a float with cash on hand cannot close', () => as(U.b, `update petty_cash_floats set status='closed' where id=$1`, [fl.id]), isErr);
+  await as(U.b, `insert into petty_cash_moves (float_id,project_id,kind,amount) values ($1,$2,'returned',350)`, [fl.id, sp.id]);
+  await expect('it closes at zero', () => as(U.b, `update petty_cash_floats set status='closed' where id=$1 returning closed_at`, [fl.id]), (r) => !!r[0]?.closed_at);
+  await expect('a closed float takes no receipts', () => as(U.d, `insert into expenses (project_id,description,amount,float_id) values ($1,'More paint',20,$2)`, [sp.id, fl.id]), isErr);
+  await expect('or cash', () => as(U.b, `insert into petty_cash_moves (float_id,project_id,kind,amount) values ($1,$2,'given',50)`, [fl.id, sp.id]), isErr);
+  await expect('a float with receipts cannot be deleted', () => as(U.b, `delete from petty_cash_floats where id=$1`, [fl.id]), isErr);
+  await expect('an empty float can be deleted', () => as(U.b, `delete from petty_cash_floats where id=$1 returning id`, [fl2.id]), len(1));
+  await expect('audit logs floats', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_floats' and row_key=$1 limit 1`, [fl.id]), (r) => r[0]?.item_label === 'PC-01: Art department');
+  await expect('audit logs cash moves', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_moves' limit 1`), (r) => r[0]?.item_label?.startsWith('PC-01 cash given'));
   await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);
