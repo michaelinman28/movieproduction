@@ -103,7 +103,7 @@ export function ProjectJournal() {
   }), [entries, me]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const rows = useMemo<EntryRow[]>(() => shown.map((e) => {
@@ -284,7 +284,7 @@ export function ProjectJournal() {
           </TableHint>
         ) : <p className="hint mb-2">A log of how the production is going. Entries start private: only you see them until you choose who else does.</p>}
         <div className="flex flex-col gap-4">
-          <FullScreenTable fs={fs} add={{ label: 'Add entry', onAdd: () => void addInTable() }} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
             <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
               on={{

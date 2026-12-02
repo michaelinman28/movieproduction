@@ -113,7 +113,7 @@ export function ProjectElements() {
   })), [elements, catById, charById, sceneById, nameOf, locations]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-elements-full', { what: 'elements', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  const fs = useTableFullScreen('mp-elements-full', { what: 'elements', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add element', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const options = useMemo(() => {
@@ -241,7 +241,7 @@ export function ProjectElements() {
           </TableHint>
         ) : <p className="hint mb-2">Elements are the things the shoot needs: props, wardrobe, vehicles, animals, effects. You can also add them from a scene's form on the Scenes page.</p>}
         <div className="flex flex-col gap-4">
-          <FullScreenTable fs={fs} add={{ label: 'Add element', onAdd: () => void addInTable() }} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+          <FullScreenTable fs={fs} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
             <LatticeGrid stateId="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
               on={{

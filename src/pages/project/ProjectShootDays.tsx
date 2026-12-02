@@ -118,7 +118,7 @@ export function ProjectShootDays() {
     locationIds: d.location_ids, sceneIds: d.scene_ids,
   })), [days, locations, sceneNumber]);
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add shoot day', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
@@ -234,7 +234,7 @@ export function ProjectShootDays() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} add={{ label: 'Add shoot day', onAdd: () => void addInTable() }} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{

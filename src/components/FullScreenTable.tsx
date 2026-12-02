@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { refreshing } from '../lib/api';
-import { FULL_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullScreen';
+import { FULL_ICON, PLUS_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullScreen';
 
 /**
  * The standard Full screen and Refresh for a major table (as on Budget, Spending and Tasks).
  *
- *   const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: closeForm });
+ *   const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: closeForm, add: { label: 'Add scene', onAdd } });
  *   options = { ..., toolbarButtons: fs.toolbarButtons }
  *   <FullScreenTable fs={fs} title="Scenes" summary="8 scenes">
  *     {(t) => <LatticeGrid ... columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(...)} />}
@@ -17,17 +17,26 @@ import { FULL_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullScreen';
  * forms; Esc or the icon leaves it. It's kept for the browser tab, so a reload or Back keeps it,
  * but a link that opens one item's form (`?open=`) starts out of it.
  */
-export function useTableFullScreen(key: string, { what, refresh, enter }: {
+export function useTableFullScreen(key: string, { what, refresh, enter, add }: {
   /** What the table lists, for Refresh's tooltip, e.g. 'scenes'. */
   what: string;
   /** Reloads the table's data. */
   refresh: () => Promise<unknown>;
   /** Before going full screen: close any open form (return false to stay, e.g. unsaved changes kept). */
   enter?: () => boolean | void;
+  /**
+   * Full screen's way to add a row (it has no forms): a "+ Add scene" button in the toolbar, before
+   * Refresh, shown only in full screen (just + on phones). `onAdd` adds the row with defaults and
+   * starts typing in it (`editNewRow`).
+   */
+  add?: { label: string; onAdd: () => void };
 }) {
   const { full, setFull, screenH } = useFullScreen(key);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
+  const addRef = useRef(add?.onAdd);
+  addRef.current = add?.onAdd;
+  const addLabel = add?.label;
   const enterRef = useRef(enter);
   enterRef.current = enter;
   const fullRef = useRef(full);
@@ -43,6 +52,10 @@ export function useTableFullScreen(key: string, { what, refresh, enter }: {
   }
   // Stable, so a table's options don't rebuild for them.
   const toolbarButtons = useMemo(() => [
+    ...(addLabel ? [{
+      label: addLabel, title: `${addLabel}: a new row, then type its details in the table`, className: 'budget-fs fs-add',
+      html: `${PLUS_ICON}<span class="fs-add-label">${addLabel}</span>`, onClick: () => addRef.current?.(),
+    }] : []),
     {
       label: 'Refresh', title: `Refresh: load the latest ${what}, including changes other people made`, className: 'budget-fs', html: REFRESH_ICON,
       onClick: async () => {
@@ -59,7 +72,7 @@ export function useTableFullScreen(key: string, { what, refresh, enter }: {
         setFull(true);
       },
     },
-  ], [what]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [what, addLabel]); // eslint-disable-line react-hooks/exhaustive-deps
   return { full, setFull, screenH, toolbarButtons };
 }
 
@@ -68,7 +81,7 @@ export type TableFullScreen = ReturnType<typeof useTableFullScreen>;
 /** What the table inside gets: where its Columns button goes, and its height in full screen. */
 export interface FullScreenSlot { columnsTarget: HTMLElement | null; height: number | undefined }
 
-export function FullScreenTable({ fs, title, summary, bar, messages, add, children }: {
+export function FullScreenTable({ fs, title, summary, bar, messages, children }: {
   fs: TableFullScreen;
   title: string;
   summary?: ReactNode;
@@ -76,8 +89,6 @@ export function FullScreenTable({ fs, title, summary, bar, messages, add, childr
   bar?: ReactNode;
   /** Errors and notices, shown in the bar in full screen (the page's own are behind it). */
   messages?: ReactNode;
-  /** Full screen's way to add a row (it has no forms): a button in the bar, e.g. Add scene. */
-  add?: { label: string; title?: string; onAdd: () => void };
   children: (slot: FullScreenSlot) => ReactNode;
 }) {
   const { full, screenH } = fs;
@@ -114,7 +125,6 @@ export function FullScreenTable({ fs, title, summary, bar, messages, add, childr
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <p className="min-w-0 flex-1 truncate font-semibold">{title}{summary != null && summary !== '' && <span className="hidden font-normal text-muted sm:inline"> · {summary}</span>}</p>
             {bar}
-            {add && <button type="button" className="btn btn-secondary w-auto shrink-0" title={add.title ?? `${add.label} as a new row, then type its details in the table`} onClick={add.onAdd}>{add.label}</button>}
             <span ref={setColumnsSlot} className="shrink-0" />
           </div>
           {messages}

@@ -23,7 +23,7 @@ import {
 } from '../lib/format';
 import type { LatticeGridInstance } from '../vendor/lattice-grid/lattice-grid';
 import { ItemMentions } from './ItemMentions';
-import { FULL_ICON, REFRESH_ICON, TASKS_FULL_KEY, TRASH_ICON, useFullScreen } from '../lib/fullScreen';
+import { FULL_ICON, PLUS_ICON, REFRESH_ICON, TASKS_FULL_KEY, TRASH_ICON, useFullScreen } from '../lib/fullScreen';
 
 interface TaskRow {
   id: string;
@@ -355,8 +355,13 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       rowId: (r: TaskRow) => r.id,
       groupDefaultExpanded: -1,
       toolbar: { quickFilter: true, expandCollapse: true },
-      // Refresh and Full screen sit at the right of the table's toolbar, in normal and full screen alike.
+      // Refresh and Full screen sit at the right of the table's toolbar, in normal and full screen alike;
+      // full screen adds "+ Add task" before them (just + on phones), as every full screen table does.
       toolbarButtons: [
+        {
+          label: 'Add task', title: 'Add task: a new row, then type its name in the table', className: 'budget-fs fs-add',
+          html: `${PLUS_ICON}<span class="fs-add-label">Add task</span>`, onClick: () => addRef.current(),
+        },
         { label: 'Refresh', title: 'Refresh: load the latest tasks, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
@@ -640,11 +645,10 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             <div ref={barRef} className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <p className="min-w-0 flex-1 truncate font-semibold">Tasks <span className="hidden font-normal text-muted sm:inline">{tasks.length ? `· ${done} of ${tasks.length} done` : ''}</span></p>
-                {/* On phones Show takes its own row under the title, Add task and Columns. */}
+                {/* On phones Show takes its own row under the title and Columns. */}
                 <select className="field order-last w-full sm:order-none sm:w-auto sm:max-w-[40%]" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
                   {VIEWS.filter((v) => v.value !== 'calendar').map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
                 </select>
-                <button type="button" className="btn btn-secondary w-auto shrink-0" title="Add a task as a new row, then type its name in the table" onClick={() => addRef.current()}>Add task</button>
                 <span ref={setColumnsSlot} className="shrink-0" />
               </div>
               {error && <p className="error">{error}</p>}

@@ -118,7 +118,7 @@ export function ProjectCharacters() {
   })), [chars, who, sceneById, elements]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-characters-full', { what: 'characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  const fs = useTableFullScreen('mp-characters-full', { what: 'characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add character', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const options = useMemo(() => {
@@ -237,7 +237,7 @@ export function ProjectCharacters() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} add={{ label: 'Add character', onAdd: () => void addInTable() }} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        <FullScreenTable fs={fs} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{

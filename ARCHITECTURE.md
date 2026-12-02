@@ -447,7 +447,7 @@ There are three layers, and each one can be run and tested by itself.
 - **Full screen tables.** Every major table has Full screen and Refresh (a CLAUDE.md standard). Scenes,
   Characters, Elements, Shoot days, Locations, Team, Journal, Project notes and Activity use
   `src/components/FullScreenTable.tsx` (`useTableFullScreen` + `<FullScreenTable>`; each keeps its mode under
-  its own `mp-<table>-full` key). Its `add` button adds a row with defaults and `editNewRow` starts typing in it;
+  its own `mp-<table>-full` key). Its `add` option puts "+ Add …" in the toolbar before Refresh (full screen only; + alone on phones), which adds a row with defaults and `editNewRow` starts typing in it;
   Team picks a company member from a list in the bar; Activity and Project notes (read-only) have no Add. Budget, Spending's expenses and POs, and Tasks build theirs by hand on
   the same pieces, adding Add and Delete in full screen.
 - Full screen tables (Budget, Spending's expenses and POs, Tasks, and `FullScreenTable`) share `src/lib/fullScreen.ts`:

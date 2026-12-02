@@ -101,7 +101,7 @@ export function ProjectScenes() {
   const rows = useMemo(() => scenes.map((s) => sceneRow(s, locations)), [scenes, locations]);
   const locationNames = useMemo(() => locationChoices(locations).map((l) => l.name), [locations]);
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); } });
+  const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add scene', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
@@ -229,7 +229,7 @@ export function ProjectScenes() {
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} add={{ label: 'Add scene', onAdd: () => void addInTable() }} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             onReady={(g) => { gridRef.current = g; fsGrid.current = g; }}
