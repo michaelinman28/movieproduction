@@ -123,7 +123,7 @@ export function ProjectElements() {
       toolbar: {}, groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
       toolbarButtons: fs.toolbarButtons,
-      selection: 'single', rowClickSelection: true,
+      selection: fs.full ? null : 'single', rowClickSelection: true,
       emptyMessage: 'No elements yet',
       columns: [
         { field: 'name', header: 'Element', width: 190, editable: true, pinned: 'left' },
@@ -167,7 +167,7 @@ export function ProjectElements() {
         },
       ],
     };
-  }, [scenes, categories, characters, people, usable, sceneById, nameOf, projectId]);
+  }, [scenes, categories, characters, people, usable, sceneById, nameOf, projectId, fs.full]);
 
   async function saveCell(e: { data: ElementRow; column: string; newValue: unknown }) {
     const v = typeof e.newValue === 'string' ? e.newValue.trim() : '';

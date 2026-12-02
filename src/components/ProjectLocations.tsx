@@ -82,7 +82,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
     toolbar: {}, groupPanel: false, statusBar: false,
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
-    selection: 'single', rowClickSelection: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: locations.length ? 'Every location is marked Not using' : 'No locations yet',
     columns: [
       { field: 'name', header: 'Location', width: 180, editable: true, pinned: 'left' },
@@ -105,7 +105,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       { field: 'description', header: 'Description', width: 260, editable: true, editor: 'textarea' },
       { field: 'tasks', header: 'Tasks', type: 'number', width: 90 },
     ],
-  }), [locations.length]);
+  }), [locations.length, fs.full]);
 
   async function saveCell(e: { data: LocationRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();

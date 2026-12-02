@@ -135,7 +135,7 @@ export function ProjectCharacters() {
       toolbar: {}, groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
       toolbarButtons: fs.toolbarButtons,
-      selection: 'single', rowClickSelection: true,
+      selection: fs.full ? null : 'single', rowClickSelection: true,
       emptyMessage: 'No characters yet',
       columns: [
         { field: 'cast', header: '#', width: 70, editable: true, comparator: (a: string, b: string) => (Number(a) || 1e9) - (Number(b) || 1e9) },
@@ -164,7 +164,7 @@ export function ProjectCharacters() {
         { field: 'continuity', header: 'Continuity', width: 220, editable: true, editor: 'textarea' },
       ],
     };
-  }, [people, nameOf, projectId, elements]);
+  }, [people, nameOf, projectId, elements, fs.full]);
 
   async function saveCell(e: { data: CharRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();

@@ -126,7 +126,7 @@ export function ProjectJournal() {
     toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
-    selection: 'single', rowClickSelection: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No entries to show',
     columns: [
       { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: EntryRow) => r.mine, sort: 'desc' },
@@ -164,7 +164,7 @@ export function ProjectJournal() {
         render: ({ value }: { value: string }) => gridEsc(value.length > 160 ? `${value.slice(0, 157).trimEnd()}…` : value),
       },
     ],
-  }), [people, me, byKey, projectId, mentionables]);
+  }), [people, me, byKey, projectId, mentionables, fs.full]);
 
   /** Tag names (comma-separated) to tag ids, adding names the company doesn't have yet. */
   async function tagIdsFor(text: string) {

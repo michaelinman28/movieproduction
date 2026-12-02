@@ -129,7 +129,7 @@ export function ProjectShootDays() {
     toolbar: {}, groupPanel: false, statusBar: false,
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
-    selection: 'single', rowClickSelection: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No shoot days yet',
     columns: [
       { field: 'day', header: 'Day', width: 90, filter: false, sortable: false, pinned: 'left' },
@@ -170,7 +170,7 @@ export function ProjectShootDays() {
       { field: 'sent', header: 'Sent', width: 110, filter: 'set' },
       ...(readOnly ? [] : [{ field: 'confirmed', header: 'Confirmed', width: 110, filter: false }]),
     ].map((c) => (readOnly ? { ...c, editable: false } : c)),
-  }), [locations, locationById, projectId, sceneNumber, readOnly]);
+  }), [locations, locationById, projectId, sceneNumber, readOnly, fs.full]);
 
   async function saveCell(e: { data: DayRow; column: string; newValue: unknown }) {
     const v = Array.isArray(e.newValue) ? '' : String(e.newValue ?? '').trim();
@@ -511,7 +511,7 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
   const options = useMemo(() => ({
     rowId: (r: ItemRow) => r.id,
     toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true, rowReorder: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'Nothing scheduled yet',
     columns: [
       { field: 'time', header: 'Time', width: 100, editable: true, filter: false },
@@ -528,7 +528,7 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
       { field: 'cast', header: 'Characters', width: 180, filterSplit: ',' },
       { field: 'synopsis', header: 'Synopsis', width: 240 },
     ],
-  }), [projectId, fs.toolbarButtons]);
+  }), [projectId, fs.toolbarButtons, fs.full]);
 
   async function saveCell(e: { data: ItemRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();

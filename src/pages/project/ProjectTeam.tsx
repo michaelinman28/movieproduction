@@ -139,7 +139,7 @@ export function ProjectTeam() {
     toolbar: {}, groupPanel: false, statusBar: false,
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
-    selection: 'single', rowClickSelection: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'Nobody is assigned yet',
     // Name, email and phone belong to each person's own profile. Admins set roles;
     // admins and each person set their own dietary needs.
@@ -180,7 +180,7 @@ export function ProjectTeam() {
         tooltip: (r: TeamRow) => r.account === 'Yes' ? 'Signed up' : 'Added before signing up. They join when they sign up with this email.' },
       { field: 'joined', header: 'Assigned', type: 'date', width: 120 },
     ],
-  }), [isAdmin, me, playsOf, projectId, characters, nameOf, fs.toolbarButtons]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [isAdmin, me, playsOf, projectId, characters, nameOf, fs.toolbarButtons, fs.full]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveTeamCell(e: { data: TeamRow; column: string; newValue: unknown }) {
     if (e.column === 'plays') {

@@ -110,7 +110,7 @@ export function ProjectScenes() {
     toolbar: {}, groupPanel: false, statusBar: false,
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
-    selection: 'single', rowClickSelection: true, rowReorder: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'No scenes yet',
     columns: [
       { field: 'number', header: 'Scene', width: 90, editable: true, pinned: 'left' },
@@ -146,7 +146,7 @@ export function ProjectScenes() {
       },
       { field: 'needs', header: 'Other needs', width: 240, editable: true, editor: 'textarea' },
     ],
-  }), [locationNames, projectId, elements, elementById]);
+  }), [locationNames, projectId, elements, elementById, fs.full]);
 
   async function saveCell(e: { data: SceneRow; column: string; newValue: unknown }) {
     const v = typeof e.newValue === 'string' ? e.newValue.trim() : '';
@@ -479,7 +479,7 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
   const options = useMemo(() => ({
     rowId: (r: ShotRow) => r.id,
     toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true, rowReorder: true,
+    selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'No shots yet',
     columns: [
       { field: 'n', header: '#', type: 'number', width: 60, filter: false },
@@ -510,7 +510,7 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
         render: ({ data }: { data: ShotRow }) => gridNoteHtml(data.notesRaw, projectId),
       },
     ],
-  }), [projectId, fs.toolbarButtons]);
+  }), [projectId, fs.toolbarButtons, fs.full]);
 
   async function saveCell(e: { data: ShotRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();
