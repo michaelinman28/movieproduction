@@ -444,6 +444,11 @@ There are three layers, and each one can be run and tested by itself.
 - Tables use Michael's [lattice-grid](https://github.com/michaelinman28/lattice-grid)
   library through a React wrapper (`src/components/LatticeGrid.tsx`). Tasks use
   its tree mode for sub-tasks (`src/components/TaskTree.tsx`).
+- Full screen tables (Budget, Spending's expenses and POs, Tasks) share `src/lib/fullScreen.ts`:
+  `useFullScreen(key)` keeps the mode per browser tab, locks page scroll, leaves on Esc and
+  follows the visual viewport (on-screen keyboard). The table's toolbar carries Refresh
+  (wrapped in `refreshing()`) and the Full screen toggle; full screen has no forms, so rows
+  are added, changed and deleted in place, and a link that opens a form leaves it.
 - Styling uses Tailwind CSS with a mobile-first approach (see below).
 
 ### 2. API layer (`supabase/functions/api`)

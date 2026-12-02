@@ -35,6 +35,20 @@ To add a sub-task, open the parent task's form and add it under **Sub-tasks**, o
 - **In the table**: tap a dropdown cell (status, priority, person, category) to pick. Double-tap (or double-click) the name, dates, description or tags to type. Table changes save as soon as you finish.
 - **In the form**: select the task, make your changes and tap **Save**. **Undo changes** puts them back.
 
+## Full screen and Refresh
+
+The table's toolbar has two icons at its right: **Refresh** (a circular arrow) and **Full screen** (four corners). Neither shows on the calendar or Gantt chart.
+
+- **Refresh** loads the latest tasks, including changes other people made since you opened the page. **Refreshing…** shows at the bottom of the screen while it works.
+- **Full screen** shows just the table, filling the screen. It works like the full screen on the [Budget](/help/project/budget) and [Spending](/help/project/spending) pages:
+
+1. Tap the **Full screen** icon. The table fills the screen, with **Show** and **Columns** at the top.
+2. Change tasks right in the table. Tap **Add task** in the toolbar to add a row named New task, then type its name.
+3. To delete a task, tap the trash can on its row (it asks first). Its sub-tasks are deleted with it.
+4. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page or come back to it.
+
+Full screen has no forms, so to add notes or see a task's History, leave full screen and select the task. Following a link to another task also leaves full screen and opens its form.
+
 ## Notes
 
 Any number of notes per task, under **Notes** in its form, each signed with the author and time. Only the author edits a note; the author or an admin deletes it. Every task note also shows on [Project notes](/help/project/project-notes-and-journal).

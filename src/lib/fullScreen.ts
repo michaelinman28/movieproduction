@@ -24,6 +24,9 @@ export const MONEY_FULL_KEY = 'mp-budget-full';
  */
 export const PO_FULL_KEY = 'mp-po-full';
 
+/** The project's Tasks table has its own full screen (kept for this browser tab). */
+export const TASKS_FULL_KEY = 'mp-tasks-full';
+
 /**
  * Whether a full screen table starts in full screen: as the link asked (`?full=1` or `0`,
  * so Budget and Spending open each other in the same mode), else as it was in this tab.
