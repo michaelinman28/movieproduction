@@ -539,14 +539,34 @@
 .po-doc-sign p:last-child { font-size: 7.5pt; color: #5f6b62; }
 .po-doc-line { min-height: 22pt; border-bottom: 1pt solid #18201a; margin-bottom: 3pt !important; }
 .po-doc-foot { margin-top: 28pt; padding-top: 6pt; border-top: 1pt solid #dce4dd; font-size: 7pt; color: #5f6b62; text-align: center; }
+/* The budget top sheet on paper (TopSheetDocument): the PO's document styles, with a longer table. */
+.ts-doc-lines { margin-top: 0; }
+.ts-doc-lines th, .ts-doc-lines td { padding: 3pt 6pt; }
+.ts-doc-lines thead th:nth-child(2) { width: 40%; }
+.ts-doc-lines tr { break-inside: avoid; }
+.ts-doc-lines thead { display: table-header-group; }
+.ts-doc-lines .ts-section th { padding-top: 9pt; border-bottom: 1pt solid #15803d; color: #166534; font-weight: 700; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.04em; background: none; }
+.ts-doc-lines .ts-subtotal td { font-weight: 600; background: #f6f8f6; }
+.ts-doc-lines .ts-markup td { color: #3d4a40; font-style: italic; }
+.ts-doc-lines .ts-total td { font-weight: 700; font-size: 10pt; border-top: 1.5pt solid #18201a; border-bottom: 0; background: #f0fdf4; }
+.ts-doc .ts-over { color: #b42318; }
+.ts-doc-note { margin-top: 8pt !important; font-size: 7.5pt; color: #5f6b62; }
 @media print {
-  html[data-print='po'] #root { display: none !important; }
+  html[data-print='po'] #root, html[data-print='topsheet'] #root { display: none !important; }
+  html[data-print='topsheet'], html[data-print='topsheet'] body { width: 8.5in; min-width: 0; margin: 0; padding: 0; background: #fff !important; }
+  html[data-print='topsheet'] .ts-print { position: static; left: auto; visibility: visible; }
+  html[data-print-engine='webkit'][data-print='topsheet'], html[data-print-engine='webkit'][data-print='topsheet'] body { width: auto; }
   html[data-print='po'], html[data-print='po'] body { width: 8.5in; min-width: 0; margin: 0; padding: 0; background: #fff !important; }
   html[data-print='po'] .po-print { position: static; left: auto; visibility: visible; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* Safari's engine keeps its page margin, so the PO fills the width the paper allows. */
   html[data-print-engine='webkit'][data-print='po'], html[data-print-engine='webkit'][data-print='po'] body { width: auto; }
   html[data-print-engine='webkit'] .po-doc { width: auto; padding: 0; }
+  /* The footer sits at the bottom of the page (of the last page when the document runs longer). */
+  html[data-print='po'] .po-doc, html[data-print='topsheet'] .po-doc { display: flex; flex-direction: column; min-height: 10.98in; }
+  html[data-print-engine='webkit'][data-print='po'] .po-doc, html[data-print-engine='webkit'][data-print='topsheet'] .po-doc { min-height: 9.98in; }
+  .po-doc > .po-doc-foot { margin-top: auto; }
+  .po-doc > :nth-last-child(2) { margin-bottom: 28pt; }
 }
 
 /* Printing (or saving as PDF): the call sheet on white paper, US Letter, in the same design. */

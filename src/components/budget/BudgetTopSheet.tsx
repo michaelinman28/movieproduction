@@ -4,6 +4,8 @@ import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import type { BudgetCtx } from './context';
+import { TopSheetDocument, printTopSheet } from './TopSheetDocument';
+import { useProject } from '../../pages/project/ProjectLayout';
 
 interface TopRow {
   id: string;
@@ -25,6 +27,7 @@ interface TopRow {
  */
 export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: string) => void }) {
   const { data, detail, totals, fmt } = ctx;
+  const { project } = useProject();
   const rows = useMemo<TopRow[]>(() => {
     const out: TopRow[] = [];
     const grand = totals.grandTotal || 0;
@@ -111,6 +114,14 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
       <TableHint more="Each category's estimate is the sum of its accounts. Markups (such as contingency) are a percent of the sections they're set on, in Markups below. Categories without a section aren't counted in the total.">
         The budget at a glance. Tap a category to find it in Budget detail.
       </TableHint>
+      <div className="flex justify-end">
+        <button type="button" className="btn-link min-h-11 underline" onClick={printTopSheet}
+          title="Print the top sheet, or save it as a PDF to share">
+          <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
+        </button>
+      </div>
+      {/* The top sheet in a printed layout, printed or saved as a PDF. */}
+      <TopSheetDocument rows={rows} fmt={fmt} companyName={project.company.name} projectName={project.name} version={detail.version} showCommitted={hasCommitted} />
       <LatticeGrid stateId="budget.topSheet" options={options} rows={rows} height={gridHeight(50, rows.length, 900)}
         onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange }} />
     </Section>

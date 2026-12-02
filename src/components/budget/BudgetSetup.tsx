@@ -56,7 +56,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
   }
 
   return (
-    <Section id="budget.categories" title="Add a category" summary={categories} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.categories" title="Category" summary={categories} bodyClassName="flex flex-col gap-2" defaultCollapsed>
       <TableHint more="Every version of the budget shares its categories and accounts. Rename, renumber or move a category in Budget detail; add its accounts from the + by its name there.">
         A new category, such as Camera, under one of the top sheet's sections.
       </TableHint>
