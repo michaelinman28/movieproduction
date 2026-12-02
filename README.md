@@ -12,7 +12,7 @@ tasks, sub-tasks and (next) a project journal.
 
 | Area | Features |
 |---|---|
-| Accounts | Sign up with name, email, optional phone and password; confirm the email; edit your profile |
+| Accounts | Sign up with name, email, optional phone and password; confirm the email; reset a forgotten password; edit your profile |
 | Companies | Create a production company (you become its admin) |
 | People | Admins add people who already have an account, by email, and give them a title, admin rights and company roles |
 | Roles | 32 shared standard film roles, plus each company's own custom roles |

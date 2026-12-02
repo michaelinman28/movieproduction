@@ -1,6 +1,6 @@
 ---
 title: Your profile
-summary: Your name, nickname, phone and sign-in email.
+summary: Your name, nickname, phone, sign-in email and password.
 order: 6
 ---
 Your profile holds the details everyone else sees: on team lists, call sheets and task assignments.
@@ -25,6 +25,13 @@ Your nickname, if you have one, is the name people see first in the app.
 3. Open the email sent to the new address and tap its link. Until then, you sign in with the old one.
 
 Only you can change your sign-in email.
+
+## Change your password
+
+1. Under **Password**, type a **New password** and the same one again.
+2. Tap **Save password**.
+
+Forgot it, and you can't sign in? On the sign-in page, tap **Forgot password?**, enter your email, and open the link that arrives. It asks you to choose a new password before the app opens.
 
 ## What admins can change
 

@@ -18,6 +18,8 @@ A company admin adds you by your email address. You're part of the company and i
 
 Sign in as usual. When an admin adds your email to their company, the company shows up on your companies list.
 
+Forgot the password? On the sign-in page, tap **Forgot password?**, enter your email, and open the link that arrives.
+
 ## If nobody has added you yet
 
 You can create an account first with **New here? Create an account** on the sign-in page. You'll see no companies until an admin adds your email. Send them the email address you signed up with.
