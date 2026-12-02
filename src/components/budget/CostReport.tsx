@@ -179,8 +179,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
           </div>
           {/* The cost report in a printed layout, printed or saved as a PDF. */}
           <CostReportDocument rows={report.rows} fmt={fmt} companyName={project.company.name} projectName={project.name}
-            baselineName={(baseline ?? detail.version).name} currency={(baseline ?? detail.version).currency}
-            filtered={null} />
+            baselineName={(baseline ?? detail.version).name} currency={(baseline ?? detail.version).currency} />
           <FullScreenTable fs={fs} title="Cost report" summary={summary} messages={error && <p className="error">{error}</p>}>
               {(t) => (
                 <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget}
