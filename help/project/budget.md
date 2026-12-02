@@ -38,12 +38,20 @@ Every version shares the same sections, categories and accounts. Each version ha
 
 The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Once the project has purchase orders it also shows **Committed** and **Remaining** (see **Committed and Remaining** under [Actuals](#actuals)). Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
 
+### Print or save the top sheet as a PDF
+
+1. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Top sheet table.
+2. The top sheet prints on its own page, with the company, project, version, its status and today's date at the top.
+3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
+
+It prints the version you're looking at. A locked or baseline version says so beside its name.
+
 ## Fill in the budget
 
 The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
 
 1. In **Budget detail**, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row under **Expand** and **Collapse**). The page remembers your choice on this device.
-2. To add a category, open **Add a category** under the table (tap its heading if it's folded), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
+2. To add a category, open **Category** under the table (tap its heading if it's folded), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
 3. Tap the **+** on a row to add below it:
    - On a category: **Account in this category**.
    - On an account: **Line**, **Group of lines** or **Note**.
