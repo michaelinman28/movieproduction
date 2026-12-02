@@ -527,7 +527,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   async function addInTable(pick: string) {
     const [k, sid] = pick.split(':') as [ShootItemKind, string | undefined];
     let id = '';
-    if (await run(async () => { id = (await api.addShootDayItem(day.id, k === 'scene' ? { kind: k, scene_id: sid } : { kind: k, label: null })).id; })) {
+    if (await run(async () => { id = (await api.addShootDayItem(day.id, k === 'scene' ? { kind: k, scene_id: sid } : { kind: k, label: k === 'move' ? 'New move' : k === 'note' ? 'New note' : null })).id; })) {
       setReveal({ id, n: Date.now() });
       editNewRow(() => gridRef.current, id, k === 'move' || k === 'note' ? 'what' : 'time');
     }
