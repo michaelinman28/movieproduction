@@ -15,6 +15,10 @@ Each shoot day is one date on the schedule. You set its times and locations, put
 
 Days are numbered by date: "Day 1 of 3".
 
+## Full screen
+
+Tap the **Full screen** icon at the right of the Shoot days table's toolbar to see just the table. There, **+ Add shoot day** adds the day after the last shoot day and you can change its date right in the row. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## Details
 
 Changes here wait for **Save day**.

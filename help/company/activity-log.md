@@ -19,6 +19,10 @@ Each line says when, who, what they did and to which item, newest first, with wh
 
 The log comes a page at a time, with the pager under the table. Filters and search cover the whole log, not just the page you're on: search looks in item names, who did it and the details.
 
+## Full screen
+
+Tap the **Full screen** icon at the right of the Activity table's toolbar to see just the log, and **Refresh** to load the latest changes. Full screen has no Add here, because the log only records changes made elsewhere. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## What it records
 
 - Every add, change and delete, however it was made, including deletes that take other items with them.

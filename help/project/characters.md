@@ -13,6 +13,10 @@ order: 8
 2. Type the name and tap **Add character**.
 3. Fill in the form and tap **Save character**.
 
+## Full screen
+
+Tap the **Full screen** icon at the right of the Characters table's toolbar to see just the table. There, **+ Add character** adds a row named New character and you type the name right in it. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
 ## The character's form
 
 - **Basics**: name, cast number (1 for the lead), type (lead, supporting, day player or background), age range, gender, description, traits and arc.
