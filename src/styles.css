@@ -540,6 +540,7 @@
 .po-doc-line { min-height: 22pt; border-bottom: 1pt solid #18201a; margin-bottom: 3pt !important; }
 .po-doc-foot { margin-top: 28pt; padding-top: 6pt; border-top: 1pt solid #dce4dd; font-size: 7pt; color: #5f6b62; text-align: center; }
 /* The budget top sheet on paper (TopSheetDocument): the PO's document styles, with a longer table. */
+.ts-doc-lines { margin-top: 0; }
 .ts-doc-lines th, .ts-doc-lines td { padding: 3pt 6pt; }
 .ts-doc-lines thead th:nth-child(2) { width: 40%; }
 .ts-doc-lines tr { break-inside: avoid; }
@@ -561,6 +562,11 @@
   /* Safari's engine keeps its page margin, so the PO fills the width the paper allows. */
   html[data-print-engine='webkit'][data-print='po'], html[data-print-engine='webkit'][data-print='po'] body { width: auto; }
   html[data-print-engine='webkit'] .po-doc { width: auto; padding: 0; }
+  /* The footer sits at the bottom of the page (of the last page when the document runs longer). */
+  html[data-print='po'] .po-doc, html[data-print='topsheet'] .po-doc { display: flex; flex-direction: column; min-height: 10.98in; }
+  html[data-print-engine='webkit'][data-print='po'] .po-doc, html[data-print-engine='webkit'][data-print='topsheet'] .po-doc { min-height: 9.98in; }
+  .po-doc > .po-doc-foot { margin-top: auto; }
+  .po-doc > :nth-last-child(2) { margin-bottom: 28pt; }
 }
 
 /* Printing (or saving as PDF): the call sheet on white paper, US Letter, in the same design. */
