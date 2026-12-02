@@ -79,6 +79,13 @@ You can also type it in **To complete (cost report)** in the account's form unde
 - Tap the arrow in an **Actual** or **Committed** amount to see its expenses or purchase orders on the [Spending](/help/project/spending) page.
 - **Refresh** loads the latest spending, and **Full screen** shows just the report. Esc or the icon leaves it.
 
+### Print or save the cost report as a PDF
+
+1. Pick what to include with **Show** (all accounts, categories only, or just what's heading over).
+2. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Cost report table.
+3. The report prints with the company, project, the baseline it compares with and today's date at the top. To complete amounts a budget manager typed are marked *.
+4. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
+
 If no version is the baseline yet, the report compares with the version you're looking at and says so. Tap **Make baseline** on the approved budget to fix that.
 
 ## Fill in the budget

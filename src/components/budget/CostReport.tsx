@@ -10,6 +10,8 @@ import { costReport, type CostReportRow } from '../../lib/costReport';
 import { errorText } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import type { BudgetCtx } from './context';
+import { CostReportDocument, printCostReport } from './CostReportDocument';
+import { useProject } from '../../pages/project/ProjectLayout';
 
 type Show = 'all' | 'categories' | 'over';
 const SHOW_KEY = 'mp-cost-report-show';
@@ -23,6 +25,7 @@ const readShow = (): Show => { try { const v = localStorage.getItem(SHOW_KEY); r
  */
 export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: string) => void }) {
   const { data, detail, totals, canEdit, run, reload, fmt, projectId } = ctx;
+  const { project } = useProject();
   const baseline = data.versions.find((v) => v.is_baseline) ?? null;
   // The budget column is the baseline's; when another version is showing, load the baseline too.
   const [other, setOther] = useState<BudgetVersionDetail | null>(null);
@@ -168,8 +171,18 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             {picker}
-            {report.over > 0 && <span className="task-pill task-pill-blocked">{report.over} heading over</span>}
+            <div className="flex flex-wrap items-center gap-3">
+              {report.over > 0 && <span className="task-pill task-pill-blocked">{report.over} heading over</span>}
+              <button type="button" className="btn-link min-h-11 underline" onClick={printCostReport}
+                title="Print the cost report as it's showing, or save it as a PDF to share">
+                <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
+              </button>
+            </div>
           </div>
+          {/* The cost report in a printed layout, printed or saved as a PDF. */}
+          <CostReportDocument rows={rows} fmt={fmt} companyName={project.company.name} projectName={project.name}
+            baselineName={(baseline ?? detail.version).name} currency={(baseline ?? detail.version).currency}
+            filtered={show === 'categories' ? 'Categories only' : show === 'over' ? 'Heading over' : null} />
           <FullScreenTable fs={fs} title="Cost report" summary={summary} bar={picker} messages={error && <p className="error">{error}</p>}>
             {(t) => (
               <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget}
