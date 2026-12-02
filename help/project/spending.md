@@ -38,7 +38,7 @@ You can also change any of these straight in the table: tap **Paid to**, **Accou
 To enter a batch of expenses, such as a stack of receipts, work right in the table:
 
 1. Tap the **Full screen** icon (four corners) at the right of the table's toolbar. The table fills the screen.
-2. Tap **Add expense** in the table's toolbar, beside the Refresh icon. A new row for today appears, ready to type what it was for.
+2. Tap **+ Add expense** in the table's toolbar, beside the Refresh icon (just **+** on a phone). A new row for today appears, ready to type what it was for.
 3. Type the description and press **Enter** (or tap away). Then tap or double-tap each cell in the row to fill in the rest.
 4. Repeat for each expense. Tap the **Refresh** icon to load changes other people made.
 5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page.
@@ -170,7 +170,7 @@ It prints on one US Letter page in the usual purchase order layout: the company 
 The purchase orders table has its own full screen, which works like the expenses' (see **Add and fill in expenses in the table** under [Add an expense](#add-an-expense)). Only one of the two tables is full screen at a time.
 
 1. Tap the **Full screen** icon (four corners) at the right of the purchase orders table's toolbar.
-2. Tap **Add PO** (or **Request PO**) in the toolbar to add a row, and type its description; fill in the rest of the row.
+2. Tap **+ Add PO** (or **+ Request PO**) in the toolbar (just **+** on a phone) to add a row, and type its description; fill in the rest of the row.
 3. Tap the round arrow (**Refresh**) to load changes other people made, and **Columns** at the top right to choose the columns you see.
 4. Each row has a trash can at the far left to delete it (it asks first).
 5. On an approved PO, tap **+ Expense**. Full screen closes and the **New expense** form opens, filled in from the PO, as in **Pay a purchase order** above.
