@@ -17,7 +17,7 @@ New scenes go to the end. Drag the handle at the left of a row to change the ord
 
 ## Full screen
 
-Tap the **Full screen** icon at the right of the Scenes table's toolbar to see just the table. There, **+ Add scene** adds the next scene number and you type its set name right in the row. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+Tap the **Full screen** icon at the right of the Scenes table's toolbar to see just the table. There, **+ Add scene** adds the next scene number and you type its set name right in the row. Tap a scene's **Shots** button to open its shot list in full screen; **‹ Scenes** brings you back. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 
 ## What a scene holds
 

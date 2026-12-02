@@ -1,4 +1,4 @@
-import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
@@ -101,6 +101,30 @@ export function ProjectShootDays() {
   };
 
   const sceneNumber = useCallback((id: string) => scenes.find((s) => s.id === id)?.number ?? '?', [scenes]);
+  // From Shoot days' full screen, a row's Schedule button opens its schedule in full screen;
+  // leaving that comes back here, still in full screen.
+  const [scheduleFrom, setScheduleFrom] = useState<string | null>(null);
+  function openSchedule(id: string) {
+    openSubFull('mp-schedule-full');
+    setScheduleFrom(id);
+    setSelectedId(id);
+    fs.setFull(false);
+  }
+  function backFromSchedule() {
+    const id = scheduleFrom;
+    setScheduleFrom(null);
+    setSelectedId(null);
+    fs.setFull(true);
+    if (id) setReveal({ id, n: Date.now() });
+  }
+  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-open-schedule]');
+    if (!b || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    openSchedule(b.dataset.openSchedule!);
+  }
+
   /** Selects a day, highlights it and opens its form. */
   function open(id: string) {
     fs.setFull(false);
@@ -133,6 +157,11 @@ export function ProjectShootDays() {
     emptyMessage: 'No shoot days yet',
     columns: [
       { field: 'day', header: 'Day', width: 90, filter: false, sortable: false, pinned: 'left' },
+      // Full screen has no forms: this opens the day's schedule in full screen instead.
+      ...(fs.full && !readOnly ? [{
+        field: 'scheduleOpen', header: 'Schedule', width: 130, filter: false, sortable: false,
+        render: ({ data }: { data: DayRow }) => (data ? subFullButton('open-schedule', data.id, 'Schedule', `Open day ${data.day}'s schedule in full screen`) : ''),
+      }] : []),
       { field: 'date', header: 'Date', type: 'date', width: 130, editable: true, render: ({ value }: { value: string }) => gridEsc(value ? shortDate(value) : '') },
       { field: 'open', header: '', width: 110, sortable: false, filter: false, render: ({ data }: { data: DayRow }) => gridLink('Call sheet', `/projects/${projectId}/shoot-days/${data.id}`) },
       { field: 'title', header: 'Title', width: 160, editable: true },
@@ -237,24 +266,29 @@ export function ProjectShootDays() {
       <div className="flex flex-col gap-4">
         <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
+          <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-schedule]')) e.preventDefault(); }}>
           <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
             }} />
+          </div>
           )}
         </FullScreenTable>
         {selected && !fs.full && !readOnly && (
           <DayPanel key={selected.id} day={selected} scenes={scenes} run={run} onChanged={load}
-            canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)} />
+            canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)}
+            onScheduleBack={scheduleFrom === selected.id ? backFromSchedule : undefined} />
         )}
       </div>
     </Section>
   );
 }
 
-function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted }: {
+function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted, onScheduleBack }: {
   day: ShootDay; scenes: Scene[]; run: Run; onChanged: () => Promise<void>; canDelete: boolean; onDeleted: () => void;
+  /** Set when the schedule was opened from Shoot days' full screen: leaving its full screen goes back there. */
+  onScheduleBack?: () => void;
 }) {
   const { projectId, locations, project, isAdmin } = useProject();
   async function remove() {
@@ -269,7 +303,7 @@ function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted }: {
       </div>
       <p className="hint">{day.version ? `Call sheet version ${day.version} sent; ${day.confirmed} of ${day.called} confirmed. Changes here reach people when you send it again.` : 'The call sheet hasn\'t been sent yet. Open it to check it and send it.'}</p>
       <DayDetails day={day} locations={locations} run={run} />
-      <DaySchedule day={day} scenes={scenes} onChanged={onChanged} />
+      <DaySchedule day={day} scenes={scenes} onChanged={onChanged} onBack={onScheduleBack} />
       <DayCalls day={day} onChanged={onChanged} />
       <ItemMentions projectId={day.project_id} kind="shoot_day" id={day.id} />
       <ItemJournal projectId={day.project_id} kind="shoot_day" id={day.id} />
@@ -450,7 +484,7 @@ function DayLocations({ projectId, locations, ids, saved, onChange }: {
 
 interface ItemRow { id: string; time: string; what: string; labelRaw: string; set_name: string; dn: string; pages: string; cast: string; synopsis: string; kind: ShootItemKind; sceneId: string | null }
 
-function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[]; onChanged: () => Promise<void> }) {
+function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes: Scene[]; onChanged: () => Promise<void>; onBack?: () => void }) {
   const { projectId } = useProject();
   const { mentionables } = useNoteMentionables();
   const mentionRef = useRef(mentionables);
@@ -488,6 +522,7 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
     refresh: load,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
     add: { label: 'Add to day', onAdd: () => { const b = document.querySelector('.budget-full .fs-add'); setPickAt(b ? b.getBoundingClientRect() : null); } },
+    back: onBack ? { label: 'Shoot days', onBack } : undefined,
   });
   async function addInTable(pick: string) {
     const [k, sid] = pick.split(':') as [ShootItemKind, string | undefined];

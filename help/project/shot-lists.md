@@ -26,6 +26,8 @@ Size, angle and movement are pick-lists: for example Wide, Close-up or POV; Eye 
 3. Tick **Done**, change any value, or drag rows to reorder, right in the table. **Refresh** loads changes other people made.
 4. Tap the **Full screen** icon again (or press **Esc**) to go back to the scene's form.
 
+From the Scenes table in full screen, tap a scene's **Shots** button to go straight to its shot list in full screen. **‹ Scenes** (or the Full screen icon, or **Esc**) takes you back to the Scenes table, still in full screen.
+
 See also [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 
 ## On set

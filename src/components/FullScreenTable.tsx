@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { refreshing } from '../lib/api';
 import { FULL_ICON, PLUS_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullScreen';
 
@@ -17,7 +17,7 @@ import { FULL_ICON, PLUS_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullSc
  * forms; Esc or the icon leaves it. It's kept for the browser tab, so a reload or Back keeps it,
  * but a link that opens one item's form (`?open=`) starts out of it.
  */
-export function useTableFullScreen(key: string, { what, refresh, enter, add }: {
+export function useTableFullScreen(key: string, { what, refresh, enter, add, back }: {
   /** What the table lists, for Refresh's tooltip, e.g. 'scenes'. */
   what: string;
   /** Reloads the table's data. */
@@ -30,6 +30,12 @@ export function useTableFullScreen(key: string, { what, refresh, enter, add }: {
    * starts typing in it (`editNewRow`).
    */
   add?: { label: string; onAdd: () => void };
+  /**
+   * A sub-table opened from its parent's full screen (a scene's shot list from Scenes): "‹ Scenes"
+   * in the bar, and leaving this full screen any way (that, the icon, Esc) calls `onBack`, which
+   * puts the parent table back in full screen. See `openSubFull`.
+   */
+  back?: { label: string; onBack: () => void };
 }) {
   const { full, setFull, screenH } = useFullScreen(key);
   const refreshRef = useRef(refresh);
@@ -42,6 +48,13 @@ export function useTableFullScreen(key: string, { what, refresh, enter, add }: {
   const fullRef = useRef(full);
   fullRef.current = full;
   const busy = useRef(false);
+  const backRef = useRef(back?.onBack);
+  backRef.current = back?.onBack;
+  const wasFull = useRef(full);
+  useEffect(() => {
+    if (wasFull.current && !full) backRef.current?.();
+    wasFull.current = full;
+  }, [full]);
   // A link to one item opens its form, which full screen doesn't have.
   const [checked, setChecked] = useState(false);
   if (!checked) {
@@ -73,7 +86,7 @@ export function useTableFullScreen(key: string, { what, refresh, enter, add }: {
       },
     },
   ], [what, addLabel]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { full, setFull, screenH, toolbarButtons };
+  return { full, setFull, screenH, toolbarButtons, backLabel: back?.label };
 }
 
 export type TableFullScreen = ReturnType<typeof useTableFullScreen>;
@@ -123,6 +136,10 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
       {full && (
         <div ref={barRef} className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {fs.backLabel && (
+              <button type="button" className="-ml-1 min-h-11 shrink-0 px-1 font-semibold text-accent" title={`Back to ${fs.backLabel} in full screen`}
+                onClick={() => fs.setFull(false)}>‹ {fs.backLabel}</button>
+            )}
             <p className="min-w-0 flex-1 truncate font-semibold">{title}{summary != null && summary !== '' && <span className="hidden font-normal text-muted sm:inline"> · {summary}</span>}</p>
             {bar}
             <span ref={setColumnsSlot} className="shrink-0" />
@@ -152,4 +169,20 @@ export function editNewRow(grid: () => unknown, id: string, field: string) {
     if (++tries < 15) setTimeout(edit, 100);
   };
   setTimeout(edit, 100);
+}
+
+/**
+ * Opens a row's sub-table in full screen from its parent's full screen (a scene's shot list from
+ * Scenes, a shoot day's schedule from Shoot days): the sub-table's `useTableFullScreen(key)` starts
+ * full when it next mounts. The parent leaves full screen and opens the row's form, which holds the
+ * sub-table; the sub-table's `back` puts the parent back in full screen.
+ */
+export function openSubFull(key: string) {
+  try { sessionStorage.setItem(key, '1'); } catch { /* storage unavailable: it opens in the form */ }
+}
+
+/** The button in a parent table's full screen row that opens its sub-table (render in a cell). */
+export function subFullButton(attr: string, id: string, label: string, title: string) {
+  const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<button type="button" class="fs-sub" data-${attr}="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${esc(label)} <span aria-hidden="true">›</span></button>`;
 }

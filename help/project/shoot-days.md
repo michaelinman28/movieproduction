@@ -44,6 +44,8 @@ The day's run, in order. Add scenes from the Scenes page, meal breaks, company m
 3. Drag rows to reorder and change times in the table. **Refresh** loads changes other people made.
 4. Tap the **Full screen** icon again (or press **Esc**) to go back.
 
+From the Shoot days table in full screen, tap a day's **Schedule** button to go straight to its schedule in full screen. **‹ Shoot days** (or the Full screen icon, or **Esc**) takes you back to the Shoot days table, still in full screen.
+
 See also [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 ## Who's called
 
