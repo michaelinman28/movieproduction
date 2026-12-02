@@ -136,7 +136,7 @@ export interface Alert {
   id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed'; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
-  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash'; id: string };
+  open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash' | 'funding'; id: string };
   /** For expense alerts: the expense's status now. */
   expense_status?: ExpenseStatus;
   actor: { id: string | null; name: string | null };
@@ -248,6 +248,39 @@ export type PettyCashFloatInput = Partial<Pick<PettyCashFloat, 'holder_id' | 'pu
 export interface ExpenseAccount { id: string; parent_id: string | null; number: string | null; name: string; sort_order: number }
 /** A budget line by name only, to tag an expense to. current: in the baseline (or newest) version. */
 export interface ExpenseLine { line_key: string; account_id: string; description: string; sort_order: number; current: boolean }
+// ---- Money in (budgeting phase 3) ----
+export type FundingKind = 'investor' | 'loan' | 'grant' | 'sponsor' | 'tax_credit' | 'presale' | 'crowdfunding' | 'own_money' | 'other';
+export type FundingStatus = 'in_talks' | 'pledged' | 'signed' | 'declined';
+export interface FundingPayment {
+  id: string; source_id: string; project_id: string; amount: number;
+  /** When it's due (null: no date yet). */
+  expected_on: string | null;
+  /** When it arrived (null: still expected). */
+  received_on: string | null;
+  description: string | null; created_by: string | null; created_at: string; updated_at: string;
+}
+export interface FundingPaymentInput { amount?: number; expected_on?: string | null; received_on?: string | null; description?: string | null }
+export interface FundingSource {
+  id: string; project_id: string; kind: FundingKind; name: string; status: FundingStatus; pledged: number;
+  contact_name: string | null; contact_email: string | null; contact_phone: string | null;
+  /** The terms, and anything else (takes @ mentions). */
+  notes: string | null;
+  created_by: string | null; created_at: string; updated_at: string;
+  received: number; expected: number;
+  /** Pledged but not set up as a payment yet. */
+  unscheduled: number;
+  next_expected: string | null;
+  payments: FundingPayment[];
+}
+export interface FundingSourceInput {
+  kind?: FundingKind; name?: string; status?: FundingStatus; pledged?: number;
+  contact_name?: string | null; contact_email?: string | null; contact_phone?: string | null; notes?: string | null;
+}
+export type CashFlowKind = 'received' | 'expected' | 'unscheduled' | 'paid' | 'float_given' | 'float_returned' | 'earlier' | 'bills' | 'committed';
+export interface CashFlowEntry { on_date: string | null; kind: CashFlowKind; amount: number }
+/** Managers get every source; viewers only the flow (which never names a source). */
+export interface MoneyIn { level: BudgetLevel | null; sources: FundingSource[]; flow: CashFlowEntry[] }
+
 export interface Spending { level: BudgetLevel | null; expenses: Expense[]; accounts: ExpenseAccount[]; lines: ExpenseLine[]; vendors: Vendor[]; purchase_orders?: PurchaseOrder[]; floats?: PettyCashFloat[];
   /** Budget managers only: who has budget access (to pick who holds a float). */
   budget_people?: { user_id: string; level: BudgetLevel }[] }
@@ -409,11 +442,11 @@ export interface CharacterNote extends Note { character_id: string }
 export interface TeamNote extends Note { project_id: string; user_id: string; type_id: string | null }
 export interface TeamNoteType { id: string; company_id: string; name: string; sort_order: number; notes: number }
 /** Where a note on the Project Notes page was taken. */
-export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash';
+export type NoteSource = 'task' | 'scene' | 'shot' | 'shoot_day' | 'schedule' | 'call' | 'character' | 'team' | 'element' | 'look' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash' | 'funding';
 /** A note from anywhere on a project, with the item it belongs to. */
 export interface ProjectNote {
   key: string; source: NoteSource; note_id: string | null; body: string; author: Profile | null; at: string; edited: boolean;
-  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash'; id: string; label: string; detail: string | null; version_id?: string };
+  item: { kind: 'task' | 'scene' | 'shoot_day' | 'character' | 'team_member' | 'element' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash' | 'funding'; id: string; label: string; detail: string | null; version_id?: string };
 }
 export interface ProjectNoteQuery { offset?: number; limit?: number; sources?: string; author_ids?: string; q?: string; order?: 'newest' | 'oldest' }
 export interface ProjectNotePage {
@@ -517,6 +550,13 @@ export const api = {
   addFloatMove: (floatId: string, b: PettyCashMoveInput & { kind: 'given' | 'returned'; amount: number }) => call<PettyCashMove>('POST', `/petty-cash/${enc(floatId)}/moves`, b),
   updateFloatMove: (id: string, b: PettyCashMoveInput) => call<PettyCashMove>('PATCH', `/petty-cash-moves/${enc(id)}`, b),
   deleteFloatMove: (id: string) => call<void>('DELETE', `/petty-cash-moves/${enc(id)}`),
+  moneyIn: (projectId: string) => call<MoneyIn>('GET', `/projects/${enc(projectId)}/money-in`),
+  createFundingSource: (projectId: string, b: FundingSourceInput & { name: string }) => call<FundingSource>('POST', `/projects/${enc(projectId)}/funding-sources`, b),
+  updateFundingSource: (id: string, b: FundingSourceInput) => call<FundingSource>('PATCH', `/funding-sources/${enc(id)}`, b),
+  deleteFundingSource: (id: string) => call<void>('DELETE', `/funding-sources/${enc(id)}`),
+  addFundingPayment: (sourceId: string, b: FundingPaymentInput & { amount: number }) => call<FundingPayment>('POST', `/funding-sources/${enc(sourceId)}/payments`, b),
+  updateFundingPayment: (id: string, b: FundingPaymentInput) => call<FundingPayment>('PATCH', `/funding-payments/${enc(id)}`, b),
+  deleteFundingPayment: (id: string) => call<void>('DELETE', `/funding-payments/${enc(id)}`),
   vendors: (companyId: string) => call<Vendor[]>('GET', `/companies/${enc(companyId)}/vendors`),
   createVendor: (companyId: string, b: VendorInput & { name: string }) => call<Vendor>('POST', `/companies/${enc(companyId)}/vendors`, b),
   updateVendor: (id: string, b: VendorInput) => call<Vendor>('PATCH', `/vendors/${enc(id)}`, b),

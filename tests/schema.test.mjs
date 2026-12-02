@@ -1210,6 +1210,35 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('an empty float can be deleted', () => as(U.b, `delete from petty_cash_floats where id=$1 returning id`, [fl2.id]), len(1));
   await expect('audit logs floats', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_floats' and row_key=$1 limit 1`, [fl.id]), (r) => r[0]?.item_label === 'PC-01: Art department');
   await expect('audit logs cash moves', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_moves' limit 1`), (r) => r[0]?.item_label?.startsWith('PC-01 cash given'));
+  // Money in: funding sources and payments (managers only); totals for viewers.
+  await expect('viewer cannot add a funding source', () => as(U.c, `insert into funding_sources (project_id,name) values ($1,'Aunt May')`, [sp.id]), isErr);
+  await expect('submitter cannot add a funding source', () => as(U.d, `insert into funding_sources (project_id,name) values ($1,'Aunt May')`, [sp.id]), isErr);
+  const [fs1] = await as(U.b, `insert into funding_sources (project_id,kind,name,pledged,contact_phone,contact_email,notes) values ($1,'investor',' Aunt May ',10000,'9195550199',' May@Example.com ',$2) returning id, name, contact_phone, contact_email, status`, [sp.id, `Equity 10%. Ask @[C](person:${U.c}) and @[A](person:${U.a})`]);
+  await expect('a source is tidied', () => Promise.resolve([fs1]), (r) => r[0].name === 'Aunt May' && r[0].contact_phone === '919-555-0199' && r[0].contact_email === 'may@example.com' && r[0].status === 'pledged');
+  await expect('a bad contact email is refused', () => as(U.b, `insert into funding_sources (project_id,name,contact_email) values ($1,'X','nope')`, [sp.id]), isErr);
+  await expect('a mention in funding notes alerts a manager', () => as(U.a, `select target_id from alerts where kind='mentioned' and source='funding'`), (r) => r.length === 1 && r[0].target_id === fs1.id);
+  await expect('but not a viewer', () => as(U.c, `select * from alerts where kind='mentioned' and source='funding'`), len(0));
+  const [pay1] = await as(U.b, `insert into funding_payments (source_id,project_id,amount,expected_on,received_on) values ($1,$2,4000,'2026-12-01','2026-12-02') returning id, project_id`, [fs1.id, sp.id]);
+  await expect('a payment takes its source\'s project', () => Promise.resolve([pay1]), (r) => r[0].project_id === sp.id);
+  await as(U.b, `insert into funding_payments (source_id,project_id,amount,expected_on) values ($1,$2,3000,'2027-01-15')`, [fs1.id, sp.id]);
+  const [fs2] = await as(U.b, `insert into funding_sources (project_id,kind,name,pledged,status) values ($1,'grant','Arts council',5000,'in_talks') returning id`, [sp.id]);
+  await as(U.b, `insert into funding_payments (source_id,project_id,amount,expected_on) values ($1,$2,5000,'2027-02-01')`, [fs2.id, sp.id]);
+  const flow = (u) => as(u, `select kind, on_date::text as d, amount::float as amount from money_in_flow($1) order by kind, on_date`, [sp.id]);
+  const amt = (rows, kind) => rows.filter((x) => x.kind === kind).reduce((s, x) => s + x.amount, 0);
+  await expect('received money is counted', () => flow(U.b), (r) => amt(r, 'received') === 4000);
+  await expect('expected counts pledged sources only', () => flow(U.b), (r) => amt(r, 'expected') === 3000);
+  await expect('pledged but unscheduled', () => flow(U.b), (r) => amt(r, 'unscheduled') === 3000);
+  await expect('petty cash handed out shows', () => flow(U.b), (r) => amt(r, 'float_given') === 500 && amt(r, 'float_returned') === 350);
+  await expect('a viewer gets the totals', () => flow(U.c), (r) => amt(r, 'received') === 4000);
+  await expect('but not the sources', () => as(U.c, `select * from funding_sources`), len(0));
+  await expect('or payments', () => as(U.c, `select * from funding_payments`), len(0));
+  await expect('a submitter gets nothing', () => flow(U.d), len(0));
+  await expect('signing keeps it counted', async () => { await as(U.b, `update funding_sources set status='signed' where id=$1`, [fs1.id]); return flow(U.b); }, (r) => amt(r, 'expected') === 3000);
+  await expect('declined stops expecting it', async () => { await as(U.b, `update funding_sources set status='declined' where id=$1`, [fs1.id]); return flow(U.b); }, (r) => amt(r, 'expected') === 0 && amt(r, 'received') === 4000);
+  await expect('a source with money received cannot be deleted', () => as(U.b, `delete from funding_sources where id=$1`, [fs1.id]), isErr);
+  await expect('one with only expected payments can', () => as(U.b, `delete from funding_sources where id=$1 returning id`, [fs2.id]), len(1));
+  await expect('audit logs funding sources', () => as(U.a, `select item_label from audit_log where table_name='funding_sources' and row_key=$1 limit 1`, [fs1.id]), (r) => r[0]?.item_label === 'Aunt May');
+  await expect('audit logs payments', () => as(U.a, `select item_label from audit_log where table_name='funding_payments' and row_key=$1 limit 1`, [pay1.id]), (r) => r[0]?.item_label === 'Aunt May received Dec 2, 2026');
   await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
 }
 console.log(`${pass} passed, ${fail} failed`);

@@ -18,6 +18,7 @@ export const KIND_LABELS: Record<string, string> = {
   project_budget_access: 'Budget access', budget_sections: 'Budget section', budget_accounts: 'Budget account', budgets: 'Budget version',
   budget_lines: 'Budget line', budget_globals: 'Budget global', budget_markups: 'Budget markup', expenses: 'Expense', vendors: 'Vendor', purchase_orders: 'Purchase order',
   petty_cash_floats: 'Petty cash float', petty_cash_moves: 'Petty cash given or returned',
+  funding_sources: 'Funding source', funding_payments: 'Funding payment',
 };
 export const kindLabel = (k: string) => KIND_LABELS[k] ?? k.replace(/_/g, ' ');
 
@@ -120,6 +121,7 @@ export function entryLink(e: AuditEntry, companyId: string): { to: string; title
     case 'expenses': return { to: itemPath.expense(pid, id), title: 'Open the expense' };
     case 'purchase_orders': return { to: itemPath.purchaseOrder(pid, id), title: 'Open the purchase order' };
     case 'petty_cash_floats': return { to: itemPath.pettyCash(pid, id), title: 'Open the petty cash float' };
+    case 'funding_sources': return { to: itemPath.funding(pid, id), title: 'Open the funding source' };
     case 'budget_accounts': case 'budget_lines': return { to: itemPath.budget(pid, id), title: 'Open it on the Budget page' };
     case 'task_categories': case 'task_tags': return { to: itemPath.taskSetting(companyId, id), title: 'Open in task settings' };
     case 'project_types': return { to: itemPath.projectType(companyId, id), title: 'Open the project type' };

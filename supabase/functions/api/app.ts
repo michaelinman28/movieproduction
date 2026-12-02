@@ -21,6 +21,7 @@ import { journal } from './routes/journal.ts';
 import { alerts } from './routes/alerts.ts';
 import { budgets } from './routes/budgets.ts';
 import { spending } from './routes/spending.ts';
+import { money } from './routes/money.ts';
 
 export const API_VERSION = '0.1.0';
 
@@ -64,6 +65,7 @@ export function createApp(config: ApiConfig) {
   api.route('/', alerts);
   api.route('/', budgets);
   api.route('/', spending);
+  api.route('/', money);
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http', scheme: 'bearer', bearerFormat: 'JWT',

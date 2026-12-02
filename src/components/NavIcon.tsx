@@ -1,7 +1,7 @@
 /** The icons in the project's left nav and phone tabs. Line icons drawn in the text colour, 20px. */
 export type NavIconName =
   | 'overview' | 'tasks' | 'scenes' | 'characters' | 'elements' | 'shoot-days' | 'locations'
-  | 'team' | 'notes' | 'journal' | 'budget' | 'spending' | 'activity' | 'company' | 'roles' | 'task-settings' | 'vendors' | 'history'
+  | 'team' | 'notes' | 'journal' | 'budget' | 'spending' | 'money-in' | 'activity' | 'company' | 'roles' | 'task-settings' | 'vendors' | 'history'
   | 'collapse' | 'expand';
 
 const PATHS: Record<NavIconName, React.ReactNode> = {
@@ -17,6 +17,7 @@ const PATHS: Record<NavIconName, React.ReactNode> = {
   journal: (<><path d="M4 19.5v-15A1.5 1.5 0 0 1 5.5 3H20v14H5.5A1.5 1.5 0 0 0 4 18.5 1.5 1.5 0 0 0 5.5 20H20" /><path d="M9 7h6" /></>),
   budget: (<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 10v4M18 10v4" /></>),
   // A receipt.
+  'money-in': (<><circle cx="12" cy="12" r="9" /><path d="M12 6v12M15 8.5c-.6-.9-1.7-1.5-3-1.5-1.9 0-3 1-3 2.3 0 3 6 1.7 6 4.9 0 1.3-1.2 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.6" /></>),
   spending: (<><path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z" /><path d="M9 8h6M9 12h6M9 16h3" /></>),
   activity: (<path d="M3 12h4l3-8 4 16 3-8h4" />),
   company: (<><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3" /></>),

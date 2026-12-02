@@ -37,6 +37,8 @@ const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admi
   { to: 'budget', label: 'Budget', icon: 'budget', budget: true },
   // Also for submitters, who add their own expenses there.
   { to: 'spending', label: 'Spending', icon: 'spending', spending: true },
+  // Funding and the cash position: budget managers and viewers (viewers see totals only).
+  { to: 'money-in', label: 'Money in', icon: 'money-in', budget: true },
   { to: 'activity', label: 'Activity', icon: 'activity', admin: true },
 ];
 

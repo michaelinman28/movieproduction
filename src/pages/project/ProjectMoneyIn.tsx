@@ -1,0 +1,564 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { FormTitle } from '../../components/FormTitle';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { ItemHistory } from '../../components/ItemHistory';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../../components/LatticeGrid';
+import { NoteBox } from '../../components/NoteBox';
+import { Section, openSection } from '../../components/Section';
+import { TableHint } from '../../components/TableHint';
+import { CashChart } from '../../components/budget/CashChart';
+import { api, type FundingKind, type FundingPayment, type FundingPaymentInput, type FundingSource, type FundingSourceInput, type FundingStatus, type MoneyIn } from '../../lib/api';
+import { money, parseCell, parseMoney } from '../../lib/budgetMath';
+import { emailProblem, formatPhone } from '../../lib/contact';
+import { errorText, labelOf, longDate, shortDate, valueOf } from '../../lib/format';
+import { DETAILS_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { FUNDING_KINDS, FUNDING_STATUSES, cashSummary, cashWeeks, counts, fundingStatusPill, weekEnd, type CashWeek } from '../../lib/moneyIn';
+import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
+import { today } from '../../lib/spending';
+import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
+import { showBudget, useProject } from './ProjectLayout';
+
+type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
+
+/**
+ * Money in: where the production's money comes from (funding sources and their payments) and
+ * the cash position, combining it with what's been spent. Budget managers (company admins
+ * included) see and change every source; viewers see only the cash position, which names no
+ * source, since a viewer may be one of the investors.
+ */
+export function ProjectMoneyIn() {
+  const { project, projectId, isAdmin } = useProject();
+  const [data, setData] = useState<MoneyIn | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const allowed = showBudget(project);
+
+  const load = useCallback(async () => {
+    if (!allowed) return;
+    try { setData(await api.moneyIn(projectId)); } catch (e) { setError(errorText(e)); }
+  }, [projectId, allowed]);
+  useEffect(() => { void load(); }, [load]);
+
+  const run: Run = async (fn, ok) => {
+    setError(null);
+    setNotice(null);
+    try { await fn(); } catch (e) { setError(errorText(e)); await load(); return false; }
+    if (ok) setNotice(ok);
+    await load();
+    return true;
+  };
+
+  if (!allowed) {
+    return <p className="hint">Money in is for company admins and people who can see the budget, while budgeting is on for this project.</p>;
+  }
+  if (!data) return error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>;
+  const isManager = data.level === 'manager';
+  const messages = <>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {messages}
+      <CashPosition data={data} isManager={isManager} reload={load} messages={messages} />
+      {isManager
+        ? <FundingSources projectId={projectId} companyId={project.company_id} sources={data.sources} isAdmin={isAdmin} run={run} reload={load} messages={messages} />
+        : <p className="hint">Only budget managers see where the money comes from. You see the totals.</p>}
+    </div>
+  );
+}
+
+// ---- Cash position ------------------------------------------------------------------------
+
+function Stat({ label, value, tip, strong, warn }: { label: string; value: number; tip: string; strong?: boolean; warn?: boolean }) {
+  return (
+    <div className="card min-w-0 gap-0.5 p-3" title={tip}>
+      <span className="text-xs text-muted">{label}</span>
+      <span className={`tabular-nums ${strong ? 'text-lg font-semibold' : 'font-medium'} ${warn ? 'text-danger' : ''}`}>{money(value)}</span>
+    </div>
+  );
+}
+
+interface WeekRow { id: string; when: string; received: number | null; paidOut: number | null; expected: number | null; due: number | null; balance: number; what: string }
+
+function CashPosition({ data, isManager, reload, messages }: { data: MoneyIn; isManager: boolean; reload: () => Promise<unknown>; messages: React.ReactNode }) {
+  const now = today();
+  const s = useMemo(() => cashSummary(data.flow), [data.flow]);
+  const weeks = useMemo(() => cashWeeks(data.flow, now), [data.flow, now]);
+  const rows = useMemo<WeekRow[]>(() => weeks.map((w: CashWeek, i) => ({
+    id: w.week || `${w.kind}${i}`,
+    when: w.kind === 'before' ? 'Actuals typed into the budget (no date)' : w.kind === 'nodate' ? 'Expected, no date yet' : `${shortDate(w.week)} to ${shortDate(weekEnd(w.week))}${w.current ? ' (this week)' : ''}`,
+    received: w.received || null, paidOut: w.paidOut || null, expected: w.expected || null, due: w.due || null, balance: w.balance,
+    what: w.forecast ? 'Forecast' : 'Actual',
+  })), [weeks]);
+
+  const fs = useTableFullScreen('mp-cashflow-full', { what: 'the cash flow', section: 'project.money.cash', refresh: reload });
+  const options = useMemo(() => {
+    const cash = (field: keyof WeekRow, header: string, tip: string) => ({
+      field, header, type: 'number', width: 125, format: (v: number | null) => (v == null ? '' : money(v)), headerTooltip: tip,
+      totalValue: field === 'balance' ? undefined : (list: WeekRow[]) => list.reduce((n, r) => n + Number(r[field] ?? 0), 0),
+    });
+    return {
+      rowId: (r: WeekRow) => r.id,
+      toolbar: { quickFilter: false }, groupPanel: false, statusBar: false, selection: null,
+      toolbarButtons: fs.toolbarButtons,
+      totalsRow: true, totalsLabel: 'Total',
+      emptyMessage: 'Nothing in or out yet',
+      columns: [
+        { field: 'when', header: 'Week', width: 270, sortable: false },
+        { field: 'what', header: 'Kind', width: 105, filter: 'set', headerTooltip: 'Actual: what has happened. Forecast: this week on, counting money still expected and what\'s due now' },
+        cash('received', 'Received', 'Money received from funding'),
+        cash('paidOut', 'Paid out', 'Paid expenses, and petty cash handed out less handed back'),
+        cash('expected', 'Expected in', 'Money still due from pledged or signed sources (anything overdue counts this week)'),
+        cash('due', 'Due now', 'Approved bills not yet paid, and what approved purchase orders still have open'),
+        {
+          ...cash('balance', 'Cash at week end', 'The running cash: actual up to last week, then a forecast'),
+          render: ({ value }: { value: number }) => `<span class="${value < 0 ? 'text-danger font-semibold' : ''}">${gridEsc(money(value))}</span>`,
+        },
+      ],
+    };
+  }, [fs.toolbarButtons]);
+
+  const lowest = weeks.filter((w) => w.forecast).reduce<CashWeek | null>((m, w) => (!m || w.balance < m.balance ? w : m), null);
+  const summary = `${money(s.onHand)} on hand, ${money(s.free)} free`;
+
+  return (
+    <Section id="project.money.cash" title="Cash position" summary={summary} bodyClassName="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label="Received" value={s.received} tip="Money received from all funding sources" />
+        <Stat label="Spent" value={s.paid + s.floats} tip="Paid expenses, actuals typed into the budget, and petty cash handed out (less cash handed back)" />
+        <Stat label="Cash on hand" value={s.onHand} strong warn={s.onHand < 0} tip="Received less spent" />
+        <Stat label="Bills and open POs" value={s.bills + s.committed} tip={`${money(s.bills)} in approved bills not yet paid, ${money(s.committed)} still open on approved purchase orders`} />
+        <Stat label="Free cash" value={s.free} strong warn={s.free < 0} tip="Cash on hand less bills and open purchase orders" />
+        <Stat label="Still expected" value={s.expectedDated + s.expectedUndated} tip={`From pledged or signed sources: ${money(s.expectedDated)} with a date${s.expectedUndated ? `, ${money(s.expectedUndated)} with none yet` : ''}`} />
+      </div>
+      {s.free < 0 && (
+        <p className="error">Bills and open purchase orders are {money(-s.free)} more than the cash on hand.</p>
+      )}
+      {lowest && lowest.balance < 0 && lowest.kind === 'week' && (
+        <p className="hint text-danger">The forecast runs short in the week of {shortDate(lowest.week)} ({money(lowest.balance)}), even with the money expected by then.</p>
+      )}
+      <CashChart weeks={weeks} />
+      <TableHint more={`Spent counts paid expenses, actuals typed straight into the budget, and petty cash when it's handed out (the receipts on a float don't count again). Approved bills that aren't paid yet and open purchase orders are due now, so the forecast takes them off this week.${isManager ? ' Money expected from sources marked In talks or Declined isn\'t counted.' : ''}`}>
+        Week by week: what came in and went out, then the forecast with money still expected.
+      </TableHint>
+      <FullScreenTable fs={fs} title="Cash flow" summary={summary} messages={messages}>
+        {(t) => (
+          <LatticeGrid stateId="project.money.cashflow" options={options} rows={rows} columnsTarget={t.columnsTarget}
+            height={t.height ?? gridHeight(130, rows.length + 1, 480)} />
+        )}
+      </FullScreenTable>
+    </Section>
+  );
+}
+
+// ---- Funding sources ----------------------------------------------------------------------
+
+interface SourceRow {
+  id: string; name: string; kind: string; status: string; pledged: number; received: number; expected: number; unscheduled: number;
+  next: string; contact: string; email: string; phone: string; notes: string; notesRaw: string;
+}
+
+function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, messages }: {
+  projectId: string; companyId: string; sources: FundingSource[]; isAdmin: boolean; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
+}) {
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<FundingKind>('investor');
+  const [pledged, setPledged] = useState('');
+  const gridRef = useRef<unknown>(null);
+  const tableBoxRef = useRef<HTMLDivElement>(null);
+
+  const rows = useMemo<SourceRow[]>(() => sources.map((s) => ({
+    id: s.id, name: s.name, kind: labelOf(FUNDING_KINDS, s.kind), status: labelOf(FUNDING_STATUSES, s.status),
+    pledged: Number(s.pledged), received: s.received, expected: counts(s.status) ? s.expected : 0, unscheduled: counts(s.status) ? s.unscheduled : 0,
+    next: counts(s.status) ? s.next_expected ?? '' : '', contact: s.contact_name ?? '', email: s.contact_email ?? '', phone: s.contact_phone ?? '',
+    notes: notePlain(s.notes), notesRaw: s.notes ?? '',
+  })), [sources]);
+
+  const fs = useTableFullScreen('mp-funding-full', {
+    what: 'funding sources', section: 'project.money.sources', refresh: reload,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    add: { label: 'Add source', onAdd: () => void addInTable() },
+  });
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createFundingSource(projectId, { name: 'New source' })).id; }, 'Added a funding source. Type its name.')) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => gridRef.current, id, 'name');
+    }
+  }
+
+  const options = useMemo(() => {
+    const cash = (field: 'pledged' | 'received' | 'expected' | 'unscheduled', header: string, tip: string, editable = false) => ({
+      field, header, type: 'number', width: 125, format: (v: number) => money(v), aggregate: 'sum', headerTooltip: tip, editable,
+      ...(editable ? { parse: parseCell, inputMode: 'text' } : {}),
+      totalValue: (list: SourceRow[]) => list.reduce((n, r) => n + r[field], 0),
+    });
+    return {
+      rowId: (r: SourceRow) => r.id,
+      toolbar: { quickFilter: true }, groupPanel: true, statusBar: false, selection: null,
+      toolbarButtons: fs.toolbarButtons,
+      totalsRow: true, totalsLabel: 'Total',
+      emptyMessage: 'No funding sources yet',
+      columns: [
+        {
+          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a source\'s details below the table',
+          render: ({ data: r }: { data: SourceRow }) => (r
+            ? `<button type="button" class="budget-icon" data-source-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.name)}">${DETAILS_ICON}</button>` : ''),
+        },
+        { field: 'name', header: 'Source', width: 190, editable: true },
+        {
+          field: 'kind', header: 'Kind', width: 190, editable: true, editor: 'select', editorOptions: FUNDING_KINDS.map((k) => k.label),
+          render: ({ value }: { value: string }) => gridDropdown(gridEsc(value)),
+        },
+        {
+          field: 'status', header: 'Status', width: 120, editable: true, editor: 'select', editorOptions: FUNDING_STATUSES.map((k) => k.label),
+          render: ({ value }: { value: string }) => gridDropdown(fundingStatusPill(value)),
+          headerTooltip: 'Pledged and Signed count toward the money expected; In talks and Declined don\'t',
+        },
+        cash('pledged', 'Pledged', 'The amount promised in all', true),
+        cash('received', 'Received', 'Payments received'),
+        cash('expected', 'Expected', 'Payments set up but not received yet (pledged and signed sources)'),
+        cash('unscheduled', 'Not scheduled', 'Pledged but not set up as a payment yet'),
+        { field: 'next', header: 'Next due', type: 'date', width: 130, headerTooltip: 'The earliest payment still expected' },
+        { field: 'contact', header: 'Contact', width: 160, editable: true },
+        { field: 'phone', header: 'Phone', width: 140, editable: true },
+        { field: 'email', header: 'Email', width: 200, editable: true },
+        {
+          field: 'notes', header: 'Terms and notes', width: 240, editable: true, editor: 'textarea',
+          render: ({ data: r }: { data: SourceRow }) => (r ? gridNoteHtml(r.notesRaw, projectId) : ''),
+        },
+      ],
+    };
+  }, [projectId, fs.toolbarButtons]);
+
+  async function saveCell(ev: { data: SourceRow; column: string; newValue: unknown }) {
+    const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
+    const text = typeof v === 'string' ? v : '';
+    const patch: FundingSourceInput = {};
+    switch (ev.column) {
+      case 'name': if (!text) return void run(async () => {}); patch.name = text; break;
+      case 'kind': { const k = valueOf(FUNDING_KINDS, text); if (!k) return; patch.kind = k; break; }
+      case 'status': { const k = valueOf(FUNDING_STATUSES, text); if (!k) return; patch.status = k; break; }
+      case 'pledged': {
+        const n = typeof v === 'number' ? v : text ? parseMoney(text) : 0;
+        if (n == null || Number.isNaN(n) || n < 0) return void run(async () => { throw new Error('Type the amount pledged, like 25000.'); });
+        patch.pledged = n; break;
+      }
+      case 'contact': patch.contact_name = text || null; break;
+      case 'phone': patch.contact_phone = text ? formatPhone(text) : null; break;
+      case 'email': { const p = emailProblem(text); if (p) return void run(async () => { throw new Error(p); }); patch.contact_email = text || null; break; }
+      case 'notes': patch.notes = relinkMentions(text, ev.data.notesRaw, mentionRef.current) || null; break;
+      default: return;
+    }
+    await run(() => api.updateFundingSource(ev.data.id, patch));
+  }
+
+  // A link to a source (?source=<id>), from an alert, Project notes or the activity log: its form.
+  useOpenFromLink((id) => sources.some((s) => s.id === id), (id) => {
+    fs.setFull(false);
+    openSection('project.money.sources');
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+    scrollToForm(id);
+  }, 'source');
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n || !confirmDiscard()) return;
+    const p = pledged.trim() ? parseMoney(pledged) : 0;
+    if (p == null || Number.isNaN(p) || p < 0) return void run(async () => { throw new Error('Type the amount pledged as a number, like 25000.'); });
+    let id = '';
+    if (await run(async () => { id = (await api.createFundingSource(projectId, { name: n, kind, pledged: p })).id; }, `Added ${n}.`)) {
+      setName('');
+      setPledged('');
+      setSelectedId(id);
+      setReveal({ id, n: Date.now() });
+      scrollToForm(id);
+    }
+  }
+
+  function openDetails(id: string) {
+    if (fs.full) fs.setFull(false);
+    if (id === selectedId) { scrollToForm(id); return; }
+    if (!confirmDiscard()) return;
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+  }
+  function closeDetails() {
+    if (!confirmDiscard()) return;
+    const id = selectedId;
+    setSelectedId(null);
+    if (id) setReveal({ id, n: Date.now() });
+    setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
+  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-source-open]');
+    if (!btn || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    openDetails(btn.dataset.sourceOpen!);
+  }
+
+  const selected = sources.find((s) => s.id === selectedId) ?? null;
+  const live = sources.filter((s) => counts(s.status));
+  const pledgedTotal = live.reduce((n, s) => n + Number(s.pledged), 0);
+  const received = sources.reduce((n, s) => n + s.received, 0);
+  const summary = sources.length ? `${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
+
+  return (
+    <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2">
+      <form className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]" onSubmit={add}>
+        <label className="label">Source
+          <input className="field" placeholder="e.g. Aunt May, State film grant" value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="label">Kind
+          <select className="field" value={kind} onChange={(e) => setKind(e.target.value as FundingKind)}>
+            {FUNDING_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+        </label>
+        <label className="label">Pledged
+          <input className="field" placeholder="0.00" inputMode="text" value={pledged} onChange={(e) => setPledged(e.target.value)} />
+        </label>
+        <button type="submit" className="btn whitespace-nowrap" data-pin>Add source</button>
+      </form>
+      <p className="hint">Only company admins and budget managers see this list. Budget viewers see the cash position, never who put in what.</p>
+      {rows.length > 0 && (
+        <TableHint more="Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Drag a column header to the bar above the table to group by it, for example by Kind. Payments are in each source's details.">
+          Tap the Details icon at the left of a source to see and add its payments.
+        </TableHint>
+      )}
+      <FullScreenTable fs={fs} title="Funding sources" summary={summary} messages={messages}>
+        {(t) => (
+          <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
+            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-source-open]')) e.preventDefault(); }}>
+            <LatticeGrid stateId="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+              onReady={(g: unknown) => { gridRef.current = g; }}
+              height={t.height ?? gridHeight(165, rows.length + 1, 420)} on={{ cellValueChanged: saveCell }} />
+          </div>
+        )}
+      </FullScreenTable>
+      {selected && !fs.full && (
+        <div className="mt-2">
+          <SourcePanel key={selected.id} s={selected} companyId={companyId} isAdmin={isAdmin} run={run}
+            onDeleted={() => setSelectedId(null)} onClose={closeDetails} />
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function SourcePanel({ s, companyId, isAdmin, run, onDeleted, onClose }: {
+  s: FundingSource; companyId: string; isAdmin: boolean; run: Run; onDeleted: () => void; onClose: () => void;
+}) {
+  const initial = useMemo(() => ({
+    name: s.name, kind: s.kind as string, status: s.status as string, pledged: String(Number(s.pledged) || ''),
+    contact_name: s.contact_name ?? '', contact_phone: s.contact_phone ?? '', contact_email: s.contact_email ?? '', notes: s.notes ?? '',
+  }), [s]);
+  type Draft = typeof initial;
+  const [draft, setDraft] = useState(initial);
+  const keys = Object.keys(initial) as (keyof Draft)[];
+  const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useFollowSaved(initial, draft, () => setDraft(initial));
+  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const d = Object.fromEntries(keys.map((k) => [k, draft[k].trim()])) as Draft;
+    await run(async () => {
+      if (!d.name) throw new Error('Name the source.');
+      const p = d.pledged ? parseMoney(d.pledged) : 0;
+      if (p == null || Number.isNaN(p) || p < 0) throw new Error('Type the amount pledged as a number, like 25000.');
+      const problem = emailProblem(d.contact_email);
+      if (problem) throw new Error(problem);
+      const patch: FundingSourceInput = {};
+      if (d.name !== initial.name) patch.name = d.name;
+      if (d.kind !== initial.kind) patch.kind = d.kind as FundingKind;
+      if (d.status !== initial.status) patch.status = d.status as FundingStatus;
+      if (d.pledged !== initial.pledged) patch.pledged = p;
+      if (d.contact_name !== initial.contact_name) patch.contact_name = d.contact_name || null;
+      if (d.contact_phone !== initial.contact_phone) patch.contact_phone = d.contact_phone ? formatPhone(d.contact_phone) : null;
+      if (d.contact_email !== initial.contact_email) patch.contact_email = d.contact_email || null;
+      if (d.notes !== initial.notes) patch.notes = d.notes || null;
+      if (Object.keys(patch).length) await api.updateFundingSource(s.id, patch);
+    }, `Saved ${d.name}.`);
+  }
+  async function remove() {
+    if (window.confirm(`Delete ${s.name}? Its expected payments go with it.`) && await run(() => api.deleteFundingSource(s.id), `Deleted ${s.name}.`)) onDeleted();
+  }
+  const anyReceived = s.payments.some((p) => p.received_on);
+  const counted = counts(s.status);
+
+  return (
+    <aside data-pin-scope data-form-for={s.id} data-form-label={s.name} className="card gap-2">
+      <FormTitle onClose={onClose}>{s.name}</FormTitle>
+      <p className="hint">
+        {money(Number(s.pledged))} pledged, {money(s.received)} received
+        {counted ? `, ${money(s.expected)} expected${s.unscheduled ? `, ${money(s.unscheduled)} not scheduled yet` : ''}` : ''}.
+        {!counted && ` It's ${labelOf(FUNDING_STATUSES, s.status).toLowerCase()}, so nothing more from it counts as expected.`}
+      </p>
+      <form className="flex flex-col gap-2" onSubmit={save}>
+        <Section id="project.money.source" title="Details" level="h4">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4">
+            <label className="label">Source
+              <input className="field" value={draft.name} maxLength={200} required onChange={set('name')} />
+            </label>
+            <label className="label">Kind
+              <select className="field" value={draft.kind} onChange={set('kind')}>
+                {FUNDING_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+              </select>
+            </label>
+            <label className="label">Status
+              <select className="field" value={draft.status} onChange={set('status')}>
+                {FUNDING_STATUSES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+              </select>
+            </label>
+            <label className="label">Pledged
+              <input className="field" inputMode="text" placeholder="0.00" value={draft.pledged} onChange={set('pledged')} />
+            </label>
+            <label className="label">Contact
+              <input className="field" value={draft.contact_name} maxLength={200} onChange={set('contact_name')} />
+            </label>
+            <label className="label">Phone
+              <input className="field" type="tel" value={draft.contact_phone} maxLength={30} onChange={set('contact_phone')} />
+            </label>
+            <label className="label md:col-span-2">Email
+              <input className="field" type="email" value={draft.contact_email} maxLength={254} onChange={set('contact_email')} />
+            </label>
+            <div className="label md:col-span-2">Terms and notes
+              <NoteBox rows={3} label="Terms and notes" value={draft.notes} maxLength={5000}
+                placeholder="Equity share, interest, conditions, when it's paid back (type @ to mention)" onChange={(notes) => setDraft({ ...draft, notes })} />
+            </div>
+          </div>
+        </Section>
+        <div className="flex gap-2">
+          <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save source</button>
+          <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+        </div>
+        {changed && <p className="hint">Unsaved changes.</p>}
+      </form>
+      <Section id="project.money.source.payments" title="Payments" level="h4" summary={s.payments.length || undefined}>
+        <Payments s={s} run={run} />
+      </Section>
+      {isAdmin && <ItemHistory companyId={companyId} kind="funding_sources" id={s.id} refresh={s.updated_at} />}
+      <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove} disabled={anyReceived}
+        title={anyReceived ? 'Money has come in from it. Mark it Declined instead, or delete the received payments first.' : undefined}>Delete source</button>
+    </aside>
+  );
+}
+
+interface PaymentRow { id: string; amount: number; expected: string; received: string; description: string }
+
+/** A source's payments: a table that saves as you go, and an add row. */
+function Payments({ s, run }: { s: FundingSource; run: Run }) {
+  const [amount, setAmount] = useState(s.unscheduled ? String(s.unscheduled) : '');
+  const [expected, setExpected] = useState('');
+  const [received, setReceived] = useState(false);
+  const [what, setWhat] = useState('');
+  const rows = useMemo<PaymentRow[]>(() => s.payments.map((p: FundingPayment) => ({
+    id: p.id, amount: Number(p.amount), expected: p.expected_on ?? '', received: p.received_on ?? '', description: p.description ?? '',
+  })), [s.payments]);
+  const options = useMemo(() => ({
+    rowId: (r: PaymentRow) => r.id,
+    toolbar: false, groupPanel: false, statusBar: false, selection: null,
+    totalsRow: true, totalsLabel: 'Total',
+    emptyMessage: 'No payments yet',
+    columns: [
+      {
+        field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false,
+        render: ({ data: r }: { data: PaymentRow }) => (r ? `<button type="button" class="budget-icon budget-icon-danger" data-pay-delete="${gridEsc(r.id)}" title="Delete this payment" aria-label="Delete the ${gridEsc(money(r.amount))} payment">${TRASH_ICON}</button>` : ''),
+      },
+      { field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text', editable: true,
+        totalValue: (list: PaymentRow[]) => list.reduce((n, r) => n + r.amount, 0) },
+      { field: 'expected', header: 'Expected', type: 'date', width: 140, editable: true, headerTooltip: 'When it\'s due' },
+      { field: 'received', header: 'Received', type: 'date', width: 140, editable: true, headerTooltip: 'When it arrived. Empty: still expected' },
+      { field: 'description', header: 'Note', width: 240, editable: true },
+    ],
+  }), []);
+
+  async function saveCell(ev: { data: PaymentRow; column: string; newValue: unknown }) {
+    const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
+    const text = typeof v === 'string' ? v : '';
+    const patch: FundingPaymentInput = {};
+    switch (ev.column) {
+      case 'amount': { const n = typeof v === 'number' ? v : parseMoney(text); if (n == null || Number.isNaN(n) || n <= 0) return void run(async () => { throw new Error('Type an amount above zero.'); }); patch.amount = n; break; }
+      case 'expected': patch.expected_on = text ? text.slice(0, 10) : null; break;
+      case 'received': patch.received_on = text ? text.slice(0, 10) : null; break;
+      case 'description': patch.description = text || null; break;
+      default: return;
+    }
+    await run(() => api.updateFundingPayment(ev.data.id, patch));
+  }
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const n = parseMoney(amount);
+    if (n == null || Number.isNaN(n) || n <= 0) return void run(async () => { throw new Error('Type the amount, like 10000.'); });
+    const on = expected || null;
+    if (await run(() => api.addFundingPayment(s.id, {
+      amount: n, expected_on: on ?? (received ? today() : null), received_on: received ? on ?? today() : null, description: what.trim() || null,
+    }), received ? `Recorded ${money(n)} received from ${s.name}.` : `Added ${money(n)} expected from ${s.name}${on ? ` on ${longDate(on)}` : ''}.`)) {
+      setAmount('');
+      setExpected('');
+      setReceived(false);
+      setWhat('');
+    }
+  }
+  async function markReceived(p: FundingPayment) {
+    await run(() => api.updateFundingPayment(p.id, { received_on: today() }), `Marked ${money(Number(p.amount))} from ${s.name} received today.`);
+  }
+  function onDown(ev: React.MouseEvent<HTMLDivElement>) {
+    const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-pay-delete]');
+    if (!del || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const p = s.payments.find((x) => x.id === del.dataset.payDelete);
+    if (p && window.confirm(`Delete the ${money(Number(p.amount))} payment${p.received_on ? ` received on ${shortDate(p.received_on)}` : ''}?`)) {
+      void run(() => api.deleteFundingPayment(p.id), 'Deleted.');
+    }
+  }
+  const waiting = s.payments.filter((p) => !p.received_on);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.length > 0 && (
+        <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
+          <LatticeGrid stateId="project.money.source.payments" options={options} rows={rows} height={gridHeight(95, rows.length + 1, 320)} on={{ cellValueChanged: saveCell }} />
+        </div>
+      )}
+      {!rows.length && <p className="hint">No payments yet. Add each payment you expect, with its date, then mark it received when the money arrives.</p>}
+      {waiting.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {waiting.slice(0, 3).map((p) => (
+            <button key={p.id} type="button" className="btn btn-secondary" onClick={() => void markReceived(p)}>
+              {money(Number(p.amount))}{p.expected_on ? ` (${shortDate(p.expected_on)})` : ''} received today
+            </button>
+          ))}
+        </div>
+      )}
+      <form className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] lg:items-end" onSubmit={add}>
+        <label className="label">Amount
+          <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <label className="label">{received ? 'Received on' : 'Expected on (optional)'}
+          <input className="field" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
+        </label>
+        <label className="label">Note (optional)
+          <input className="field" placeholder="e.g. On signing" value={what} maxLength={200} onChange={(e) => setWhat(e.target.value)} />
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} /> Already received
+        </label>
+        <button type="submit" className="btn whitespace-nowrap">Add payment</button>
+      </form>
+      <p className="hint">Tax credits usually arrive after wrap, so give them a date then. <Link to="/help/project/money-in">How money in works</Link></p>
+    </div>
+  );
+}
+

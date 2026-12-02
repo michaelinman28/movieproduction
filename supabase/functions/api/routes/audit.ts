@@ -38,6 +38,7 @@ const REFS_BY_TABLE: Record<string, Record<string, string>> = {
   elements: { category_id: 'element_categories' },
   budget_accounts: { parent_id: 'budget_accounts' },
   budget_lines: { parent_id: 'budget_lines' },
+  funding_payments: { source_id: 'funding_sources' },
 };
 /** Where a field's id points, when it differs by table (an element's category is an element category). */
 const refOf = (table: string, field: string) => REFS_BY_TABLE[table]?.[field] ?? REFS[field];
@@ -80,6 +81,7 @@ const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> 
   budget_globals: { cols: 'id, name', name: (r) => r.name },
   budget_lines: { cols: 'id, description', name: (r) => r.description || 'Budget line' },
   purchase_orders: { cols: 'id, number, description', name: (r) => `PO-${String(r.number).padStart(3, '0')}${r.description ? `: ${r.description}` : ''}` },
+  funding_sources: { cols: 'id, name', name: (r) => r.name },
   petty_cash_floats: { cols: 'id, number, purpose', name: (r) => `PC-${String(r.number).padStart(2, '0')}${r.purpose ? `: ${r.purpose}` : ''}` },
 };
 
