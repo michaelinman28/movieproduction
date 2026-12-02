@@ -446,10 +446,10 @@ There are three layers, and each one can be run and tested by itself.
   library through a React wrapper (`src/components/LatticeGrid.tsx`). Tasks use
   its tree mode for sub-tasks (`src/components/TaskTree.tsx`).
 - **Full screen tables.** Every major table has Full screen and Refresh (a CLAUDE.md standard). Scenes,
-  Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity and Spending's Petty cash use
+  Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity, Spending's Petty cash, a scene's Shot list and a shoot day's Schedule use
   `src/components/FullScreenTable.tsx` (`useTableFullScreen` + `<FullScreenTable>`; each keeps its mode under
   its own `mp-<table>-full` key). Its `add` option puts "+ Add …" in the toolbar before Refresh (full screen only; + alone on phones), which adds a row with defaults and `editNewRow` starts typing in it;
-  Team's "+ Add to project" opens a searchable list (`PickManyMenu`) of company members not on the project, and Petty cash's "+ Give float" one of people who can hold a float; Activity and Project notes (read-only) have no Add. Budget, Spending's expenses and POs, and Tasks build theirs by hand on
+  Team's "+ Add to project" opens a searchable list (`PickManyMenu`) of company members not on the project, Petty cash's "+ Give float" one of people who can hold a float, and the Schedule's "+ Add to day" one of item kinds and unscheduled scenes; Activity and Project notes (read-only) have no Add. Budget, Spending's expenses and POs, and Tasks build theirs by hand on
   the same pieces, adding Add and Delete in full screen.
 - Full screen tables (Budget, Spending's expenses and POs, Tasks, and `FullScreenTable`) share `src/lib/fullScreen.ts`:
   `useFullScreen(key)` keeps the mode per browser tab, locks page scroll, leaves on Esc and

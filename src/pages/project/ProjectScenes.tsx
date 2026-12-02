@@ -461,10 +461,24 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
   const runRef = useRef(run);
   runRef.current = run;
 
+  // Full screen: just the shot list (no forms); + Add shot adds New shot and starts typing it.
+  const fs = useTableFullScreen('mp-shots-full', {
+    what: 'shots', refresh: load,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    add: { label: 'Add shot', onAdd: () => void addInTable() },
+  });
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createShot(scene.id, { description: 'New shot' })).id; })) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => gridRef.current, id, 'description');
+    }
+  }
+
   const rows = useMemo(() => shots.map(shotRow), [shots]);
   const options = useMemo(() => ({
     rowId: (r: ShotRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'No shots yet',
     columns: [
@@ -496,7 +510,7 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
         render: ({ data }: { data: ShotRow }) => gridNoteHtml(data.notesRaw, projectId),
       },
     ],
-  }), [projectId]);
+  }), [projectId, fs.toolbarButtons]);
 
   async function saveCell(e: { data: ShotRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();
@@ -546,16 +560,21 @@ function ShotList({ scene, onChanged }: { scene: Scene; onChanged: () => Promise
           onChange={(e) => setNewShot(e.target.value)} required />
         <button type="submit" className="btn" data-pin>Add shot</button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.scenes.shots" options={options} rows={rows} height={gridHeight(80, rows.length, 360)} reveal={reveal}
-          onReady={(g) => { gridRef.current = g; }}
-          on={{
-            cellValueChanged: saveCell,
-            rowsReordered: reordered,
-            selectionChanged: (r: ShotRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} />}
+        <FullScreenTable fs={fs} title={`Shot list, scene ${scene.number}`} summary={summary} messages={error && <p className="error">{error}</p>}>
+          {(t) => (
+            <LatticeGrid stateId="project.scenes.shots" options={options} rows={rows} columnsTarget={t.columnsTarget}
+              height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+              onReady={(g) => { gridRef.current = g; }}
+              on={{
+                cellValueChanged: saveCell,
+                rowsReordered: reordered,
+                selectionChanged: (r: ShotRow[]) => { if (fs.full) return; const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+              }} />
+          )}
+        </FullScreenTable>
+        {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} />}
       </div>
       {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured. Drag the handle at the left of a row to change the shooting order.</p>}
     </Section>

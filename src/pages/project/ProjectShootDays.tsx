@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { PickManyMenu } from '../../components/PickManyMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -478,6 +479,25 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
   };
 
   const sceneOf = (id: string | null) => scenes.find((s) => s.id === id);
+  // Full screen: just the schedule (no forms). + Add to day opens a list of the scenes not on the
+  // day and the other kinds of item; the picked one is added at the end and you type its time
+  // (or a move's or note's details) in the new row.
+  const [pickAt, setPickAt] = useState<DOMRect | null>(null);
+  const fs = useTableFullScreen('mp-schedule-full', {
+    what: 'schedule',
+    refresh: load,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    add: { label: 'Add to day', onAdd: () => { const b = document.querySelector('.budget-full .fs-add'); setPickAt(b ? b.getBoundingClientRect() : null); } },
+  });
+  async function addInTable(pick: string) {
+    const [k, sid] = pick.split(':') as [ShootItemKind, string | undefined];
+    let id = '';
+    if (await run(async () => { id = (await api.addShootDayItem(day.id, k === 'scene' ? { kind: k, scene_id: sid } : { kind: k, label: null })).id; })) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => gridRef.current, id, k === 'move' || k === 'note' ? 'what' : 'time');
+    }
+  }
+
   const rows = useMemo(() => items.map((i): ItemRow => {
     const s = sceneOf(i.scene_id);
     const what = i.kind === 'scene' ? `Scene ${s?.number ?? '?'}` : `${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${notePlain(i.label)}` : ''}`;
@@ -490,7 +510,7 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
 
   const options = useMemo(() => ({
     rowId: (r: ItemRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'Nothing scheduled yet',
     columns: [
@@ -508,7 +528,7 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
       { field: 'cast', header: 'Characters', width: 180, filterSplit: ',' },
       { field: 'synopsis', header: 'Synopsis', width: 240 },
     ],
-  }), [projectId]);
+  }), [projectId, fs.toolbarButtons]);
 
   async function saveCell(e: { data: ItemRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();
@@ -569,16 +589,29 @@ function DaySchedule({ day, scenes, onChanged }: { day: ShootDay; scenes: Scene[
         )}
         <button type="submit" className="btn" data-pin>Add to day</button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.shootDays.schedule" options={options} rows={rows} height={gridHeight(80, rows.length, 360)} reveal={reveal}
-          onReady={(g) => { gridRef.current = g; }}
-          on={{
-            cellValueChanged: saveCell,
-            rowsReordered: reordered,
-            selectionChanged: (r: ItemRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
-        {selected && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} />}
+        <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
+          {(t) => (
+            <LatticeGrid stateId="project.shootDays.schedule" options={options} rows={rows} columnsTarget={t.columnsTarget}
+              height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+              onReady={(g) => { gridRef.current = g; }}
+              on={{
+                cellValueChanged: saveCell,
+                rowsReordered: reordered,
+                selectionChanged: (r: ItemRow[]) => { if (fs.full) return; const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+              }} />
+          )}
+        </FullScreenTable>
+        {pickAt && fs.full && (
+          <PickManyMenu single rect={pickAt} selected={[]}
+            choices={[
+              ...SHOOT_ITEM_KINDS.filter((k) => k.value !== 'scene').map((k) => ({ id: k.value, name: k.label })),
+              ...free.map((s) => ({ id: `scene:${s.id}`, name: `Scene ${s.number}${s.set_name ? `  ${s.set_name}` : ''}${s.status === 'shot' ? ' (shot)' : ''}` })),
+            ]}
+            done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
+        )}
+        {selected && !fs.full && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} />}
       </div>
       {rows.length > 0 && <p className="hint mt-2">Drag the handle at the left of a row to change the order. Times are optional, like 10:00 PM for the meal break.</p>}
     </Section>
