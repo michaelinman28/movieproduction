@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { openSection } from '../components/Section';
 
 /**
  * A table shown full screen (the budget detail, Spending's expenses): just the table and a
@@ -42,10 +43,16 @@ export function startFull(key: string, param = 'full'): boolean {
  * While on: the page behind doesn't scroll, Escape leaves (after any cell edit or open
  * list closes), and `screenH` follows the visible height (the on-screen keyboard too).
  */
-export function useFullScreen(key: string, param = 'full') {
+/**
+ * `section`: the id of the collapsible Section the table is in. Full screen opens it if the person
+ * had folded it, since a folded section doesn't draw the table (it would lock the page and show nothing).
+ */
+export function useFullScreen(key: string, param = 'full', section?: string) {
   const [full, setFull] = useState(() => startFull(key, param));
   const [screenH, setScreenH] = useState(() => window.visualViewport?.height ?? window.innerHeight);
   useEffect(() => { try { if (full) sessionStorage.setItem(key, '1'); else sessionStorage.removeItem(key); } catch { /* storage unavailable */ } }, [full, key]);
+  // Every render while full: the section may only appear once the page has loaded.
+  useEffect(() => { if (full && section) openSection(section); });
   useEffect(() => {
     if (!full) return;
     const vv = window.visualViewport;

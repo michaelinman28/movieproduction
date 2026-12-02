@@ -58,7 +58,7 @@ export function ActivityLog({ companyId, projectId, projects }: {
   choices.current.project = (projects ?? []).map((p) => ({ key: p.id, label: p.name }));
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen(`mp-${stateId}-full`, { what: 'activity', refresh: reload });
+  const fs = useTableFullScreen(`mp-${stateId}-full`, { what: 'activity', section: stateId, refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: Row) => r.id,
     toolbar: { quickFilter: true },

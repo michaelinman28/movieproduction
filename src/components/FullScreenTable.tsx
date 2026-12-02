@@ -17,9 +17,11 @@ import { FULL_ICON, PLUS_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullSc
  * forms; Esc or the icon leaves it. It's kept for the browser tab, so a reload or Back keeps it,
  * but a link that opens one item's form (`?open=`) starts out of it.
  */
-export function useTableFullScreen(key: string, { what, refresh, enter, add, back }: {
+export function useTableFullScreen(key: string, { what, section, refresh, enter, add, back }: {
   /** What the table lists, for Refresh's tooltip, e.g. 'scenes'. */
   what: string;
+  /** The id of the Section the table is in: full screen opens it if it's folded (or the page would lock with nothing shown). */
+  section: string;
   /** Reloads the table's data. */
   refresh: () => Promise<unknown>;
   /** Before going full screen: close any open form (return false to stay, e.g. unsaved changes kept). */
@@ -37,7 +39,7 @@ export function useTableFullScreen(key: string, { what, refresh, enter, add, bac
    */
   back?: { label: string; onBack: () => void };
 }) {
-  const { full, setFull, screenH } = useFullScreen(key);
+  const { full, setFull, screenH } = useFullScreen(key, 'full', section);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   const addRef = useRef(add?.onAdd);

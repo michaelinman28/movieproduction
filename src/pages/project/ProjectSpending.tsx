@@ -175,9 +175,9 @@ export function ProjectSpending() {
   gridNow.current = grid;
 
   // Full screen: just the table, filling the screen; add and fill in expenses right in it.
-  const { full, setFull, screenH } = useFullScreen(MONEY_FULL_KEY);
+  const { full, setFull, screenH } = useFullScreen(MONEY_FULL_KEY, 'full', 'project.spending.expenses');
   // The purchase orders' own full screen: only one table is full screen at a time.
-  const poFull = useFullScreen(PO_FULL_KEY, 'pofull');
+  const poFull = useFullScreen(PO_FULL_KEY, 'pofull', 'project.spending.pos');
   useEffect(() => { if (full && poFull.full) poFull.setFull(false); }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);

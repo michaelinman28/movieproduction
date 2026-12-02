@@ -78,7 +78,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   const [pickAt, setPickAt] = useState<DOMRect | null>(null);
   const gridRef = useRef<unknown>(null);
   const fs = useTableFullScreen('mp-pettycash-full', {
-    what: 'petty cash floats', refresh: reload,
+    what: 'petty cash floats', section: 'project.spending.pettycash', refresh: reload,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); onEnterFull?.(); },
     add: isManager && holders.length ? {
       label: 'Give float',

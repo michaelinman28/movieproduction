@@ -143,7 +143,7 @@ export function ProjectShootDays() {
     locationIds: d.location_ids, sceneIds: d.scene_ids,
   })), [days, locations, sceneNumber]);
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add shoot day', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', section: 'project.shootDays', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add shoot day', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
@@ -518,7 +518,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   // (or a move's or note's details) in the new row.
   const [pickAt, setPickAt] = useState<DOMRect | null>(null);
   const fs = useTableFullScreen('mp-schedule-full', {
-    what: 'schedule',
+    what: 'schedule', section: 'project.shootDays.schedule',
     refresh: load,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
     add: { label: 'Add to day', onAdd: () => { const b = document.querySelector('.budget-full .fs-add'); setPickAt(b ? b.getBoundingClientRect() : null); } },
