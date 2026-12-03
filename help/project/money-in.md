@@ -72,6 +72,17 @@ The table of sources shows each one's **Received**, **Expected** (payments set u
 
 A tax credit or rebate usually arrives months after wrap, once the costs are audited. Add it as a source with a payment expected then, so the forecast doesn't count on it during the shoot.
 
+## All payments
+
+**All payments** lists every payment from every source in one table, oldest first, so you can see what money is coming in and when. It's the same payments as each source's own **Payments** table: a change in one shows in the other.
+
+- **When** says where each payment stands: **Received**, **Overdue**, **Next 30 days**, **Later**, **No date**, or **Not counted** (its source is In talks or Declined). Tap the **When** filter and tick **Overdue** and **Next 30 days** to see what to chase.
+- Tap a source's name to open its details under **Funding sources**.
+- Pick **Received** in a payment's **Status** cell when the money arrives, or double-tap (or double-click) an amount, date or note to change it.
+- To add a payment, tap **Add payment**, then pick the source it comes from. The new row starts with what that source hasn't scheduled yet (or its last payment's amount); type the date it's expected.
+
+All payments has full screen too, with **+ Add payment** in its toolbar and a trash can on each row.
+
 ### Delete a funding source
 
 Tap **Delete source** at the bottom of its details. A source that money has come in from can't be deleted, since that's the record of it: mark it **Declined** instead, or delete its received payments first if they were entered by mistake.

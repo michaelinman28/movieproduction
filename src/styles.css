@@ -153,6 +153,7 @@
 .task-pill-fund-in_talks { border-color: #b7791f; color: #92400e; background: #fef3c7; }
 .task-pill-fund-signed { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
 .task-pill-fund-declined { color: var(--color-muted); text-decoration: line-through; }
+.task-pill-fund-overdue { border-color: var(--color-danger); color: var(--color-danger); }
 :root[data-theme='dark'] .task-pill-po-draft { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 :root[data-theme='dark'] .task-pill-fund-in_talks { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 :root[data-theme='dark'] .task-pill-ex-submitted { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
