@@ -488,6 +488,12 @@
 .cs1-body { display: flex; flex-direction: column; gap: 5pt; }
 .cs1-foot { display: flex; justify-content: space-between; gap: 8pt; padding-top: 2pt; border-top: 0.75pt solid var(--c1-line); font-size: 6.5pt; color: var(--c1-muted); }
 
+/* Netlify adds a "Powered by Netlify" badge (iframe#nl-badge-frame, outside #root) to every page
+   on its free plan. It stays on screen, but never goes on paper or into a PDF. */
+@media print {
+  #nl-badge-frame, iframe[id^='nl-'] { display: none !important; }
+}
+
 @media print {
   /* Only the chosen printed sheet goes to paper (it sits outside #root), exactly a Letter page
      wide. The page has no margin (PrintButtons), so the browser adds no header or footer. */
