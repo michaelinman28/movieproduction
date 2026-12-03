@@ -257,7 +257,7 @@ export function ProjectElements() {
           )}
         </div>
       </Section>
-      {isAdmin && <ElementCategories companyId={project.company_id} categories={categories} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} />}
+      {isAdmin && <ElementCategories companyId={project.company_id} categories={categories} elements={elements} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} />}
     </div>
   );
 }
@@ -416,7 +416,17 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
 }
 
 /** The company's element categories (admins): add, rename, delete, and (with script import on) their highlight colors. */
-function ElementCategories({ companyId, categories, reload, colors }: { companyId: string; categories: ElementCategory[]; reload: () => Promise<void>; colors: boolean }) {
+function ElementCategories({ companyId, categories, elements, reload, colors }: {
+  companyId: string; categories: ElementCategory[];
+  /** This project's elements, to count each category's here. */
+  elements: Element[];
+  reload: () => Promise<void>; colors: boolean;
+}) {
+  const here = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const e of elements) if (e.category_id) n.set(e.category_id, (n.get(e.category_id) ?? 0) + 1);
+    return n;
+  }, [elements]);
   const [newName, setNewName] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
@@ -427,7 +437,7 @@ function ElementCategories({ companyId, categories, reload, colors }: { companyI
     await reload();
     return true;
   };
-  const rows = useMemo(() => categories.map((t) => ({ id: t.id, name: t.name, color: colorName(t.color), hex: t.color, elements: t.elements })), [categories]);
+  const rows = useMemo(() => categories.map((t) => ({ id: t.id, name: t.name, color: colorName(t.color), hex: t.color, elements: here.get(t.id) ?? 0 })), [categories, here]);
   const options = useMemo(() => ({
     rowId: (r: { id: string }) => r.id,
     toolbar: false, groupPanel: false, statusBar: false,
@@ -442,7 +452,7 @@ function ElementCategories({ companyId, categories, reload, colors }: { companyI
         tooltip: () => 'Its highlight color on the Script page',
         render: ({ value, data }: { value: string; data: { hex: string } }) => gridDropdown(`<span class="color-chip" style="background:${gridEsc(data.hex)}"></span>${gridEsc(value)}`),
       }]),
-      { field: 'elements', header: 'Elements in it', type: 'number', width: 130, filter: false, tooltip: () => 'How many elements are in this category, across the company\'s projects' },
+      { field: 'elements', header: 'Elements in it', type: 'number', width: 130, filter: false, tooltip: () => 'How many of this project\'s elements are in this category' },
     ],
   }), [colors, categories]);
 
@@ -490,7 +500,7 @@ function ElementCategories({ companyId, categories, reload, colors }: { companyI
         }} />
       {selected && (
         <div className="card gap-2" data-form-for={selected.id}>
-          <span className="hint">{selected.name}: used by {selected.elements} {selected.elements === 1 ? 'element' : 'elements'}.</span>
+          <span className="hint">{selected.name}: {here.get(selected.id) ?? 0} in this project, {selected.elements} across the company's projects.</span>
           <CategoryForm key={selected.id} category={selected} taken={colors ? colorsTaken(categories, selected.id) : null} onSave={async (patch) => {
             await run(async () => {
               if (patch.name) await api.renameElementCategory(selected.id, patch.name);

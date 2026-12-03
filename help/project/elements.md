@@ -48,7 +48,7 @@ When script import is on for the company and the project, each category has a co
 
 Each color belongs to one category. Colors another category uses are left out of the list in the table, and faded in the form with the name of the category that has them. To swap two colors, change one category to a free color first. **Gray** means no color of its own and can be shared. A new category gets the first free color.
 
-The **Elements in it** column shows how many elements, across the company's projects, are in each category.
+The **Elements in it** column shows how many of this project's elements are in each category. Select a category to also see how many it has across all the company's projects, since categories are shared and deleting one affects every project.
 
 ## Delete an element
 
