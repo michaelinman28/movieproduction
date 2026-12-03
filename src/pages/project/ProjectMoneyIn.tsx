@@ -438,7 +438,9 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   const live = sources.filter((s) => counts(s.status));
   const pledgedTotal = live.reduce((n, s) => n + Number(s.pledged), 0);
   const received = sources.reduce((n, s) => n + s.received, 0);
-  const summary = sources.length ? `${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
+  // Signed deals apart: a pledge can still fall through, a signed deal is money to count on.
+  const signedTotal = sources.filter((s) => s.status === 'signed').reduce((n, s) => n + Number(s.pledged), 0);
+  const summary = sources.length ? `${money(signedTotal)} signed of ${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
 
   return (
     <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2">
