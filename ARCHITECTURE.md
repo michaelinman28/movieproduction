@@ -224,6 +224,9 @@ day to day.
   (`html[data-print-engine='webkit']`) the page keeps a 0.35in/0.4in margin, the sheet fills
   the paper's width, the modern layout's page frame is a plain block and the footer ends the
   sheet (the one-page sheet fills its page so its footer stays at the bottom).
+  Netlify's free plan injects a "Powered by Netlify" badge (`#nl-badge-frame`, outside
+  `#root`) on every page; a print rule in `styles.css` hides it, so it never reaches paper or
+  a PDF (call sheets, top sheet, cost report, POs or any other printout).
 - **Personal links:** everyone called has a private, unguessable link
   (`shoot_day_calls.link_token`, made by the database and never changed) to their own
   view-only page at `/sheet/{token}` (`src/pages/SheetLinkPage.tsx`). It needs no
