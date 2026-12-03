@@ -96,7 +96,17 @@ Each scene has a breakdown status: **Not started**, **In progress** or **Broken 
 
 ## New drafts
 
-When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown. Highlights belong to the draft they were made on, so a new draft starts with none; the characters, locations and elements they added to scenes stay.
+When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
+
+### Highlights carry over
+
+When a new draft finishes importing, the last draft's highlights are copied onto it. Each one looks for the same words in the same scene: if the words moved along the line or to another line, the highlight moves with them, and if they appear more than once, it goes on the same one as before.
+
+The message at the top of the page says how many carried over and lists any that couldn't be placed, because their scene was cut or the words are gone. Nothing is lost from the scenes: the characters, locations and elements those highlights added stay. Highlight the new words if you want them marked again.
+
+### See what changed
+
+Under **Drafts**, pick an earlier draft in **See what changed since** and tap **Compare**. You get the scenes the draft that's showing **Added**, **Changed** (any word, line or heading) and **Cut**. Tap a scene number to go to it in the script; a cut scene opens on the Scenes page, where it stays until you delete it.
 
 - **Delete draft** removes an older draft.
 - **Delete script** removes every draft. The scenes and characters the import made stay.
