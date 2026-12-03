@@ -47,6 +47,27 @@ The script is set out like a printed screenplay, with page numbers between pages
 - On an iPad in portrait or a phone, pick a scene from **Go to scene**, and tap the bar at the bottom of the screen to open the scene's breakdown.
 - Tap a scene heading, a name above dialogue or anything in the breakdown to open it on its own page.
 
+## Breakdown progress
+
+**Breakdown progress** at the top of the Script page shows how far the breakdown has got: how many of the script's scenes are broken down, and what's still to tidy up:
+
+- Scenes that aren't broken down yet
+- Scenes with no location, or no characters
+- Sets with no location (see below)
+- Elements with no category
+
+Tap a scene number to go to that scene in the script. A ✓ shows when a line is all done.
+
+## Sets and locations
+
+A set is the place named in a scene heading, like CABIN - KITCHEN. **Sets and locations** lists every set in the script, its scenes, and where it's shot, so you can give every scene its location in one go.
+
+1. Tap a set's **Location**.
+2. Tap the location it's shot at (ones that share a word with the set are marked Matches), or tap **+ Add … as a new location** to add it to [Locations](/help/project/locations).
+3. Every scene on the set gets that location, just as if you'd picked it for each scene on the [Scenes](/help/project/scenes) page.
+
+Mixed means the set's scenes are at different locations. Picking one for the set changes them all; to change a single scene, use the Scenes page.
+
 ## Highlight the script
 
 Highlighting marks words in the script as a character, a location or an element (a prop, wardrobe, a vehicle and so on), and adds it to the scene. Highlight on an iPad or a computer; on a phone you can see the highlights and tap them, but not add or remove them.
