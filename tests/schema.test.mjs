@@ -1294,6 +1294,64 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('deleting the company clears its scripts', async () => { await as(U.a, `delete from companies where id=$1`, [scid]); return db.query(`select count(*)::int as n from script_versions`).then((r) => r.rows); }, (r) => r[0].n === 0);
 }
 
+// ---- Script highlights -----------------------------------------------------------------
+{
+  const [tco] = await as(U.a, `insert into companies (name, script_enabled) values ('Tag Co', true) returning id`);
+  await expect('categories start with the standard colors', () => as(U.a, `select name, color from element_categories where company_id=$1 and name in ('Props','Stunts')`, [tco.id]),
+    (r) => r.find((x) => x.name === 'Props')?.color === '#8b5cf6' && r.find((x) => x.name === 'Stunts')?.color === '#ea580c');
+  await expect('a new category gets a color', () => as(U.a, `insert into element_categories (company_id,name) values ($1,'Drones') returning color`, [tco.id]), (r) => r[0]?.color === '#64748b');
+  await expect('a non-admin cannot change a color', () => as(U.b, `update element_categories set color='#000000' where company_id=$1 returning id`, [tco.id]), len(0));
+  await expect('colors are #rrggbb', () => as(U.a, `update element_categories set color='red' where company_id=$1 and name='Props'`, [tco.id]), isErr);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3)`, [tco.id, U.b, U.c]);
+  const [tp] = await as(U.a, `insert into projects (company_id,name,script_enabled) values ($1,'Tag Film',true) returning id`, [tco.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3)`, [tp.id, U.b, U.c]);
+  const [dir] = await as(U.a, `select id from roles where name='Director'`);
+  await as(U.a, `insert into project_member_roles values ($1,$2,$3)`, [tp.id, U.b, dir.id]);
+  const [v] = await as(U.a, `insert into script_versions (project_id,label,format) values ($1,'White','fountain') returning id`, [tp.id]);
+  const ln = await as(U.a, `insert into script_lines (version_id,project_id,seq,kind,text) values
+    ($1,null,0,'heading','EXT. FOREST - DAY'),($1,null,1,'action','Ellie flies the drone over the trees.'),($1,null,2,'action','The drone is gone.') returning id, seq`, [v.id]);
+  const L = Object.fromEntries(ln.map((x) => [x.seq, x.id]));
+  const [s1] = await as(U.a, `insert into scenes (project_id,number) values ($1,'1') returning id, breakdown`, [tp.id]);
+  await expect('scenes start not broken down', () => Promise.resolve([s1]), (r) => r[0].breakdown === 'not_started');
+  const [ellie] = await as(U.a, `insert into characters (project_id,name) values ($1,'Ellie') returning id`, [tp.id]);
+  const [props] = await as(U.a, `select id from element_categories where company_id=$1 and name='Props'`, [tco.id]);
+  const [drone] = await as(U.b, `insert into elements (project_id,name,category_id,created_by) values ($1,'Hero drone',$2,$3) returning id`, [tp.id, props.id, U.b]);
+  const [forest] = await as(U.a, `insert into project_locations (project_id,name) values ($1,'Umstead forest') returning id`, [tp.id]);
+  const tag = (u, kind, col, id, line, a, b, q) => as(u, `insert into script_tags (version_id,project_id,scene_id,start_line_id,start_offset,end_line_id,end_offset,quote,kind,${col})
+    values ($1,null,$2,$3,$4,$3,$5,$6,$7,$8) returning id, made_link`, [v.id, s1.id, line, a, b, q, kind, id]);
+  await expect('cast cannot highlight', () => tag(U.c, 'character', 'character_id', ellie.id, L[1], 0, 5, 'Ellie'), isErr);
+  const [t1] = await tag(U.b, 'character', 'character_id', ellie.id, L[1], 0, 5, 'Ellie');
+  await expect('crew highlight a character, which links them to the scene', () => as(U.a, `select * from scene_characters where scene_id=$1 and character_id=$2`, [s1.id, ellie.id]), len(1));
+  await expect('and starts the scene\'s breakdown', () => as(U.a, `select breakdown from scenes where id=$1`, [s1.id]), (r) => r[0].breakdown === 'in_progress');
+  const [t2] = await tag(U.b, 'element', 'element_id', drone.id, L[1], 20, 25, 'drone');
+  const [t3] = await tag(U.b, 'element', 'element_id', drone.id, L[2], 4, 9, 'drone');
+  await expect('the first highlight makes the link, the second does not', () => Promise.resolve([t2, t3]), (r) => r[0].made_link && !r[1].made_link);
+  await expect('the element is in the scene', () => as(U.a, `select * from scene_elements where scene_id=$1 and element_id=$2`, [s1.id, drone.id]), len(1));
+  await expect('a highlight can\'t be changed', () => as(U.b, `update script_tags set end_offset=3 where id=$1 returning id`, [t1.id]), (r) => isErr(r) || r.length === 0);
+  await as(U.b, `delete from script_tags where id=$1`, [t2.id]);
+  await expect('removing one keeps the link while another marks it', () => as(U.a, `select * from scene_elements where scene_id=$1 and element_id=$2`, [s1.id, drone.id]), len(1));
+  await as(U.b, `delete from script_tags where id=$1`, [t3.id]);
+  await expect('removing the last one removes the link', () => as(U.a, `select * from scene_elements where scene_id=$1 and element_id=$2`, [s1.id, drone.id]), len(0));
+  await as(U.a, `insert into scene_elements (scene_id,element_id,project_id) values ($1,$2,$3)`, [s1.id, drone.id, tp.id]);
+  const [t4] = await tag(U.b, 'element', 'element_id', drone.id, L[2], 4, 9, 'drone');
+  await as(U.b, `delete from script_tags where id=$1`, [t4.id]);
+  await expect('a link made by hand stays when its highlight goes', () => as(U.a, `select * from scene_elements where scene_id=$1 and element_id=$2`, [s1.id, drone.id]), len(1));
+  await tag(U.b, 'location', 'location_id', forest.id, L[0], 4, 10, 'FOREST');
+  await expect('a location highlight sets the scene\'s location', () => as(U.a, `select location_id from scenes where id=$1`, [s1.id]), (r) => r[0].location_id === forest.id);
+  const [p2] = await as(U.a, `insert into projects (company_id,name,script_enabled) values ($1,'Other',true) returning id`, [tco.id]);
+  const [otherCh] = await as(U.a, `insert into characters (project_id,name) values ($1,'Mark') returning id`, [p2.id]);
+  await expect('not another project\'s item', () => tag(U.a, 'character', 'character_id', otherCh.id, L[1], 0, 5, 'Ellie'), isErr);
+  await expect('the kind matches the item', () => tag(U.a, 'element', 'character_id', ellie.id, L[1], 0, 5, 'Ellie'), isErr);
+  await expect('audit logs highlights', () => as(U.a, `select item_label from audit_log where table_name='script_tags' and row_key=$1 limit 1`, [t1.id]), (r) => r[0]?.item_label === 'highlight: Ellie');
+  await as(U.a, `update projects set script_enabled=false where id=$1`, [tp.id]);
+  await expect('off hides highlights', () => as(U.b, `select * from script_tags`), len(0));
+  await as(U.a, `update projects set script_enabled=true where id=$1`, [tp.id]);
+  await as(U.a, `delete from script_versions where id=$1`, [v.id]);
+  await expect('deleting the draft keeps the links', () => as(U.a, `select * from scene_characters where scene_id=$1`, [s1.id]), len(1));
+  await expect('and the location', () => as(U.a, `select location_id from scenes where id=$1`, [s1.id]), (r) => r[0].location_id === forest.id);
+  await as(U.a, `delete from companies where id=$1`, [tco.id]);
+}
+
 // ---- budget alerts at 80% and 100% ----
 {
   const [ac] = await as(U.a, `insert into companies (name, budgeting_enabled) values ('Alert Co', true) returning id`);

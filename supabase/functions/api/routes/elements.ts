@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
 import {
-  Element, ElementCategory, ElementCategoryInput, ElementInput, ElementUpdate, IdParam, IdsInput, SceneElementNoteInput, SceneElementParams,
+  Element, ElementCategory, ElementCategoryInput, ElementCategoryUpdate, ElementInput, ElementUpdate, IdParam, IdsInput, SceneElementNoteInput, SceneElementParams,
 } from '../schemas.ts';
 import { body, errors, ok, router, secured, send } from './common.ts';
 
@@ -168,12 +168,12 @@ elements.openapi(createRoute({
 
 elements.openapi(createRoute({
   method: 'patch', path: '/element-categories/{id}', tags: catTags, security: secured,
-  summary: 'Rename an element category (company admins)',
-  request: { params: IdParam, ...body(ElementCategoryInput) },
+  summary: 'Rename an element category or change its highlight color (company admins)',
+  request: { params: IdParam, ...body(ElementCategoryUpdate) },
   responses: { 204: { description: 'Renamed' }, 400: errors[400], 401: errors[401], 404: errors[404] },
 }), async (c) => {
   const { db } = await authed(c);
-  found(must(await db.from('element_categories').update({ name: c.req.valid('json').name }).eq('id', c.req.valid('param').id).select('id')));
+  found(must(await db.from('element_categories').update(clean(c.req.valid('json'))).eq('id', c.req.valid('param').id).select('id')));
   return c.body(null, 204);
 });
 

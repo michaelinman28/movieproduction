@@ -132,6 +132,13 @@ export const SCENE_STATUSES: { value: SceneStatus; label: string }[] = [
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'shot', label: 'Shot' },
 ];
+/** How far the script breakdown of a scene has got. */
+export type SceneBreakdown = 'not_started' | 'in_progress' | 'done';
+export const SCENE_BREAKDOWNS: { value: SceneBreakdown; label: string }[] = [
+  { value: 'not_started', label: 'Not started' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'done', label: 'Broken down' },
+];
 
 // ---- Characters ---------------------------------------------------------------
 

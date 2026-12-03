@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { authed, found, must } from '../context.ts';
 import {
-  IdParam, ScriptApplyResult, ScriptCharacterApply, ScriptLine, ScriptLineUpdate, ScriptSceneApply, ScriptVersion, ScriptVersionCreate, ScriptVersionUpdate,
+  IdParam, ScriptApplyResult, ScriptTag, ScriptTagCreate, ScriptTagResult, ScriptCharacterApply, ScriptLine, ScriptLineUpdate, ScriptSceneApply, ScriptVersion, ScriptVersionCreate, ScriptVersionUpdate,
 } from '../schemas.ts';
 import { body, errors, ok, router, secured, send } from './common.ts';
 
@@ -241,4 +241,65 @@ scripts.openapi(createRoute({
   for (const part of chunks(add, 500)) must(await db.from('scene_characters').insert(part));
   must(await db.rpc('make_script_current', { vid: v.id }));
   return send(c, { added, matched: matchedIds.size, links: add.length }, 200);
+});
+
+// ---- Highlights ------------------------------------------------------------------------
+// Admins and crew highlight words as a character, location or element. The database
+// links the item to the scene the words are in, and unlinks it when the last highlight
+// that made the link is removed.
+
+const ITEM_TABLE = { character: 'characters', location: 'project_locations', element: 'elements' } as const;
+const ITEM_COLUMN = { character: 'character_id', location: 'location_id', element: 'element_id' } as const;
+
+scripts.openapi(createRoute({
+  method: 'get', path: '/script-versions/{id}/tags', tags, security: secured,
+  summary: 'A draft\'s highlights',
+  request: { params: IdParam },
+  responses: { 200: ok(z.array(ScriptTag)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const id = c.req.valid('param').id;
+  const out: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = must<Row[]>(await db.from('script_tags').select('*').eq('version_id', id).order('created_at').order('id').range(from, from + PAGE - 1));
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return send(c, out, 200);
+});
+
+scripts.openapi(createRoute({
+  method: 'post', path: '/script-versions/{id}/tags', tags, security: secured,
+  summary: 'Highlight words as a character, location or element (adding it first if it\'s new)',
+  description: 'Each span links the item to its scene. Several spans highlight the same item in several places, e.g. every mention of a prop.',
+  request: { params: IdParam, ...body(ScriptTagCreate) },
+  responses: { 201: ok(ScriptTagResult, 'Highlighted'), 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const vid = c.req.valid('param').id;
+  const input = c.req.valid('json');
+  const v = found(must<Row[]>(await db.from('script_versions').select('id, project_id').eq('id', vid)));
+  let itemId = input.item_id;
+  if (!itemId) {
+    const name = input.new_name ?? bad('Give the new item a name');
+    const fields: Row = { project_id: v.project_id, name };
+    if (input.kind === 'element') fields.category_id = input.category_id ?? null;
+    itemId = must<Row>(await db.from(ITEM_TABLE[input.kind]).insert(fields).select('id').single()).id as string;
+  }
+  const rows = input.spans.map((sp) => ({ ...sp, version_id: vid, project_id: v.project_id, kind: input.kind, [ITEM_COLUMN[input.kind]]: itemId }));
+  const made: Row[] = [];
+  // One at a time, so the first highlight in a scene is the one that makes the link.
+  for (const r of rows) made.push(must<Row>(await db.from('script_tags').insert(r).select('*').single()));
+  return send(c, { item_id: itemId, tags: made }, 201);
+});
+
+scripts.openapi(createRoute({
+  method: 'delete', path: '/script-tags/{id}', tags, security: secured,
+  summary: 'Remove a highlight (and the scene link it made, if nothing else marks the item there)',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Removed' }, 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('script_tags').delete().eq('id', c.req.valid('param').id).select('id')));
+  return c.body(null, 204);
 });

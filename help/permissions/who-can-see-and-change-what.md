@@ -76,6 +76,8 @@ What you can do depends on who you are in a company and a project. The rules are
 | Turn script import on for the company or a project | Company admins |
 | Import a script or a new draft, delete drafts or the script | Company admins |
 | Read the script | Company admins and crew |
+| Highlight the script and remove highlights | Company admins and crew |
+| Change a category's highlight color | Company admins |
 
 See [Script](/help/project/script).
 

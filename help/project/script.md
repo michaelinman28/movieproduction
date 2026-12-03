@@ -1,6 +1,6 @@
 ---
 title: Script
-summary: Import the script to build the scenes and characters, then read it with each scene's breakdown beside it.
+summary: Import the script to build the scenes and characters, then read it and highlight its characters, locations and elements.
 order: 6
 ---
 The **Script** page holds the project's script. A company admin imports it, and the import builds the project's [scenes](/help/project/scenes) from the scene headings and its [characters](/help/project/characters) from the names above the dialogue. Admins and crew then read it with each scene's characters and elements beside it. Cast don't see it.
@@ -43,15 +43,39 @@ The scenes and characters are added to the Scenes and Characters pages, and each
 
 The script is set out like a printed screenplay, with page numbers between pages.
 
-- On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it) and the breakdown of the scene you're reading sits on the right: its characters, elements, set, time of day and length.
+- On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it; a ✓ marks a scene that's broken down) and the breakdown of the scene you're reading sits on the right: its breakdown status, location, characters and elements.
 - On an iPad in portrait or a phone, pick a scene from **Go to scene**, and tap the bar at the bottom of the screen to open the scene's breakdown.
 - Tap a scene heading, a name above dialogue or anything in the breakdown to open it on its own page.
 
-Reading changes nothing. To change a scene's characters or elements, open the scene.
+## Highlight the script
+
+Highlighting marks words in the script as a character, a location or an element (a prop, wardrobe, a vehicle and so on), and adds it to the scene. Highlight on an iPad or a computer; on a phone you can see the highlights and tap them, but not add or remove them.
+
+1. Select the words: on an iPad, press and drag across them; on a computer, drag with the mouse. The selection grows to whole words.
+2. In the card that opens under them, tap **Character**, **Location** or **Element**.
+3. Tap the one it is in the list, or change the name and tap **Add** to add a new one. A new element also needs its category.
+4. The words take its color, and it's added to the scene: a character or element is linked to the scene, and a location becomes the scene's location (if the scene is already at another location, you're asked first).
+5. If the same words appear elsewhere in the script, the card asks whether to highlight them too. Tap **Highlight all** to do it in one go, or **No thanks**.
+
+Highlights stay inside one scene, and leave out the names above dialogue: the import has already linked those to their characters.
+
+## Colors and Show
+
+Characters are red, locations are teal, and each element category has its own color, which company admins can change (see [Element categories](/help/project/elements#element-categories)). When words are highlighted twice, they show both colors in stripes.
+
+The **Show** buttons above the script are the key: each names a color and how many highlights have it. Tap one to hide those highlights (for example, to see only the props while the props department reads it), and tap it again to bring them back. Your choice is kept on your device.
+
+## See or remove a highlight
+
+Tap a highlight to see what it marks, with a link to open it. On an iPad or computer, **Remove highlight** takes it off. Removing the last highlight that added an item to a scene also takes the item off that scene; if the item was on the scene before you highlighted it, it stays.
+
+## Breakdown status
+
+Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's breakdown card. The same status is on the [Scenes](/help/project/scenes) page.
 
 ## New drafts
 
-When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
+When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown. Highlights belong to the draft they were made on, so a new draft starts with none; the characters, locations and elements they added to scenes stay.
 
 - **Delete draft** removes an older draft.
 - **Delete script** removes every draft. The scenes and characters the import made stay.
@@ -63,3 +87,5 @@ When the script changes, a company admin taps **Import a new draft** under **Dra
 | Turn script import on for the company or a project | Company admins |
 | Import a script or a new draft, delete drafts | Company admins |
 | Read the script | Company admins and crew |
+| Highlight the script and remove highlights | Company admins and crew, on an iPad or computer |
+| Change a category's highlight color | Company admins |

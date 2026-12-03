@@ -2,7 +2,7 @@
 // writes all data through the API; Supabase is used here only to keep the user
 // signed in and supply their access token.
 import { supabase } from './supabase';
-import type { CastingStatus, CharacterKind, ElementStatus, SceneIntExt, SceneStatus, SceneTime } from './format';
+import type { CastingStatus, CharacterKind, ElementStatus, SceneBreakdown, SceneIntExt, SceneStatus, SceneTime } from './format';
 import type { DayPart, ProjectStatus, Role, Task as TaskRow, TaskPriority, TaskStatus } from './database.types';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
@@ -309,12 +309,14 @@ export type LocationInput = Partial<Pick<Location, 'name' | 'description' | 'add
 /** considering (being scouted), confirmed (booked), or not_using (ruled out). */
 export type LocationStatus = 'considering' | 'confirmed' | 'not_using';
 
-export type { SceneIntExt, SceneStatus, SceneTime } from './format';
+export type { SceneBreakdown, SceneIntExt, SceneStatus, SceneTime } from './format';
 export interface Scene {
   id: string; project_id: string; number: string; set_name: string | null; int_ext: SceneIntExt | null; time_of_day: SceneTime | null;
   /** Length in eighths of a page (11 = 1 3/8). */
   pages_eighths: number | null; synopsis: string | null; characters: string | null; needs: string | null;
   location_id: string | null; status: SceneStatus; sort_order: number;
+  /** How far the script breakdown of the scene has got. */
+  breakdown: SceneBreakdown;
   created_by: string | null; created_at: string; updated_at: string;
   shots: number; shots_done: number; est_minutes: number;
   /** The scene's characters, by cast number then name; `characters` holds their names. */
@@ -322,7 +324,7 @@ export interface Scene {
   /** The scene's elements (props, wardrobe…), by name. `needs` is a free note for anything else. */
   element_ids: string[];
 }
-export type SceneInput = Partial<Pick<Scene, 'number' | 'set_name' | 'int_ext' | 'time_of_day' | 'pages_eighths' | 'synopsis' | 'characters' | 'needs' | 'location_id' | 'status'>>;
+export type SceneInput = Partial<Pick<Scene, 'number' | 'set_name' | 'int_ext' | 'time_of_day' | 'pages_eighths' | 'synopsis' | 'characters' | 'needs' | 'location_id' | 'status' | 'breakdown'>>;
 export interface Shot {
   id: string; scene_id: string; project_id: string; sort_order: number; description: string;
   size: string | null; angle: string | null; movement: string | null; lens: string | null; equipment: string | null;
@@ -377,7 +379,19 @@ export interface ScriptSceneInput {
 }
 export interface ScriptCharacterInput { cue: string; character_id: string | null; name?: string | null; kind?: CharacterKind | null }
 export interface ScriptApplyResult { added: number; matched: number; links?: number }
-export interface ElementCategory { id: string; company_id: string; name: string; sort_order: number; elements: number }
+export interface ElementCategory { id: string; company_id: string; name: string; sort_order: number; elements: number;
+  /** Its highlight color in the script, #rrggbb. */
+  color: string }
+export type ScriptTagKind = 'character' | 'location' | 'element';
+/** Highlighted words in the script, marking a character, location or element in a scene. */
+export interface ScriptTag {
+  id: string; version_id: string; project_id: string; scene_id: string | null;
+  start_line_id: string; start_offset: number; end_line_id: string; end_offset: number; quote: string;
+  kind: ScriptTagKind; character_id: string | null; location_id: string | null; element_id: string | null;
+  made_link: boolean; created_by: string | null; created_at: string;
+}
+export interface ScriptTagSpan { scene_id: string | null; start_line_id: string; start_offset: number; end_line_id: string; end_offset: number; quote: string }
+export interface ScriptTagCreate { kind: ScriptTagKind; item_id?: string; new_name?: string; category_id?: string | null; spans: ScriptTagSpan[] }
 /** An element as a call sheet lists it: one of the day's scenes uses it. */
 export interface SheetElement {
   id: string; name: string; category: string | null; quantity: number | null; description: string | null; status: ElementStatus;
@@ -651,6 +665,9 @@ export const api = {
   updateScriptLine: (id: string, b: { kind?: ScriptLineKind; scene_number?: string | null }) => call<ScriptLine>('PATCH', `/script-lines/${enc(id)}`, b),
   applyScriptScenes: (versionId: string, scenes: ScriptSceneInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/scenes`, { scenes }),
   applyScriptCharacters: (versionId: string, characters: ScriptCharacterInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/characters`, { characters }),
+  scriptTags: (versionId: string) => call<ScriptTag[]>('GET', `/script-versions/${enc(versionId)}/tags`),
+  addScriptTags: (versionId: string, input: ScriptTagCreate) => call<{ item_id: string; tags: ScriptTag[] }>('POST', `/script-versions/${enc(versionId)}/tags`, input),
+  deleteScriptTag: (id: string) => call<void>('DELETE', `/script-tags/${enc(id)}`),
   elements: (projectId: string) => call<Element[]>('GET', `/projects/${enc(projectId)}/elements`),
   createElement: (projectId: string, b: ElementInput & { name: string }) => call<Element>('POST', `/projects/${enc(projectId)}/elements`, b),
   updateElement: (id: string, b: ElementInput) => call<Element>('PATCH', `/elements/${enc(id)}`, b),
@@ -662,6 +679,7 @@ export const api = {
   elementCategories: (companyId: string) => call<ElementCategory[]>('GET', `/companies/${enc(companyId)}/element-categories`),
   createElementCategory: (companyId: string, name: string) => call<ElementCategory>('POST', `/companies/${enc(companyId)}/element-categories`, { name }),
   renameElementCategory: (id: string, name: string) => call<void>('PATCH', `/element-categories/${enc(id)}`, { name }),
+  setElementCategoryColor: (id: string, color: string) => call<void>('PATCH', `/element-categories/${enc(id)}`, { color }),
   deleteElementCategory: (id: string) => call<void>('DELETE', `/element-categories/${enc(id)}`),
   shots: (sceneId: string) => call<Shot[]>('GET', `/scenes/${enc(sceneId)}/shots`),
   createShot: (sceneId: string, b: ShotInput & { description: string }) => call<Shot>('POST', `/scenes/${enc(sceneId)}/shots`, b),

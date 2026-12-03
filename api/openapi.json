@@ -2296,6 +2296,9 @@
           "status": {
             "$ref": "#/components/schemas/SceneStatus"
           },
+          "breakdown": {
+            "$ref": "#/components/schemas/SceneBreakdown"
+          },
           "sort_order": {
             "type": "integer"
           },
@@ -2357,6 +2360,7 @@
           "needs",
           "location_id",
           "status",
+          "breakdown",
           "sort_order",
           "created_by",
           "created_at",
@@ -2401,6 +2405,15 @@
           "scheduled",
           "shot"
         ]
+      },
+      "SceneBreakdown": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "in_progress",
+          "done"
+        ],
+        "description": "How far the script breakdown of the scene has got (done = broken down)"
       },
       "SceneInput": {
         "type": "object",
@@ -2469,6 +2482,16 @@
               },
               {
                 "description": "Defaults to not_scheduled"
+              }
+            ]
+          },
+          "breakdown": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SceneBreakdown"
+              },
+              {
+                "description": "Defaults to not_started; the first highlight in the scene makes it in_progress"
               }
             ]
           }
@@ -2563,6 +2586,16 @@
               },
               {
                 "description": "Defaults to not_scheduled"
+              }
+            ]
+          },
+          "breakdown": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SceneBreakdown"
+              },
+              {
+                "description": "Defaults to not_started; the first highlight in the scene makes it in_progress"
               }
             ]
           }
@@ -3578,6 +3611,11 @@
           "sort_order": {
             "type": "integer"
           },
+          "color": {
+            "type": "string",
+            "example": "#8b5cf6",
+            "description": "Its highlight color in the script, #rrggbb"
+          },
           "elements": {
             "type": "integer",
             "description": "How many elements use it"
@@ -3588,6 +3626,7 @@
           "company_id",
           "name",
           "sort_order",
+          "color",
           "elements"
         ]
       },
@@ -3604,6 +3643,22 @@
         "required": [
           "name"
         ]
+      },
+      "ElementCategoryUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Drones"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "example": "#8b5cf6"
+          }
+        }
       },
       "TeamNoteType": {
         "type": "object",
@@ -8651,6 +8706,231 @@
         },
         "required": [
           "characters"
+        ]
+      },
+      "ScriptTag": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "scene_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The scene the words are in"
+          },
+          "start_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "start_offset": {
+            "type": "integer",
+            "description": "Where the words start in that line's text"
+          },
+          "end_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "end_offset": {
+            "type": "integer",
+            "description": "Just after the last character, in that line's text"
+          },
+          "quote": {
+            "type": "string",
+            "example": "drone"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScriptTagKind"
+          },
+          "character_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "location_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "element_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "made_link": {
+            "type": "boolean",
+            "description": "Whether this highlight linked the item to the scene (removing the last such highlight removes the link)"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "project_id",
+          "scene_id",
+          "start_line_id",
+          "start_offset",
+          "end_line_id",
+          "end_offset",
+          "quote",
+          "kind",
+          "character_id",
+          "location_id",
+          "element_id",
+          "made_link",
+          "created_by",
+          "created_at"
+        ]
+      },
+      "ScriptTagKind": {
+        "type": "string",
+        "enum": [
+          "character",
+          "location",
+          "element"
+        ]
+      },
+      "ScriptTagResult": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptTag"
+            }
+          }
+        },
+        "required": [
+          "item_id",
+          "tags"
+        ]
+      },
+      "ScriptTagCreate": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ScriptTagKind"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The character, location or element; leave out to add a new one named new_name"
+          },
+          "new_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Hero drone"
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "A new element's category"
+          },
+          "spans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptTagSpan"
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "The words to highlight (several for \"tag the other mentions\")"
+          }
+        },
+        "required": [
+          "kind",
+          "spans"
+        ]
+      },
+      "ScriptTagSpan": {
+        "type": "object",
+        "properties": {
+          "scene_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "start_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "start_offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "end_offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "scene_id",
+          "start_line_id",
+          "start_offset",
+          "end_line_id",
+          "end_offset",
+          "quote"
         ]
       }
     },
@@ -14461,7 +14741,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Rename an element category (company admins)",
+        "summary": "Rename an element category or change its highlight color (company admins)",
         "parameters": [
           {
             "schema": {
@@ -14479,7 +14759,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ElementCategoryInput"
+                "$ref": "#/components/schemas/ElementCategoryUpdate"
               }
             }
           }
@@ -22496,6 +22776,182 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-versions/{id}/tags": {
+      "get": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "A draft's highlights",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScriptTag"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Highlight words as a character, location or element (adding it first if it's new)",
+        "description": "Each span links the item to its scene. Several spans highlight the same item in several places, e.g. every mention of a prop.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptTagCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Highlighted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptTagResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-tags/{id}": {
+      "delete": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove a highlight (and the scene link it made, if nothing else marks the item there)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
           },
           "401": {
             "description": "Missing or expired access token",

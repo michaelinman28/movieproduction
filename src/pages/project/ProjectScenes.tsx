@@ -12,9 +12,9 @@ import { TagPicker } from '../../components/TagPicker';
 import { api, type Character, type Element, type Location, type Scene, type SceneInput, type Shot, type ShotInput } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import {
-  NONE, SCENE_INT_EXT, SCENE_STATUSES, SCENE_TIMES, SHOT_ANGLES, SHOT_MOVEMENTS, SHOT_SIZES,
+  NONE, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_STATUSES, SCENE_TIMES, SHOT_ANGLES, SHOT_MOVEMENTS, SHOT_SIZES,
   errorText, labelOf, minutesLabel, pagesLabel, parsePages, valueOf,
-  type SceneIntExt, type SceneStatus, type SceneTime,
+  type SceneBreakdown, type SceneIntExt, type SceneStatus, type SceneTime,
 } from '../../lib/format';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -41,7 +41,7 @@ const locationChoices = (locations: Location[], currentId?: string | null) =>
 
 interface SceneRow {
   id: string; number: string; set_name: string; int_ext: string; time_of_day: string; pages: string;
-  synopsis: string; characters: string; location: string; status: string; needs: string; shots: string; est: string;
+  synopsis: string; characters: string; location: string; status: string; breakdown: string; needs: string; shots: string; est: string;
   locationId: string | null; elementIds: string[];
 }
 
@@ -49,7 +49,7 @@ const sceneRow = (s: Scene, locations: Location[]): SceneRow => ({
   id: s.id, number: s.number, set_name: s.set_name ?? '',
   int_ext: s.int_ext ? labelOf(SCENE_INT_EXT, s.int_ext) : '', time_of_day: s.time_of_day ? labelOf(SCENE_TIMES, s.time_of_day) : '',
   pages: pagesLabel(s.pages_eighths), synopsis: s.synopsis ?? '', characters: s.characters ?? '',
-  location: locations.find((l) => l.id === s.location_id)?.name ?? '', locationId: s.location_id, status: labelOf(SCENE_STATUSES, s.status), needs: s.needs ?? '',
+  location: locations.find((l) => l.id === s.location_id)?.name ?? '', locationId: s.location_id, status: labelOf(SCENE_STATUSES, s.status), breakdown: labelOf(SCENE_BREAKDOWNS, s.breakdown ?? 'not_started'), needs: s.needs ?? '',
   shots: s.shots ? `${s.shots_done} of ${s.shots}` : '', est: minutesLabel(s.est_minutes), elementIds: s.element_ids,
 });
 
@@ -138,6 +138,11 @@ export function ProjectScenes() {
         field: 'status', header: 'Status', width: 150, editable: true, editor: 'select',
         editorOptions: SCENE_STATUSES.map((s) => s.label), render: ({ value }: { value: string }) => gridDropdown(statusPill(value)),
       },
+      {
+        field: 'breakdown', header: 'Breakdown', width: 140, editable: true, editor: 'select',
+        tooltip: () => 'How far the script breakdown of the scene has got. The first highlight on the Script page makes it In progress.',
+        editorOptions: SCENE_BREAKDOWNS.map((s) => s.label), render: ({ value }: { value: string }) => gridDropdown(gridEsc(value)),
+      },
       { field: 'shots', header: 'Shots done', width: 110, filter: false },
       { field: 'est', header: 'Shot time', width: 110, filter: false },
       {
@@ -162,6 +167,7 @@ export function ProjectScenes() {
       case 'int_ext': patch.int_ext = (valueOf(SCENE_INT_EXT, v) ?? null) as SceneIntExt | null; break;
       case 'time_of_day': patch.time_of_day = (valueOf(SCENE_TIMES, v) ?? null) as SceneTime | null; break;
       case 'status': { const s = valueOf(SCENE_STATUSES, v); if (!s) { await load(); return; } patch.status = s; break; }
+      case 'breakdown': { const b = valueOf(SCENE_BREAKDOWNS, v); if (!b) { await load(); return; } patch.breakdown = b; break; }
       case 'location': patch.location_id = locations.find((l) => l.name === v)?.id ?? null; break;
       case 'pages': case 'elements': break;
       default: await load(); return;
@@ -292,7 +298,7 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
   const initial = useMemo(() => ({
     number: scene.number, set_name: scene.set_name ?? '', int_ext: scene.int_ext ?? '', time_of_day: scene.time_of_day ?? '',
     pages: pagesLabel(scene.pages_eighths), synopsis: scene.synopsis ?? '', needs: scene.needs ?? '',
-    location_id: scene.location_id ?? '', status: scene.status as string,
+    location_id: scene.location_id ?? '', status: scene.status as string, breakdown: (scene.breakdown ?? 'not_started') as string,
   }), [scene]);
   type Draft = typeof initial;
   const [draft, setDraft] = useState(initial);
@@ -344,6 +350,7 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       if (d.time_of_day !== initial.time_of_day) patch.time_of_day = (d.time_of_day || null) as SceneTime | null;
       if (d.location_id !== initial.location_id) patch.location_id = d.location_id || null;
       if (d.status !== initial.status) patch.status = d.status as SceneStatus;
+      if (d.breakdown !== initial.breakdown) patch.breakdown = d.breakdown as SceneBreakdown;
       if (d.pages !== initial.pages) patch.pages_eighths = parsePages(d.pages);
       if (Object.keys(patch).length) await api.updateScene(scene.id, patch);
       if (castChanged) await api.setSceneCharacters(scene.id, cast);
@@ -386,6 +393,11 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
           <label className="label">Status
             <select className="field" value={draft.status} onChange={set('status')}>
               {SCENE_STATUSES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+            </select>
+          </label>
+          <label className="label">Breakdown
+            <select className="field" value={draft.breakdown} onChange={set('breakdown')}>
+              {SCENE_BREAKDOWNS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
             </select>
           </label>
           <label className="label md:col-span-2">Location
