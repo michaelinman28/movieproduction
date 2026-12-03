@@ -903,6 +903,7 @@ a.mention:hover { text-decoration: underline; }
 .color-swatch { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.6rem; border: 1px solid var(--color-line); border-radius: 0.5rem; cursor: pointer; }
 .color-swatch-on { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); font-weight: 600; }
 .color-swatch:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.color-swatch:has(input:disabled) { opacity: 0.35; cursor: not-allowed; }
 
 /* ---- Script highlights ---- */
 .script-mark { color: inherit; border-bottom: 2px solid; border-radius: 2px; padding: 0 1px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

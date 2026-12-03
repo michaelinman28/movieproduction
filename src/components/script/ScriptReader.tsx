@@ -395,7 +395,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
               {!scene && <p className="hint m-0">This heading isn't linked to a scene yet.</p>}
               {scene && dept && (
                 <div className="script-pass-box">
-                  {canTag
+                  {tagging
                     ? <button type="button" className={`btn ${checked.has(scene.id) ? 'btn-secondary' : ''}`} onClick={() => togglePass(scene.id)}>
                       {checked.has(scene.id) ? `✓ ${dept.label} checked` : `Mark ${dept.label} checked`}
                     </button>
@@ -407,7 +407,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
               )}
               {scene && (
                 <>
-                  {canTag ? (
+                  {tagging ? (
                     <label className="label">Breakdown
                       <select className="field" value={scene.breakdown ?? 'not_started'} onChange={(e) => setBreakdown(scene, e.target.value as SceneBreakdown)}>
                         {SCENE_BREAKDOWNS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}

@@ -1299,7 +1299,11 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   const [tco] = await as(U.a, `insert into companies (name, script_enabled) values ('Tag Co', true) returning id`);
   await expect('categories start with the standard colors', () => as(U.a, `select name, color from element_categories where company_id=$1 and name in ('Props','Stunts')`, [tco.id]),
     (r) => r.find((x) => x.name === 'Props')?.color === '#8b5cf6' && r.find((x) => x.name === 'Stunts')?.color === '#ea580c');
-  await expect('a new category gets a color', () => as(U.a, `insert into element_categories (company_id,name) values ($1,'Drones') returning color`, [tco.id]), (r) => r[0]?.color === '#64748b');
+  await expect('a new category gets a free color', () => as(U.a, `insert into element_categories (company_id,name) values ($1,'Drones') returning color`, [tco.id]), (r) => r[0]?.color === '#fdba74');
+  await expect('the next one gets the next free color', () => as(U.a, `insert into element_categories (company_id,name,color) values ($1,'Weapons','#8b5cf6') returning color`, [tco.id]), (r) => r[0]?.color === '#ca8a04');
+  await expect('a color another category uses is refused', () => as(U.a, `update element_categories set color='#8b5cf6' where company_id=$1 and name='Wardrobe'`, [tco.id]), isErr);
+  await expect('gray can be shared', () => as(U.a, `update element_categories set color='#64748b' where company_id=$1 and name in ('Drones','Weapons') returning id`, [tco.id]), len(2));
+  await expect('every color is used once', () => as(U.a, `select color from element_categories where company_id=$1 and color <> '#64748b' group by color having count(*) > 1`, [tco.id]), len(0));
   await expect('a non-admin cannot change a color', () => as(U.b, `update element_categories set color='#000000' where company_id=$1 returning id`, [tco.id]), len(0));
   await expect('colors are #rrggbb', () => as(U.a, `update element_categories set color='red' where company_id=$1 and name='Props'`, [tco.id]), isErr);
   await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3)`, [tco.id, U.b, U.c]);

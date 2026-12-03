@@ -108,7 +108,7 @@ A department pass is one department going through the whole script for its own t
 
 A ✓ beside a scene in the scene list means your department has checked it. Tap **✓ Props checked** again to untick it. To see every highlight again, pick **None: show everything**.
 
-Each department's pass is separate, and everyone sees the same ticks. When a new draft changes a scene, its ticks are cleared, so every department checks it again.
+Each department's pass is separate, and everyone sees the same ticks. On a phone you can follow a pass and see the ticks, but not tick scenes off. When a new draft changes a scene, its ticks are cleared, so every department checks it again.
 
 ## New drafts
 
@@ -135,5 +135,5 @@ Under **Drafts**, pick an earlier draft in **See what changed since** and tap **
 | Import a script or a new draft, delete drafts | Company admins |
 | Read the script | Company admins and crew |
 | Highlight the script and remove highlights | Company admins and crew, on an iPad or computer |
-| Tick scenes off in a department pass | Company admins and crew |
+| Tick scenes off in a department pass, and set a scene's breakdown status | Company admins and crew, on an iPad or computer |
 | Change a category's highlight color | Company admins |
