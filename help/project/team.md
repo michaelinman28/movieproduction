@@ -1,7 +1,7 @@
 ---
 title: Team
 summary: Who's on the project, their project roles, who they play and their dietary needs.
-order: 2
+order: 5
 ---
 The **Team** is everyone working on this project. Only people on the team can be given tasks, play characters, own elements or be called for a shoot day.
 

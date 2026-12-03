@@ -1,7 +1,7 @@
 ---
 title: Vendors
 summary: The company's list of who gets paid, such as rental houses, stores and caterers, shared by every project.
-order: 5
+order: 6
 ---
 **Vendors** lists who gets paid: rental houses, stores, caterers, location owners. The list belongs to the company, so every project picks from the same vendors, on [expenses](/help/project/spending#add-an-expense), [purchase orders](/help/project/spending#purchase-orders) and [budget lines](/help/project/budget#vendors-on-budget-lines). People on a project's team aren't vendors: they're picked as themselves, under **People on the project**.
 

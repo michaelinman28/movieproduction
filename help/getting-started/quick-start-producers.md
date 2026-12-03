@@ -50,6 +50,17 @@ On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates a
 
 Each person's line shows Waiting, Viewed or Confirmed, so you can see who still needs a nudge.
 
+## 7. Budget and money (optional)
+
+If your company keeps its budgets here:
+
+1. A company admin ticks **Use budgeting** in the company's **Edit company** form, then in the project's **Edit project** form.
+2. Open **Budget** (under **Money** in the project's menu), pick a template and tap **Start budget**, then fill in its categories, accounts and lines. Choose who can see it under **Who can see the budget**.
+3. Log expenses and purchase orders on **Spending**, and funding sources and their payments on **Money in**.
+4. Follow the **Cost report** on the Budget page. Budget managers get an alert when an account reaches 80% or 100% of its budget.
+
+See [Budget](/help/project/budget), [Spending](/help/project/spending) and [Money in](/help/project/money-in).
+
 ## What next
 
 - [How the parts connect](/help/how-it-fits/big-picture)

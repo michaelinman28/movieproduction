@@ -1,7 +1,7 @@
 ---
 title: Spending
 summary: Log expenses against the budget, approve them, commit money to vendors with purchase orders, and keep track of petty cash. Crew with Submitter access add their own from their phone.
-order: 17
+order: 15
 ---
 The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
 
