@@ -5,6 +5,8 @@ import { ScriptImport } from '../../components/script/ScriptImport';
 import { ScriptReader } from '../../components/script/ScriptReader';
 import { ScriptProgress } from '../../components/script/ScriptProgress';
 import { ScriptSets, setsOf } from '../../components/script/ScriptSets';
+import { ScriptChanges } from '../../components/script/ScriptChanges';
+import { carryHighlights } from '../../lib/script/carry';
 import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptTag, type ScriptVersion } from '../../lib/api';
 import { errorText, longDate } from '../../lib/format';
 import { showScript, useProject } from './ProjectLayout';
@@ -79,8 +81,27 @@ export function ProjectScript() {
   async function finished() {
     setStarting(false);
     const before = pending;
+    const previous = current && current.id !== before?.id ? current : null;
+    let carried = '';
+    // A new draft just finished: carry the last draft's highlights over to it.
+    if (before?.import_step === 'characters' && previous) {
+      try { carried = await carryOver(previous, before.id); }
+      catch (e) { setError(`Imported ${before.label}, but couldn't carry the highlights over: ${errorText(e)}`); }
+    }
     await load();
-    if (before?.import_step === 'characters') setNotice(`Imported ${before.label}. Its scenes and characters are on the Scenes and Characters pages.`);
+    if (before?.import_step === 'characters') setNotice(`Imported ${before.label}. Its scenes and characters are on the Scenes and Characters pages.${carried}`);
+  }
+
+  /** Adds the previous draft's highlights to the new one; says how many, and which couldn't be placed. */
+  async function carryOver(previous: ScriptVersion, newId: string) {
+    const [oldLines, oldTags, newLines] = await Promise.all([api.scriptLines(previous.id), api.scriptTags(previous.id), api.scriptLines(newId)]);
+    if (!oldTags.length) return '';
+    const r = carryHighlights(oldLines, oldTags, newLines);
+    for (const g of r.groups) await api.addScriptTags(newId, g);
+    const number = (id: string | null) => scenes.find((s) => s.id === id)?.number;
+    const lost = r.lost.map((t) => `“${t.quote}”${number(t.scene_id) ? ` (scene ${number(t.scene_id)})` : ''}`);
+    return ` Carried ${r.placed} of ${oldTags.length} highlights over from ${previous.label}.`
+      + (lost.length ? ` ${lost.length} couldn't be placed, because the scene was cut or the words are gone: ${lost.slice(0, 10).join(', ')}${lost.length > 10 ? ` and ${lost.length - 10} more` : ''}. Their items stay on the scenes; check them there.` : '');
   }
 
   async function removeDraft(v: ScriptVersion) {
@@ -160,7 +181,8 @@ export function ProjectScript() {
               <button type="button" className="btn btn-danger sm:ml-auto" onClick={removeScript}>Delete script</button>
             </div>
           )}
-          {isAdmin && <p className="hint m-0">A new draft matches scenes by number and characters by name, so the links you've made stay. The file you pick is read on your device and isn't kept.</p>}
+          {isAdmin && <p className="hint m-0">A new draft matches scenes by number and characters by name, so the links you've made stay, and the highlights carry over. The file you pick is read on your device and isn't kept.</p>}
+          {current && <ScriptChanges projectId={projectId} current={current} lines={lines} earlier={done.filter((v) => v.id !== current.id)} />}
         </Section>
       )}
     </div>

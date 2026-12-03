@@ -8,6 +8,7 @@ import { parseFountain } from '../src/lib/script/fountain';
 import { pagesFrom, parsePdfPages } from '../src/lib/script/pdf';
 import { cueName, eighthsText, layOutPages, readHeading, sceneEighths, titleCase } from '../src/lib/script/text';
 import type { ParsedLine, RawLine } from '../src/lib/script/types';
+import { carryHighlights, draftChanges } from '../src/lib/script/carry';
 import { lineSegments, markBackground, otherMentions, sceneAt, snapSpan } from '../src/lib/script/tags';
 import type { ScriptLine, ScriptTag } from '../src/lib/api';
 
@@ -114,6 +115,46 @@ expect('pdf: scene lengths', [...pdfEighths.values()].every((n) => n >= 1 && n <
   expect('other mentions: whole words, any case, not the names above dialogue', more.length === 2 && more.every((m) => m.quote.toLowerCase() === 'drone') && more[1].scene_id === 's2', more);
   expect('other mentions skip "Drones"', !more.some((m) => m.start_line_id === 'l5' && m.start_offset > 40));
   expect('stripes for two colors', markBackground(['#111111', '#222222']).startsWith('linear-gradient') && markBackground(['#111111']) === '#11111147');
+}
+
+// ---- A new draft ----
+{
+  const L = (v: string, seq: number, kind: ScriptLine['kind'], text: string, scene_id: string | null = null, scene_number: string | null = null): ScriptLine =>
+    ({ id: `${v}${seq}`, seq, kind, text, page: 1, page_y: 0, scene_number, scene_id, character_id: null });
+  const old = [
+    L('a', 0, 'heading', 'EXT. FOREST - DAY', 's1', '1'), L('a', 1, 'action', 'Ellie flies the drone. The drone dips.'),
+    L('a', 2, 'heading', 'INT. CABIN - NIGHT', 's2', '2'), L('a', 3, 'action', 'Mark fixes the radio.'),
+    L('a', 4, 'heading', 'EXT. LAKE - DAY', 's3', '3'), L('a', 5, 'action', 'Grace swims.'),
+  ];
+  const neu = [
+    L('b', 0, 'heading', 'EXT. FOREST - DAY', 's1', '1'), L('b', 1, 'action', 'At dawn, Ellie flies the DRONE. The drone dips low.'),
+    L('b', 2, 'heading', 'INT. CABIN - NIGHT', 's2', '2'), L('b', 3, 'action', 'Mark fixes the radio.'),
+    L('b', 4, 'heading', 'EXT. ROAD - DAY', 's4', '4'), L('b', 5, 'action', 'Mark drives. The radio crackles.'),
+  ];
+  const t = (id: string, line: string, from: number, quote: string, scene_id: string, kind: ScriptTag['kind'] = 'element', item = 'e1'): ScriptTag => ({
+    id, version_id: 'va', project_id: 'p', scene_id, start_line_id: line, start_offset: from, end_line_id: line, end_offset: from + quote.length, quote,
+    kind, character_id: kind === 'character' ? item : null, location_id: kind === 'location' ? item : null, element_id: kind === 'element' ? item : null,
+    made_link: true, created_by: null, created_at: '' });
+  const tags = [
+    t('t1', 'a1', 25, 'drone', 's1'), // the second drone
+    t('t2', 'a1', 0, 'Ellie', 's1', 'character', 'c1'),
+    t('t3', 'a3', 16, 'radio', 's2', 'element', 'e2'),
+    t('t4', 'a5', 0, 'Grace', 's3', 'character', 'c2'), // scene cut
+    t('t5', 'a3', 0, 'Mark', 's2', 'character', 'c3'),
+  ];
+  const r = carryHighlights(old, tags, neu);
+  const span = (item: string) => r.groups.find((g) => g.item_id === item)?.spans[0];
+  expect('carry: four placed, the cut scene\'s lost', r.placed === 4 && r.lost.length === 1 && r.lost[0].id === 't4', r);
+  expect('carry: the second drone stays on the second', span('e1')?.start_line_id === 'b1' && neu[1].text.slice(span('e1')!.start_offset, span('e1')!.end_offset) === 'drone' && span('e1')!.start_offset > 30, span('e1'));
+  expect('carry: words that moved along the line', span('c1')?.start_offset === 9 && span('c1')?.quote === 'Ellie', span('c1'));
+  expect('carry: stays in its scene (not the radio in scene 4)', span('e2')?.start_line_id === 'b3' && span('e2')?.scene_id === 's2', span('e2'));
+  const caseOnly = carryHighlights(old, [t('t6', 'a1', 15, 'drone', 's1')], neu.map((l) => l.id === 'b1' ? { ...l, text: 'Ellie flies the DRONE.' } : l));
+  expect('carry: any case when the same case is gone', caseOnly.placed === 1 && caseOnly.groups[0].spans[0].quote === 'DRONE', caseOnly);
+  const twice = carryHighlights(old, [t('t7', 'a1', 15, 'drone', 's1'), t('t8', 'a1', 25, 'drone', 's1')], neu.map((l) => l.id === 'b1' ? { ...l, text: 'The drone.' } : l));
+  expect('carry: two highlights don\'t land on the same words', twice.placed === 1 && twice.lost.length === 1, twice);
+  const d = draftChanges(old, neu);
+  expect('changes: added, cut, changed, same', d.added.map((x) => x.number).join() === '4' && d.cut.map((x) => x.number).join() === '3'
+    && d.changed.map((x) => x.number).join() === '1' && d.same === 1 && d.changed[0].headId === 'b0', d);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

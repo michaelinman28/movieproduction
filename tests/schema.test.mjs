@@ -1343,6 +1343,19 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('not another project\'s item', () => tag(U.a, 'character', 'character_id', otherCh.id, L[1], 0, 5, 'Ellie'), isErr);
   await expect('the kind matches the item', () => tag(U.a, 'element', 'character_id', ellie.id, L[1], 0, 5, 'Ellie'), isErr);
   await expect('audit logs highlights', () => as(U.a, `select item_label from audit_log where table_name='script_tags' and row_key=$1 limit 1`, [t1.id]), (r) => r[0]?.item_label === 'highlight: Ellie');
+  // A new draft: carried highlights take over the link.
+  const [v2] = await as(U.a, `insert into script_versions (project_id,label,format) values ($1,'Blue','fountain') returning id`, [tp.id]);
+  const ln2 = await as(U.a, `insert into script_lines (version_id,project_id,seq,kind,text) values
+    ($1,null,0,'heading','EXT. FOREST - DAY'),($1,null,1,'action','Ellie flies the drone over the trees.') returning id, seq`, [v2.id]);
+  const L2 = Object.fromEntries(ln2.map((x) => [x.seq, x.id]));
+  const carry = (u, kind, col, id, line, a, b, q) => as(u, `insert into script_tags (version_id,project_id,scene_id,start_line_id,start_offset,end_line_id,end_offset,quote,kind,${col})
+    values ($1,null,$2,$3,$4,$3,$5,$6,$7,$8) returning id, made_link`, [v2.id, s1.id, line, a, b, q, kind, id]);
+  const [c1] = await carry(U.b, 'character', 'character_id', ellie.id, L2[1], 0, 5, 'Ellie');
+  await expect('a carried highlight takes over the link', () => Promise.resolve([c1]), (r) => r[0].made_link === true);
+  await as(U.b, `delete from script_tags where id=$1`, [c1.id]);
+  await expect('removing it in the new draft takes the character off the scene', () => as(U.a, `select * from scene_characters where scene_id=$1 and character_id=$2`, [s1.id, ellie.id]), len(0));
+  await as(U.a, `insert into scene_characters (scene_id,character_id,project_id) values ($1,$2,$3)`, [s1.id, ellie.id, tp.id]);
+  await as(U.a, `delete from script_versions where id=$1`, [v2.id]);
   await as(U.a, `update projects set script_enabled=false where id=$1`, [tp.id]);
   await expect('off hides highlights', () => as(U.b, `select * from script_tags`), len(0));
   await as(U.a, `update projects set script_enabled=true where id=$1`, [tp.id]);
