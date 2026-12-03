@@ -390,6 +390,8 @@ export interface ScriptTag {
   kind: ScriptTagKind; character_id: string | null; location_id: string | null; element_id: string | null;
   made_link: boolean; created_by: string | null; created_at: string;
 }
+/** A scene a department has checked in its pass through the script: cast (character), locations, or one element category. */
+export interface ScriptPass { id: string; project_id: string; scene_id: string; kind: ScriptTagKind; category_id: string | null; checked_by: string | null; checked_at: string }
 export interface ScriptTagSpan { scene_id: string | null; start_line_id: string; start_offset: number; end_line_id: string; end_offset: number; quote: string }
 export interface ScriptTagCreate { kind: ScriptTagKind; item_id?: string; new_name?: string; category_id?: string | null; spans: ScriptTagSpan[] }
 /** An element as a call sheet lists it: one of the day's scenes uses it. */
@@ -666,6 +668,9 @@ export const api = {
   applyScriptScenes: (versionId: string, scenes: ScriptSceneInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/scenes`, { scenes }),
   applyScriptCharacters: (versionId: string, characters: ScriptCharacterInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/characters`, { characters }),
   scriptTags: (versionId: string) => call<ScriptTag[]>('GET', `/script-versions/${enc(versionId)}/tags`),
+  scriptPasses: (projectId: string) => call<ScriptPass[]>('GET', `/projects/${enc(projectId)}/script-passes`),
+  checkScriptPass: (input: { scene_id: string; kind: ScriptTagKind; category_id: string | null }) => call<ScriptPass>('POST', '/script-passes', input),
+  uncheckScriptPass: (id: string) => call<void>('DELETE', `/script-passes/${enc(id)}`),
   addScriptTags: (versionId: string, input: ScriptTagCreate) => call<{ item_id: string; tags: ScriptTag[] }>('POST', `/script-versions/${enc(versionId)}/tags`, input),
   deleteScriptTag: (id: string) => call<void>('DELETE', `/script-tags/${enc(id)}`),
   elements: (projectId: string) => call<Element[]>('GET', `/projects/${enc(projectId)}/elements`),

@@ -1356,8 +1356,23 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('removing it in the new draft takes the character off the scene', () => as(U.a, `select * from scene_characters where scene_id=$1 and character_id=$2`, [s1.id, ellie.id]), len(0));
   await as(U.a, `insert into scene_characters (scene_id,character_id,project_id) values ($1,$2,$3)`, [s1.id, ellie.id, tp.id]);
   await as(U.a, `delete from script_versions where id=$1`, [v2.id]);
+  // Department passes: a department ticks a scene off.
+  const pass = (u, kind, cat) => as(u, `insert into script_passes (project_id,scene_id,kind,category_id) values (null,$1,$2,$3) returning id, project_id`, [s1.id, kind, cat]);
+  await expect('cast cannot tick a pass', () => pass(U.c, 'character', null), isErr);
+  const [pp] = await pass(U.b, 'element', props.id);
+  await expect('crew tick a scene checked for Props, in the scene\'s project', () => Promise.resolve([pp]), (r) => r[0].project_id === tp.id);
+  await expect('once per scene and department', () => pass(U.b, 'element', props.id), isErr);
+  await expect('an element pass needs a category', () => pass(U.b, 'element', null), isErr);
+  await expect('cast pass has none', () => pass(U.b, 'character', props.id), isErr);
+  const [otherCo] = await as(U.a, `insert into companies (name) values ('Other Co') returning id`);
+  const [otherCat] = await as(U.a, `select id from element_categories where company_id=$1 limit 1`, [otherCo.id]);
+  await expect('not another company\'s category', () => pass(U.a, 'element', otherCat.id), isErr);
+  await pass(U.b, 'character', null);
+  await expect('audit logs passes', () => as(U.a, `select item_label from audit_log where table_name='script_passes' and row_key=$1 limit 1`, [pp.id]), (r) => r[0]?.item_label === 'Props pass: scene 1');
+  await expect('crew untick', async () => { await as(U.b, `delete from script_passes where id=$1`, [pp.id]); return as(U.a, `select * from script_passes where scene_id=$1`, [s1.id]); }, len(1));
   await as(U.a, `update projects set script_enabled=false where id=$1`, [tp.id]);
   await expect('off hides highlights', () => as(U.b, `select * from script_tags`), len(0));
+  await expect('off hides passes', () => as(U.b, `select * from script_passes`), len(0));
   await as(U.a, `update projects set script_enabled=true where id=$1`, [tp.id]);
   await as(U.a, `delete from script_versions where id=$1`, [v.id]);
   await expect('deleting the draft keeps the links', () => as(U.a, `select * from scene_characters where scene_id=$1`, [s1.id]), len(1));

@@ -58,6 +58,8 @@ The script is set out like a printed screenplay, with page numbers between pages
 
 Tap a scene number to go to that scene in the script. A ✓ shows when a line is all done.
 
+Under **Department passes** you see how far each department has got, for example **Props 12 of 40**. Only departments that have started a pass are listed.
+
 ## Sets and locations
 
 A set is the place named in a scene heading, like CABIN - KITCHEN. **Sets and locations** lists every set in the script, its scenes, and where it's shot, so you can give every scene its location in one go.
@@ -94,6 +96,20 @@ Tap a highlight to see what it marks, with a link to open it. On an iPad or comp
 
 Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's breakdown card. The same status is on the [Scenes](/help/project/scenes) page.
 
+## Department passes
+
+A department pass is one department going through the whole script for its own things: props looks for props, wardrobe for wardrobe, and so on. Each department ticks off the scenes it has checked.
+
+1. Above the script, pick a department in **Department pass**: **Cast**, **Locations**, or an element category such as **Props**.
+2. Only that department's highlights show, and you see how many scenes it has checked.
+3. Read the scene and highlight anything that's missing.
+4. In the scene's breakdown card, tap **Mark Props checked** (with your department's name).
+5. Tap **Next to check** to go to the next scene the department hasn't checked.
+
+A ✓ beside a scene in the scene list means your department has checked it. Tap **✓ Props checked** again to untick it. To see every highlight again, pick **None: show everything**.
+
+Each department's pass is separate, and everyone sees the same ticks. When a new draft changes a scene, its ticks are cleared, so every department checks it again.
+
 ## New drafts
 
 When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
@@ -102,7 +118,7 @@ When the script changes, a company admin taps **Import a new draft** under **Dra
 
 When a new draft finishes importing, the last draft's highlights are copied onto it. Each one looks for the same words in the same scene: if the words moved along the line or to another line, the highlight moves with them, and if they appear more than once, it goes on the same one as before.
 
-The message at the top of the page says how many carried over and lists any that couldn't be placed, because their scene was cut or the words are gone. Nothing is lost from the scenes: the characters, locations and elements those highlights added stay. Highlight the new words if you want them marked again.
+The message at the top of the page says how many carried over and lists any that couldn't be placed, because their scene was cut or the words are gone. It also says how many changed scenes need checking again in the department passes (see Department passes above). Nothing is lost from the scenes: the characters, locations and elements those highlights added stay. Highlight the new words if you want them marked again.
 
 ### See what changed
 
@@ -119,4 +135,5 @@ Under **Drafts**, pick an earlier draft in **See what changed since** and tap **
 | Import a script or a new draft, delete drafts | Company admins |
 | Read the script | Company admins and crew |
 | Highlight the script and remove highlights | Company admins and crew, on an iPad or computer |
+| Tick scenes off in a department pass | Company admins and crew |
 | Change a category's highlight color | Company admins |

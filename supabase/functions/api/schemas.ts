@@ -1436,6 +1436,22 @@ export const ScriptTagCreate = z.object({
   spans: z.array(ScriptTagSpan).min(1).max(500).openapi({ description: 'The words to highlight (several for "tag the other mentions")' }),
 }).openapi('ScriptTagCreate');
 
+export const ScriptPass = z.object({
+  id: Uuid,
+  project_id: Uuid,
+  scene_id: Uuid,
+  kind: ScriptTagKind.openapi({ description: 'The department: character (cast), location, or element with a category' }),
+  category_id: Uuid.nullable().openapi({ description: 'For an element pass, the element category (Props, Wardrobe…)' }),
+  checked_by: Uuid.nullable(),
+  checked_at: z.string(),
+}).openapi('ScriptPass');
+
+export const ScriptPassCreate = z.object({
+  scene_id: Uuid,
+  kind: ScriptTagKind,
+  category_id: Uuid.nullable().optional(),
+}).openapi('ScriptPassCreate');
+
 export const ScriptTagResult = z.object({
   item_id: Uuid,
   tags: z.array(ScriptTag),

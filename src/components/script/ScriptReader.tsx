@@ -2,16 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { colorFor, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
-import { api, type Scene, type ScriptLine, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
+import { api, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
 import { errorText, labelOf, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { eighthsText, readHeading } from '../../lib/script';
 import { CHARACTER_COLOR, LOCATION_COLOR, PLAIN_COLOR } from '../../lib/script/colors';
+import { departments, passProgress } from '../../lib/script/passes';
 import { lineSegments, otherMentions, sceneAt, snapSpan, taggable } from '../../lib/script/tags';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
 const HIDDEN_KEY = 'mp-script-hidden';
+const PASS_KEY = 'mp-script-pass';
 
 /** Which group of the key a highlight belongs to: characters, locations, or an element category. */
 const groupOf = (items: TagItems, t: ScriptTag) =>
@@ -28,8 +30,10 @@ type Pop =
  * admins and crew highlight words to mark a character, location or element; on a phone
  * the script and its highlights are for reading.
  */
-export function ScriptReader({ lines, versionId, projectId, scenes, items, tags, canTag, onChanged }: {
+export function ScriptReader({ lines, versionId, projectId, scenes, items, tags, passes, canTag, onChanged }: {
   lines: ScriptLine[]; versionId: string; projectId: string; scenes: Scene[]; items: TagItems; tags: ScriptTag[];
+  /** The scenes each department has checked. */
+  passes: ScriptPass[];
   /** Whether this person may highlight (admins and crew). Phones read only either way. */
   canTag: boolean;
   /** Reload the script's highlights, scenes and items after a change. */
@@ -71,7 +75,14 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     if (count.get('cat:none')) out.push({ key: 'cat:none', label: 'Other elements', color: PLAIN_COLOR, n: count.get('cat:none')! });
     return out;
   }, [tags, items]);
-  const shown = useMemo(() => tags.filter((t) => !hidden.has(groupOf(items, t))), [tags, hidden, items]);
+  // ---- A department pass: only its highlights show, and its scenes are ticked off ----
+  const depts = useMemo(() => departments(items.categories), [items.categories]);
+  const [passOn, setPassOn] = useState<string>(() => { try { return localStorage.getItem(PASS_KEY) ?? ''; } catch { return ''; } });
+  const dept = depts.find((d) => d.key === passOn) ?? null;
+  const choosePass = (k: string) => { setPassOn(k); try { localStorage.setItem(PASS_KEY, k); } catch { /* private window */ } };
+  const sceneIds = useMemo(() => new Set(heads.map((h) => h.scene_id).filter((x): x is string => !!x)), [heads]);
+  const checked = useMemo(() => (dept ? passProgress(passes, sceneIds).get(dept.key) : null) ?? new Map<string, ScriptPass>(), [dept, passes, sceneIds]);
+  const shown = useMemo(() => tags.filter((t) => (dept ? groupOf(items, t) === dept.key : !hidden.has(groupOf(items, t)))), [tags, hidden, items, dept]);
   const segments = useMemo(() => lineSegments(lines, shown), [lines, shown]);
   const tagById = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
 
@@ -235,6 +246,17 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     setBusy(false);
   }
 
+  async function togglePass(sceneId: string) {
+    if (!dept) return;
+    setError(null);
+    const done = checked.get(sceneId);
+    try {
+      if (done) await api.uncheckScriptPass(done.id);
+      else await api.checkScriptPass({ scene_id: sceneId, kind: dept.kind, category_id: dept.category_id });
+      await onChanged();
+    } catch (e) { setError(errorText(e)); }
+  }
+
   async function setBreakdown(scene: Scene, value: SceneBreakdown) {
     setError(null);
     try { await api.updateScene(scene.id, { breakdown: value }); await onChanged(); } catch (e) { setError(errorText(e)); }
@@ -254,6 +276,13 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
     return `${number(h) ?? ''} ${s?.set_name || readHeading(h.text).set_name || h.text}`.trim();
   };
+  // The next scene this pass hasn't checked, after the one you're reading (then from the top).
+  const nextToCheck = (() => {
+    if (!dept) return null;
+    const i = heads.findIndex((h) => h.id === at);
+    const order = [...heads.slice(i + 1), ...heads.slice(0, Math.max(i, 0))];
+    return order.find((h) => h.scene_id && !checked.has(h.scene_id)) ?? null;
+  })();
   const location = scene?.location_id ? items.locations.find((l) => l.id === scene.location_id) ?? null : null;
   // The scene's elements, grouped by category in the company's order.
   const sceneElements = scene ? scene.element_ids.map((id) => items.elements.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e) : [];
@@ -265,7 +294,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
       <nav className="script-scenes" aria-label="Scenes in the script">
         <label className="label md:hidden">Go to scene
           <select className="field" value={at ?? ''} onChange={(e) => jump(e.target.value)}>
-            {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}</option>)}
+            {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}{dept && h.scene_id && checked.has(h.scene_id) ? ' ✓' : ''}</option>)}
           </select>
         </label>
         <ol className="hidden md:flex md:flex-col md:gap-0.5">
@@ -277,7 +306,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                   className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
                   <span className="w-8 shrink-0 text-muted">{number(h)}</span>
                   <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
-                  {s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
+                  {dept ? (s && checked.has(s.id) ? <span className="shrink-0 text-xs text-accent-strong" title={`${dept.label} checked`}>✓</span> : null)
+                    : s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
                     : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
                 </button>
               </li>
@@ -286,7 +316,22 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
         </ol>
       </nav>
       <div className="script-page-wrap relative min-w-0" ref={wrap}>
-        <div className="script-key" role="group" aria-label="Show highlights">
+        <div className="script-pass-bar">
+          <label className="label">Department pass
+            <select className="field" value={dept?.key ?? ''} onChange={(e) => choosePass(e.target.value)}>
+              <option value="">None: show everything</option>
+              {depts.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+            </select>
+          </label>
+          {dept && (
+            <p className="m-0 text-sm">
+              <span className="color-chip" style={{ background: dept.color }} aria-hidden="true" />
+              <span className="font-semibold">{checked.size} of {sceneIds.size} scenes checked</span>
+              <span className="text-muted"> for {dept.label}. Only {dept.label} highlights show.</span>
+            </p>
+          )}
+        </div>
+        {!dept && <div className="script-key" role="group" aria-label="Show highlights">
           <span className="text-sm text-muted">Show</span>
           {groups.map((g) => (
             <button key={g.key} type="button" aria-pressed={!hidden.has(g.key)} onClick={() => toggle(g.key)}
@@ -294,7 +339,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
               <span className="color-chip" style={{ background: g.color }} aria-hidden="true" />{g.label}<span className="text-muted">{g.n}</span>
             </button>
           ))}
-        </div>
+        </div>}
         {tagging
           ? <p className="hint mb-2 mt-0">Select words to highlight them as a character, location or element. Tap a highlight to see or remove it.</p>
           : <p className="hint mb-2 mt-0">Tap a highlight to see what it marks.{canTag ? ' Highlight on an iPad or computer.' : ''}</p>}
@@ -335,7 +380,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           // the bottom of the screen that opens to show the same.
           <details className="script-breakdown-card" open={wide || undefined} onToggle={(e) => { if (wide) (e.currentTarget as HTMLDetailsElement).open = true; }}>
             <summary className="script-breakdown-summary">
-              <span className="font-semibold">Scene {scene?.number ?? number(head) ?? ''}</span>
+              <span className="font-semibold">Scene {scene?.number ?? number(head) ?? ''}{dept && scene && checked.has(scene.id) ? ' ✓' : ''}</span>
               <span className="min-w-0 flex-1 truncate text-muted">
                 {scene ? ` · ${plural(scene.character_ids.length, 'character')} · ${plural(scene.element_ids.length, 'element')}` : ' · not linked to a scene yet'}
               </span>
@@ -348,6 +393,18 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                   scene?.pages_eighths != null ? `${eighthsText(scene.pages_eighths)} pg` : ''].filter(Boolean).join(' · ')}
               </p>
               {!scene && <p className="hint m-0">This heading isn't linked to a scene yet.</p>}
+              {scene && dept && (
+                <div className="script-pass-box">
+                  {canTag
+                    ? <button type="button" className={`btn ${checked.has(scene.id) ? 'btn-secondary' : ''}`} onClick={() => togglePass(scene.id)}>
+                      {checked.has(scene.id) ? `✓ ${dept.label} checked` : `Mark ${dept.label} checked`}
+                    </button>
+                    : <p className="m-0 text-sm">{dept.label}: {checked.has(scene.id) ? 'checked' : 'not checked yet'}</p>}
+                  {nextToCheck
+                    ? <button type="button" className="btn-link min-h-11 text-sm" onClick={() => jump(nextToCheck.id)}>Next to check: scene {number(nextToCheck)} ›</button>
+                    : <p className="hint m-0">Every scene is checked for {dept.label}.</p>}
+                </div>
+              )}
               {scene && (
                 <>
                   {canTag ? (

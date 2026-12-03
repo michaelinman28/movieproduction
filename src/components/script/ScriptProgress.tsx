@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Section, openSection } from '../Section';
-import type { Element, ElementCategory, Scene, ScriptLine } from '../../lib/api';
+import type { Element, ElementCategory, Scene, ScriptLine, ScriptPass } from '../../lib/api';
+import { departments, passProgress } from '../../lib/script/passes';
 import { itemPath } from '../../lib/links';
 
 /**
@@ -9,8 +10,10 @@ import { itemPath } from '../../lib/links';
  * loose ends still to tidy (scenes with no location or characters, elements with no
  * category, sets with no location). Each scene number jumps to it in the script.
  */
-export function ScriptProgress({ projectId, lines, scenes, elements, categories, setsWithout }: {
+export function ScriptProgress({ projectId, lines, scenes, elements, categories, passes, setsWithout }: {
   projectId: string; lines: ScriptLine[]; scenes: Scene[]; elements: Element[]; categories: ElementCategory[];
+  /** The scenes each department has checked. */
+  passes: ScriptPass[];
   /** Sets with no location (from Sets and locations). */
   setsWithout: number;
 }) {
@@ -32,6 +35,10 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
   const notDone = inScript.filter((x) => x.scene.breakdown !== 'done');
   const catIds = new Set(categories.map((c) => c.id));
   const uncategorised = elements.filter((e) => !e.category_id || !catIds.has(e.category_id));
+
+  // Department passes: only the ones started, Cast and Locations first.
+  const progress = passProgress(passes, new Set(inScript.map((x) => x.scene.id)));
+  const passing = departments(categories).filter((d) => progress.get(d.key)?.size);
 
   const jump = (headId: string) => document.getElementById(`line-${headId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const Scenes = ({ list }: { list: { scene: Scene; headId: string }[] }) => (
@@ -81,6 +88,23 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
           </li>
         ))}
       </ul>
+      <div className="flex flex-col gap-1">
+        <h4 className="m-0 text-sm font-semibold">Department passes</h4>
+        {passing.length ? (
+          <ul className="m-0 grid list-none grid-cols-1 gap-x-4 gap-y-1 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {passing.map((d) => {
+              const n = progress.get(d.key)!.size;
+              return (
+                <li key={d.key} className="flex min-w-0 items-center gap-2 text-sm">
+                  <span className="color-chip m-0" style={{ background: d.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{d.label}</span>
+                  <span className={n >= total ? 'text-accent-strong' : 'text-muted'}>{n >= total ? '✓ ' : ''}{n} of {total}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="hint m-0">No department has started a pass. Pick one in Department pass above the script.</p>}
+      </div>
     </Section>
   );
 }
