@@ -1,4 +1,8 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { NoteBox } from '../NoteBox';
+import { FloatingWindow, forgetPlace } from './FloatingNotes';
+import { NoteText } from '../NoteText';
+import { useUnsaved } from '../../lib/unsaved';
 import { Link } from 'react-router-dom';
 import type { Character, Element, ElementCategory, Location, ScriptTag, ScriptTagKind } from '../../lib/api';
 import { itemPath } from '../../lib/links';
@@ -6,7 +10,8 @@ import { titleCase } from '../../lib/script';
 import { CHARACTER_COLOR, LOCATION_COLOR, PLAIN_COLOR } from '../../lib/script/colors';
 
 /** Where a popover sits, in pixels from the top left of the script. */
-export interface PopoverAt { top: number; left: number }
+/** Where a card opens: in the script (top, left), and on screen (x, y) for the floating card. */
+export interface PopoverAt { top: number; left: number; x?: number; y?: number }
 
 export const KIND_NAMES: Record<ScriptTagKind, string> = { character: 'Character', location: 'Location', element: 'Element' };
 
@@ -48,12 +53,59 @@ export function tagLabel(items: TagItems, t: ScriptTag) {
   return `${cat}: ${name}`;
 }
 
-/** The small card beside the script: placed under the words it's about, kept on screen. */
-export function Popover({ at, onClose, label, children }: { at: PopoverAt; onClose: () => void; label: string; children: ReactNode }) {
+const PINNED_KEY = 'mp-script-card-pinned';
+function readPinned() { try { return localStorage.getItem(PINNED_KEY) === '1'; } catch { return false; } }
+function writePinned(on: boolean) { try { if (on) localStorage.setItem(PINNED_KEY, '1'); else localStorage.removeItem(PINNED_KEY); } catch { /* private mode */ } }
+
+/**
+ * The small card beside the script: placed under the words it's about, kept on screen.
+ * On iPads and computers (`floating`) it's a window that can be moved and resized, until
+ * it's pinned: then it goes back to its first size and sits under the words again, scrolling
+ * with the script. Pinned or floating is kept on this device.
+ */
+export function Popover({ at, onClose, label, children, floating = false }: {
+  at: PopoverAt; onClose: () => void; label: string; children: ReactNode;
+  /** iPads and computers: a window that can be moved and resized (like the notes window). */
+  floating?: boolean;
+}) {
+  const [pinned, setPinned] = useState(readPinned);
+  const pinnedRef = useRef<HTMLDivElement>(null);
+  const justPinned = useRef(false);
+  // After Pin, scroll the page to where the card now sits, under the words it's about.
+  useEffect(() => {
+    if (!pinned || !justPinned.current) return;
+    justPinned.current = false;
+    pinnedRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [pinned]);
+  const pin = (on: boolean) => {
+    justPinned.current = on;
+    // Pinning (and floating again) starts from where the card first opens, at its first size.
+    forgetPlace('card');
+    writePinned(on);
+    setPinned(on);
+  };
+  // Keep the selection on a laptop while a button is pressed.
+  const keepSelection = (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"], .floating-window-bar, .floating-window-grow')) e.preventDefault(); };
+  if (floating && !pinned) {
+    return (
+      <FloatingWindow store="card" title={label} onClose={onClose} closeLabel="Close" onMouseDown={keepSelection}
+        start={at.x != null && at.y != null ? { x: at.x, y: at.y } : undefined}
+        barActions={<button type="button" className="btn-link min-h-11 px-2 text-sm" onClick={() => pin(true)}
+          title="Put the card back at its first size, under the words it's about">📌 Pin</button>}>
+        {children}
+      </FloatingWindow>
+    );
+  }
   return (
-    <div className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
+    <div ref={pinnedRef} className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
       // Keep the selection on a laptop while a button is pressed.
-      onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault(); }}>
+      onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
+      {floating && (
+        <div className="-mt-2 mb-1 flex justify-end">
+          <button type="button" className="btn-link min-h-11 px-2 text-sm" onClick={() => pin(false)}
+            title="Unpin the card so you can move and resize it">Unpin ↗</button>
+        </div>
+      )}
       <button type="button" className="script-popover-close" aria-label="Close" onClick={onClose}>×</button>
       {children}
     </div>
@@ -159,8 +211,12 @@ function KindButton({ color, onClick, children }: { color: string; onClick: () =
 }
 
 /** What a highlight marks, with a link to it and (where allowed) Remove. */
-export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
+export function TagInfo({ tags, items, canEdit, busy, onRemove, onLook, sceneName }: {
   tags: ScriptTag[]; items: TagItems; canEdit: boolean; busy: boolean; onRemove: (t: ScriptTag) => void;
+  /** Saves how a character looks in a scene (the same look note as on the Characters page). */
+  onLook?: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
+  /** "scene 3", for the look note's label. */
+  sceneName?: (sceneId: string) => string;
 }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -172,6 +228,10 @@ export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
               <span className="color-chip" style={{ background: colorFor(items, t) }} aria-hidden="true" />
               {tagLabel(items, t)}
             </span>
+            {t.kind === 'character' && t.scene_id && t.character_id && (
+              <LookNote key={`${t.scene_id}:${t.character_id}`} items={items} sceneId={t.scene_id} characterId={t.character_id}
+                sceneName={sceneName?.(t.scene_id) ?? 'this scene'} canEdit={canEdit && !!onLook} onSave={onLook} />
+            )}
             <span className="flex flex-wrap items-center gap-2">
               {item && <Link to={item.to} className="inline-flex min-h-11 items-center text-sm">Open {item.name}</Link>}
               {canEdit && <button type="button" className="btn btn-secondary ml-auto text-sm" disabled={busy} onClick={() => onRemove(t)}>Remove highlight</button>}
@@ -181,5 +241,65 @@ export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
       })}
       {canEdit && <li className="hint">Removing a highlight also takes the item off the scene, unless it was already there or is highlighted again in it.</li>}
     </ul>
+  );
+}
+
+/**
+ * How a character looks in a scene (costume, hair, makeup), from a tapped highlight: the
+ * same look note as on the Characters page. Held until Save, like any form.
+ */
+export function LookNote({ items, sceneId, characterId, sceneName, canEdit, onSave }: {
+  items: TagItems; sceneId: string; characterId: string; sceneName: string; canEdit: boolean;
+  onSave?: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
+}) {
+  const character = items.characters.find((c) => c.id === characterId);
+  const link = character?.scenes.find((s) => s.scene_id === sceneId);
+  const saved = link?.look_note ?? '';
+  const [note, setNote] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const changed = note.trim() !== saved.trim();
+  useUnsaved(changed);
+  if (!character || !link) return null;
+  if (!canEdit) {
+    return saved ? <p className="m-0 text-sm"><span className="text-muted">Look in {sceneName}: </span><NoteText text={saved} /></p> : null;
+  }
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!onSave || !changed) return;
+    setBusy(true);
+    try { await onSave(sceneId, characterId, note.trim() || null); } catch { /* the page shows the error */ } finally { setBusy(false); }
+  }
+  return (
+    <form className="flex flex-col gap-1" onSubmit={save}>
+      <span className="label m-0">How {character.name} looks in {sceneName}</span>
+      <NoteBox singleLine label={`How ${character.name} looks in ${sceneName}`} value={note} maxLength={1000}
+        placeholder="e.g. Jacket torn, mud on face" onChange={setNote} />
+      <span className="flex flex-wrap items-center gap-2">
+        <button type="submit" className="btn text-sm" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save look'}</button>
+        {changed && <button type="button" className="btn-link min-h-11 text-sm" onClick={() => setNote(saved)}>Undo changes</button>}
+        {changed && <span className="hint">Unsaved changes</span>}
+      </span>
+    </form>
+  );
+}
+
+/** The card for a character's name above their lines: like a character highlight, without Remove. */
+export function CueInfo({ items, characterId, sceneId, sceneName, canEdit, onLook }: {
+  items: TagItems; characterId: string; sceneId: string | null; sceneName: string; canEdit: boolean;
+  onLook: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
+}) {
+  const t = { kind: 'character' as const, character_id: characterId, location_id: null, element_id: null };
+  const item = itemOf(items, t);
+  const character = items.characters.find((c) => c.id === characterId);
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="flex items-center text-sm">
+        <span className="color-chip" style={{ background: CHARACTER_COLOR }} aria-hidden="true" />
+        Character: {character?.name ?? 'Unknown'}
+      </span>
+      {sceneId && <LookNote key={`${sceneId}:${characterId}`} items={items} sceneId={sceneId} characterId={characterId} sceneName={sceneName} canEdit={canEdit} onSave={onLook} />}
+      {sceneId && character && !character.scenes.some((s) => s.scene_id === sceneId) && <p className="hint m-0">Not linked to this scene, so it has no look here.</p>}
+      {item && <Link to={item.to} className="inline-flex min-h-11 items-center text-sm">Open {item.name}</Link>}
+    </div>
   );
 }

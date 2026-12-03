@@ -14,6 +14,8 @@ export const itemPath = {
   shootDay: (projectId: string, id: string) => `/projects/${projectId}/shoot-days${open(id)}`,
   callSheet: (projectId: string, dayId: string) => `/projects/${projectId}/shoot-days/${dayId}`,
   location: (projectId: string, id: string) => `/projects/${projectId}/locations${open(id)}`,
+  /** A line of the project's script (the current draft), scrolled to and flashed. */
+  scriptLine: (projectId: string, lineId: string) => `/projects/${projectId}/script?line=${encodeURIComponent(lineId)}`,
   /**
    * A budget category, account or line: its row in the project's Budget detail (only for
    * people who can read the budget). A line is in one version, which the page switches to.

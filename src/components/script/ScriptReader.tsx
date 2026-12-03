@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
 import { SceneNotes } from '../Notes';
 import { FloatingWindow } from './FloatingNotes';
 import { useProject } from '../../pages/project/ProjectLayout';
-import { colorFor, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
+import { colorFor, CueInfo, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
 import { api, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
 import { errorText, labelOf, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
 import { itemPath } from '../../lib/links';
@@ -29,6 +29,7 @@ const groupOf = (items: TagItems, t: ScriptTag) =>
 type Pop =
   | { mode: 'pick'; at: PopoverAt; span: ScriptTagSpan }
   | { mode: 'info'; at: PopoverAt; ids: string[] }
+  | { mode: 'cue'; at: PopoverAt; characterId: string; sceneId: string | null }
   | { mode: 'more'; at: PopoverAt; kind: ScriptTagKind; itemId: string; name: string; quote: string; spans: ScriptTagSpan[] };
 
 /**
@@ -125,6 +126,22 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     onScroll();
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, [heads]);
+  // A link to a line (?line=<id>, from an item's "In the script"): scroll there and flash it, once.
+  const [params] = useSearchParams();
+  const wantLine = params.get('line');
+  const shownLine = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wantLine || shownLine.current === wantLine || !lines.some((l) => l.id === wantLine)) return;
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`line-${wantLine}`);
+      if (!el) return;
+      shownLine.current = wantLine;
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('script-line-flash');
+      window.setTimeout(() => el.classList.remove('script-line-flash'), 2600);
+    }, 200);
+    return () => window.clearTimeout(t);
+  }, [wantLine, lines]);
   const jump = (id: string) => {
     setAt(id);
     document.getElementById(`line-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -166,7 +183,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     const box = wrap.current!.getBoundingClientRect();
     const width = Math.min(352, box.width - 16);
     const left = Math.max(8, Math.min(rect.left - box.left, box.width - width - 8));
-    return { top: rect.bottom - box.top + 8, left };
+    return { top: rect.bottom - box.top + 8, left, x: box.left + left, y: rect.bottom + 8 };
   }, []);
 
   // A new selection in the script opens the highlight card under it.
@@ -217,6 +234,14 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
       setPop({ mode: 'info', at: placeAt(mark.getBoundingClientRect()), ids: mark.getAttribute('data-tags')!.split(',') });
       return;
     }
+    const cue = (e.target as HTMLElement).closest<HTMLElement>('[data-cue]');
+    if (cue) {
+      e.preventDefault();
+      const lineId = cue.closest<HTMLElement>('[data-line]')?.dataset.line;
+      const i = lineId ? lineIndex.get(lineId) : undefined;
+      setPop({ mode: 'cue', at: placeAt(cue.getBoundingClientRect()), characterId: cue.dataset.cue!, sceneId: i == null ? null : sceneAt(lines, i) });
+      return;
+    }
     if (pop && pop.mode !== 'more') setPop(null);
   }
 
@@ -255,6 +280,11 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
       setPop(null);
     } catch (e) { setError(errorText(e)); }
     setBusy(false);
+  }
+
+  async function saveLook(sceneId: string, characterId: string, note: string | null) {
+    setError(null);
+    try { await api.setLookNote(sceneId, characterId, note); await onChanged(); } catch (e) { setError(errorText(e)); throw e; }
   }
 
   async function remove(t: ScriptTag) {
@@ -366,22 +396,29 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           : <p className="hint mb-2 mt-0">Tap a highlight to see what it marks.{canTag ? ' Highlight on an iPad or computer.' : ''}</p>}
         {error && <p className="error">{error}</p>}
         <div onClick={onScriptClick}>
-          <ScriptText lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
+          <ScriptText cueCards lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
             colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
         </div>
         {pop?.mode === 'pick' && (
-          <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
+          <Popover floating={big} at={pop.at} label="Highlight" onClose={() => setPop(null)}>
             <TagPicker key={`${pop.span.start_line_id}:${pop.span.start_offset}:${pop.span.end_offset}`} quote={pop.span.quote} items={items} busy={busy}
               onPick={(kind, choice) => pick(pop.span, kind, choice)} />
           </Popover>
         )}
         {pop?.mode === 'info' && (
-          <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
-            <TagInfo tags={pop.ids.map((id) => tagById.get(id)).filter((t): t is ScriptTag => !!t)} items={items} canEdit={tagging} busy={busy} onRemove={remove} />
+          <Popover floating={big} at={pop.at} label="Highlight" onClose={() => setPop(null)}>
+            <TagInfo tags={pop.ids.map((id) => tagById.get(id)).filter((t): t is ScriptTag => !!t)} items={items} canEdit={tagging} busy={busy} onRemove={remove}
+              onLook={saveLook} sceneName={(id) => `scene ${sceneOf.get(id)?.number ?? ''}`.trim()} />
+          </Popover>
+        )}
+        {pop?.mode === 'cue' && (
+          <Popover floating={big} at={pop.at} label="Character" onClose={() => setPop(null)}>
+            <CueInfo items={items} characterId={pop.characterId} sceneId={pop.sceneId} canEdit={tagging} onLook={saveLook}
+              sceneName={pop.sceneId ? `scene ${sceneOf.get(pop.sceneId)?.number ?? ''}`.trim() : 'this scene'} />
           </Popover>
         )}
         {pop?.mode === 'more' && (
-          <Popover at={pop.at} label="Highlight the other mentions" onClose={() => setPop(null)}>
+          <Popover floating={big} at={pop.at} label="Highlight the other mentions" onClose={() => setPop(null)}>
             <div className="flex flex-col gap-2">
               <p className="m-0 text-sm">
                 <q className="font-semibold">{pop.quote}</q> appears {plural(pop.spans.length, 'more time')}

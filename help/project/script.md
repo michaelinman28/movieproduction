@@ -45,7 +45,7 @@ The script is set out like a printed screenplay, with page numbers between pages
 
 - On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it; a ✓ marks a scene that's broken down) and the breakdown of the scene you're reading sits on the right: its breakdown status, location, characters and elements.
 - On an iPad in portrait or a phone, pick a scene from **Go to scene**, and tap the bar at the bottom of the screen to open the scene's breakdown.
-- Tap a scene heading, a name above dialogue or anything in the breakdown to open it on its own page.
+- Tap a scene heading or anything in the breakdown to open it on its own page. Tap a name above dialogue to see how that character looks in the scene, with a link to open them.
 
 ## Breakdown progress
 
@@ -92,7 +92,21 @@ The **Show** buttons above the script are the key: each names a color and how ma
 
 ## See or remove a highlight
 
-Tap a highlight to see what it marks, with a link to open it. On an iPad or computer, **Remove highlight** takes it off. Removing the last highlight that added an item to a scene also takes the item off that scene; if the item was on the scene before you highlighted it, it stays.
+Tap a highlight to see what it marks, with a link to open it. On an iPad or computer the card is a small window: drag its top bar to move it and its bottom right corner to resize it. It opens beside the words you tapped until you move it, then stays where you put it, at the size you chose, on this device. To put it back, tap **📌 Pin** in its top bar: the card goes back to its first size and sits under the words you tapped, scrolling with the script, and the page scrolls to it. Tap **Unpin ↗** on the card to move it again. The card stays pinned or unpinned on this device. On an iPad or computer, **Remove highlight** takes it off. Removing the last highlight that added an item to a scene also takes the item off that scene; if the item was on the scene before you highlighted it, it stays.
+
+## Look notes from a highlight
+
+Tap a character's highlight, or their name above their lines, to say how they look in that scene, such as "Jacket torn, mud on face".
+
+1. Tap the character's name in the script: a highlight, or the name above what they say.
+2. Type in **How Ellie looks in scene 1** (with the character's name and scene).
+3. Tap **Save look**. **Undo changes** puts it back as it was.
+
+It's the same look note as in the character's **Scenes** on the [Characters](/help/project/characters) page, so changing it in one place changes it in both. It also prints on the [breakdown sheet](/help/project/scenes#breakdown-sheets).
+
+## In the script on a character, element or location
+
+The form of a character, element or location has an **In the script** section: every place it's highlighted in the current draft, scene by scene, with the page number and the words around it. Tap a line to open the script there; the line flashes so you can spot it, and **‹ Back to …** takes you back to the form.
 
 ## Breakdown status
 
