@@ -23,6 +23,7 @@ Tap the **Full screen** icon at the right of the Characters table's toolbar to s
 - **Casting**: status (open, auditioning, offered or cast), and the actor, stand-in and stunt double, picked from the team. Picking an actor marks the character cast.
 - **Scenes**: the scenes they're in, each with a note on how they look in that scene.
 - **Look and continuity**: what must match from shot to shot, and the elements that belong to them, such as wardrobe and props.
+- **In the script**: where they're highlighted in the script, while script import is on (see [Script](/help/project/script#in-the-script-on-a-character-element-or-location)).
 - **Notes** and, for admins, **History**.
 
 ## Who plays whom

@@ -32,6 +32,8 @@ Tap the **Full screen** icon at the right of the Elements table's toolbar to see
 | Scenes | Every scene that uses it, each with a note |
 | Description and notes | Anything else |
 
+While script import is on, the form also lists where the element is highlighted in the script (see [Script](/help/project/script#in-the-script-on-a-character-element-or-location)).
+
 ## Linking to scenes
 
 Link an element to scenes in its form or in the table's Scenes dropdown, or pick elements in a scene's form. Both are the same link.

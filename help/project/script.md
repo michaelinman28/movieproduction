@@ -94,6 +94,20 @@ The **Show** buttons above the script are the key: each names a color and how ma
 
 Tap a highlight to see what it marks, with a link to open it. On an iPad or computer, **Remove highlight** takes it off. Removing the last highlight that added an item to a scene also takes the item off that scene; if the item was on the scene before you highlighted it, it stays.
 
+## Look notes from a highlight
+
+Tap a character's highlight to say how they look in that scene, such as "Jacket torn, mud on face".
+
+1. Tap the character's name in the script.
+2. Type in **How Ellie looks in scene 1** (with the character's name and scene).
+3. Tap **Save look**. **Undo changes** puts it back as it was.
+
+It's the same look note as in the character's **Scenes** on the [Characters](/help/project/characters) page, so changing it in one place changes it in both. It also prints on the [breakdown sheet](/help/project/scenes#breakdown-sheets).
+
+## In the script on a character, element or location
+
+The form of a character, element or location has an **In the script** section: every place it's highlighted in the current draft, scene by scene, with the page number and the words around it. Tap a line to open the script there; the line flashes so you can spot it, and **‹ Back to …** takes you back to the form.
+
 ## Breakdown status
 
 Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's breakdown card. The same status is on the [Scenes](/help/project/scenes) page.

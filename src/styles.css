@@ -978,3 +978,7 @@ a.mention:hover { text-decoration: underline; }
   background: linear-gradient(135deg, transparent 0 66%, var(--color-muted) 66% 70%, transparent 70% 78%, var(--color-muted) 78% 82%, transparent 82%) no-repeat right 4px bottom 4px / 18px 18px;
 }
 @media print { .floating-window { display: none !important; } }
+
+/* A script line opened from a link ("In the script" on an item's form). */
+@keyframes script-line-flash { 0%, 60% { background: var(--color-accent-soft); } 100% { background: transparent; } }
+.script-line-flash { animation: script-line-flash 2.6s ease-out; border-radius: 0.25rem; }

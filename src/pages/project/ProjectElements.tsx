@@ -17,6 +17,7 @@ import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
+import { ScriptAppearances } from '../../components/script/ScriptAppearances';
 import { HIGHLIGHT_COLORS, colorName, colorsTaken } from '../../lib/script/colors';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
@@ -407,6 +408,7 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
         </div>
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
+      <ScriptAppearances kind="element" id={el.id} />
       <ItemMentions projectId={el.project_id} kind="element" id={el.id} />
       <ItemJournal projectId={el.project_id} kind="element" id={el.id} />
       {isAdmin && <ItemHistory companyId={companyId} kind="elements" id={el.id} refresh={el.updated_at} />}

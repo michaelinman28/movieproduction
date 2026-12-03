@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
 import { SceneNotes } from '../Notes';
@@ -125,6 +125,22 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     onScroll();
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, [heads]);
+  // A link to a line (?line=<id>, from an item's "In the script"): scroll there and flash it, once.
+  const [params] = useSearchParams();
+  const wantLine = params.get('line');
+  const shownLine = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wantLine || shownLine.current === wantLine || !lines.some((l) => l.id === wantLine)) return;
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`line-${wantLine}`);
+      if (!el) return;
+      shownLine.current = wantLine;
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('script-line-flash');
+      window.setTimeout(() => el.classList.remove('script-line-flash'), 2600);
+    }, 200);
+    return () => window.clearTimeout(t);
+  }, [wantLine, lines]);
   const jump = (id: string) => {
     setAt(id);
     document.getElementById(`line-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -257,6 +273,11 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     setBusy(false);
   }
 
+  async function saveLook(sceneId: string, characterId: string, note: string | null) {
+    setError(null);
+    try { await api.setLookNote(sceneId, characterId, note); await onChanged(); } catch (e) { setError(errorText(e)); throw e; }
+  }
+
   async function remove(t: ScriptTag) {
     setBusy(true); setError(null);
     try {
@@ -377,7 +398,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
         )}
         {pop?.mode === 'info' && (
           <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
-            <TagInfo tags={pop.ids.map((id) => tagById.get(id)).filter((t): t is ScriptTag => !!t)} items={items} canEdit={tagging} busy={busy} onRemove={remove} />
+            <TagInfo tags={pop.ids.map((id) => tagById.get(id)).filter((t): t is ScriptTag => !!t)} items={items} canEdit={tagging} busy={busy} onRemove={remove}
+              onLook={saveLook} sceneName={(id) => `scene ${sceneOf.get(id)?.number ?? ''}`.trim()} />
           </Popover>
         )}
         {pop?.mode === 'more' && (

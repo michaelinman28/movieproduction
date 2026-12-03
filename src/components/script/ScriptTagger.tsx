@@ -1,4 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { NoteBox } from '../NoteBox';
+import { NoteText } from '../NoteText';
+import { useUnsaved } from '../../lib/unsaved';
 import { Link } from 'react-router-dom';
 import type { Character, Element, ElementCategory, Location, ScriptTag, ScriptTagKind } from '../../lib/api';
 import { itemPath } from '../../lib/links';
@@ -159,8 +162,12 @@ function KindButton({ color, onClick, children }: { color: string; onClick: () =
 }
 
 /** What a highlight marks, with a link to it and (where allowed) Remove. */
-export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
+export function TagInfo({ tags, items, canEdit, busy, onRemove, onLook, sceneName }: {
   tags: ScriptTag[]; items: TagItems; canEdit: boolean; busy: boolean; onRemove: (t: ScriptTag) => void;
+  /** Saves how a character looks in a scene (the same look note as on the Characters page). */
+  onLook?: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
+  /** "scene 3", for the look note's label. */
+  sceneName?: (sceneId: string) => string;
 }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -172,6 +179,10 @@ export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
               <span className="color-chip" style={{ background: colorFor(items, t) }} aria-hidden="true" />
               {tagLabel(items, t)}
             </span>
+            {t.kind === 'character' && t.scene_id && t.character_id && (
+              <LookNote key={`${t.scene_id}:${t.character_id}`} items={items} sceneId={t.scene_id} characterId={t.character_id}
+                sceneName={sceneName?.(t.scene_id) ?? 'this scene'} canEdit={canEdit && !!onLook} onSave={onLook} />
+            )}
             <span className="flex flex-wrap items-center gap-2">
               {item && <Link to={item.to} className="inline-flex min-h-11 items-center text-sm">Open {item.name}</Link>}
               {canEdit && <button type="button" className="btn btn-secondary ml-auto text-sm" disabled={busy} onClick={() => onRemove(t)}>Remove highlight</button>}
@@ -181,5 +192,44 @@ export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
       })}
       {canEdit && <li className="hint">Removing a highlight also takes the item off the scene, unless it was already there or is highlighted again in it.</li>}
     </ul>
+  );
+}
+
+/**
+ * How a character looks in a scene (costume, hair, makeup), from a tapped highlight: the
+ * same look note as on the Characters page. Held until Save, like any form.
+ */
+function LookNote({ items, sceneId, characterId, sceneName, canEdit, onSave }: {
+  items: TagItems; sceneId: string; characterId: string; sceneName: string; canEdit: boolean;
+  onSave?: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
+}) {
+  const character = items.characters.find((c) => c.id === characterId);
+  const link = character?.scenes.find((s) => s.scene_id === sceneId);
+  const saved = link?.look_note ?? '';
+  const [note, setNote] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const changed = note.trim() !== saved.trim();
+  useUnsaved(changed);
+  if (!character || !link) return null;
+  if (!canEdit) {
+    return saved ? <p className="m-0 text-sm"><span className="text-muted">Look in {sceneName}: </span><NoteText text={saved} /></p> : null;
+  }
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!onSave || !changed) return;
+    setBusy(true);
+    try { await onSave(sceneId, characterId, note.trim() || null); } catch { /* the page shows the error */ } finally { setBusy(false); }
+  }
+  return (
+    <form className="flex flex-col gap-1" onSubmit={save}>
+      <span className="label m-0">How {character.name} looks in {sceneName}</span>
+      <NoteBox singleLine label={`How ${character.name} looks in ${sceneName}`} value={note} maxLength={1000}
+        placeholder="e.g. Jacket torn, mud on face" onChange={setNote} />
+      <span className="flex flex-wrap items-center gap-2">
+        <button type="submit" className="btn text-sm" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save look'}</button>
+        {changed && <button type="button" className="btn-link min-h-11 text-sm" onClick={() => setNote(saved)}>Undo changes</button>}
+        {changed && <span className="hint">Unsaved changes</span>}
+      </span>
+    </form>
   );
 }

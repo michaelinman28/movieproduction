@@ -28,6 +28,8 @@ Tap the **Full screen** icon at the right of the Locations table's toolbar to se
 | Parking | Where cast and crew park |
 | Nearest hospital | Printed on call sheets for safety |
 
+While script import is on, the form also lists where the location is highlighted in the script (see [Script](/help/project/script#in-the-script-on-a-character-element-or-location)).
+
 ## Not using
 
 Locations marked **Not using** are hidden from the list and aren't offered for tasks. Tick **Show the ones we're not using** to see them again.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { openSection, Section } from '../../components/Section';
 import { helpUrl } from '../../components/HelpLink';
 import { ScriptImport } from '../../components/script/ScriptImport';
@@ -29,6 +30,10 @@ export function ProjectScript() {
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
   }, []);
+  // A link to a line opens the Script section if it was folded (the reader then scrolls there).
+  const [params] = useSearchParams();
+  const lineLink = params.get('line');
+  useEffect(() => { if (lineLink) openSection('project.script'); }, [lineLink]);
   const addNote = () => { openSection('project.script'); window.setTimeout(() => window.dispatchEvent(new Event(ADD_SCENE_NOTE)), 0); };
   const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
   const [lines, setLines] = useState<ScriptLine[]>([]);
