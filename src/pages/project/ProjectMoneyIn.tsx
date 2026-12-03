@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { FormTitle } from '../../components/FormTitle';
-import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { ItemHistory } from '../../components/ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../../components/LatticeGrid';
 import { NoteBox } from '../../components/NoteBox';
@@ -11,7 +11,7 @@ import { CashChart } from '../../components/budget/CashChart';
 import { api, type FundingKind, type FundingPayment, type FundingPaymentInput, type FundingSource, type FundingSourceInput, type FundingStatus, type MoneyIn } from '../../lib/api';
 import { money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { emailProblem, formatPhone } from '../../lib/contact';
-import { errorText, labelOf, longDate, shortDate, valueOf } from '../../lib/format';
+import { errorText, labelOf, longDate, shortDate, tableDate, valueOf } from '../../lib/format';
 import { DETAILS_ICON, TRASH_ICON } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { FUNDING_KINDS, FUNDING_STATUSES, cashSummary, cashWeeks, counts, fundingStatusPill, weekEnd, type CashWeek } from '../../lib/moneyIn';
@@ -157,6 +157,8 @@ function CashPosition({ data, isManager, reload, messages }: { data: MoneyIn; is
 interface SourceRow {
   id: string; name: string; kind: string; status: string; pledged: number; received: number; expected: number; unscheduled: number;
   next: string; contact: string; email: string; phone: string; notes: string; notesRaw: string;
+  /** Payments on it, and whether it can be deleted (no money received from it). */
+  payments: number; canDelete: boolean;
 }
 
 function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, messages }: {
@@ -178,6 +180,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     pledged: Number(s.pledged), received: s.received, expected: counts(s.status) ? s.expected : 0, unscheduled: counts(s.status) ? s.unscheduled : 0,
     next: counts(s.status) ? s.next_expected ?? '' : '', contact: s.contact_name ?? '', email: s.contact_email ?? '', phone: s.contact_phone ?? '',
     notes: notePlain(s.notes), notesRaw: s.notes ?? '',
+    payments: s.payments.length, canDelete: !s.payments.some((p) => p.received_on),
   })), [sources]);
 
   const fs = useTableFullScreen('mp-funding-full', {
@@ -206,12 +209,23 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       totalsRow: true, totalsLabel: 'Total',
       emptyMessage: 'No funding sources yet',
       columns: [
-        {
+        // Full screen has no forms: a trash can deletes the row, and Payments opens its payments
+        // in full screen. Otherwise the Details icon opens the source's form under the table.
+        fs.full ? {
+          field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false,
+          render: ({ data: r }: { data: SourceRow }) => (!r ? '' : r.canDelete
+            ? `<button type="button" class="budget-icon budget-icon-danger" data-source-delete="${gridEsc(r.id)}" title="Delete this source" aria-label="Delete ${gridEsc(r.name)}">${TRASH_ICON}</button>`
+            : `<span class="budget-icon opacity-40" title="Money has come in from it, so it can't be deleted. Mark it Declined instead.">${TRASH_ICON}</span>`),
+        } : {
           field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a source\'s details below the table',
           render: ({ data: r }: { data: SourceRow }) => (r
             ? `<button type="button" class="budget-icon" data-source-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.name)}">${DETAILS_ICON}</button>` : ''),
         },
         { field: 'name', header: 'Source', width: 190, editable: true },
+        ...(fs.full ? [{
+          field: 'pay', header: 'Payments', width: 140, filter: false, sortable: false,
+          render: ({ data: r }: { data: SourceRow }) => (r ? subFullButton('open-payments', r.id, `Payments${r.payments ? ` (${r.payments})` : ''}`, `Open ${r.name}'s payments in full screen`) : ''),
+        }] : []),
         {
           field: 'kind', header: 'Kind', width: 190, editable: true, editor: 'select', editorOptions: FUNDING_KINDS.map((k) => k.label),
           render: ({ value }: { value: string }) => gridDropdown(gridEsc(value)),
@@ -225,7 +239,11 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
         cash('received', 'Received', 'Payments received'),
         cash('expected', 'Expected', 'Payments set up but not received yet (pledged and signed sources)'),
         cash('unscheduled', 'Not scheduled', 'Pledged but not set up as a payment yet'),
-        { field: 'next', header: 'Next due', type: 'date', width: 130, headerTooltip: 'The earliest payment still expected' },
+        {
+          field: 'next', header: 'Next due', type: 'date', width: 140, headerTooltip: 'The earliest payment still expected. Tap it to see the payments',
+          render: ({ data: r }: { data: SourceRow }) => (r?.next
+            ? `<button type="button" class="btn-link text-sm" data-open-payments="${gridEsc(r.id)}" title="See ${gridEsc(r.name)}'s payments">${gridEsc(tableDate(r.next))}</button>` : ''),
+        },
         { field: 'contact', header: 'Contact', width: 160, editable: true },
         { field: 'phone', header: 'Phone', width: 140, editable: true },
         { field: 'email', header: 'Email', width: 200, editable: true },
@@ -235,7 +253,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
         },
       ],
     };
-  }, [projectId, fs.toolbarButtons]);
+  }, [projectId, fs.toolbarButtons, fs.full]);
 
   async function saveCell(ev: { data: SourceRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -298,12 +316,46 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     if (id) setReveal({ id, n: Date.now() });
     setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   }
+  // A source's payments: from full screen, in their own full screen (leaving it comes back
+  // here, still full screen); otherwise in the source's form, scrolled to Payments.
+  const [paymentsFrom, setPaymentsFrom] = useState<string | null>(null);
+  function openPayments(id: string) {
+    if (fs.full) {
+      openSubFull('mp-payments-full');
+      setPaymentsFrom(id);
+      setSelectedId(id);
+      fs.setFull(false);
+      return;
+    }
+    openDetails(id);
+    openSection('project.money.source.payments');
+    setTimeout(() => document.querySelector(`[data-form-for="${id}"] [data-payments]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+  }
+  function backFromPayments() {
+    const id = paymentsFrom;
+    setPaymentsFrom(null);
+    setSelectedId(null);
+    fs.setFull(true);
+    if (id) setReveal({ id, n: Date.now() });
+  }
+  function removeRow(id: string) {
+    const s = sources.find((x) => x.id === id);
+    if (s && window.confirm(`Delete ${s.name}?${s.payments.length ? ' Its expected payments go with it.' : ''}`)) {
+      void run(() => api.deleteFundingSource(s.id), `Deleted ${s.name}.`);
+    }
+  }
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
-    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-source-open]');
-    if (!btn || ev.button !== 0) return;
+    if (ev.button !== 0) return;
+    const el = ev.target as HTMLElement;
+    const open = el.closest<HTMLElement>('[data-source-open]');
+    const pay = el.closest<HTMLElement>('[data-open-payments]');
+    const del = el.closest<HTMLElement>('[data-source-delete]');
+    if (!open && !pay && !del) return;
     ev.preventDefault();
     ev.stopPropagation();
-    openDetails(btn.dataset.sourceOpen!);
+    if (open) openDetails(open.dataset.sourceOpen!);
+    else if (pay) openPayments(pay.dataset.openPayments!);
+    else if (del) removeRow(del.dataset.sourceDelete!);
   }
 
   const selected = sources.find((s) => s.id === selectedId) ?? null;
@@ -330,14 +382,14 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       </form>
       <p className="hint">Only company admins and budget managers see this list. Budget viewers see the cash position, never who put in what.</p>
       {rows.length > 0 && (
-        <TableHint more="Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Drag a column header to the bar above the table to group by it, for example by Kind. Payments are in each source's details.">
+        <TableHint more="Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Drag a column header to the bar above the table to group by it, for example by Kind. Tap a Next due date to see the source's payments. In full screen, each row has a trash can and a Payments button.">
           Tap the Details icon at the left of a source to see and add its payments.
         </TableHint>
       )}
       <FullScreenTable fs={fs} title="Funding sources" summary={summary} messages={messages}>
         {(t) => (
           <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
-            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-source-open]')) e.preventDefault(); }}>
+            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-source-open],[data-open-payments],[data-source-delete]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(165, rows.length + 1, 420)} on={{ cellValueChanged: saveCell }} />
@@ -346,7 +398,8 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       </FullScreenTable>
       {selected && !fs.full && (
         <div className="mt-2">
-          <SourcePanel key={selected.id} s={selected} companyId={companyId} isAdmin={isAdmin} run={run}
+          <SourcePanel key={selected.id} s={selected} companyId={companyId} isAdmin={isAdmin} run={run} reload={reload} messages={messages}
+            onPaymentsBack={paymentsFrom === selected.id ? backFromPayments : undefined}
             onDeleted={() => setSelectedId(null)} onClose={closeDetails} />
         </div>
       )}
@@ -354,8 +407,11 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   );
 }
 
-function SourcePanel({ s, companyId, isAdmin, run, onDeleted, onClose }: {
-  s: FundingSource; companyId: string; isAdmin: boolean; run: Run; onDeleted: () => void; onClose: () => void;
+function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsBack, onDeleted, onClose }: {
+  s: FundingSource; companyId: string; isAdmin: boolean; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
+  /** Set when its payments were opened from the sources' full screen: leaving theirs goes back there. */
+  onPaymentsBack?: () => void;
+  onDeleted: () => void; onClose: () => void;
 }) {
   const initial = useMemo(() => ({
     name: s.name, kind: s.kind as string, status: s.status as string, pledged: String(Number(s.pledged) || ''),
@@ -445,7 +501,7 @@ function SourcePanel({ s, companyId, isAdmin, run, onDeleted, onClose }: {
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
       <Section id="project.money.source.payments" title="Payments" level="h4" summary={s.payments.length || undefined}>
-        <Payments s={s} run={run} />
+        <div data-payments><Payments s={s} run={run} reload={reload} messages={messages} onBack={onPaymentsBack} /></div>
       </Section>
       {isAdmin && <ItemHistory companyId={companyId} kind="funding_sources" id={s.id} refresh={s.updated_at} />}
       <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove} disabled={anyReceived}
@@ -454,20 +510,43 @@ function SourcePanel({ s, companyId, isAdmin, run, onDeleted, onClose }: {
   );
 }
 
-interface PaymentRow { id: string; amount: number; expected: string; received: string; description: string }
+interface PaymentRow { id: string; amount: number; status: string; expected: string; received: string; description: string }
+
+const PAYMENT_STATUSES = ['Expected', 'Received'];
 
 /** A source's payments: a table that saves as you go, and an add row. */
-function Payments({ s, run }: { s: FundingSource; run: Run }) {
+function Payments({ s, run, reload, messages, onBack }: {
+  s: FundingSource; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode; onBack?: () => void;
+}) {
+  const gridRef = useRef<unknown>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const fs = useTableFullScreen('mp-payments-full', {
+    what: 'payments', section: 'project.money.source.payments', refresh: reload,
+    add: { label: 'Add payment', onAdd: () => void addInTable() },
+    back: onBack ? { label: 'Funding sources', onBack } : undefined,
+  });
+  /** Full screen's Add: a payment of what's not scheduled yet (or the last payment's amount), then type its date. */
+  async function addInTable() {
+    const last = s.payments[s.payments.length - 1];
+    const guess = s.unscheduled > 0 ? s.unscheduled : last ? Number(last.amount) : Number(s.pledged) || 0;
+    let id = '';
+    if (await run(async () => { id = (await api.addFundingPayment(s.id, { amount: guess || 1 })).id; },
+      guess ? `Added a ${money(guess)} payment from ${s.name}. Type the date it's expected.` : `Added a payment from ${s.name}. Type its amount.`)) {
+      setReveal({ id, n: Date.now() });
+      editNewRow(() => gridRef.current, id, guess ? 'expected' : 'amount');
+    }
+  }
   const [amount, setAmount] = useState(s.unscheduled ? String(s.unscheduled) : '');
   const [expected, setExpected] = useState('');
   const [received, setReceived] = useState(false);
   const [what, setWhat] = useState('');
   const rows = useMemo<PaymentRow[]>(() => s.payments.map((p: FundingPayment) => ({
-    id: p.id, amount: Number(p.amount), expected: p.expected_on ?? '', received: p.received_on ?? '', description: p.description ?? '',
+    id: p.id, amount: Number(p.amount), status: p.received_on ? 'Received' : 'Expected', expected: p.expected_on ?? '', received: p.received_on ?? '', description: p.description ?? '',
   })), [s.payments]);
   const options = useMemo(() => ({
     rowId: (r: PaymentRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false, selection: null,
+    toolbar: {}, groupPanel: false, statusBar: false, selection: null,
+    toolbarButtons: fs.toolbarButtons,
     totalsRow: true, totalsLabel: 'Total',
     emptyMessage: 'No payments yet',
     columns: [
@@ -477,11 +556,16 @@ function Payments({ s, run }: { s: FundingSource; run: Run }) {
       },
       { field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text', editable: true,
         totalValue: (list: PaymentRow[]) => list.reduce((n, r) => n + r.amount, 0) },
+      {
+        field: 'status', header: 'Status', width: 125, editable: true, editor: 'select', editorOptions: PAYMENT_STATUSES,
+        render: ({ value }: { value: string }) => gridDropdown(`<span class="task-pill ${value === 'Received' ? 'task-pill-fund-signed' : ''}">${gridEsc(value)}</span>`),
+        headerTooltip: 'Pick Received when the money arrives: today becomes its Received date',
+      },
       { field: 'expected', header: 'Expected', type: 'date', width: 140, editable: true, headerTooltip: 'When it\'s due' },
       { field: 'received', header: 'Received', type: 'date', width: 140, editable: true, headerTooltip: 'When it arrived. Empty: still expected' },
       { field: 'description', header: 'Note', width: 240, editable: true },
     ],
-  }), []);
+  }), [fs.toolbarButtons]);
 
   async function saveCell(ev: { data: PaymentRow; column: string; newValue: unknown }) {
     const v = typeof ev.newValue === 'string' ? ev.newValue.trim() : ev.newValue;
@@ -489,6 +573,11 @@ function Payments({ s, run }: { s: FundingSource; run: Run }) {
     const patch: FundingPaymentInput = {};
     switch (ev.column) {
       case 'amount': { const n = typeof v === 'number' ? v : parseMoney(text); if (n == null || Number.isNaN(n) || n <= 0) return void run(async () => { throw new Error('Type an amount above zero.'); }); patch.amount = n; break; }
+      case 'status':
+        if (text === 'Received' && !ev.data.received) patch.received_on = today();
+        else if (text === 'Expected' && ev.data.received) patch.received_on = null;
+        else return;
+        break;
       case 'expected': patch.expected_on = text ? text.slice(0, 10) : null; break;
       case 'received': patch.received_on = text ? text.slice(0, 10) : null; break;
       case 'description': patch.description = text || null; break;
@@ -527,11 +616,15 @@ function Payments({ s, run }: { s: FundingSource; run: Run }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {rows.length > 0 && (
-        <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.money.source.payments" options={options} rows={rows} height={gridHeight(95, rows.length + 1, 320)} on={{ cellValueChanged: saveCell }} />
-        </div>
-      )}
+      <FullScreenTable fs={fs} title={`${s.name}: payments`} summary={`${money(s.received)} received, ${money(s.expected)} expected`} messages={messages}>
+        {(t) => (
+          <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
+            <LatticeGrid stateId="project.money.source.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+              onReady={(g: unknown) => { gridRef.current = g; }}
+              height={t.height ?? gridHeight(140, Math.max(rows.length, 1) + 1, 360)} on={{ cellValueChanged: saveCell }} />
+          </div>
+        )}
+      </FullScreenTable>
       {!rows.length && <p className="hint">No payments yet. Add each payment you expect, with its date, then mark it received when the money arrives.</p>}
       {waiting.length > 0 && (
         <div className="flex flex-wrap gap-2">

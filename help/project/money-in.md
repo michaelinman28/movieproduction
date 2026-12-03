@@ -48,7 +48,15 @@ Tap the **Full screen** icon to see the whole table, and **Refresh** to load the
 
 The kinds are **Investor (equity)**, **Loan**, **Grant**, **Sponsor or product placement**, **Tax credit or rebate**, **Pre-sale**, **Crowdfunding**, **Own money** and **Other**.
 
-You can change any of these straight in the table too: tap **Kind** or **Status** to pick from a list, or double-tap (or double-click) a cell to type. Drag a column header, such as **Kind**, to the bar above the table to group the sources by it. In full screen, **+ Add source** adds a new row and starts typing its name.
+You can change any of these straight in the table too: tap **Kind** or **Status** to pick from a list, or double-tap (or double-click) a cell to type. Drag a column header, such as **Kind**, to the bar above the table to group the sources by it. Tap a **Next due** date to see that source's payments.
+
+### Work in full screen
+
+Tap the **Full screen** icon at the right of the table's toolbar to see just the sources, and change them right in the table:
+
+- **+ Add source** (just **+** on a phone) adds a row and starts typing its name.
+- The **trash can** at the left of a row deletes it. It's grey for a source that money has come in from, which can't be deleted.
+- **Payments** on a row opens that source's payments in full screen, with **+ Add payment**. A new payment starts with the amount not scheduled yet (or the last payment's amount), ready for you to type the date it's expected. Tap **‹ Funding sources** to go back to the sources, still in full screen.
 
 ### Payments
 
@@ -58,7 +66,7 @@ Each source's money comes in as one or more payments. Tap the **Details** icon a
 2. Tick **Already received** if the money is already in, and the date becomes **Received on**.
 3. Tap **Add payment**.
 
-When an expected payment arrives, tap its **received today** button, or type the date in its **Received** cell. Change any payment straight in its table, or tap the trash can to delete it.
+When an expected payment arrives, tap its **received today** button, pick **Received** in its **Status** cell (today becomes its received date), or type the date in its **Received** cell. Change any payment straight in its table, or tap the trash can to delete it.
 
 The table of sources shows each one's **Received**, **Expected** (payments set up but not in yet), **Not scheduled** (pledged but not set up as a payment yet) and **Next due**.
 
