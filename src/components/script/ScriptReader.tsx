@@ -19,6 +19,8 @@ const lab = <T extends string>(list: { value: T; label: string }[], v: T | null)
 const HIDDEN_KEY = 'mp-script-hidden';
 const PASS_KEY = 'mp-script-pass';
 const NOTES_OUT_KEY = 'mp-script-notes-out';
+/** Sent by the Script heading's Add a note link: open the notes window, ready to type. */
+export const ADD_SCENE_NOTE = 'mp:script-add-note';
 
 /** Which group of the key a highlight belongs to: characters, locations, or an element category. */
 const groupOf = (items: TagItems, t: ScriptTag) =>
@@ -65,6 +67,15 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   const [notesOut, setNotesOutState] = useState(() => { try { return localStorage.getItem(NOTES_OUT_KEY) === '1'; } catch { return false; } });
   const setNotesOut = (v: boolean) => { setNotesOutState(v); try { if (v) localStorage.setItem(NOTES_OUT_KEY, '1'); else localStorage.removeItem(NOTES_OUT_KEY); } catch { /* private mode */ } };
   const floating = notesOut && big;
+  useEffect(() => {
+    const open = () => {
+      setNotesOut(true);
+      // Once the window shows, put the cursor in its note box.
+      window.setTimeout(() => (document.querySelector('.floating-window textarea, .floating-window [contenteditable="true"]') as HTMLElement | null)?.focus(), 150);
+    };
+    window.addEventListener(ADD_SCENE_NOTE, open);
+    return () => window.removeEventListener(ADD_SCENE_NOTE, open);
+  }, []);
 
   // ---- The key: which kinds of highlight show ----
   const [hidden, setHidden] = useState<Set<string>>(() => {

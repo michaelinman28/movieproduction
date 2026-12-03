@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Section } from '../../components/Section';
+import { openSection, Section } from '../../components/Section';
 import { helpUrl } from '../../components/HelpLink';
 import { ScriptImport } from '../../components/script/ScriptImport';
-import { ScriptReader } from '../../components/script/ScriptReader';
+import { ADD_SCENE_NOTE, ScriptReader } from '../../components/script/ScriptReader';
 import { ScriptProgress } from '../../components/script/ScriptProgress';
 import { ScriptSets, setsOf } from '../../components/script/ScriptSets';
 import { ScriptChanges } from '../../components/script/ScriptChanges';
@@ -20,6 +20,8 @@ const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', doc
  */
 export function ProjectScript() {
   const { project, projectId, isAdmin, reloadLocations } = useProject();
+  // The Script heading's Add a note: open the section if folded, then the notes window.
+  const addNote = () => { openSection('project.script'); window.setTimeout(() => window.dispatchEvent(new Event(ADD_SCENE_NOTE)), 0); };
   const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
   const [lines, setLines] = useState<ScriptLine[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -162,7 +164,9 @@ export function ProjectScript() {
         </div>
       )}
       {current && (
-        <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3">
+        <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3"
+          actions={<button type="button" className="btn-link hidden min-h-11 sm:inline-flex sm:items-center" onClick={addNote}
+            title="Add a note to the scene you're reading, in a window you can move and resize">Add a note</button>}>
           <div className="flex flex-wrap items-center gap-2">
             <p className="hint m-0 flex-1">
               Read the script with each scene's breakdown beside it. Tap a scene heading or a name to open it.
