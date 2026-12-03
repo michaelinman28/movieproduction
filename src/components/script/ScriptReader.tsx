@@ -183,7 +183,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     const box = wrap.current!.getBoundingClientRect();
     const width = Math.min(352, box.width - 16);
     const left = Math.max(8, Math.min(rect.left - box.left, box.width - width - 8));
-    return { top: rect.bottom - box.top + 8, left };
+    return { top: rect.bottom - box.top + 8, left, x: box.left + left, y: rect.bottom + 8 };
   }, []);
 
   // A new selection in the script opens the highlight card under it.
@@ -400,25 +400,25 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
             colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
         </div>
         {pop?.mode === 'pick' && (
-          <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
+          <Popover floating={big} at={pop.at} label="Highlight" onClose={() => setPop(null)}>
             <TagPicker key={`${pop.span.start_line_id}:${pop.span.start_offset}:${pop.span.end_offset}`} quote={pop.span.quote} items={items} busy={busy}
               onPick={(kind, choice) => pick(pop.span, kind, choice)} />
           </Popover>
         )}
         {pop?.mode === 'info' && (
-          <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
+          <Popover floating={big} at={pop.at} label="Highlight" onClose={() => setPop(null)}>
             <TagInfo tags={pop.ids.map((id) => tagById.get(id)).filter((t): t is ScriptTag => !!t)} items={items} canEdit={tagging} busy={busy} onRemove={remove}
               onLook={saveLook} sceneName={(id) => `scene ${sceneOf.get(id)?.number ?? ''}`.trim()} />
           </Popover>
         )}
         {pop?.mode === 'cue' && (
-          <Popover at={pop.at} label="Character" onClose={() => setPop(null)}>
+          <Popover floating={big} at={pop.at} label="Character" onClose={() => setPop(null)}>
             <CueInfo items={items} characterId={pop.characterId} sceneId={pop.sceneId} canEdit={tagging} onLook={saveLook}
               sceneName={pop.sceneId ? `scene ${sceneOf.get(pop.sceneId)?.number ?? ''}`.trim() : 'this scene'} />
           </Popover>
         )}
         {pop?.mode === 'more' && (
-          <Popover at={pop.at} label="Highlight the other mentions" onClose={() => setPop(null)}>
+          <Popover floating={big} at={pop.at} label="Highlight the other mentions" onClose={() => setPop(null)}>
             <div className="flex flex-col gap-2">
               <p className="m-0 text-sm">
                 <q className="font-semibold">{pop.quote}</q> appears {plural(pop.spans.length, 'more time')}

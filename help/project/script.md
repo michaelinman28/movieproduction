@@ -92,7 +92,7 @@ The **Show** buttons above the script are the key: each names a color and how ma
 
 ## See or remove a highlight
 
-Tap a highlight to see what it marks, with a link to open it. On an iPad or computer, **Remove highlight** takes it off. Removing the last highlight that added an item to a scene also takes the item off that scene; if the item was on the scene before you highlighted it, it stays.
+Tap a highlight to see what it marks, with a link to open it. On an iPad or computer the card is a small window: drag its top bar to move it and its bottom right corner to resize it. It opens beside the words you tapped until you move it, then stays where you put it, at the size you chose, on this device. On an iPad or computer, **Remove highlight** takes it off. Removing the last highlight that added an item to a scene also takes the item off that scene; if the item was on the scene before you highlighted it, it stays.
 
 ## Look notes from a highlight
 

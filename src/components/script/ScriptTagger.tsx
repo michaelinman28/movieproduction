@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { NoteBox } from '../NoteBox';
+import { FloatingWindow } from './FloatingNotes';
 import { NoteText } from '../NoteText';
 import { useUnsaved } from '../../lib/unsaved';
 import { Link } from 'react-router-dom';
@@ -9,7 +10,8 @@ import { titleCase } from '../../lib/script';
 import { CHARACTER_COLOR, LOCATION_COLOR, PLAIN_COLOR } from '../../lib/script/colors';
 
 /** Where a popover sits, in pixels from the top left of the script. */
-export interface PopoverAt { top: number; left: number }
+/** Where a card opens: in the script (top, left), and on screen (x, y) for the floating card. */
+export interface PopoverAt { top: number; left: number; x?: number; y?: number }
 
 export const KIND_NAMES: Record<ScriptTagKind, string> = { character: 'Character', location: 'Location', element: 'Element' };
 
@@ -52,7 +54,21 @@ export function tagLabel(items: TagItems, t: ScriptTag) {
 }
 
 /** The small card beside the script: placed under the words it's about, kept on screen. */
-export function Popover({ at, onClose, label, children }: { at: PopoverAt; onClose: () => void; label: string; children: ReactNode }) {
+export function Popover({ at, onClose, label, children, floating = false }: {
+  at: PopoverAt; onClose: () => void; label: string; children: ReactNode;
+  /** iPads and computers: a window that can be moved and resized (like the notes window). */
+  floating?: boolean;
+}) {
+  // Keep the selection on a laptop while a button is pressed.
+  const keepSelection = (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"], .floating-window-bar, .floating-window-grow')) e.preventDefault(); };
+  if (floating) {
+    return (
+      <FloatingWindow store="card" title={label} onClose={onClose} closeLabel="Close" onMouseDown={keepSelection}
+        start={at.x != null && at.y != null ? { x: at.x, y: at.y } : undefined}>
+        {children}
+      </FloatingWindow>
+    );
+  }
   return (
     <div className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
       // Keep the selection on a laptop while a button is pressed.

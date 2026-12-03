@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
-const POS_KEY = 'mp-script-notes-pos';
-const SIZE_KEY = 'mp-script-notes-size';
+/** Where each window's place and size are kept on this device ('notes' by default). */
+const keys = (store: string) => ({ pos: store === 'notes' ? 'mp-script-notes-pos' : `mp-script-${store}-pos`, size: store === 'notes' ? 'mp-script-notes-size' : `mp-script-${store}-size` });
 const MIN_W = 240;
 const MIN_H = 160;
 const MARGIN = 8;
@@ -11,11 +11,11 @@ const TOP = 60;
 interface Pos { x: number; y: number }
 interface Size { w: number; h: number }
 
-function readSize(): Size | null {
-  try { const s = JSON.parse(localStorage.getItem(SIZE_KEY) ?? 'null'); return s && typeof s.w === 'number' && typeof s.h === 'number' ? s : null; } catch { return null; }
+function readSize(store: string): Size | null {
+  try { const s = JSON.parse(localStorage.getItem(keys(store).size) ?? 'null'); return s && typeof s.w === 'number' && typeof s.h === 'number' ? s : null; } catch { return null; }
 }
-function writeSize(s: Size) {
-  try { localStorage.setItem(SIZE_KEY, JSON.stringify(s)); } catch { /* private mode */ }
+function writeSize(store: string, s: Size) {
+  try { localStorage.setItem(keys(store).size, JSON.stringify(s)); } catch { /* private mode */ }
 }
 /** No smaller than a few lines, no bigger than the screen beside where the window sits. */
 function fitSize(s: Size, p: Pos): Size {
@@ -25,19 +25,20 @@ function fitSize(s: Size, p: Pos): Size {
   };
 }
 
-function readPos(): Pos | null {
-  try { const p = JSON.parse(localStorage.getItem(POS_KEY) ?? 'null'); return p && typeof p.x === 'number' && typeof p.y === 'number' ? p : null; } catch { return null; }
+function readPos(store: string): Pos | null {
+  try { const p = JSON.parse(localStorage.getItem(keys(store).pos) ?? 'null'); return p && typeof p.x === 'number' && typeof p.y === 'number' ? p : null; } catch { return null; }
 }
-function writePos(p: Pos) {
-  try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch { /* private mode */ }
+function writePos(store: string, p: Pos) {
+  try { localStorage.setItem(keys(store).pos, JSON.stringify(p)); } catch { /* private mode */ }
 }
 
-/** Keep the window on screen: at least its bar inside the viewport. */
+/** Keep the window on screen: all of it when it fits, else at least its bar. */
 function clamp(p: Pos, el: HTMLElement | null): Pos {
   const w = el?.offsetWidth ?? 320;
   return {
     x: Math.min(Math.max(MARGIN, p.x), Math.max(MARGIN, window.innerWidth - w - MARGIN)),
-    y: Math.min(Math.max(TOP, p.y), Math.max(TOP, window.innerHeight - 56)),
+    // The whole window on screen when it fits; otherwise at least its bar.
+    y: Math.min(Math.max(TOP, p.y), Math.max(TOP, window.innerHeight - (el?.offsetHeight ?? 56) - MARGIN)),
   };
 }
 
@@ -46,10 +47,18 @@ function clamp(p: Pos, el: HTMLElement | null): Pos {
  * mouse) anywhere on screen, and made bigger or smaller by dragging its bottom right
  * corner. It remembers where it was put, and its size, on this device.
  */
-export function FloatingWindow({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function FloatingWindow({ title, onClose, children, store = 'notes', start, closeLabel = 'Put notes back in the card', onMouseDown }: {
+  title: ReactNode; onClose: () => void; children: ReactNode;
+  /** Which window this is, for where its place and size are kept ('notes', 'card'). */
+  store?: string;
+  /** Where it first opens (on screen) until it's been moved. */
+  start?: Pos;
+  closeLabel?: string;
+  onMouseDown?: (e: React.MouseEvent<HTMLDivElement>) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<Pos>(() => readPos() ?? { x: window.innerWidth - 360, y: 140 });
-  const [size, setSize] = useState<Size | null>(readSize);
+  const [pos, setPos] = useState<Pos>(() => readPos(store) ?? start ?? { x: window.innerWidth - 360, y: 140 });
+  const [size, setSize] = useState<Size | null>(() => readSize(store));
   const drag = useRef<{ dx: number; dy: number; id: number } | null>(null);
   const grow = useRef<{ x: number; y: number; w: number; h: number; id: number } | null>(null);
 
@@ -79,7 +88,7 @@ export function FloatingWindow({ title, onClose, children }: { title: ReactNode;
   function up(e: ReactPointerEvent<HTMLDivElement>) {
     if (!drag.current || drag.current.id !== e.pointerId) return;
     drag.current = null;
-    setPos((p) => { writePos(p); return p; });
+    setPos((p) => { writePos(store, p); return p; });
   }
 
   function growDown(e: ReactPointerEvent<HTMLDivElement>) {
@@ -98,15 +107,15 @@ export function FloatingWindow({ title, onClose, children }: { title: ReactNode;
   function growUp(e: ReactPointerEvent<HTMLDivElement>) {
     if (!grow.current || grow.current.id !== e.pointerId) return;
     grow.current = null;
-    setSize((s) => { if (s) writeSize(s); return s; });
+    setSize((s) => { if (s) writeSize(store, s); return s; });
   }
 
   return (
-    <div ref={ref} role="dialog" aria-label={typeof title === 'string' ? title : 'Notes'} className="floating-window" style={{ left: pos.x, top: pos.y, ...(size ? { width: size.w, height: size.h, maxHeight: 'none' } : {}) }}>
+    <div ref={ref} role="dialog" aria-label={typeof title === 'string' ? title : 'Notes'} className="floating-window" onMouseDown={onMouseDown} style={{ left: pos.x, top: pos.y, ...(size ? { width: size.w, height: size.h, maxHeight: 'none' } : {}) }}>
       <div className="floating-window-bar" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} title="Drag to move">
         <span aria-hidden="true" className="floating-window-grip">⠿</span>
         <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
-        <button type="button" className="floating-window-close" onClick={onClose} aria-label="Put notes back in the card" title="Put notes back in the card">×</button>
+        <button type="button" className="floating-window-close" onClick={onClose} aria-label={closeLabel} title={closeLabel}>×</button>
       </div>
       <div className="floating-window-body">{children}</div>
       <div className="floating-window-grow" onPointerDown={growDown} onPointerMove={growMove} onPointerUp={growUp} onPointerCancel={growUp}
