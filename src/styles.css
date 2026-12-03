@@ -954,3 +954,21 @@ a.mention:hover { text-decoration: underline; }
 .script-progress > span { display: block; height: 100%; background: var(--color-accent); border-radius: inherit; }
 .script-scene-chip { min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); color: var(--color-accent); font-size: 0.875rem; cursor: pointer; }
 .script-scene-chip:hover { border-color: var(--color-accent); }
+
+/* A window that floats over the page and is dragged by its bar (the Script page's notes). */
+.floating-window {
+  position: fixed; z-index: 30; width: min(20rem, calc(100vw - 1rem)); max-height: min(70vh, calc(100dvh - 5rem));
+  display: flex; flex-direction: column; border: 1px solid var(--color-line); border-radius: 0.75rem;
+  background: var(--color-surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+.floating-window-bar {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.25rem 0 0.75rem;
+  border-bottom: 1px solid var(--color-line); border-radius: 0.75rem 0.75rem 0 0; background: var(--color-bg);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.floating-window-bar:active { cursor: grabbing; }
+.floating-window-grip { color: var(--color-muted); }
+.floating-window-close { width: 44px; height: 44px; font-size: 1.4rem; line-height: 1; color: var(--color-muted); border-radius: 0.5rem; }
+.floating-window-close:hover { color: var(--color-fg); }
+.floating-window-body { overflow: auto; padding: 0.75rem; overscroll-behavior: contain; }
+@media print { .floating-window { display: none !important; } }

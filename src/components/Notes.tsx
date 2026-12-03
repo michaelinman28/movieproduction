@@ -33,14 +33,14 @@ export function TaskNotes({ taskId, canManage }: { taskId: string; canManage: bo
 }
 
 /** The notes on one scene, kept apart from its details and shot list. */
-export function SceneNotes({ sceneId, canManage }: { sceneId: string; canManage: boolean }) {
+export function SceneNotes({ sceneId, canManage, bare }: { sceneId: string; canManage: boolean; bare?: boolean }) {
   const store = useMemo<NoteStore>(() => ({
     list: () => api.sceneNotes(sceneId),
     add: (body) => api.addSceneNote(sceneId, body),
     update: api.updateSceneNote,
     remove: api.deleteSceneNote,
   }), [sceneId]);
-  return <Notes sectionId="project.scenes.notes" store={store} canManage={canManage} />;
+  return <Notes sectionId="project.scenes.notes" store={store} canManage={canManage} bare={bare} />;
 }
 
 /** The notes on one character. */
@@ -58,7 +58,11 @@ export function CharacterNotes({ characterId, canManage }: { characterId: string
  * An item's notes, oldest first: anyone who can see the item adds them, authors edit
  * their own, and the author or an admin (canManage) deletes one. Adding happens at once.
  */
-function Notes({ sectionId, store, canManage }: { sectionId: string; store: NoteStore; canManage: boolean }) {
+function Notes({ sectionId, store, canManage, bare }: {
+  sectionId: string; store: NoteStore; canManage: boolean;
+  /** Without the collapsible Notes heading, for a window that has its own title. */
+  bare?: boolean;
+}) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [notes, setNotes] = useState<Note[]>([]);
@@ -97,8 +101,8 @@ function Notes({ sectionId, store, canManage }: { sectionId: string; store: Note
     if (window.confirm('Delete this note?')) await run(() => store.remove(n.id));
   }
 
-  return (
-    <Section id={sectionId} title="Notes" level="h4" summary={notes.length || undefined} bodyClassName="flex flex-col gap-2">
+  const body = (
+    <>
       {error && <p className="error">{error}</p>}
       {!loaded ? <p className="hint">Loading notes…</p> : !notes.length && <p className="hint">No notes yet.</p>}
       <ul className="flex flex-col gap-2">
@@ -134,6 +138,12 @@ function Notes({ sectionId, store, canManage }: { sectionId: string; store: Note
         <NoteBox rows={2} placeholder={NOTE_PLACEHOLDER} label="New note" value={draft} maxLength={5000} onChange={setDraft} />
         <button type="submit" className="btn btn-secondary" disabled={!draft.trim()}>Add note</button>
       </form>
+    </>
+  );
+  if (bare) return <div className="flex flex-col gap-2">{body}</div>;
+  return (
+    <Section id={sectionId} title="Notes" level="h4" summary={notes.length || undefined} bodyClassName="flex flex-col gap-2">
+      {body}
     </Section>
   );
 }

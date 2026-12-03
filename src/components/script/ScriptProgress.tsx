@@ -81,9 +81,9 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
         <p className="m-0 text-sm text-muted">{done} of {total} scenes broken down{started ? `, ${started} in progress` : ''}. Mark a scene Broken down in its breakdown card when you've been through it.</p>
       </div>
       {total > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <BreakdownPrintButton project={project} sceneIds={inScript.map((x) => x.scene.id)} label="Print breakdown sheets" className="btn btn-secondary sm:w-auto" />
-          <span className="hint">A page for each scene in the script, to print or save as a PDF.</span>
+        <div className="flex justify-end">
+          <BreakdownPrintButton project={project} sceneIds={inScript.map((x) => x.scene.id)} label="Print all scenes"
+            title="Breakdown sheets for every scene in the script, one page each, in one PDF" />
         </div>
       )}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">

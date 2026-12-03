@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
   api, DATA_CHANGED, type Character, type ProjectNote, type Element, type ElementCategory, type Location, type ProjectDetail, type Scene, type ShootDay,
@@ -7,6 +7,15 @@ import { displayName, errorText, labelOf, longDate, SCENE_BREAKDOWNS, SCENE_INT_
 import { eighthsText } from '../lib/script';
 import { CHARACTER_COLOR, PLAIN_COLOR } from '../lib/script/colors';
 import { notePlain } from '../lib/mentions';
+
+/** A printer, for a print button that's only an icon. */
+export function PrintIcon() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 9V3h12v6" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v7H6z" />
+    </svg>
+  );
+}
 
 /** Safari's engine (iPad, iPhone, Mac Safari) keeps its own page margins when printing (see PrintButtons). */
 const isWebKit = () => /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Firefox|Edg\//.test(navigator.userAgent);
@@ -54,16 +63,17 @@ function clearPrint() {
 }
 
 /**
- * A button that prints (or saves as PDF) breakdown sheets: one page per scene with its
+ * A link-style button (like every Print or save as PDF action) that prints (or saves as PDF) breakdown sheets: one page per scene with its
  * details, location, shoot days, cast and how they look, elements by category, other
  * needs and room for notes. It reads the project's latest data when it shows and after
  * every change, so printing needs no wait (an iPad only prints straight from a tap).
  */
-export function BreakdownPrintButton({ project, sceneIds, label, className = 'btn btn-secondary', title }: {
+export function BreakdownPrintButton({ project, sceneIds, label, ariaLabel, className = 'btn-link min-h-11 underline disabled:text-muted disabled:no-underline', title = 'Print, or save as a PDF' }: {
   project: ProjectDetail;
   /** The scenes to print, in this order; all the project's scenes when left out. */
   sceneIds?: string[];
-  label: string; className?: string; title?: string;
+  /** The words, or an icon with `ariaLabel`. */
+  label: ReactNode; className?: string; title?: string; ariaLabel?: string;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +106,7 @@ export function BreakdownPrintButton({ project, sceneIds, label, className = 'bt
 
   return (
     <>
-      <button type="button" className={className} disabled={!data} onClick={print} title={title}>{label}</button>
+      <button type="button" className={className} disabled={!data} onClick={print} title={title} aria-label={ariaLabel}>{label}</button>
       {error && <span className="error text-sm">{error}</span>}
       {printing && data && <BreakdownSheets project={project} scenes={printing} data={data} />}
     </>

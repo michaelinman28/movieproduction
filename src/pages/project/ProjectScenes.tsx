@@ -260,9 +260,8 @@ export function ProjectScenes() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {rows.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <BreakdownPrintButton project={project} label="Print breakdown sheets" className="btn btn-secondary sm:w-auto" />
-          <span className="hint">A page for each scene, to print or save as a PDF.</span>
+        <div className="flex justify-end">
+          <BreakdownPrintButton project={project} label="Print all scenes" title="Breakdown sheets for every scene, one page each, in one PDF" />
         </div>
       )}
       {rows.length > 0 && (
@@ -459,7 +458,8 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       <ItemMentions projectId={scene.project_id} kind="scene" id={scene.id} />
       <ItemJournal projectId={scene.project_id} kind="scene" id={scene.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="scenes" id={scene.id} refresh={`${scene.updated_at}${scene.shots}`} />}
-      <BreakdownPrintButton project={project} sceneIds={[scene.id]} label="Print breakdown sheet" className="btn btn-secondary sm:w-auto sm:self-start" />
+      <BreakdownPrintButton project={project} sceneIds={[scene.id]} label="Print this scene" className="btn-link min-h-11 self-start underline"
+        title="This scene's breakdown sheet, to print or save as a PDF" />
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete scene</button>}
     </aside>
   );
