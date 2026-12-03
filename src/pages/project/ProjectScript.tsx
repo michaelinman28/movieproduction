@@ -19,7 +19,7 @@ const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', doc
  * it here with each scene's breakdown beside it.
  */
 export function ProjectScript() {
-  const { project, projectId, isAdmin } = useProject();
+  const { project, projectId, isAdmin, reloadLocations } = useProject();
   const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
   const [lines, setLines] = useState<ScriptLine[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -60,7 +60,9 @@ export function ProjectScript() {
     if (!currentId) return;
     const [t, s, c, e, locs, ps] = await Promise.all([api.scriptTags(currentId), api.scenes(projectId), api.characters(projectId), api.elements(projectId), api.locations(projectId), api.scriptPasses(projectId)]);
     setTags(t); setScenes(s); setCharacters(c); setElements(e); setLocations(locs); setPasses(ps);
-  }, [currentId, projectId]);
+    // A highlight or a set may have added a location: the project's other pages read the shared list.
+    await reloadLocations();
+  }, [currentId, projectId, reloadLocations]);
 
   if (!on) {
     return (
