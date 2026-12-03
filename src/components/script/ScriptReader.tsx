@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
+import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
+import { SceneNotes } from '../Notes';
+import { FloatingWindow } from './FloatingNotes';
+import { useProject } from '../../pages/project/ProjectLayout';
 import { colorFor, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
 import { api, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
 import { errorText, labelOf, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
@@ -14,6 +18,9 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
 const HIDDEN_KEY = 'mp-script-hidden';
 const PASS_KEY = 'mp-script-pass';
+const NOTES_OUT_KEY = 'mp-script-notes-out';
+/** Sent by the Script heading's Add a note link: open the notes window, ready to type. */
+export const ADD_SCENE_NOTE = 'mp:script-add-note';
 
 /** Which group of the key a highlight belongs to: characters, locations, or an element category. */
 const groupOf = (items: TagItems, t: ScriptTag) =>
@@ -39,6 +46,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   /** Reload the script's highlights, scenes and items after a change. */
   onChanged: () => Promise<void>;
 }) {
+  const { project, isAdmin } = useProject();
   const heads = useMemo(() => lines.filter((l) => l.kind === 'heading'), [lines]);
   const sceneOf = useMemo(() => new Map(scenes.map((s) => [s.id, s])), [scenes]);
   const number = (l: ScriptLine) => (l.scene_id ? sceneOf.get(l.scene_id)?.number ?? l.scene_number : l.scene_number);
@@ -55,6 +63,19 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     return () => { w.removeEventListener('change', on); b.removeEventListener('change', on); };
   }, []);
   const tagging = canTag && big;
+  // The scene's notes in a window floating over the script (iPads and computers), kept per device.
+  const [notesOut, setNotesOutState] = useState(() => { try { return localStorage.getItem(NOTES_OUT_KEY) === '1'; } catch { return false; } });
+  const setNotesOut = (v: boolean) => { setNotesOutState(v); try { if (v) localStorage.setItem(NOTES_OUT_KEY, '1'); else localStorage.removeItem(NOTES_OUT_KEY); } catch { /* private mode */ } };
+  const floating = notesOut && big;
+  useEffect(() => {
+    const open = () => {
+      setNotesOut(true);
+      // Once the window shows, put the cursor in its note box.
+      window.setTimeout(() => (document.querySelector('.floating-window textarea, .floating-window [contenteditable="true"]') as HTMLElement | null)?.focus(), 150);
+    };
+    window.addEventListener(ADD_SCENE_NOTE, open);
+    return () => window.removeEventListener(ADD_SCENE_NOTE, open);
+  }, []);
 
   // ---- The key: which kinds of highlight show ----
   const [hidden, setHidden] = useState<Set<string>>(() => {
@@ -386,12 +407,19 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
               </span>
             </summary>
             <div className="flex flex-col gap-2 pt-2">
-              <p className="m-0 text-sm text-muted">
+              <div className="flex items-start gap-2">
+              <p className="m-0 min-w-0 flex-1 text-sm text-muted">
                 {scene ? <Link to={itemPath.scene(projectId, scene.id)}>Open scene {scene.number}</Link> : null}
                 {scene ? ' · ' : ''}
                 {[lab(SCENE_INT_EXT, scene?.int_ext ?? null), scene?.set_name ?? readHeading(head.text).set_name, lab(SCENE_TIMES, scene?.time_of_day ?? null),
                   scene?.pages_eighths != null ? `${eighthsText(scene.pages_eighths)} pg` : ''].filter(Boolean).join(' · ')}
               </p>
+              {scene && (
+                <BreakdownPrintButton project={project} sceneIds={[scene.id]} label={<PrintIcon />} ariaLabel={`Print scene ${scene.number}`}
+                  title={`Print scene ${scene.number}'s breakdown sheet, or save it as a PDF`}
+                  className="-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent hover:bg-accent-soft disabled:text-muted" />
+              )}
+              </div>
               {!scene && <p className="hint m-0">This heading isn't linked to a scene yet.</p>}
               {scene && dept && (
                 <div className="script-pass-box">
@@ -423,12 +451,28 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                       const cat = items.categories.find((c) => c.id === e.category_id);
                       return { id: e.id, text: e.name, hint: cat?.name, color: cat?.color ?? PLAIN_COLOR, to: itemPath.element(projectId, e.id) };
                     })} />
+                  {floating ? (
+                    <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">Notes are in the floating window.
+                      <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(false)}>Put them back here</button>
+                    </p>
+                  ) : (
+                    <>
+                      <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin}
+                        actions={big ? <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(true)} title="Open the notes in a window you can move and resize">Pop out ↗</button> : undefined} />
+                    </>
+                  )}
                 </>
               )}
             </div>
           </details>
         )}
       </aside>
+      {floating && (
+        <FloatingWindow title={scene ? `Scene ${scene.number} notes` : "Scene notes"} onClose={() => setNotesOut(false)}>
+          {scene ? <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin} bare />
+            : <p className="hint m-0">Scroll to a scene to see its notes.</p>}
+        </FloatingWindow>
+      )}
     </div>
   );
 }

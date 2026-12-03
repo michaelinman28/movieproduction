@@ -49,6 +49,16 @@ Pick a scene's characters and elements in its form, or tick them in the table's 
 
 Each scene's form has a **Shot list** and **Notes**. See [Shot lists](/help/project/shot-lists).
 
+## Breakdown sheets
+
+A breakdown sheet is one printed page per scene with everything departments need: the scene's Int / Ext, set, time, pages and breakdown status; its location and address; the shoot days it's on; the cast (with how each character looks in the scene); its elements grouped by category, with each one's note for the scene; other needs; the synopsis; and the scene's notes (with who wrote each and when), followed by space for handwritten notes.
+
+1. To print every scene, tap **Print all scenes** at the right above the scenes table. You get one page per scene, all in one PDF.
+2. To print one scene, select it and tap **Print this scene** near the bottom of its form.
+3. Your browser's print window opens. Print, or save a PDF (see [Printing and PDFs](/help/working/theme-and-printing)).
+
+When script import is on, each box has its highlight color along the top, and the Script page can print them too (see [Script](/help/project/script#breakdown-progress)).
+
 ## Delete a scene
 
 Whoever added a scene, or an admin, taps **Delete scene** in its form. Its shots go with it.

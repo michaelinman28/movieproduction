@@ -58,6 +58,8 @@ The script is set out like a printed screenplay, with page numbers between pages
 
 Tap a scene number to go to that scene in the script. A ✓ shows when a line is all done.
 
+Tap **Print all scenes** for a breakdown sheet for each scene in the script, in script order, all in one PDF. To print just one scene, tap the printer at the top right of its breakdown card. See [Breakdown sheets](/help/project/scenes#breakdown-sheets) for what's on them.
+
 Under **Department passes** you see how far each department has got, for example **Props 12 of 40**. Only departments that have started a pass are listed.
 
 ## Sets and locations
@@ -95,6 +97,21 @@ Tap a highlight to see what it marks, with a link to open it. On an iPad or comp
 ## Breakdown status
 
 Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's breakdown card. The same status is on the [Scenes](/help/project/scenes) page.
+
+## Scene notes
+
+The scene's breakdown card has its **Notes**, the same notes as on the scene's form on the [Scenes](/help/project/scenes) page. Type in **Add a note** and tap **Add note** to jot down anything you find while reading, such as a question for the director or something to buy. Type @ to mention someone. The notes print on the scene's [breakdown sheet](/help/project/scenes#breakdown-sheets).
+
+To add a note to the scene you're reading, tap **Add a note** right beside the **Script** heading (on an iPad or computer): the notes window opens, ready to type. As you scroll down the script, **Add a note** and **Refresh** stay pinned at the top of the screen.
+
+To keep the notes in view while you read, tap **Pop out ↗** beside the **Notes** heading (on an iPad or computer). The notes open in a small window that floats over the script:
+
+1. Drag the window's top bar to move it anywhere on the screen.
+2. Drag its bottom right corner to make it bigger or smaller.
+3. As you scroll, it shows the notes of the scene you're reading.
+4. Tap **×** to put the notes back in the breakdown card.
+
+The window keeps its place and size, and stays open next time, on this device.
 
 ## Department passes
 

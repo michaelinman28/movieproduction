@@ -606,6 +606,35 @@
   .po-doc > :nth-last-child(2) { margin-bottom: 28pt; }
 }
 
+/* Breakdown sheets (BreakdownSheets.tsx): one Letter page per scene, off screen until printed. */
+.bd-doc .po-doc-title h1 { margin-bottom: 2pt; }
+.bd-scene { margin: 0; font-size: 16pt; font-weight: 700; text-align: right; }
+.bd-facts { width: 100%; margin: 12pt 0 10pt; border-collapse: collapse; table-layout: fixed; }
+.bd-facts th { padding: 0 6pt 2pt 0; font-size: 7pt; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #5f6b62; text-align: left; }
+.bd-facts td { padding: 3pt 6pt 4pt 0; border-bottom: 1pt solid #dce4dd; font-size: 10pt; font-weight: 600; overflow-wrap: anywhere; }
+.bd-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8pt; margin-bottom: 8pt; }
+.bd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8pt; margin: 8pt 0; align-items: start; }
+.bd-box { padding: 6pt 8pt; border: 1pt solid #dce4dd; border-radius: 4pt; break-inside: avoid; }
+.bd-box + .bd-box:not(.bd-cat):not(.bd-notes) { margin-top: 8pt; }
+.bd-row > .bd-box { margin: 0; }
+.bd-cat { border-top: 3pt solid #9aa59c; }
+.bd-box ul { margin: 0; padding: 0; list-style: none; }
+.bd-box li { padding: 1.5pt 0; }
+.bd-strong { font-weight: 600; }
+.bd-note, .bd-none { color: #5f6b62; }
+.bd-notes { min-height: 1.4in; }
+.bd-note-line { margin: 0 0 3pt !important; white-space: pre-wrap; }
+@media print {
+  html[data-print='breakdown'] #root { display: none !important; }
+  html[data-print='breakdown'], html[data-print='breakdown'] body { width: 8.5in; min-width: 0; margin: 0; padding: 0; background: #fff !important; }
+  html[data-print='breakdown'] .bd-print { position: static; left: auto; visibility: visible; }
+  html[data-print-engine='webkit'][data-print='breakdown'], html[data-print-engine='webkit'][data-print='breakdown'] body { width: auto; }
+  html[data-print='breakdown'] .bd-doc { display: flex; flex-direction: column; min-height: 10.98in; break-after: page; }
+  html[data-print='breakdown'] .bd-doc:last-child { break-after: auto; }
+  html[data-print-engine='webkit'][data-print='breakdown'] .bd-doc { width: auto; padding: 0; min-height: 10.1in; }
+  .bd-doc > .bd-notes { flex: 1 0 auto; }
+}
+
 /* Printing (or saving as PDF): the call sheet on white paper, US Letter, in the same design. */
 @media print {
   @page { size: letter; margin: 0.45in 0.5in; }
@@ -925,3 +954,27 @@ a.mention:hover { text-decoration: underline; }
 .script-progress > span { display: block; height: 100%; background: var(--color-accent); border-radius: inherit; }
 .script-scene-chip { min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); color: var(--color-accent); font-size: 0.875rem; cursor: pointer; }
 .script-scene-chip:hover { border-color: var(--color-accent); }
+
+/* A window that floats over the page and is dragged by its bar (the Script page's notes). */
+.floating-window {
+  position: fixed; z-index: 30; width: min(20rem, calc(100vw - 1rem)); max-height: min(70vh, calc(100dvh - 5rem));
+  display: flex; flex-direction: column; border: 1px solid var(--color-line); border-radius: 0.75rem;
+  background: var(--color-surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+.floating-window-bar {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.25rem 0 0.75rem;
+  border-bottom: 1px solid var(--color-line); border-radius: 0.75rem 0.75rem 0 0; background: var(--color-bg);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.floating-window-bar:active { cursor: grabbing; }
+.floating-window-grip { color: var(--color-muted); }
+.floating-window-close { width: 44px; height: 44px; font-size: 1.4rem; line-height: 1; color: var(--color-muted); border-radius: 0.5rem; }
+.floating-window-close:hover { color: var(--color-fg); }
+.floating-window-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0.75rem 0.75rem 2.75rem; overscroll-behavior: contain; }
+/* The corner grip: 44px to touch, drawn as small diagonal lines in the corner. */
+.floating-window-grow {
+  position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none;
+  border-bottom-right-radius: 0.75rem;
+  background: linear-gradient(135deg, transparent 0 66%, var(--color-muted) 66% 70%, transparent 70% 78%, var(--color-muted) 78% 82%, transparent 82%) no-repeat right 4px bottom 4px / 18px 18px;
+}
+@media print { .floating-window { display: none !important; } }

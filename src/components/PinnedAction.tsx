@@ -16,6 +16,9 @@ import { onViewportChange, visibleArea } from '../lib/viewport';
  * Only one button is pinned at a time: the highest priority, then the one nearest the top. The copy clicks the real button, and
  * mirrors its label and whether it is disabled.
  *
+ * Buttons in the same section or panel marked `data-pin-also` (such as the Script's
+ * Refresh beside its Add a note) are pinned with it, to its left, and work the same way.
+ *
  * While a button is pinned, a spacer of the bar's height sits in the page above `main`,
  * so the bar never covers the top of the page. When the bar appears or goes away while
  * scrolled down, the page scrolls by the same amount, so what's on screen stays put.
@@ -37,6 +40,8 @@ function barTop(viewTop: number) {
 export function PinnedAction() {
   const [pin, setPin] = useState<{ label: string; disabled: boolean; className: string; top: number; save: boolean; goTo: string | null } | null>(null);
   const target = useRef<HTMLButtonElement | null>(null);
+  const [also, setAlso] = useState<{ label: string; disabled: boolean; className: string }[]>([]);
+  const alsoEls = useRef<HTMLButtonElement[]>([]);
   const form = useRef<HTMLElement | null>(null);
   const location = useLocation();
   const { pathname } = location;
@@ -95,6 +100,11 @@ export function PinnedAction() {
         if (!best || prio > best.prio || (prio === best.prio && dist < best.dist)) best = { el, prio, dist };
       }
       target.current = best?.el ?? null;
+      // Its companions in the same section or panel.
+      const els = best ? [...(best.el.closest('[data-pin-scope]')?.querySelectorAll<HTMLButtonElement>('button[data-pin-also]') ?? [])].filter((b) => b.offsetParent) : [];
+      alsoEls.current = els;
+      const nextAlso = els.map((b) => ({ label: b.textContent?.trim() ?? '', disabled: b.disabled, className: b.className }));
+      setAlso((cur) => (JSON.stringify(cur) === JSON.stringify(nextAlso) ? cur : nextAlso));
       // An open form's Save: offer a way to the form while it's out of sight.
       const save = !!best && best.prio >= 2;
       const formEl = save ? best!.el.closest<HTMLElement>('[data-form-for]') : null;
@@ -156,8 +166,11 @@ export function PinnedAction() {
             <span className="truncate">{pin.goTo}</span><span aria-hidden="true" className="ml-1">↓</span>
           </button>
         )}
+        {pin && also.map((a, i) => (
+          <button key={i} type="button" className={`${a.className} w-auto shrink-0`} disabled={a.disabled} onClick={() => alsoEls.current[i]?.click()}>{a.label}</button>
+        ))}
         {pin && (
-          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.goTo ? 'shrink-0' : 'w-full'} sm:w-auto`} disabled={pin.disabled} onClick={click}>
+          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.goTo || also.length ? 'shrink-0' : 'w-full'} sm:w-auto`} disabled={pin.disabled} onClick={click}>
             {pin.save && pin.disabled ? 'No changes' : pin.label}
           </button>
         )}

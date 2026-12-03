@@ -8,6 +8,7 @@ import { SceneNotes } from '../../components/Notes';
 import { itemPath } from '../../lib/links';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
+import { BreakdownPrintButton } from '../../components/BreakdownSheets';
 import { TagPicker } from '../../components/TagPicker';
 import { api, type Character, type Element, type Location, type Scene, type SceneInput, type Shot, type ShotInput } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -64,7 +65,7 @@ const statusPill = (label: string) =>
  * added a scene, or an admin, deletes it.
  */
 export function ProjectScenes() {
-  const { projectId, isAdmin, locations } = useProject();
+  const { project, projectId, isAdmin, locations } = useProject();
   const { session } = useAuth();
   const me = session?.user.id;
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -259,6 +260,11 @@ export function ProjectScenes() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {rows.length > 0 && (
+        <div className="flex justify-end">
+          <BreakdownPrintButton project={project} label="Print all scenes" title="Breakdown sheets for every scene, one page each, in one PDF" />
+        </div>
+      )}
+      {rows.length > 0 && (
         <TableHint more="Drag the handle at the left of a row to change the order (clear any sort or filter first). Pages are in eighths, like 1 3/8.">
           Double-tap (or double-click) a cell to change it, or select a scene to edit it and its shot list.
         </TableHint>
@@ -452,6 +458,8 @@ function ScenePanel({ scene, locations, characters, elements, run, reloadCharact
       <ItemMentions projectId={scene.project_id} kind="scene" id={scene.id} />
       <ItemJournal projectId={scene.project_id} kind="scene" id={scene.id} />
       {isAdmin && <ItemHistory companyId={project.company_id} kind="scenes" id={scene.id} refresh={`${scene.updated_at}${scene.shots}`} />}
+      <BreakdownPrintButton project={project} sceneIds={[scene.id]} label="Print this scene" className="btn-link min-h-11 self-start underline"
+        title="This scene's breakdown sheet, to print or save as a PDF" />
       {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete scene</button>}
     </aside>
   );
