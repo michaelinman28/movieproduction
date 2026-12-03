@@ -23,10 +23,12 @@ export function openSection(id: string) {
  * A page section whose heading opens and closes it. Whether it's closed is
  * remembered on this device, per `id` (e.g. "project.tasks").
  */
-export function Section({ id, title, summary, actions, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false }: {
+export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false }: {
   id: string; title: string; summary?: ReactNode; children: ReactNode;
   /** Small links beside the heading (outside the toggle), such as Pop out. */
   actions?: ReactNode;
+  /** A link right beside the title (before the summary), such as the Script's Add a note. */
+  titleAction?: ReactNode;
   /** Start closed until the person opens it (e.g. long lists in a form). */
   defaultCollapsed?: boolean;
   /** h2 for page sections, h4 for smaller sections such as those in a side panel. */
@@ -53,12 +55,21 @@ export function Section({ id, title, summary, actions, children, level = 'h2', b
 
   return (
     <section className={`flex flex-col ${className}`} data-pin-scope>
-      <Heading className={`m-0 ${actions ? 'flex items-center gap-2' : ''}`}>
-        <button type="button" className={`section-toggle ${level === 'h4' ? 'section-toggle-sm' : ''}`} aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
+      <Heading className={`m-0 ${actions || titleAction ? 'flex items-center gap-2' : ''}`}>
+        <button type="button" className={`section-toggle ${level === 'h4' ? 'section-toggle-sm' : ''} ${titleAction ? 'shrink-0' : ''}`} style={titleAction ? { width: 'auto' } : undefined} aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
           <span className={`section-chevron ${collapsed ? '' : 'section-chevron-open'}`} aria-hidden="true">▸</span>
           <span>{title}</span>
-          {summary != null && <span className="section-summary">{summary}</span>}
+          {!titleAction && summary != null && <span className="section-summary">{summary}</span>}
         </button>
+        {titleAction && (
+          <>
+            <span className="flex shrink-0 items-center text-base font-normal">{titleAction}</span>
+            {/* The rest of the row still folds the section, as without a title link. */}
+            <button type="button" tabIndex={-1} aria-hidden="true" className={`section-toggle ${level === 'h4' ? 'section-toggle-sm' : ''} min-w-0 flex-1`} onClick={toggle}>
+              {summary != null && <span className="section-summary">{summary}</span>}
+            </button>
+          </>
+        )}
         {actions && <span className="flex shrink-0 items-center gap-2 text-sm font-normal">{actions}</span>}
       </Heading>
       {!collapsed && <div id={bodyId} className={`mt-2 ${bodyClassName}`}>{children}</div>}

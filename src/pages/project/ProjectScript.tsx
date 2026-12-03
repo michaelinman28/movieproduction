@@ -21,6 +21,14 @@ const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', doc
 export function ProjectScript() {
   const { project, projectId, isAdmin, reloadLocations } = useProject();
   // The Script heading's Add a note: open the section if folded, then the notes window.
+  // Notes float over the script on iPads and computers; phones add them in the scene card.
+  const [big, setBig] = useState(() => window.matchMedia('(min-width: 640px)').matches);
+  useEffect(() => {
+    const m = window.matchMedia('(min-width: 640px)');
+    const on = () => setBig(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
   const addNote = () => { openSection('project.script'); window.setTimeout(() => window.dispatchEvent(new Event(ADD_SCENE_NOTE)), 0); };
   const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
   const [lines, setLines] = useState<ScriptLine[]>([]);
@@ -165,7 +173,7 @@ export function ProjectScript() {
       )}
       {current && (
         <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3"
-          actions={<button type="button" className="btn-link hidden min-h-11 sm:inline-flex sm:items-center" onClick={addNote}
+          titleAction={big && <button type="button" className="btn-link min-h-11" onClick={addNote}
             title="Add a note to the scene you're reading, in a window you can move and resize">Add a note</button>}>
           <div className="flex flex-wrap items-center gap-2">
             <p className="hint m-0 flex-1">
