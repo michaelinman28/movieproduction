@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { api, type CompanyMember, type Location, type ProjectDetail, type ProjectMember } from '../../lib/api';
 import { errorText, statusLabel } from '../../lib/format';
@@ -22,25 +22,35 @@ export interface ProjectContext {
 export const useProject = () => useOutletContext<ProjectContext>();
 
 // The project's areas, in the left nav. `end` keeps Overview from matching every page.
-const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean; budget?: boolean; spending?: boolean }[] = [
+// In the order a production works: the day-to-day first, then the script's breakdown, the shoot,
+// the money, and the record. `group` starts a labelled group in the left nav (not in the phone tabs).
+const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean; budget?: boolean; spending?: boolean; group?: string }[] = [
   { to: '', label: 'Overview', icon: 'overview', end: true },
   { to: 'tasks', label: 'Tasks', icon: 'tasks' },
-  { to: 'scenes', label: 'Scenes', icon: 'scenes' },
+  { to: 'team', label: 'Team', icon: 'team' },
+  { to: 'scenes', label: 'Scenes', icon: 'scenes', group: 'Script' },
   { to: 'characters', label: 'Characters', icon: 'characters' },
   { to: 'elements', label: 'Elements', icon: 'elements' },
+  { to: 'locations', label: 'Locations', icon: 'locations', group: 'Shoot' },
   { to: 'shoot-days', label: 'Shoot days', icon: 'shoot-days' },
-  { to: 'locations', label: 'Locations', icon: 'locations' },
-  { to: 'team', label: 'Team', icon: 'team' },
-  { to: 'notes', label: 'Project notes', icon: 'notes' },
-  { to: 'journal', label: 'Journal', icon: 'journal' },
   // Only for company admins and people given access, while budgeting is on.
-  { to: 'budget', label: 'Budget', icon: 'budget', budget: true },
+  { to: 'budget', label: 'Budget', icon: 'budget', budget: true, group: 'Money' },
   // Also for submitters, who add their own expenses there.
   { to: 'spending', label: 'Spending', icon: 'spending', spending: true },
   // Funding and the cash position: budget managers and viewers (viewers see totals only).
   { to: 'money-in', label: 'Money in', icon: 'money-in', budget: true },
+  { to: 'journal', label: 'Journal', icon: 'journal', group: 'Notes and history' },
+  { to: 'notes', label: 'Project notes', icon: 'notes' },
   { to: 'activity', label: 'Activity', icon: 'activity', admin: true },
 ];
+
+/** The areas this person sees, in order; a group's label goes with its first area they can see. */
+function navAreas(ctx: { isAdmin: boolean; project: ProjectDetail }) {
+  let group: string | undefined;
+  return AREAS.map((a) => { if (a.group) group = a.group; return { ...a, group }; })
+    .filter((a) => (!a.admin || ctx.isAdmin) && (!a.budget || showBudget(ctx.project)) && (!a.spending || showSpending(ctx.project)))
+    .map((a, i, list) => ({ ...a, group: i > 0 && a.group !== list[i - 1].group ? a.group : undefined }));
+}
 
 /** The Budget area shows while budgeting is on and the person may see the budget. */
 export const showBudget = (p: ProjectDetail) =>
@@ -177,8 +187,14 @@ export function ProjectLayout() {
           {/* Phones: one row of tabs that scrolls sideways inside itself, never the page. */}
           {/* Each tab stays on one line; the open one scrolls into view, and the edges fade while there's more to scroll to. */}
           <ul ref={tabs} onScroll={fade} className="project-tabs relative flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 md:flex-col md:overflow-visible md:border-b-0 md:px-0 md:pb-0">
-            {AREAS.filter((a) => (!a.admin || ctx.isAdmin) && (!a.budget || showBudget(ctx.project)) && (!a.spending || showSpending(ctx.project))).map((a) => (
-              <NavItem key={a.label} to={a.to ? `${base}/${a.to}` : base} end={a.end} icon={a.icon} label={a.label} mini={mini} />
+            {navAreas(ctx).map((a) => (
+              <Fragment key={a.label}>
+                {/* A group's label on wider screens (a thin line when minimized); the phone tabs run straight on. */}
+                {a.group && (mini
+                  ? <li aria-hidden="true" className="mx-2 my-1 hidden border-t border-line md:block" />
+                  : <li aria-hidden="true" className="hidden px-3 pt-3 pb-0.5 text-xs font-semibold uppercase tracking-wide text-muted md:block">{a.group}</li>)}
+                <NavItem to={a.to ? `${base}/${a.to}` : base} end={a.end} icon={a.icon} label={a.label} mini={mini} />
+              </Fragment>
             ))}
           </ul>
           <div className="hidden md:mt-4 md:block md:border-t md:border-line md:pt-3">
