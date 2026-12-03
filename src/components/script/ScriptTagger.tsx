@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { NoteBox } from '../NoteBox';
 import { FloatingWindow, forgetPlace } from './FloatingNotes';
 import { NoteText } from '../NoteText';
@@ -69,7 +69,16 @@ export function Popover({ at, onClose, label, children, floating = false }: {
   floating?: boolean;
 }) {
   const [pinned, setPinned] = useState(readPinned);
+  const pinnedRef = useRef<HTMLDivElement>(null);
+  const justPinned = useRef(false);
+  // After Pin, scroll the page to where the card now sits, under the words it's about.
+  useEffect(() => {
+    if (!pinned || !justPinned.current) return;
+    justPinned.current = false;
+    pinnedRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [pinned]);
   const pin = (on: boolean) => {
+    justPinned.current = on;
     // Pinning (and floating again) starts from where the card first opens, at its first size.
     forgetPlace('card');
     writePinned(on);
@@ -88,7 +97,7 @@ export function Popover({ at, onClose, label, children, floating = false }: {
     );
   }
   return (
-    <div className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
+    <div ref={pinnedRef} className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
       // Keep the selection on a laptop while a button is pressed.
       onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
       {floating && (
