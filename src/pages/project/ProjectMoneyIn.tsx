@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { FormTitle } from '../../components/FormTitle';
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { ItemHistory } from '../../components/ItemHistory';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../../components/LatticeGrid';
+import { LatticeGrid, OPEN_ICON, gridDropdown, gridEsc, gridHeight, gridOpenHtml } from '../../components/LatticeGrid';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { NoteBox } from '../../components/NoteBox';
 import { Section, openSection } from '../../components/Section';
@@ -22,6 +22,8 @@ import { today } from '../../lib/spending';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { showBudget, useProject } from './ProjectLayout';
 
+/** Open a payment in its source's Payments table, from All payments. */
+interface Jump { source: string; payment: string; full: boolean; n: number; to?: 'payments' | 'source' }
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 /** An icon column's total: a space, so the grid doesn't squeeze its "Total" label into it. */
 const BLANK = () => '\u00a0';
@@ -40,6 +42,10 @@ export function ProjectMoneyIn() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const allowed = showBudget(project);
+  // All payments' open arrow: the payment in its source's Payments table (in full screen from
+  // full screen, with "‹ All payments" back), and back again.
+  const [jump, setJump] = useState<Jump | null>(null);
+  const [backToAll, setBackToAll] = useState<{ payment: string; n: number } | null>(null);
 
   const load = useCallback(async () => {
     if (!allowed) return;
@@ -61,6 +67,7 @@ export function ProjectMoneyIn() {
   }
   if (!data) return error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>;
   const isManager = data.level === 'manager';
+
   const messages = <>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>;
 
   return (
@@ -69,8 +76,11 @@ export function ProjectMoneyIn() {
       <CashPosition data={data} isManager={isManager} reload={load} messages={messages} />
       {isManager
         ? <>
-          <FundingSources projectId={projectId} companyId={project.company_id} sources={data.sources} isAdmin={isAdmin} run={run} reload={load} messages={messages} />
-          <AllPayments projectId={projectId} sources={data.sources} run={run} reload={load} messages={messages} />
+          <FundingSources projectId={projectId} companyId={project.company_id} sources={data.sources} isAdmin={isAdmin} run={run} reload={load} messages={messages}
+            jump={jump} onBackToAll={(payment) => setBackToAll((b) => ({ payment, n: (b?.n ?? 0) + 1 }))} />
+          <AllPayments projectId={projectId} sources={data.sources} run={run} reload={load} messages={messages}
+            onOpenPayment={(source, payment, full) => setJump((j) => ({ source, payment, full, n: (j?.n ?? 0) + 1 }))}
+            onOpenSource={(source, payment) => setJump((j) => ({ source, payment, full: true, n: (j?.n ?? 0) + 1, to: 'source' }))} backToAll={backToAll} />
         </>
         : <p className="hint">Only budget managers see where the money comes from. You see the totals.</p>}
     </div>
@@ -170,8 +180,9 @@ interface SourceRow {
   payments: number; canDelete: boolean;
 }
 
-function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, messages }: {
+function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, messages, jump, onBackToAll }: {
   projectId: string; companyId: string; sources: FundingSource[]; isAdmin: boolean; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
+  jump: Jump | null; onBackToAll: (payment: string) => void;
 }) {
   const { mentionables } = useNoteMentionables();
   const mentionRef = useRef(mentionables);
@@ -192,10 +203,18 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     payments: s.payments.length, canDelete: !s.payments.some((p) => p.received_on),
   })), [sources]);
 
+  // Opened from All payments' full screen: "‹ All payments" goes back there.
+  const [sourcesBack, setSourcesBack] = useState<string | null>(null);
   const fs = useTableFullScreen('mp-funding-full', {
     what: 'funding sources', section: 'project.money.sources', refresh: reload,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
     add: { label: 'Add source', onAdd: () => void addInTable() },
+    back: sourcesBack ? { label: 'All payments', onBack: () => {
+      const p = sourcesBack;
+      setSourcesBack(null);
+      (gridRef.current as { setFilterModel?: (m: object) => void } | null)?.setFilterModel?.({});
+      onBackToAll(p);
+    } } : undefined,
   });
   async function addInTable() {
     let id = '';
@@ -328,9 +347,55 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   // A source's payments: from full screen, in their own full screen (leaving it comes back
   // here, still full screen); otherwise in the source's form, scrolled to Payments.
   const [paymentsFrom, setPaymentsFrom] = useState<string | null>(null);
+  // A payment opened from All payments: highlighted in its source's Payments, and (from full
+  // screen) "‹ All payments" goes back there.
+  const [payReveal, setPayReveal] = useState<{ id: string; n: number } | null>(null);
+  const [allBack, setAllBack] = useState<string | null>(null);
+  useEffect(() => {
+    if (!jump || !sources.some((s) => s.id === jump.source)) return;
+    if (jump.source !== selectedId && !confirmDiscard()) return;
+    if (jump.to === 'source') {
+      // The source's row in this table, in full screen like the table it came from.
+      setSelectedId(null);
+      setPaymentsFrom(null);
+      setAllBack(null);
+      openSection('project.money.sources');
+      setSourcesBack(jump.payment);
+      fs.setFull(true);
+      setReveal({ id: jump.source, n: Date.now() + jump.n });
+      // Like every table-to-table link: the table shows just what was tapped (clear the filter to see all).
+      const name = sources.find((s) => s.id === jump.source)!.name;
+      setTimeout(() => (gridRef.current as { setFilterModel?: (m: object) => void } | null)?.setFilterModel?.({ name: { type: 'text', op: 'equals', value: name } }), 250);
+      return;
+    }
+    fs.setFull(false);
+    setPaymentsFrom(null);
+    openSection('project.money.sources');
+    openSection('project.money.source.payments');
+    setPayReveal({ id: jump.payment, n: Date.now() + jump.n });
+    setReveal({ id: jump.source, n: Date.now() + jump.n });
+    if (jump.full) {
+      openSubFull('mp-payments-full');
+      setAllBack(jump.payment);
+      // Remount its Payments so it reads full screen, even when this source was already open.
+      setSelectedId(null);
+      setTimeout(() => setSelectedId(jump.source), 0);
+    } else {
+      setAllBack(null);
+      setSelectedId(jump.source);
+      setTimeout(() => document.querySelector(`[data-form-for="${jump.source}"] [data-payments]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+    }
+  }, [jump?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  function backToAll() {
+    const p = allBack;
+    setAllBack(null);
+    setSelectedId(null);
+    if (p) onBackToAll(p);
+  }
   function openPayments(id: string) {
     if (fs.full) {
       openSubFull('mp-payments-full');
+      setSourcesBack(null);
       setPaymentsFrom(id);
       setSelectedId(id);
       fs.setFull(false);
@@ -408,7 +473,8 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       {selected && !fs.full && (
         <div className="mt-2">
           <SourcePanel key={selected.id} s={selected} companyId={companyId} isAdmin={isAdmin} run={run} reload={reload} messages={messages}
-            onPaymentsBack={paymentsFrom === selected.id ? backFromPayments : undefined}
+            onPaymentsBack={paymentsFrom === selected.id ? backFromPayments : allBack ? backToAll : undefined}
+            paymentsBackLabel={allBack ? 'All payments' : 'Funding sources'} revealPayment={payReveal}
             onDeleted={() => setSelectedId(null)} onClose={closeDetails} />
         </div>
       )}
@@ -416,10 +482,13 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   );
 }
 
-function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsBack, onDeleted, onClose }: {
+function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsBack, paymentsBackLabel, revealPayment, onDeleted, onClose }: {
   s: FundingSource; companyId: string; isAdmin: boolean; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
   /** Set when its payments were opened from the sources' full screen: leaving theirs goes back there. */
   onPaymentsBack?: () => void;
+  paymentsBackLabel?: string;
+  /** A payment to highlight (opened from All payments). */
+  revealPayment?: { id: string; n: number } | null;
   onDeleted: () => void; onClose: () => void;
 }) {
   const initial = useMemo(() => ({
@@ -510,7 +579,7 @@ function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsB
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>
       <Section id="project.money.source.payments" title="Payments" level="h4" summary={s.payments.length || undefined}>
-        <div data-payments><Payments s={s} run={run} reload={reload} messages={messages} onBack={onPaymentsBack} /></div>
+        <div data-payments><Payments s={s} run={run} reload={reload} messages={messages} onBack={onPaymentsBack} backLabel={paymentsBackLabel} revealPayment={revealPayment} /></div>
       </Section>
       {isAdmin && <ItemHistory companyId={companyId} kind="funding_sources" id={s.id} refresh={s.updated_at} />}
       <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove} disabled={anyReceived}
@@ -544,15 +613,17 @@ async function savePaymentCell(ev: { data: PaymentRow; column: string; newValue:
 }
 
 /** A source's payments: a table that saves as you go, and an add row. */
-function Payments({ s, run, reload, messages, onBack }: {
+function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sources', revealPayment }: {
   s: FundingSource; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode; onBack?: () => void;
+  backLabel?: string; revealPayment?: { id: string; n: number } | null;
 }) {
   const gridRef = useRef<unknown>(null);
-  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(revealPayment ?? null);
+  useEffect(() => { if (revealPayment) setReveal(revealPayment); }, [revealPayment]);
   const fs = useTableFullScreen('mp-payments-full', {
     what: 'payments', section: 'project.money.source.payments', refresh: reload,
     add: { label: 'Add payment', onAdd: () => void addInTable() },
-    back: onBack ? { label: 'Funding sources', onBack } : undefined,
+    back: onBack ? { label: backLabel, onBack } : undefined,
   });
   /** Full screen's Add: a payment of what's not scheduled yet (or the last payment's amount), then type its date. */
   async function addInTable() {
@@ -688,8 +759,14 @@ const WHEN_PILL: Record<string, string> = { Received: 'task-pill-fund-signed', O
  * Every payment from every source in one list, oldest first, so "what's coming in, and when?"
  * has one answer. It edits the same payments as each source's Payments table.
  */
-function AllPayments({ projectId, sources, run, reload, messages }: {
+function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment, onOpenSource, backToAll }: {
   projectId: string; sources: FundingSource[]; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
+  /** Open a payment in its source's Payments table. */
+  onOpenPayment: (source: string, payment: string, full: boolean) => void;
+  /** From full screen: the source's row in the Funding sources table, in full screen. */
+  onOpenSource: (source: string, payment: string) => void;
+  /** Back from that Payments full screen: this table in full screen again, with the payment highlighted. */
+  backToAll: { payment: string; n: number } | null;
 }) {
   const gridRef = useRef<unknown>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
@@ -701,6 +778,11 @@ function AllPayments({ projectId, sources, run, reload, messages }: {
       setPickAt(b ? b.getBoundingClientRect() : null);
     } } : undefined,
   });
+  useEffect(() => {
+    if (!backToAll) return;
+    fs.setFull(true);
+    setReveal({ id: backToAll.payment, n: Date.now() + backToAll.n });
+  }, [backToAll?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = today();
   const in30 = useMemo(() => {
     const [y, m, d] = now.split('-').map(Number);
@@ -724,12 +806,20 @@ function AllPayments({ projectId, sources, run, reload, messages }: {
         render: ({ data: r }: { data: AllPaymentRow }) => (r ? `<button type="button" class="budget-icon budget-icon-danger" data-pay-delete="${gridEsc(r.id)}" title="Delete this payment" aria-label="Delete the ${gridEsc(money(r.amount))} payment from ${gridEsc(r.source)}">${TRASH_ICON}</button>` : ''),
       },
       {
-        field: 'source', header: 'Source', width: 190, filter: 'set', headerTooltip: 'Tap a source to open its details', totalValue: () => 'Total',
-        // In full screen there are no forms, so the name is plain text there.
-        render: ({ data: r, value }: { data: AllPaymentRow; value: string }) => (r && !fs.full
-          ? gridLinkHtml(value, itemPath.funding(projectId, r.sourceId), `Open ${value}`) : gridEsc(value ?? '')),
+        field: 'source', header: 'Source', width: 200, filter: 'set', totalValue: () => 'Total',
+        headerTooltip: 'Tap the arrow to open the source: its details below, or its row in Funding sources in full screen',
+        // The green arrow: the source's details form, or (full screen has no forms) its row in
+        // the Funding sources table in full screen.
+        render: ({ data: r, value }: { data: AllPaymentRow; value: string }) => (!r ? '' : fs.full
+          ? `<span class="cell-link"><span class="cell-dd-value">${gridEsc(value)}</span><button type="button" class="cell-open" data-src-open="${gridEsc(r.id)}" title="Open ${gridEsc(value)} in Funding sources" aria-label="Open ${gridEsc(value)} in Funding sources">${OPEN_ICON}</button></span>`
+          : gridOpenHtml(gridEsc(value), { to: itemPath.funding(projectId, r.sourceId), title: `Open ${value}` })),
       },
-      { field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text', editable: true,
+      { field: 'amount', header: 'Amount', type: 'number', width: 140, format: (v: number) => money(v), parse: parseCell, inputMode: 'text', editable: true,
+        headerTooltip: 'Tap the arrow to open the payment in its source\'s Payments; double-tap (or double-click) the amount to change it',
+        // The arrow opens the payment where it's kept; the amount itself still edits in place.
+        render: ({ data: r, value }: { data: AllPaymentRow; value: number }) => (r
+          ? `<span class="cell-link cell-link-end"><span class="cell-dd-value">${gridEsc(money(value))}</span><button type="button" class="cell-open" data-pay-open="${gridEsc(r.id)}" title="Open in ${gridEsc(r.source)}'s payments" aria-label="Open the ${gridEsc(money(value))} payment in ${gridEsc(r.source)}'s payments">${OPEN_ICON}</button></span>`
+          : ''),
         totalValue: (list: AllPaymentRow[]) => list.reduce((n, r) => n + r.amount, 0) },
       {
         field: 'when', header: 'When', width: 135, filter: 'set',
@@ -762,11 +852,24 @@ function AllPayments({ projectId, sources, run, reload, messages }: {
     }
   }
   function onDown(ev: React.MouseEvent<HTMLDivElement>) {
-    const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-pay-delete]');
-    if (!del || ev.button !== 0) return;
+    if (ev.button !== 0) return;
+    const el = ev.target as HTMLElement;
+    const open = el.closest<HTMLElement>('[data-pay-open]');
+    const src = el.closest<HTMLElement>('[data-src-open]');
+    const del = el.closest<HTMLElement>('[data-pay-delete]');
+    if (!open && !src && !del) return;
     ev.preventDefault();
     ev.stopPropagation();
-    const r = rows.find((x) => x.id === del.dataset.payDelete);
+    if (open || src) {
+      const r = rows.find((x) => x.id === (open ? open.dataset.payOpen : src!.dataset.srcOpen));
+      if (!r) return;
+      const full = fs.full;
+      if (full) fs.setFull(false);
+      if (open) onOpenPayment(r.sourceId, r.id, full);
+      else onOpenSource(r.sourceId, r.id);
+      return;
+    }
+    const r = rows.find((x) => x.id === del!.dataset.payDelete);
     if (r && window.confirm(`Delete the ${money(r.amount)} payment from ${r.source}${r.received ? ` received on ${shortDate(r.received)}` : ''}?`)) {
       void run(() => api.deleteFundingPayment(r.id), 'Deleted.');
     }
@@ -785,13 +888,13 @@ function AllPayments({ projectId, sources, run, reload, messages }: {
           onClick={(e) => setPickAt((e.currentTarget as HTMLElement).getBoundingClientRect())}>Add payment</button>
       )}
       {rows.length > 0 && (
-        <TableHint more="Tap When to see only Overdue or Next 30 days. Tap Status to mark a payment Received; double-tap (or double-click) an amount, date or note to change it. Drag Source to the bar above the table to group by it. Each source's own Payments table shows the same payments.">
-          Every payment from every source, oldest first. Tap a source to open it.
+        <TableHint more="Tap When to see only Overdue or Next 30 days. Tap Status to mark a payment Received; double-tap (or double-click) an amount, date or note to change it. Drag Source to the bar above the table to group by it. The arrow beside an amount opens that payment in its source's Payments; the arrow beside a source opens its details (in full screen, its row in Funding sources). Each source's own Payments table shows the same payments.">
+          Every payment from every source, oldest first. Tap a green arrow to open the source or the payment.
         </TableHint>
       )}
       <FullScreenTable fs={fs} title="All payments" summary={summary} messages={messages}>
         {(t) => (
-          <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
+          <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), Math.max(rows.length, 1) + 1, 440)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />

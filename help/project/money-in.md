@@ -77,7 +77,8 @@ A tax credit or rebate usually arrives months after wrap, once the costs are aud
 **All payments** lists every payment from every source in one table, oldest first, so you can see what money is coming in and when. It's the same payments as each source's own **Payments** table: a change in one shows in the other.
 
 - **When** says where each payment stands: **Received**, **Overdue**, **Next 30 days**, **Later**, **No date**, or **Not counted** (its source is In talks or Declined). Tap the **When** filter and tick **Overdue** and **Next 30 days** to see what to chase.
-- Tap a source's name to open its details under **Funding sources**.
+- Tap the green arrow beside a source to open it: its details under **Funding sources**, or in full screen, the **Funding sources** table in full screen showing just that source. Tap **‹ All payments** to come back.
+- Tap the green arrow beside an amount to open that payment in its source's **Payments** table, highlighted. From full screen it opens in full screen, with **‹ All payments** to come back.
 - Pick **Received** in a payment's **Status** cell when the money arrives, or double-tap (or double-click) an amount, date or note to change it.
 - To add a payment, tap **Add payment**, then pick the source it comes from. The new row starts with what that source hasn't scheduled yet (or its last payment's amount); type the date it's expected.
 

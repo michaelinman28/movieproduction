@@ -466,7 +466,7 @@ export const gridLinkHtml = (text: string, to: string, title?: string) =>
 export const gridLinkList = (items: { text: string; to: string; title?: string }[]) =>
   items.map((i) => gridLinkHtml(i.text, i.to, i.title)).join(', ');
 
-const OPEN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export const OPEN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /**
  * Cell HTML for a pick-list column: the value with a caret, so it reads as a dropdown.
