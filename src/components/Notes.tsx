@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Section } from './Section';
 import { api, type Note } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -33,14 +33,14 @@ export function TaskNotes({ taskId, canManage }: { taskId: string; canManage: bo
 }
 
 /** The notes on one scene, kept apart from its details and shot list. */
-export function SceneNotes({ sceneId, canManage, bare }: { sceneId: string; canManage: boolean; bare?: boolean }) {
+export function SceneNotes({ sceneId, canManage, bare, actions }: { sceneId: string; canManage: boolean; bare?: boolean; actions?: ReactNode }) {
   const store = useMemo<NoteStore>(() => ({
     list: () => api.sceneNotes(sceneId),
     add: (body) => api.addSceneNote(sceneId, body),
     update: api.updateSceneNote,
     remove: api.deleteSceneNote,
   }), [sceneId]);
-  return <Notes sectionId="project.scenes.notes" store={store} canManage={canManage} bare={bare} />;
+  return <Notes sectionId="project.scenes.notes" store={store} canManage={canManage} bare={bare} actions={actions} />;
 }
 
 /** The notes on one character. */
@@ -58,10 +58,12 @@ export function CharacterNotes({ characterId, canManage }: { characterId: string
  * An item's notes, oldest first: anyone who can see the item adds them, authors edit
  * their own, and the author or an admin (canManage) deletes one. Adding happens at once.
  */
-function Notes({ sectionId, store, canManage, bare }: {
+function Notes({ sectionId, store, canManage, bare, actions }: {
   sectionId: string; store: NoteStore; canManage: boolean;
   /** Without the collapsible Notes heading, for a window that has its own title. */
   bare?: boolean;
+  /** Links beside the Notes heading. */
+  actions?: ReactNode;
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -142,7 +144,7 @@ function Notes({ sectionId, store, canManage, bare }: {
   );
   if (bare) return <div className="flex flex-col gap-2">{body}</div>;
   return (
-    <Section id={sectionId} title="Notes" level="h4" summary={notes.length || undefined} bodyClassName="flex flex-col gap-2">
+    <Section id={sectionId} title="Notes" level="h4" summary={notes.length || undefined} actions={actions} bodyClassName="flex flex-col gap-2">
       {body}
     </Section>
   );

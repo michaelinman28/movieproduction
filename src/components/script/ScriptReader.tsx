@@ -446,8 +446,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                     </p>
                   ) : (
                     <>
-                      <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin} />
-                      {big && <button type="button" className="btn-link min-h-11 self-start text-sm" onClick={() => setNotesOut(true)}>Pop out notes ↗</button>}
+                      <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin}
+                        actions={big ? <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(true)} title="Open the notes in a window you can move and resize">Pop out ↗</button> : undefined} />
                     </>
                   )}
                 </>

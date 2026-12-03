@@ -102,13 +102,14 @@ Each scene has a breakdown status: **Not started**, **In progress** or **Broken 
 
 The scene's breakdown card has its **Notes**, the same notes as on the scene's form on the [Scenes](/help/project/scenes) page. Type in **Add a note** and tap **Add note** to jot down anything you find while reading, such as a question for the director or something to buy. Type @ to mention someone. The notes print on the scene's [breakdown sheet](/help/project/scenes#breakdown-sheets).
 
-To keep the notes in view while you read, tap **Pop out notes ↗** under them (on an iPad or computer). The notes open in a small window that floats over the script:
+To keep the notes in view while you read, tap **Pop out ↗** beside the **Notes** heading (on an iPad or computer). The notes open in a small window that floats over the script:
 
 1. Drag the window's top bar to move it anywhere on the screen.
-2. As you scroll, it shows the notes of the scene you're reading.
-3. Tap **×** to put the notes back in the breakdown card.
+2. Drag its bottom right corner to make it bigger or smaller.
+3. As you scroll, it shows the notes of the scene you're reading.
+4. Tap **×** to put the notes back in the breakdown card.
 
-The window stays where you put it, and stays open next time, on this device.
+The window keeps its place and size, and stays open next time, on this device.
 
 ## Department passes
 

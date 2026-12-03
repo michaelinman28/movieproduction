@@ -23,8 +23,10 @@ export function openSection(id: string) {
  * A page section whose heading opens and closes it. Whether it's closed is
  * remembered on this device, per `id` (e.g. "project.tasks").
  */
-export function Section({ id, title, summary, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false }: {
+export function Section({ id, title, summary, actions, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false }: {
   id: string; title: string; summary?: ReactNode; children: ReactNode;
+  /** Small links beside the heading (outside the toggle), such as Pop out. */
+  actions?: ReactNode;
   /** Start closed until the person opens it (e.g. long lists in a form). */
   defaultCollapsed?: boolean;
   /** h2 for page sections, h4 for smaller sections such as those in a side panel. */
@@ -51,12 +53,13 @@ export function Section({ id, title, summary, children, level = 'h2', bodyClassN
 
   return (
     <section className={`flex flex-col ${className}`} data-pin-scope>
-      <Heading className="m-0">
+      <Heading className={`m-0 ${actions ? 'flex items-center gap-2' : ''}`}>
         <button type="button" className={`section-toggle ${level === 'h4' ? 'section-toggle-sm' : ''}`} aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
           <span className={`section-chevron ${collapsed ? '' : 'section-chevron-open'}`} aria-hidden="true">▸</span>
           <span>{title}</span>
           {summary != null && <span className="section-summary">{summary}</span>}
         </button>
+        {actions && <span className="flex shrink-0 items-center gap-2 text-sm font-normal">{actions}</span>}
       </Heading>
       {!collapsed && <div id={bodyId} className={`mt-2 ${bodyClassName}`}>{children}</div>}
       {/* Closed on screen, but still on paper: kept in the page, shown only when printing. */}

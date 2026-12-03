@@ -970,5 +970,11 @@ a.mention:hover { text-decoration: underline; }
 .floating-window-grip { color: var(--color-muted); }
 .floating-window-close { width: 44px; height: 44px; font-size: 1.4rem; line-height: 1; color: var(--color-muted); border-radius: 0.5rem; }
 .floating-window-close:hover { color: var(--color-fg); }
-.floating-window-body { overflow: auto; padding: 0.75rem; overscroll-behavior: contain; }
+.floating-window-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0.75rem 0.75rem 2.75rem; overscroll-behavior: contain; }
+/* The corner grip: 44px to touch, drawn as small diagonal lines in the corner. */
+.floating-window-grow {
+  position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none;
+  border-bottom-right-radius: 0.75rem;
+  background: linear-gradient(135deg, transparent 0 66%, var(--color-muted) 66% 70%, transparent 70% 78%, var(--color-muted) 78% 82%, transparent 82%) no-repeat right 4px bottom 4px / 18px 18px;
+}
 @media print { .floating-window { display: none !important; } }
