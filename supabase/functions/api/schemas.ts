@@ -319,7 +319,7 @@ export const SceneNote = z.object({
 /** A note from anywhere on a project, for the Project Notes page. */
 export const ProjectNote = z.object({
   key: z.string().openapi({ description: 'Unique across every kind of note, e.g. task_note:<id>', example: 'task_note:6f1c…' }),
-  source: z.enum(['task', 'scene', 'shot', 'shoot_day', 'schedule', 'call', 'character', 'team', 'element', 'look', 'budget', 'expense', 'purchase_order', 'petty_cash']).openapi({
+  source: z.enum(['task', 'scene', 'shot', 'shoot_day', 'schedule', 'call', 'character', 'team', 'element', 'look', 'budget', 'expense', 'purchase_order', 'petty_cash', 'funding']).openapi({
     description: 'Where the note was taken: a task\'s, scene\'s or character\'s notes, an element\'s notes or its note for one scene, a character\'s look in one scene, a shot\'s Notes field, a shoot day\'s title note, a shoot day\'s call sheet notes, a note in a day\'s schedule, the note on someone\'s call, or a budget category\'s, account\'s or line\'s notes (only for people who can read the budget).',
   }),
   note_id: Uuid.nullable().openapi({ description: 'The task, scene or character note\'s id; null for notes kept in a field of another item.' }),
@@ -328,7 +328,7 @@ export const ProjectNote = z.object({
   at: z.string().openapi({ description: 'When the note was written (for a note kept in a field, when it was last set or changed).' }),
   edited: z.boolean(),
   item: z.object({
-    kind: z.enum(['task', 'scene', 'shoot_day', 'character', 'team_member', 'element', 'budget', 'expense', 'purchase_order', 'petty_cash']).openapi({ description: 'The page that holds the note' }),
+    kind: z.enum(['task', 'scene', 'shoot_day', 'character', 'team_member', 'element', 'budget', 'expense', 'purchase_order', 'petty_cash', 'funding']).openapi({ description: 'The page that holds the note' }),
     id: Uuid,
     version_id: Uuid.optional().openapi({ description: 'For a budget line, the budget version it is in' }),
     label: z.string().openapi({ example: 'Scene 12A: INT. DINER' }),
@@ -954,7 +954,7 @@ export const Alert = z.object({
   item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),
   item_label: z.string().openapi({ description: 'The name of what it opens', example: 'Day 1 wrap' }),
   open: z.object({
-    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person', 'budget', 'expense', 'purchase_order', 'petty_cash']),
+    kind: z.enum(['journal', 'task', 'scene', 'character', 'element', 'shoot_day', 'person', 'budget', 'expense', 'purchase_order', 'petty_cash', 'funding']),
     id: Uuid,
   }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line; expense: an expense on the Spending page)' }),
   expense_status: ExpenseStatus.optional().openapi({ description: 'For expense alerts: the expense\'s status now' }),
@@ -1229,3 +1229,62 @@ export const Spending = z.object({
   budget_people: z.array(z.object({ user_id: Uuid, level: BudgetLevel })).optional().openapi({ description: 'Budget managers only: who has budget access (company admins are managers), to pick who holds a float' }),
   floats: z.array(PettyCashFloat).optional().openapi({ description: 'Petty cash floats: managers and viewers get every one; anyone else only floats they hold' }),
 }).openapi('Spending');
+
+// ---- Money in (budgeting phase 3) -------------------------------------------------------------
+
+export const FundingKind = z.enum(['investor', 'loan', 'grant', 'sponsor', 'tax_credit', 'presale', 'crowdfunding', 'own_money', 'other']).openapi('FundingKind', {
+  description: 'investor (equity), loan, grant, sponsor (product placement too), tax_credit (a rebate, usually received after wrap), presale, crowdfunding, own_money, other',
+});
+export const FundingStatus = z.enum(['in_talks', 'pledged', 'signed', 'declined']).openapi('FundingStatus', {
+  description: 'in_talks: not counted yet; pledged and signed: what\'s still due is expected; declined: nothing more is expected',
+});
+export const FundingPayment = z.object({
+  id: Uuid, source_id: Uuid, project_id: Uuid,
+  amount: money.openapi({ example: 25000 }),
+  expected_on: date.nullable().openapi({ description: 'When it\'s due (empty: no date yet)' }),
+  received_on: date.nullable().openapi({ description: 'When it arrived (empty: still expected)' }),
+  description: nullableText.openapi({ example: 'Second tranche, on start of principal photography' }),
+  created_by: Uuid.nullable(), created_at: z.string(), updated_at: z.string(),
+}).openapi('FundingPayment');
+export const FundingPaymentInput = z.object({
+  amount: z.number().positive().max(1e11).optional(),
+  expected_on: date.nullable().optional(),
+  received_on: date.nullable().optional(),
+  description: z.string().max(200).nullable().optional(),
+}).openapi('FundingPaymentInput');
+export const FundingSource = z.object({
+  id: Uuid, project_id: Uuid, kind: FundingKind,
+  name: z.string().openapi({ example: 'Aunt May' }),
+  status: FundingStatus,
+  pledged: money.openapi({ description: 'The amount promised in all' }),
+  contact_name: nullableText, contact_email: nullableText, contact_phone: nullableText,
+  notes: nullableText.openapi({ description: 'The terms (equity share, interest, conditions, payback) and anything else; takes @ mentions' }),
+  created_by: Uuid.nullable(), created_at: z.string(), updated_at: z.string(),
+  received: money.openapi({ description: 'Payments received' }),
+  expected: money.openapi({ description: 'Payments set up but not received yet' }),
+  unscheduled: money.openapi({ description: 'Pledged but not set up as a payment yet (never below 0)' }),
+  next_expected: date.nullable().openapi({ description: 'The earliest date a payment is still expected' }),
+  payments: z.array(FundingPayment).openapi({ description: 'Oldest first' }),
+}).openapi('FundingSource');
+export const FundingSourceInput = z.object({
+  kind: FundingKind.optional(),
+  name: z.string().trim().min(1).max(200).optional(),
+  status: FundingStatus.optional(),
+  pledged: z.number().min(0).max(1e11).optional(),
+  contact_name: z.string().max(200).nullable().optional(),
+  contact_email: z.string().max(320).nullable().optional(),
+  contact_phone: z.string().max(40).nullable().optional(),
+  notes: z.string().max(5000).nullable().optional(),
+}).openapi('FundingSourceInput');
+export const CashFlowEntry = z.object({
+  on_date: date.nullable(),
+  kind: z.enum(['received', 'expected', 'unscheduled', 'paid', 'float_given', 'float_returned', 'earlier', 'bills', 'committed']).openapi({
+    description: 'received/expected: money in (expected only from pledged or signed sources); unscheduled: pledged, no payment set up; paid: paid expenses (not float receipts); float_given/float_returned: petty cash; earlier: actuals typed into the budget; bills: approved expenses not yet paid; committed: open purchase orders',
+  }),
+  amount: money,
+}).openapi('CashFlowEntry');
+export const MoneyIn = z.object({
+  level: BudgetLevel.nullable().openapi({ description: 'Your access to the budget. Managers see every source; viewers only the totals' }),
+  sources: z.array(FundingSource).openapi({ description: 'Budget managers only; empty for anyone else' }),
+  flow: z.array(CashFlowEntry).openapi({ description: 'Money in and out by date and kind, naming no source (managers and viewers)' }),
+}).openapi('MoneyIn');

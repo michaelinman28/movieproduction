@@ -11,6 +11,8 @@ import { useUnsaved } from '../../lib/unsaved';
 import { itemPath } from '../../lib/links';
 import { showBudget, useProject } from './ProjectLayout';
 import { budgetTotals, money } from '../../lib/budgetMath';
+import { cashSummary } from '../../lib/moneyIn';
+import { today as todayIso } from '../../lib/spending';
 import { audienceFor, entryName, plainText } from '../../lib/journal';
 import { useAuth } from '../../lib/auth';
 
@@ -51,6 +53,25 @@ export function ProjectOverview() {
       const t = budgetTotals({ sections: b.sections, accounts: b.accounts, lines: d.lines, globals: d.globals, markups: d.markups, shootDays: b.shoot_days });
       if (live) setBudget({ name: v.name, baseline: v.is_baseline, currency: v.currency, estimate: t.grandTotal, actual: t.actualTotal });
     })().catch(() => { if (live) setBudget(null); });
+    return () => { live = false; };
+  }, [projectId, seesBudget]);
+
+  // Money in at a glance, for the same people as the Money in page (viewers get totals only:
+  // money_in_flow never names a source).
+  const [cash, setCash] = useState<{ onHand: number; free: number; soon: number; overdue: number; later: number } | null | undefined>(undefined);
+  useEffect(() => {
+    if (!seesBudget) { setCash(undefined); return; }
+    let live = true;
+    api.moneyIn(projectId).then((m) => {
+      if (!live) return;
+      const s = cashSummary(m.flow);
+      const now = todayIso();
+      const [y, mo, d] = now.split('-').map(Number);
+      const in30 = new Date(Date.UTC(y, mo - 1, d + 30)).toISOString().slice(0, 10);
+      const exp = m.flow.filter((f) => f.kind === 'expected' && f.on_date);
+      const sum = (ok: (on: string) => boolean) => exp.filter((f) => ok(f.on_date!)).reduce((n, f) => n + Number(f.amount), 0);
+      setCash({ onHand: s.onHand, free: s.free, overdue: sum((on) => on < now), soon: sum((on) => on >= now && on <= in30), later: s.expectedDated + s.expectedUndated });
+    }, () => { if (live) setCash(null); });
     return () => { live = false; };
   }, [projectId, seesBudget]);
 
@@ -240,6 +261,20 @@ export function ProjectOverview() {
                     {budget.actual > budget.estimate ? `, ${money(budget.actual - budget.estimate, budget.currency)} over` : `, ${money(budget.estimate - budget.actual, budget.currency)} left`}
                   </span>
                   <span className="hint">{budget.name}{budget.baseline ? ' (baseline)' : ''}</span>
+                </>
+              )}
+            </Link>
+          )}
+          {seesBudget && (
+            <Link to={`${base}/money-in`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+              <span className="text-sm font-semibold text-muted">Money in</span>
+              {cash === undefined ? <span className="text-muted">Loading…</span> : cash === null ? <span className="hint">Couldn't load the cash position</span> : (
+                <>
+                  <span className={`text-2xl font-bold ${cash.onHand < 0 ? 'budget-over' : ''}`}>{money(cash.onHand)} on hand</span>
+                  <span className={cash.free < 0 ? 'budget-over' : 'hint'}>{money(cash.free)} free after bills and open POs</span>
+                  <span className="hint">
+                    {cash.overdue ? <span className="task-overdue">{money(cash.overdue)} overdue, </span> : null}{cash.soon ? `${money(cash.soon)} due in the next 30 days` : cash.later ? `${money(cash.later)} still expected` : 'Nothing more expected'}
+                  </span>
                 </>
               )}
             </Link>

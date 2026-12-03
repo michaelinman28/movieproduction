@@ -150,7 +150,12 @@
 .task-pill-po-cancelled { color: var(--color-muted); text-decoration: line-through; }
 .task-pill-pc-open { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
 .task-pill-pc-closed { color: var(--color-muted); }
+.task-pill-fund-in_talks { border-color: #b7791f; color: #92400e; background: #fef3c7; }
+.task-pill-fund-signed { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
+.task-pill-fund-declined { color: var(--color-muted); text-decoration: line-through; }
+.task-pill-fund-overdue { border-color: var(--color-danger); color: var(--color-danger); }
 :root[data-theme='dark'] .task-pill-po-draft { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
+:root[data-theme='dark'] .task-pill-fund-in_talks { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 :root[data-theme='dark'] .task-pill-ex-submitted { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 /* A tick box inside a grid cell (a shot's Done): big enough to tap on set. */
 .grid-check { width: 1.25rem; height: 1.25rem; accent-color: var(--color-accent); cursor: pointer; vertical-align: middle; }
@@ -798,12 +803,12 @@ a.mention:hover { text-decoration: underline; }
 /* Full screen Add ("+ Add scene"), before Refresh: only in full screen, in the accent colour as the
    main action, and just the + on phones so the row keeps Refresh and Full screen beside it. */
 .lg-root .lg-btn.fs-add { display: none; gap: 6px; color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
-.budget-full .lg-root .lg-btn.fs-add { display: inline-flex; }
+.budget-full .lg-root .lg-btn.fs-add, .lg-root .lg-btn.fs-add.fs-add-always { display: inline-flex; }
 @media (max-width: 639px) {
   .fs-add-label { display: none; }
   /* Out of full screen Add is hidden, so Refresh starts the right-hand group. */
   .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: auto; }
-  .budget-full .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: 0; }
+  .budget-full .lg-toolbar .lg-btn.fs-add + .budget-fs, .lg-toolbar .lg-btn.fs-add-always + .budget-fs { margin-left: 0; }
 }
 /* Narrow phones (360px): a tree table's Expand and Collapse plus Add, Refresh and Full screen just fit on one row. */
 @media (max-width: 399px) {

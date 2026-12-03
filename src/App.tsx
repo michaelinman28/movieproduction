@@ -16,6 +16,7 @@ import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
 import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectSpending } from './pages/project/ProjectSpending';
+import { ProjectMoneyIn } from './pages/project/ProjectMoneyIn';
 import { ProjectShootDays } from './pages/project/ProjectShootDays';
 import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -119,6 +120,7 @@ export function App() {
             <Route path="journal" element={<ProjectJournal />} />
             <Route path="budget" element={<ProjectBudget />} />
             <Route path="spending" element={<ProjectSpending />} />
+            <Route path="money-in" element={<ProjectMoneyIn />} />
             <Route path="activity" element={<ProjectActivity />} />
           </Route>
           <Route path="/profile" element={<ProfilePage />} />

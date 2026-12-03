@@ -34,14 +34,22 @@ Admins change them with **Edit project** on the Overview, or in the Projects tab
 ## The Overview page
 
 - **Details**: the logline, type, dates and description.
-- **At a glance**: counts of open and overdue tasks, scenes, shoot days, locations and people, each linking to its page. If you can see the project's [budget](/help/project/budget), a **Budget** box shows the baseline version's grand total, how much has been spent (in red when it's over) and how much is left.
+- **At a glance**: counts of open and overdue tasks, scenes, shoot days, locations and people, each linking to its page. If you can see the project's [budget](/help/project/budget), a **Budget** box shows the baseline version's grand total, how much has been spent (in red when it's over) and how much is left. A **Money in** box, for the same people, shows the cash on hand, the free cash once bills and open purchase orders are paid, and the money due in the next 30 days (with anything overdue in red). Tap it to open [Money in](/help/project/money-in).
 - **Scenes and shots**: scenes, pages and shots done so far.
 - **Shoot days**: the next shoot day (or "Shooting today") with its crew call, shooting call, lunch and scenes, and a link to its call sheet. It warns when that day's call sheet hasn't been sent.
 - **Coming up**: the next tasks due.
 
 ## Moving around a project
 
-The project's pages are in its menu: Overview, Tasks, Scenes, Characters, Elements, Shoot days, Locations, Team, Project notes, Journal and, for admins, Activity. Each page has an icon beside its name. The menu runs down the left on an iPad or computer, and across the top on a phone. Under it are links back to the company.
+The project's pages are in its menu, in the order a production works:
+
+- **Overview**, **Tasks** and **Team** at the top.
+- **Script**: Scenes, Characters and Elements.
+- **Shoot**: Locations and Shoot days.
+- **Money**: Budget, Spending and Money in, for the people who can see them.
+- **Notes and history**: Journal, Project notes and, for admins, Activity.
+
+Each page has an icon beside its name. The menu runs down the left on an iPad or computer, with the group names above each group (a thin line when it's minimized), and across the top on a phone, in the same order. Under it are links back to the company.
 
 To give the page more room on an iPad or computer, tap **Minimize** at the top of the menu. The menu then shows only the icons; point at one with a mouse or trackpad to see its name, and tap the top icon to bring the names back. Your choice is remembered on your device.
 

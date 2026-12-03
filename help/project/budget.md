@@ -272,4 +272,6 @@ A company admin opens **Who can see the budget** and taps a person's **Budget ac
 - **Viewer**: sees the whole budget but can't change it.
 - **Submitter**: adds their own expenses and requests purchase orders on the [Spending](/help/project/spending) page; can't see the budget or anyone else's expenses.
 
+Funding is more private than the budget: only managers see where the money comes from on the [Money in](/help/project/money-in) page, and viewers see just the cash totals.
+
 Company admins are always managers. Everyone else on the project sees no money at all. See [Who can see and change what](/help/permissions/who-can-see-and-change-what).

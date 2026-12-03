@@ -61,6 +61,8 @@ export const itemPath = {
    */
   /** A petty cash float: its form under Petty cash on the project's Spending page. */
   pettyCash: (projectId: string, id: string) => `/projects/${projectId}/spending?float=${encodeURIComponent(id)}`,
+  /** A funding source: its form on the project's Money in page. */
+  funding: (projectId: string, id: string) => `/projects/${projectId}/money-in?source=${encodeURIComponent(id)}`,
   purchaseOrder: (projectId: string, id: string, full = false) => `/projects/${projectId}/spending?po=${encodeURIComponent(id)}&pofull=${full ? 1 : 0}`,
   /**
    * The approved purchase orders that make up a budget row's Committed: on a category or
