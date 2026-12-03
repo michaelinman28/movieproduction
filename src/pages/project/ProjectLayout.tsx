@@ -24,10 +24,12 @@ export const useProject = () => useOutletContext<ProjectContext>();
 // The project's areas, in the left nav. `end` keeps Overview from matching every page.
 // In the order a production works: the day-to-day first, then the script's breakdown, the shoot,
 // the money, and the record. `group` starts a labelled group in the left nav (not in the phone tabs).
-const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean; budget?: boolean; spending?: boolean; group?: string }[] = [
+const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admin?: boolean; budget?: boolean; spending?: boolean; script?: boolean; group?: string }[] = [
   { to: '', label: 'Overview', icon: 'overview', end: true },
   { to: 'tasks', label: 'Tasks', icon: 'tasks' },
   { to: 'team', label: 'Team', icon: 'team' },
+  // Only while script import is on, for company admins and crew.
+  { to: 'script', label: 'Script', icon: 'script', script: true, group: 'Script' },
   { to: 'scenes', label: 'Scenes', icon: 'scenes', group: 'Script' },
   { to: 'characters', label: 'Characters', icon: 'characters' },
   { to: 'elements', label: 'Elements', icon: 'elements' },
@@ -48,13 +50,17 @@ const AREAS: { to: string; label: string; icon: NavIconName; end?: boolean; admi
 function navAreas(ctx: { isAdmin: boolean; project: ProjectDetail }) {
   let group: string | undefined;
   return AREAS.map((a) => { if (a.group) group = a.group; return { ...a, group }; })
-    .filter((a) => (!a.admin || ctx.isAdmin) && (!a.budget || showBudget(ctx.project)) && (!a.spending || showSpending(ctx.project)))
+    .filter((a) => (!a.admin || ctx.isAdmin) && (!a.budget || showBudget(ctx.project)) && (!a.spending || showSpending(ctx.project)) && (!a.script || showScript(ctx.project)))
     .map((a, i, list) => ({ ...a, group: i > 0 && a.group !== list[i - 1].group ? a.group : undefined }));
 }
 
 /** The Budget area shows while budgeting is on and the person may see the budget. */
 export const showBudget = (p: ProjectDetail) =>
   !!p.company.budgeting_enabled && !!p.budgeting_enabled && (p.budget_level === 'manager' || p.budget_level === 'viewer');
+
+/** The Script area shows while script import is on, to company admins and crew (cast don't see the script). */
+export const showScript = (p: ProjectDetail) =>
+  !!p.company.script_enabled && !!p.script_enabled && (p.can_manage || p.view === 'crew' || p.view === 'both');
 
 /** The Spending area shows while budgeting is on and the person has any budget access (submitters too). */
 export const showSpending = (p: ProjectDetail) => !!p.company.budgeting_enabled && !!p.budgeting_enabled && !!p.budget_level;

@@ -1,7 +1,7 @@
 ---
 title: Budget
 summary: Plan the project's money: a top sheet, categories and accounts, versions, globals and markups, with actuals beside the estimate and a cost report of where it's heading.
-order: 16
+order: 17
 ---
 The **Budget** page holds the project's budget: what each part of the production should cost, and what's been spent so far. Only company admins and the people they choose see it.
 

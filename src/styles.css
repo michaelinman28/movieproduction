@@ -848,3 +848,46 @@ a.mention:hover { text-decoration: underline; }
 @media (min-width: 768px) {
   .project-nav-scroll { max-height: calc(100dvh - 4.5rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
+
+/* ---- Script reader: the script set out like a printed screenplay ---------------------- */
+.script-reader { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr); } .script-breakdown { grid-column: 1 / -1; } }
+@media (min-width: 1180px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr) 15rem; } .script-breakdown { grid-column: 3; grid-row: 1; } }
+/* Under 1180px the scene's breakdown is a bar pinned to the bottom of the screen; tap it to open. */
+.script-breakdown-card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); padding: 0 1rem 0.75rem; }
+.script-breakdown-summary { display: flex; min-height: 44px; align-items: center; gap: 0.25rem; cursor: pointer; font-size: 0.9375rem; list-style-position: inside; }
+@media (max-width: 1179px) {
+  .script-breakdown { position: sticky; bottom: 0.5rem; z-index: 5; }
+  .script-breakdown-card { box-shadow: 0 -2px 12px rgb(0 0 0 / 0.12); max-height: 60vh; overflow-y: auto; }
+}
+@media (min-width: 1180px) { .script-breakdown-summary { pointer-events: none; list-style: none; } .script-breakdown-summary::-webkit-details-marker { display: none; } }
+.script-scenes, .script-breakdown { min-width: 0; }
+@media (min-width: 768px) {
+  .script-scenes ol { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
+}
+@media (min-width: 1180px) {
+  .script-breakdown > * { position: sticky; top: 5rem; }
+}
+.script-text { font-family: "Courier Prime", "Courier New", Courier, monospace; font-size: 0.8125rem; line-height: 1.35; color: var(--color-fg);
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 0.75rem; padding: 1rem 0.75rem; max-width: 46rem; }
+@media (min-width: 640px) { .script-text { font-size: 0.9375rem; padding: 1.5rem 1.5rem 1.5rem 3rem; } }
+.script-text-compact { font-size: 0.8125rem; border: 0; padding: 0; max-width: none; }
+.script-line { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-top: 6rem; }
+.script-words { min-width: 0; flex: 1; }
+.script-action { flex-shrink: 0; }
+.script-heading { margin-top: 1.6em; font-weight: 700; text-transform: uppercase; }
+.script-action, .script-shot, .script-transition, .script-centered, .script-character { margin-top: 1em; }
+.script-line.script-action { margin-top: 1em; }
+.script-character .script-words { padding-left: 35%; }
+.script-dialogue .script-words, .script-lyric .script-words { padding-left: 17%; padding-right: 12%; }
+.script-parenthetical .script-words { padding-left: 26%; padding-right: 20%; }
+.script-transition .script-words { text-align: right; }
+.script-centered .script-words { text-align: center; }
+.script-lyric .script-words { font-style: italic; }
+.script-text a { color: inherit; text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.script-num { position: absolute; left: -2.25rem; width: 1.75rem; text-align: right; color: var(--color-muted); font-weight: 400; }
+.script-text-compact .script-num { position: static; width: auto; }
+@media (max-width: 639px) { .script-num { position: static; width: auto; } }
+.script-page { display: flex; align-items: center; gap: 0.5rem; margin: 1.5em 0 0.5em; color: var(--color-muted); font-size: 0.75rem; }
+.script-page::before { content: ""; flex: 1; border-top: 1px dashed var(--color-line); }
+.script-text > .script-line:first-child { margin-top: 0; }

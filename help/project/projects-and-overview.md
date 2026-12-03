@@ -27,6 +27,7 @@ Only company admins create projects.
 | Description | Anything else worth knowing |
 | Call sheet print | How call sheets print: **Modern**, **One page** or **Both**. See [Call sheets](/help/project/call-sheets) |
 | Use budgeting | Shows the project's [Budget](/help/project/budget). Only offered once the company uses budgeting |
+| Use script import | Shows the project's [Script](/help/project/script) page. Only offered once the company uses script import |
 | Show phone numbers on all call sheets | Phone numbers on every call sheet, link and printout. See [Call sheets](/help/project/call-sheets#show-phone-numbers-on-all-call-sheets) |
 
 Admins change them with **Edit project** on the Overview, or in the Projects table on the company page (tap a type or status to pick one).
@@ -44,7 +45,7 @@ Admins change them with **Edit project** on the Overview, or in the Projects tab
 The project's pages are in its menu, in the order a production works:
 
 - **Overview**, **Tasks** and **Team** at the top.
-- **Script**: Scenes, Characters and Elements.
+- **Script**: the Script itself (when [script import](/help/project/script) is on), Scenes, Characters and Elements.
 - **Shoot**: Locations and Shoot days.
 - **Money**: Budget, Spending and Money in, for the people who can see them.
 - **Notes and history**: Journal, Project notes and, for admins, Activity.

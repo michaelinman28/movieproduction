@@ -1,7 +1,7 @@
 ---
 title: Project notes and the Journal
 summary: Every note on the project in one list.
-order: 14
+order: 15
 ---
 Notes are written where they belong: on a task, a scene, a shot, a shoot day or a call. **Project notes** gathers them all in one list so nothing gets lost.
 

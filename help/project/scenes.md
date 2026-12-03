@@ -1,7 +1,7 @@
 ---
 title: Scenes
 summary: The script broken into scenes, with characters, elements, location and status.
-order: 6
+order: 7
 ---
 **Scenes** lists the script in order. Shoot days and call sheets are built from these scenes, so each scene is entered once and used everywhere.
 

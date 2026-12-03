@@ -1,7 +1,7 @@
 ---
 title: Call sheets
 summary: Check, send, confirm and print each day's call sheet.
-order: 12
+order: 13
 ---
 The call sheet is built from the shoot day and everything it points to: its locations, scenes, characters, elements and calls. You check it, send a version, and watch confirmations come in.
 

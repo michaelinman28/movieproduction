@@ -1,7 +1,7 @@
 ---
 title: Shoot days and the schedule
 summary: Plan each day: times, locations, weather, the order of scenes and who's called.
-order: 11
+order: 12
 ---
 Each shoot day is one date on the schedule. You set its times and locations, put scenes in order and call people. Its call sheet is built from all of it.
 

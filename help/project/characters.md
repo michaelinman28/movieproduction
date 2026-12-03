@@ -1,7 +1,7 @@
 ---
 title: Characters and cast numbers
 summary: Every character, who plays them, their scenes and their look.
-order: 8
+order: 9
 ---
 **Characters** lists everyone in the story. Cast numbers set the order of the cast on call sheets, and each character's actor links the story to the team.
 

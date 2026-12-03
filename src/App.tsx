@@ -14,6 +14,7 @@ import { ProjectTeam } from './pages/project/ProjectTeam';
 import { ProjectScenes } from './pages/project/ProjectScenes';
 import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
+import { ProjectScript } from './pages/project/ProjectScript';
 import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectSpending } from './pages/project/ProjectSpending';
 import { ProjectMoneyIn } from './pages/project/ProjectMoneyIn';
@@ -111,6 +112,7 @@ export function App() {
             <Route path="tasks" element={<ProjectTasks />} />
             <Route path="scenes" element={<ProjectScenes />} />
             <Route path="characters" element={<ProjectCharacters />} />
+            <Route path="script" element={<ProjectScript />} />
             <Route path="elements" element={<ProjectElements />} />
             <Route path="shoot-days" element={<ProjectShootDays />} />
             <Route path="shoot-days/:dayId" element={<CallSheetPage />} />

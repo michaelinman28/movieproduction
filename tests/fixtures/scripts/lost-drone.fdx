@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+<Content>
+<Paragraph Type="Action"><Text>FADE IN:</Text></Paragraph>
+<Paragraph Number="1" Type="Scene Heading"><SceneProperties Length="1/8" Page="1" Title=""/><Text>EXT. FOREST TRAIL - DAY</Text></Paragraph>
+<Paragraph Type="Action"><Text>Sunlight through tall pines. ELLIE (12), backpack too big for her, steers a small drone with a battered controller.</Text></Paragraph>
+<Paragraph Type="Character"><Text>ELLIE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Come on, come on... higher.</Text></Paragraph>
+<Paragraph Type="Action"><Text>The drone climbs over the treetops and is gone.</Text></Paragraph>
+<Paragraph Type="Action"><Text>MARK (40s, her dad, out of breath) jogs up the trail.</Text></Paragraph>
+<Paragraph Type="Character"><Text>MARK</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Ellie! What did we say about the ridge?</Text></Paragraph>
+<Paragraph Type="Character"><Text>ELLIE</Text></Paragraph>
+<Paragraph Type="Parenthetical"><Text>(not looking at him)</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>That it's off limits. I know.</Text></Paragraph>
+<Paragraph Type="Transition"><Text>CUT TO:</Text></Paragraph>
+<Paragraph Number="2" Type="Scene Heading"><SceneProperties Length="1/8" Page="1" Title=""/><Text>INT. CABIN - KITCHEN - NIGHT</Text></Paragraph>
+<Paragraph Type="Action"><Text>Rain on the windows. GRACE (40s) spreads a paper map across the table. Mark pours coffee.</Text></Paragraph>
+<Paragraph Type="Character"><Text>GRACE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>If the battery died, it came down somewhere between here and the falls.</Text></Paragraph>
+<Paragraph Type="Character"><Text>MARK</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>That's four miles of nothing.</Text></Paragraph>
+<Paragraph Type="Character"><Text>ELLIE (O.S.)</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>It's not nothing. It's my drone.</Text></Paragraph>
+<Paragraph Type="Action"><Text>Ellie stands in the doorway in pajamas, holding the controller.</Text></Paragraph>
+<Paragraph Number="3" Type="Scene Heading"><SceneProperties Length="1/8" Page="1" Title=""/><Text>EXT. RANGER STATION - DAWN</Text></Paragraph>
+<Paragraph Type="Action"><Text>A wooden station with a radio mast. RANGER DALE (60s) sips from a thermos as the family's car pulls in.</Text></Paragraph>
+<Paragraph Type="Character"><Text>RANGER DALE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>You folks are up early.</Text></Paragraph>
+<Paragraph Type="Character"><Text>ELLIE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>We lost something. A drone. It has a red stripe and a camera on the bottom and it cost all of my birthday money.</Text></Paragraph>
+<Paragraph Type="Character"><Text>RANGER DALE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Then I'd say it's worth finding.</Text></Paragraph>
+<Paragraph Type="Action"><Text>He unhooks a search-and-rescue radio from the wall.</Text></Paragraph>
+<Paragraph Number="4" Type="Scene Heading"><SceneProperties Length="1/8" Page="1" Title=""/><Text>INT./EXT. CAR - MOVING - DAY</Text></Paragraph>
+<Paragraph Type="Action"><Text>Mark drives. Grace reads the map. Ellie watches the trees go by.</Text></Paragraph>
+<Paragraph Type="Character"><Text>GRACE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Dale says the wind would carry it east.</Text></Paragraph>
+<Paragraph Type="Character"><Text>MARK</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Dale says a lot of things.</Text></Paragraph>
+<Paragraph Number="5" Type="Scene Heading"><SceneProperties Length="1/8" Page="1" Title=""/><Text>EXT. WATERFALL - DUSK</Text></Paragraph>
+<Paragraph Type="Action"><Text>The falls roar. On a ledge halfway down: the drone, red stripe catching the last light.</Text></Paragraph>
+<Paragraph Type="Character"><Text>ELLIE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>There!</Text></Paragraph>
+<Paragraph Type="Character"><Text>DALE</Text></Paragraph>
+<Paragraph Type="Dialogue"><Text>Nobody climbs. Not tonight.</Text></Paragraph>
+<Paragraph Type="Action"><Text>Ellie looks at the drone, then at her dad.</Text></Paragraph>
+<Paragraph Type="Transition"><Text>FADE OUT.</Text></Paragraph>
+</Content>
+<TitlePage><Content><Paragraph Alignment="Center" Type="Title"><Text>THE LOST DRONE</Text></Paragraph></Content></TitlePage>
+</FinalDraft>

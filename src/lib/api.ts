@@ -77,6 +77,7 @@ export interface AddPersonResult { user_id: string; result: 'added' | 'already_m
 /** An extra email address or phone number for someone, e.g. a work email. */
 export interface PersonContact { id: string; user_id: string; kind: 'email' | 'phone'; value: string; label: string | null; created_by: string | null; created_at: string }
 export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean; /** Whether the company uses budgeting (projects then turn it on). */ budgeting_enabled?: boolean;
+  /** Whether the company uses script import (projects then turn it on). */ script_enabled?: boolean;
   /** One company: your highest budget access on any of its projects (admins: manager); null for none. */
   budget_level?: BudgetLevel | null }
 export interface RoleWithUsage extends Role { is_custom: boolean; people: number }
@@ -95,12 +96,14 @@ export interface Project {
   call_sheet_phones?: boolean;
   /** Whether the project uses budgeting (only while its company does too). */
   budgeting_enabled?: boolean;
+  /** Whether the project uses script import (only while its company does too). */
+  script_enabled?: boolean;
   created_by: string; created_at: string;
 }
 /** The caller on a project: crew (an admin, or a role outside Cast), cast (plays a character, has a Cast role, or no roles), or both. Cast only see their own call. */
 export type ProjectView = 'crew' | 'cast' | 'both';
 export interface ProjectDetail extends Project {
-  company: { id: string; name: string; budgeting_enabled?: boolean }; can_manage: boolean; view: ProjectView;
+  company: { id: string; name: string; budgeting_enabled?: boolean; script_enabled?: boolean }; can_manage: boolean; view: ProjectView;
   /** The caller's access to the budget; null when they have none or budgeting is off. */
   budget_level?: BudgetLevel | null;
 }
@@ -109,7 +112,7 @@ export interface ProjectMember {
   /** Dietary needs on this project (for catering and the call sheet); dietary_allergy shows it as an allergy. */
   dietary: string | null; dietary_allergy: boolean;
 }
-export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'project_type_id' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones' | 'budgeting_enabled'>>;
+export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'description' | 'status' | 'project_type_id' | 'start_date' | 'end_date' | 'call_sheet_layout' | 'call_sheet_phones' | 'budgeting_enabled' | 'script_enabled'>>;
 
 export type { DayPart, TaskPriority, TaskStatus };
 export interface Task extends TaskRow { tag_ids: string[] }
@@ -346,6 +349,28 @@ export interface Element {
   scenes: { scene_id: string; note: string | null }[];
 }
 export type ElementInput = Partial<Omit<Element, 'id' | 'project_id' | 'created_by' | 'created_at' | 'updated_at' | 'scenes'>>;
+/** A draft of the project's script, read from a file (the file itself isn't kept). */
+export type ScriptFormat = 'fdx' | 'fountain' | 'pdf' | 'docx' | 'text';
+export type ScriptLineKind = 'heading' | 'action' | 'character' | 'dialogue' | 'parenthetical' | 'transition' | 'shot' | 'lyric' | 'centered';
+/** Where a draft's import stands: checking scenes, confirming characters, or done. */
+export type ScriptImportStep = 'scenes' | 'characters' | 'done';
+export interface ScriptVersion {
+  id: string; project_id: string; label: string; format: ScriptFormat; file_name: string | null; page_count: number | null;
+  import_step: ScriptImportStep; is_current: boolean; created_by: string | null; created_at: string; updated_at: string;
+}
+export interface ScriptLine {
+  id: string; seq: number; kind: ScriptLineKind; text: string; page: number | null; page_y: number | null;
+  /** Headings: the number written in the script, and the scene it made or matched. */
+  scene_number: string | null; scene_id: string | null;
+  /** Character lines: the character who speaks. */
+  character_id: string | null;
+}
+export interface ScriptSceneInput {
+  line_id: string; scene_id: string | null; number: string; set_name: string | null;
+  int_ext: SceneIntExt | null; time_of_day: SceneTime | null; pages_eighths: number | null;
+}
+export interface ScriptCharacterInput { cue: string; character_id: string | null; name?: string | null; kind?: CharacterKind | null }
+export interface ScriptApplyResult { added: number; matched: number; links?: number }
 export interface ElementCategory { id: string; company_id: string; name: string; sort_order: number; elements: number }
 /** An element as a call sheet lists it: one of the day's scenes uses it. */
 export interface SheetElement {
@@ -491,7 +516,7 @@ export const api = {
   companies: () => call<Company[]>('GET', '/companies'),
   createCompany: (b: { name: string; description?: string | null }) => call<Company>('POST', '/companies', b),
   company: (id: string) => call<Company>('GET', `/companies/${enc(id)}`),
-  updateCompany: (id: string, b: { name?: string; description?: string | null; budgeting_enabled?: boolean }) => call<Company>('PATCH', `/companies/${enc(id)}`, b),
+  updateCompany: (id: string, b: { name?: string; description?: string | null; budgeting_enabled?: boolean; script_enabled?: boolean }) => call<Company>('PATCH', `/companies/${enc(id)}`, b),
   deleteCompany: (id: string) => call<void>('DELETE', `/companies/${enc(id)}`),
   roles: (companyId: string) => call<RoleWithUsage[]>('GET', `/companies/${enc(companyId)}/roles`),
   createRole: (companyId: string, b: RoleInput & { name: string }) => call<RoleWithUsage>('POST', `/companies/${enc(companyId)}/roles`, b),
@@ -609,6 +634,16 @@ export const api = {
   addCharacterNote: (id: string, body: string) => call<CharacterNote>('POST', `/characters/${enc(id)}/notes`, { body }),
   updateCharacterNote: (id: string, body: string) => call<CharacterNote>('PATCH', `/character-notes/${enc(id)}`, { body }),
   deleteCharacterNote: (id: string) => call<void>('DELETE', `/character-notes/${enc(id)}`),
+  scriptVersions: (projectId: string) => call<ScriptVersion[]>('GET', `/projects/${enc(projectId)}/script-versions`),
+  importScript: (projectId: string, b: { label: string; format: ScriptFormat; file_name?: string | null; page_count?: number | null; lines: { kind: ScriptLineKind; text: string; page?: number | null; page_y?: number | null; scene_number?: string | null }[] }) =>
+    call<ScriptVersion>('POST', `/projects/${enc(projectId)}/script-versions`, b),
+  updateScriptVersion: (id: string, b: { label?: string; import_step?: 'scenes' | 'characters' }) => call<ScriptVersion>('PATCH', `/script-versions/${enc(id)}`, b),
+  deleteScriptVersion: (id: string) => call<void>('DELETE', `/script-versions/${enc(id)}`),
+  deleteScript: (projectId: string) => call<void>('DELETE', `/projects/${enc(projectId)}/script`),
+  scriptLines: (versionId: string) => call<ScriptLine[]>('GET', `/script-versions/${enc(versionId)}/lines`),
+  updateScriptLine: (id: string, b: { kind?: ScriptLineKind; scene_number?: string | null }) => call<ScriptLine>('PATCH', `/script-lines/${enc(id)}`, b),
+  applyScriptScenes: (versionId: string, scenes: ScriptSceneInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/scenes`, { scenes }),
+  applyScriptCharacters: (versionId: string, characters: ScriptCharacterInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/characters`, { characters }),
   elements: (projectId: string) => call<Element[]>('GET', `/projects/${enc(projectId)}/elements`),
   createElement: (projectId: string, b: ElementInput & { name: string }) => call<Element>('POST', `/projects/${enc(projectId)}/elements`, b),
   updateElement: (id: string, b: ElementInput) => call<Element>('PATCH', `/elements/${enc(id)}`, b),
