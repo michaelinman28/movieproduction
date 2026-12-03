@@ -19,7 +19,7 @@ export function ItemHistory({ companyId, kind, id, refresh }: {
   refresh?: unknown;
 }) {
   return (
-    <Section id={`history.${kind}`} title="History" level="h4" defaultCollapsed>
+    <Section id={`history.${kind}`} title="History" level="h4" startClosed>
       <HistoryList companyId={companyId} kind={kind} id={id} refresh={refresh} />
     </Section>
   );
@@ -44,7 +44,7 @@ function HistoryList({ companyId, kind, id, refresh }: { companyId: string; kind
   if (!entries) return <p className="text-muted">Loading…</p>;
   if (!entries.length) return <p className="hint">Nothing logged yet. The log started when this feature was switched on.</p>;
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+    <ul className="section-scroll m-0 flex list-none flex-col gap-2 p-0">
       {entries.map((e) => {
         const own = e.kind === kind || (kind === 'person' && e.kind === 'profiles');
         return (

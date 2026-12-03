@@ -368,9 +368,9 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
       )}
       <PersonContacts userId={member.user_id} name={name} canEdit={false} />
       <form className="flex flex-col gap-2" onSubmit={save}>
-        <Section id="project.person.roles" title="Project roles" level="h4" summary={isAdmin ? (draft.roles.length ? `${draft.roles.length} picked` : 'None') : undefined}>
+        <Section id="project.person.roles" title="Project roles" level="h4" startClosed summary={isAdmin ? (draft.roles.length ? `${draft.roles.length} picked` : 'None') : undefined}>
           {isAdmin
-            ? <RolePicker id="project.person.roles" roles={roles} selected={new Set(draft.roles)} onToggle={toggleRole} />
+            ? <div className="section-scroll"><RolePicker id="project.person.roles" roles={roles} selected={new Set(draft.roles)} onToggle={toggleRole} /></div>
             : <p>{roleNames(roleIds, roles) || <span className="text-muted">No project roles</span>}</p>}
         </Section>
         <Section id="project.person.characters" title="Characters" level="h4"

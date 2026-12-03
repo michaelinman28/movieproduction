@@ -27,7 +27,7 @@ export function AssignedExpenses({ projectId, accountId, childIds = [], lineKeys
   addExpense?: string;
 }) {
   return (
-    <Section id="budget.assigned-expenses" title="Assigned expenses" level="h4" defaultCollapsed>
+    <Section id="budget.assigned-expenses" title="Assigned expenses" level="h4" startClosed>
       {addExpense && <div className="mb-2"><Link className="btn btn-secondary no-underline" to={addExpense}>Add expense</Link></div>}
       <ExpenseList projectId={projectId} accountId={accountId} childIds={childIds} lineKeys={lineKeys} name={name} team={team} />
     </Section>
@@ -71,7 +71,7 @@ function ExpenseList({ projectId, accountId, childIds, lineKeys, name, team }: {
         {inActual.length} of {mine.length} {mine.length === 1 ? 'expense' : 'expenses'} approved or paid, {money(total)} in the Actual.{' '}
         {inActual.length > 0 && <Link to={itemPath.actual(projectId, accountId, name, lineKeys)}>See them in the Spending table</Link>}
       </p>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul className="section-scroll m-0 flex list-none flex-col gap-2 p-0">
         {mine.map((e) => {
           const paidTo = e.vendor_id ? vendor.get(e.vendor_id) : e.person_id ? person.get(e.person_id) : null;
           return (

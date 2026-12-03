@@ -28,7 +28,7 @@ In Safari, tap Share, then **Add to Home Screen**. The app then opens from an ic
 
 ## Tips
 
-- Fold away sections you don't use. Each device remembers what you folded.
+- Fold away sections you don't use. Each device remembers what you folded (the longer lists on a form always start folded; see [Forms](/help/working/forms)).
 - Tap the **Full screen** icon on a table to see just the table, with room for more rows. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 - On set, the Scenes page's shot list is the quickest way to tick shots done.
 - Addresses open your phone's maps app for directions.

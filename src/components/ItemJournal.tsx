@@ -13,6 +13,15 @@ import { itemPath } from '../lib/links';
  * the Journal, and "Add journal entry" to start one that already mentions it.
  */
 export function ItemJournal({ projectId, kind, id }: { projectId: string; kind: MentionKind; id: string }) {
+  // Nothing loads until the section is opened.
+  return (
+    <Section id={`journal.${kind}`} title="Journal" level="h4" startClosed>
+      <JournalList projectId={projectId} kind={kind} id={id} />
+    </Section>
+  );
+}
+
+function JournalList({ projectId, kind, id }: { projectId: string; kind: MentionKind; id: string }) {
   const [entries, setEntries] = useState<JournalEntry[] | null>(null);
   const me = useAuth().session?.user.id;
   useEffect(() => {
@@ -24,12 +33,11 @@ export function ItemJournal({ projectId, kind, id }: { projectId: string; kind: 
   }, [projectId, kind, id]);
 
   return (
-    <Section id={`journal.${kind}`} title="Journal" level="h4" summary={entries?.length || undefined} defaultCollapsed>
       <div className="flex flex-col gap-2">
         {entries === null ? <p className="hint">Loading…</p>
           : entries.length === 0 ? <p className="hint">No journal entries mention this yet.</p>
           : (
-            <ul className="flex flex-col divide-y divide-line">
+            <ul className="section-scroll flex flex-col divide-y divide-line">
               {entries.map((e) => (
                 <li key={e.id} className="flex min-w-0 flex-col py-1">
                   <Link to={itemPath.journal(projectId, e.id)} className="inline-flex min-h-11 items-center font-medium sm:min-h-0">{entryName(e)}</Link>
@@ -40,6 +48,5 @@ export function ItemJournal({ projectId, kind, id }: { projectId: string; kind: 
           )}
         <Link to={`/projects/${projectId}/journal?new=${encodeURIComponent(`${kind}:${id}`)}`} className="btn btn-secondary no-underline sm:self-start">Add journal entry</Link>
       </div>
-    </Section>
   );
 }
