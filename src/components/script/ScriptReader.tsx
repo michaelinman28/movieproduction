@@ -1,37 +1,81 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
-import type { Character, Element, Scene, ScriptLine } from '../../lib/api';
-import { labelOf, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
+import { colorFor, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
+import { api, type Scene, type ScriptLine, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
+import { errorText, labelOf, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
+import { itemPath } from '../../lib/links';
+import { eighthsText, readHeading } from '../../lib/script';
+import { CHARACTER_COLOR, LOCATION_COLOR, PLAIN_COLOR } from '../../lib/script/colors';
+import { lineSegments, otherMentions, sceneAt, snapSpan, taggable } from '../../lib/script/tags';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
-import { itemPath } from '../../lib/links';
-import { eighthsText, readHeading } from '../../lib/script';
+const HIDDEN_KEY = 'mp-script-hidden';
+
+/** Which group of the key a highlight belongs to: characters, locations, or an element category. */
+const groupOf = (items: TagItems, t: ScriptTag) =>
+  t.kind !== 'element' ? t.kind : `cat:${items.elements.find((e) => e.id === t.element_id)?.category_id ?? 'none'}`;
+
+type Pop =
+  | { mode: 'pick'; at: PopoverAt; span: ScriptTagSpan }
+  | { mode: 'info'; at: PopoverAt; ids: string[] }
+  | { mode: 'more'; at: PopoverAt; kind: ScriptTagKind; itemId: string; name: string; quote: string; spans: ScriptTagSpan[] };
 
 /**
- * Reading the script: the scene list (to jump to a scene), the script itself, and the
- * breakdown of the scene you're reading (its characters and elements, from the Scenes
- * page). On phones the scene list is a picker above the script and the breakdown sits
- * under it. Reading only: nothing here changes the project.
+ * Reading the script: the scene list (to jump to a scene), the script with its
+ * highlights, and the breakdown of the scene you're reading. On an iPad or a computer
+ * admins and crew highlight words to mark a character, location or element; on a phone
+ * the script and its highlights are for reading.
  */
-export function ScriptReader({ lines, projectId, scenes, characters, elements }: {
-  lines: ScriptLine[]; projectId: string; scenes: Scene[]; characters: Character[]; elements: Element[];
+export function ScriptReader({ lines, versionId, projectId, scenes, items, tags, canTag, onChanged }: {
+  lines: ScriptLine[]; versionId: string; projectId: string; scenes: Scene[]; items: TagItems; tags: ScriptTag[];
+  /** Whether this person may highlight (admins and crew). Phones read only either way. */
+  canTag: boolean;
+  /** Reload the script's highlights, scenes and items after a change. */
+  onChanged: () => Promise<void>;
 }) {
   const heads = useMemo(() => lines.filter((l) => l.kind === 'heading'), [lines]);
   const sceneOf = useMemo(() => new Map(scenes.map((s) => [s.id, s])), [scenes]);
   const number = (l: ScriptLine) => (l.scene_id ? sceneOf.get(l.scene_id)?.number ?? l.scene_number : l.scene_number);
   const [at, setAt] = useState<string | null>(heads[0]?.id ?? null);
+  const media = (q: string) => window.matchMedia(q);
   // At 1180px and up the breakdown is a card beside the script, always open.
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1180px)').matches);
+  const [wide, setWide] = useState(() => media('(min-width: 1180px)').matches);
+  // Highlighting is for iPads and computers; phones read.
+  const [big, setBig] = useState(() => media('(min-width: 640px)').matches);
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1180px)');
-    const on = () => setWide(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    const w = media('(min-width: 1180px)'); const b = media('(min-width: 640px)');
+    const on = () => { setWide(w.matches); setBig(b.matches); };
+    w.addEventListener('change', on); b.addEventListener('change', on);
+    return () => { w.removeEventListener('change', on); b.removeEventListener('change', on); };
   }, []);
+  const tagging = canTag && big;
 
-  // The breakdown follows the heading you've scrolled past.
+  // ---- The key: which kinds of highlight show ----
+  const [hidden, setHidden] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[]); } catch { return new Set(); }
+  });
+  const toggle = (g: string) => setHidden((h) => {
+    const n = new Set(h); if (n.has(g)) n.delete(g); else n.add(g);
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...n])); } catch { /* private window */ }
+    return n;
+  });
+  const groups = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const t of tags) { const g = groupOf(items, t); count.set(g, (count.get(g) ?? 0) + 1); }
+    const out: { key: string; label: string; color: string; n: number }[] = [];
+    out.push({ key: 'character', label: 'Characters', color: CHARACTER_COLOR, n: count.get('character') ?? 0 });
+    out.push({ key: 'location', label: 'Locations', color: LOCATION_COLOR, n: count.get('location') ?? 0 });
+    for (const c of items.categories) if (count.get(`cat:${c.id}`)) out.push({ key: `cat:${c.id}`, label: c.name, color: c.color, n: count.get(`cat:${c.id}`)! });
+    if (count.get('cat:none')) out.push({ key: 'cat:none', label: 'Other elements', color: PLAIN_COLOR, n: count.get('cat:none')! });
+    return out;
+  }, [tags, items]);
+  const shown = useMemo(() => tags.filter((t) => !hidden.has(groupOf(items, t))), [tags, hidden, items]);
+  const segments = useMemo(() => lineSegments(lines, shown), [lines, shown]);
+  const tagById = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
+
+  // ---- Which scene you're reading ----
   useEffect(() => {
     let frame = 0;
     const onScroll = () => {
@@ -49,11 +93,160 @@ export function ScriptReader({ lines, projectId, scenes, characters, elements }:
     onScroll();
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, [heads]);
-
   const jump = (id: string) => {
     setAt(id);
     document.getElementById(`line-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  // ---- Highlighting ----
+  const wrap = useRef<HTMLDivElement>(null);
+  const [pop, setPop] = useState<Pop | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const lineIndex = useMemo(() => new Map(lines.map((l, i) => [l.id, i])), [lines]);
+
+  /** A point in the page as (line, offset in its text), or null if it's not in the script. */
+  const pointOf = useCallback((node: Node, offset: number, side: 'start' | 'end') => {
+    let el = (node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement)?.closest('[data-line]') ?? null;
+    if (!el && node.nodeType === Node.ELEMENT_NODE) {
+      // Between lines (e.g. on a page break): use the next line for the start, the one before for the end.
+      let n: Node | null = side === 'start' ? node.childNodes[offset] ?? null : node.childNodes[offset - 1] ?? null;
+      while (n && !(n instanceof Element && n.matches('[data-line]'))) n = side === 'start' ? n.nextSibling : n.previousSibling;
+      if (!n) return null;
+      const id = (n as Element).getAttribute('data-line')!;
+      return { id, offset: side === 'start' ? 0 : lines[lineIndex.get(id) ?? 0]?.text.length ?? 0 };
+    }
+    if (!el) return null;
+    const id = el.getAttribute('data-line')!;
+    const words = el.querySelector('.script-words');
+    if (!words) return null;
+    if (!words.contains(node)) {
+      const before = words.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING;
+      return { id, offset: before ? 0 : words.textContent?.length ?? 0 };
+    }
+    const r = document.createRange();
+    r.setStart(words, 0);
+    r.setEnd(node, offset);
+    return { id, offset: r.toString().length };
+  }, [lines, lineIndex]);
+
+  const placeAt = useCallback((rect: DOMRect): PopoverAt => {
+    const box = wrap.current!.getBoundingClientRect();
+    const width = Math.min(352, box.width - 16);
+    const left = Math.max(8, Math.min(rect.left - box.left, box.width - width - 8));
+    return { top: rect.bottom - box.top + 8, left };
+  }, []);
+
+  // A new selection in the script opens the highlight card under it.
+  useEffect(() => {
+    if (!tagging) return;
+    let timer = 0;
+    const onChange = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount || !wrap.current) return;
+        const range = sel.getRangeAt(0);
+        const text = wrap.current.querySelector('.script-text');
+        if (!text || !text.contains(range.commonAncestorContainer)) return;
+        const a = pointOf(range.startContainer, range.startOffset, 'start');
+        const b = pointOf(range.endContainer, range.endOffset, 'end');
+        if (!a || !b) return;
+        const s = snapSpan(lines, { start: lineIndex.get(a.id)!, startOffset: a.offset, end: lineIndex.get(b.id)!, endOffset: b.offset });
+        if (!s) return;
+        const touched = lines.slice(s.start, s.end + 1);
+        if (!touched.every(taggable)) {
+          setError('The names above dialogue are linked to their characters already, so leave them out of a highlight.');
+          return;
+        }
+        if (touched.some((l, k) => k > 0 && l.kind === 'heading')) {
+          setError('Keep a highlight inside one scene.');
+          return;
+        }
+        setError(null);
+        const rects = range.getClientRects();
+        setPop({
+          mode: 'pick', at: placeAt(rects[rects.length - 1] ?? range.getBoundingClientRect()),
+          span: { scene_id: sceneAt(lines, s.start), start_line_id: lines[s.start].id, start_offset: s.startOffset, end_line_id: lines[s.end].id, end_offset: s.endOffset, quote: s.quote },
+        });
+      }, 300);
+    };
+    document.addEventListener('selectionchange', onChange);
+    return () => { document.removeEventListener('selectionchange', onChange); window.clearTimeout(timer); };
+  }, [tagging, lines, lineIndex, pointOf, placeAt]);
+
+  // Tapping a highlight shows what it marks; tapping elsewhere closes the card.
+  function onScriptClick(e: React.MouseEvent) {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    const mark = (e.target as HTMLElement).closest('mark[data-tags]');
+    if (mark) {
+      e.preventDefault();
+      setPop({ mode: 'info', at: placeAt(mark.getBoundingClientRect()), ids: mark.getAttribute('data-tags')!.split(',') });
+      return;
+    }
+    if (pop && pop.mode !== 'more') setPop(null);
+  }
+
+  async function pick(span: ScriptTagSpan, kind: ScriptTagKind, choice: { item_id: string } | { new_name: string; category_id: string | null }) {
+    const scene = span.scene_id ? sceneOf.get(span.scene_id) : null;
+    if (kind === 'location' && 'item_id' in choice && scene?.location_id && scene.location_id !== choice.item_id) {
+      const was = items.locations.find((l) => l.id === scene.location_id)?.name ?? 'another location';
+      const now = items.locations.find((l) => l.id === choice.item_id)?.name ?? 'this one';
+      if (!window.confirm(`Scene ${scene.number} is at ${was}. Change its location to ${now}?`)) return;
+    }
+    if (kind === 'location' && 'new_name' in choice && scene?.location_id) {
+      const was = items.locations.find((l) => l.id === scene.location_id)?.name ?? 'another location';
+      if (!window.confirm(`Scene ${scene.number} is at ${was}. Change its location to ${choice.new_name}?`)) return;
+    }
+    setBusy(true); setError(null);
+    try {
+      const res = await api.addScriptTags(versionId, { kind, ...choice, spans: [span] });
+      window.getSelection()?.removeAllRanges();
+      await onChanged();
+      const all = [...tags, ...res.tags];
+      const same = (t: ScriptTag) => t.kind === kind && (t.character_id ?? t.location_id ?? t.element_id) === res.item_id;
+      let more = otherMentions(lines, all, span.quote, same, { lineId: span.start_line_id, from: span.start_offset });
+      // A location only goes on scenes that have none yet (or this one already).
+      if (kind === 'location') more = more.filter((m) => { const s = m.scene_id ? sceneOf.get(m.scene_id) : null; return s && (!s.location_id || s.location_id === res.item_id); });
+      const name = 'new_name' in choice ? choice.new_name : itemOf(items, { kind, character_id: res.item_id, location_id: res.item_id, element_id: res.item_id })?.name ?? span.quote;
+      setPop(more.length && pop ? { mode: 'more', at: pop.at, kind, itemId: res.item_id, name, quote: span.quote, spans: more } : null);
+    } catch (e) { setError(errorText(e)); }
+    setBusy(false);
+  }
+
+  async function tagMore(p: Extract<Pop, { mode: 'more' }>) {
+    setBusy(true); setError(null);
+    try {
+      await api.addScriptTags(versionId, { kind: p.kind, item_id: p.itemId, spans: p.spans });
+      await onChanged();
+      setPop(null);
+    } catch (e) { setError(errorText(e)); }
+    setBusy(false);
+  }
+
+  async function remove(t: ScriptTag) {
+    setBusy(true); setError(null);
+    try {
+      await api.deleteScriptTag(t.id);
+      await onChanged();
+      setPop((p) => (p?.mode === 'info' && p.ids.length > 1 ? { ...p, ids: p.ids.filter((x) => x !== t.id) } : null));
+    } catch (e) { setError(errorText(e)); }
+    setBusy(false);
+  }
+
+  async function setBreakdown(scene: Scene, value: SceneBreakdown) {
+    setError(null);
+    try { await api.updateScene(scene.id, { breakdown: value }); await onChanged(); } catch (e) { setError(errorText(e)); }
+  }
+
+  // Esc closes the card.
+  useEffect(() => {
+    if (!pop) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPop(null); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [pop]);
 
   const head = heads.find((h) => h.id === at) ?? null;
   const scene = head?.scene_id ? sceneOf.get(head.scene_id) ?? null : null;
@@ -61,6 +254,11 @@ export function ScriptReader({ lines, projectId, scenes, characters, elements }:
     const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
     return `${number(h) ?? ''} ${s?.set_name || readHeading(h.text).set_name || h.text}`.trim();
   };
+  const location = scene?.location_id ? items.locations.find((l) => l.id === scene.location_id) ?? null : null;
+  // The scene's elements, grouped by category in the company's order.
+  const sceneElements = scene ? scene.element_ids.map((id) => items.elements.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e) : [];
+  const catOrder = new Map(items.categories.map((c, i) => [c.id, i]));
+  sceneElements.sort((a, b) => (catOrder.get(a.category_id ?? '') ?? 99) - (catOrder.get(b.category_id ?? '') ?? 99) || a.name.localeCompare(b.name));
 
   return (
     <div className="script-reader">
@@ -79,15 +277,57 @@ export function ScriptReader({ lines, projectId, scenes, characters, elements }:
                   className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
                   <span className="w-8 shrink-0 text-muted">{number(h)}</span>
                   <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
-                  {s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
+                  {s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
+                    : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
                 </button>
               </li>
             );
           })}
         </ol>
       </nav>
-      <div className="script-page-wrap min-w-0">
-        <ScriptText lines={lines} projectId={projectId} sceneNumber={number} />
+      <div className="script-page-wrap relative min-w-0" ref={wrap}>
+        <div className="script-key" role="group" aria-label="Show highlights">
+          <span className="text-sm text-muted">Show</span>
+          {groups.map((g) => (
+            <button key={g.key} type="button" aria-pressed={!hidden.has(g.key)} onClick={() => toggle(g.key)}
+              className={`script-key-chip ${hidden.has(g.key) ? 'script-key-off' : ''}`}>
+              <span className="color-chip" style={{ background: g.color }} aria-hidden="true" />{g.label}<span className="text-muted">{g.n}</span>
+            </button>
+          ))}
+        </div>
+        {tagging
+          ? <p className="hint mb-2 mt-0">Select words to highlight them as a character, location or element. Tap a highlight to see or remove it.</p>
+          : <p className="hint mb-2 mt-0">Tap a highlight to see what it marks.{canTag ? ' Highlight on an iPad or computer.' : ''}</p>}
+        {error && <p className="error">{error}</p>}
+        <div onClick={onScriptClick}>
+          <ScriptText lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
+            colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
+        </div>
+        {pop?.mode === 'pick' && (
+          <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
+            <TagPicker key={`${pop.span.start_line_id}:${pop.span.start_offset}:${pop.span.end_offset}`} quote={pop.span.quote} items={items} busy={busy}
+              onPick={(kind, choice) => pick(pop.span, kind, choice)} />
+          </Popover>
+        )}
+        {pop?.mode === 'info' && (
+          <Popover at={pop.at} label="Highlight" onClose={() => setPop(null)}>
+            <TagInfo tags={pop.ids.map((id) => tagById.get(id)).filter((t): t is ScriptTag => !!t)} items={items} canEdit={tagging} busy={busy} onRemove={remove} />
+          </Popover>
+        )}
+        {pop?.mode === 'more' && (
+          <Popover at={pop.at} label="Highlight the other mentions" onClose={() => setPop(null)}>
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-sm">
+                <q className="font-semibold">{pop.quote}</q> appears {plural(pop.spans.length, 'more time')}
+                {' '}in {plural(new Set(pop.spans.map((s) => s.scene_id)).size, 'scene')}. Highlight {pop.spans.length === 1 ? 'it' : 'them'} as {pop.name} too?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn" disabled={busy} onClick={() => tagMore(pop)}>Highlight {pop.spans.length === 1 ? 'it' : `all ${pop.spans.length}`}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setPop(null)}>No thanks</button>
+              </div>
+            </div>
+          </Popover>
+        )}
       </div>
       <aside className="script-breakdown" aria-label="This scene's breakdown">
         {head && (
@@ -110,10 +350,22 @@ export function ScriptReader({ lines, projectId, scenes, characters, elements }:
               {!scene && <p className="hint m-0">This heading isn't linked to a scene yet.</p>}
               {scene && (
                 <>
+                  {canTag ? (
+                    <label className="label">Breakdown
+                      <select className="field" value={scene.breakdown ?? 'not_started'} onChange={(e) => setBreakdown(scene, e.target.value as SceneBreakdown)}>
+                        {SCENE_BREAKDOWNS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+                      </select>
+                    </label>
+                  ) : <p className="m-0 text-sm">Breakdown: {lab(SCENE_BREAKDOWNS, scene.breakdown ?? 'not_started')}</p>}
+                  <Breakdown title="Location" empty="No location yet"
+                    items={location ? [{ id: location.id, text: location.name, color: LOCATION_COLOR, to: itemPath.location(projectId, location.id) }] : []} />
                   <Breakdown title="Characters" empty="No characters linked"
-                    items={scene.character_ids.map((id) => characters.find((c) => c.id === id)).filter(Boolean).map((c) => ({ id: c!.id, text: c!.cast_number ? `${c!.cast_number}. ${c!.name}` : c!.name, to: itemPath.character(projectId, c!.id) }))} />
+                    items={scene.character_ids.map((id) => items.characters.find((c) => c.id === id)).filter(Boolean).map((c) => ({ id: c!.id, text: c!.cast_number ? `${c!.cast_number}. ${c!.name}` : c!.name, color: CHARACTER_COLOR, to: itemPath.character(projectId, c!.id) }))} />
                   <Breakdown title="Elements" empty="No elements linked"
-                    items={scene.element_ids.map((id) => elements.find((e) => e.id === id)).filter(Boolean).map((e) => ({ id: e!.id, text: e!.name, to: itemPath.element(projectId, e!.id) }))} />
+                    items={sceneElements.map((e) => {
+                      const cat = items.categories.find((c) => c.id === e.category_id);
+                      return { id: e.id, text: e.name, hint: cat?.name, color: cat?.color ?? PLAIN_COLOR, to: itemPath.element(projectId, e.id) };
+                    })} />
                 </>
               )}
             </div>
@@ -124,13 +376,20 @@ export function ScriptReader({ lines, projectId, scenes, characters, elements }:
   );
 }
 
-function Breakdown({ title, items, empty }: { title: string; items: { id: string; text: string; to: string }[]; empty: string }) {
+function Breakdown({ title, items, empty }: { title: string; items: { id: string; text: string; hint?: string; color: string; to: string }[]; empty: string }) {
   return (
     <div>
       <h4 className="m-0 text-sm font-semibold">{title}</h4>
       {items.length
-        ? <ul className="m-0 flex list-none flex-col p-0 text-sm">{items.map((i) => <li key={i.id}><Link to={i.to} className="inline-flex min-h-9 items-center">{i.text}</Link></li>)}</ul>
+        ? <ul className="m-0 flex list-none flex-col p-0 text-sm">{items.map((i) => (
+          <li key={i.id} className="flex items-center">
+            <span className="color-chip" style={{ background: i.color }} aria-hidden="true" />
+            <Link to={i.to} className="inline-flex min-h-9 min-w-0 items-center">{i.text}</Link>
+            {i.hint && <span className="ml-auto pl-2 text-xs text-muted">{i.hint}</span>}
+          </li>
+        ))}</ul>
         : <p className="hint m-0">{empty}</p>}
     </div>
   );
 }
+

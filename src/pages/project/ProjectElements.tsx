@@ -4,7 +4,6 @@ import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
-import { RenameForm } from '../../components/RenameForm';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
 import { TagPicker } from '../../components/TagPicker';
@@ -18,6 +17,7 @@ import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
+import { HIGHLIGHT_COLORS, colorName } from '../../lib/script/colors';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -427,7 +427,7 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
     await reload();
     return true;
   };
-  const rows = useMemo(() => categories.map((t) => ({ id: t.id, name: t.name, elements: t.elements })), [categories]);
+  const rows = useMemo(() => categories.map((t) => ({ id: t.id, name: t.name, color: colorName(t.color), hex: t.color, elements: t.elements })), [categories]);
   const options = useMemo(() => ({
     rowId: (r: { id: string }) => r.id,
     toolbar: false, groupPanel: false, statusBar: false,
@@ -435,6 +435,12 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
     emptyMessage: 'No categories',
     columns: [
       { field: 'name', header: 'Category', width: 220, editable: true },
+      {
+        // Its highlight color on the Script page.
+        field: 'color', header: 'Color', width: 140, editable: true, editor: 'select', editorOptions: HIGHLIGHT_COLORS.map((c) => c.label),
+        tooltip: () => 'Its highlight color on the Script page',
+        render: ({ value, data }: { value: string; data: { hex: string } }) => gridDropdown(`<span class="color-chip" style="background:${gridEsc(data.hex)}"></span>${gridEsc(value)}`),
+      },
       { field: 'elements', header: 'Elements', type: 'number', width: 110, filter: false },
     ],
   }), []);
@@ -460,7 +466,7 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
 
   return (
     <Section id="project.elements.categories" title="Element categories" summary={categories.length} bodyClassName="flex flex-col gap-2">
-      <p className="hint">The kinds of elements, shared by every project in the company. Double-tap (or double-click) a category to rename it, or select it to rename or delete it below.</p>
+      <p className="hint">The kinds of elements, shared by every project in the company, each with its highlight color on the Script page. Double-tap (or double-click) a category to rename it, tap its color to change it, or select it to change or delete it below.</p>
       <form className="form-row" onSubmit={add}>
         <input className="field" placeholder="New category, e.g. Drones" aria-label="New element category" value={newName} maxLength={60} required onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" className="btn btn-secondary">Add category</button>
@@ -469,19 +475,67 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
       <LatticeGrid stateId="project.elements.categories" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 320)}
         on={{
           selectionChanged: (r: { id: string }[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          cellValueChanged: (e: { data: { id: string }; newValue: unknown }) => {
+          cellValueChanged: (e: { data: { id: string }; column: string; newValue: unknown }) => {
             const v = String(e.newValue ?? '').trim();
+            if (e.column === 'color') {
+              const hex = HIGHLIGHT_COLORS.find((c) => c.label === v)?.value;
+              if (hex) run(() => api.setElementCategoryColor(e.data.id, hex)); else reload();
+              return;
+            }
             if (v) run(() => api.renameElementCategory(e.data.id, v)); else reload();
           },
         }} />
       {selected && (
         <div className="card gap-2" data-form-for={selected.id}>
           <span className="hint">{selected.name}: used by {selected.elements} {selected.elements === 1 ? 'element' : 'elements'}.</span>
-          <RenameForm key={selected.id} label="Category name" value={selected.name} maxLength={60}
-            onSave={(name) => run(() => api.renameElementCategory(selected.id, name))} />
+          <CategoryForm key={selected.id} category={selected} onSave={async (patch) => {
+            await run(async () => {
+              if (patch.name) await api.renameElementCategory(selected.id, patch.name);
+              if (patch.color) await api.setElementCategoryColor(selected.id, patch.color);
+            });
+          }} />
           <button className="btn btn-danger sm:self-start" onClick={() => remove(selected)}>Delete category</button>
         </div>
       )}
     </Section>
+  );
+}
+
+/** A category's name and highlight color, held until Save. */
+function CategoryForm({ category, onSave }: { category: ElementCategory; onSave: (patch: { name?: string; color?: string }) => Promise<void> }) {
+  const [name, setName] = useState(category.name);
+  const [color, setColor] = useState(category.color);
+  const nameChanged = name.trim() !== category.name;
+  const colorChanged = color !== category.color;
+  const changed = (nameChanged && !!name.trim()) || colorChanged;
+  useUnsaved(nameChanged || colorChanged);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!changed) return;
+    onSave({ name: nameChanged ? name.trim() : undefined, color: colorChanged ? color : undefined });
+  }
+  return (
+    <form className="flex flex-col gap-3" onSubmit={submit} data-form-label={category.name}>
+      <label className="label">Category name
+        <input className="field" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
+      </label>
+      <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+        <legend className="label mb-1">Highlight color on the Script page</legend>
+        <div className="flex flex-wrap gap-1">
+          {HIGHLIGHT_COLORS.map((c) => (
+            <label key={c.value} className={`color-swatch ${color === c.value ? 'color-swatch-on' : ''}`} title={c.label}>
+              <input type="radio" name={`color-${category.id}`} className="sr-only" value={c.value} checked={color === c.value} onChange={() => setColor(c.value)} />
+              <span className="color-chip" style={{ background: c.value }} aria-hidden="true" />
+              <span className="text-sm">{c.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" className="btn" data-pin="2" disabled={!changed}>Save category</button>
+        {(nameChanged || colorChanged) && <button type="button" className="btn btn-secondary" onClick={() => { setName(category.name); setColor(category.color); }}>Undo changes</button>}
+        {(nameChanged || colorChanged) && <span className="hint">Unsaved changes</span>}
+      </div>
+    </form>
   );
 }

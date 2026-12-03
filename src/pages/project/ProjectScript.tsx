@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Section } from '../../components/Section';
 import { ScriptImport } from '../../components/script/ScriptImport';
 import { ScriptReader } from '../../components/script/ScriptReader';
-import { api, refreshing, type Character, type Element, type Scene, type ScriptLine, type ScriptVersion } from '../../lib/api';
+import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptTag, type ScriptVersion } from '../../lib/api';
 import { errorText, longDate } from '../../lib/format';
 import { showScript, useProject } from './ProjectLayout';
 
@@ -21,6 +21,9 @@ export function ProjectScript() {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [elements, setElements] = useState<Element[]>([]);
+  const [categories, setCategories] = useState<ElementCategory[]>([]);
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [tags, setTags] = useState<ScriptTag[]>([]);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,16 +32,29 @@ export function ProjectScript() {
   const load = useCallback(async () => {
     if (!on) return;
     try {
-      const [v, s, c, e] = await Promise.all([api.scriptVersions(projectId), api.scenes(projectId), api.characters(projectId), api.elements(projectId)]);
+      const [v, s, c, e, cats, locs] = await Promise.all([api.scriptVersions(projectId), api.scenes(projectId), api.characters(projectId), api.elements(projectId),
+        api.elementCategories(project.company.id), api.locations(projectId)]);
       const current = v.find((x) => x.is_current);
-      setLines(current ? await api.scriptLines(current.id) : []);
+      const [l, t] = current ? await Promise.all([api.scriptLines(current.id), api.scriptTags(current.id)]) : [[], []];
+      setLines(l);
+      setTags(t);
       setVersions(v);
       setScenes(s);
       setCharacters(c);
       setElements(e);
+      setCategories(cats);
+      setLocations(locs);
     } catch (err) { setError(errorText(err)); setVersions((v) => v ?? []); }
-  }, [projectId, on]);
+  }, [projectId, on, project.company.id]);
   useEffect(() => { load(); }, [load]);
+
+  // After a highlight: its tags, and the scenes and items it may have changed (not the lines).
+  const currentId = versions?.find((x) => x.is_current)?.id ?? null;
+  const afterTag = useCallback(async () => {
+    if (!currentId) return;
+    const [t, s, c, e, locs] = await Promise.all([api.scriptTags(currentId), api.scenes(projectId), api.characters(projectId), api.elements(projectId), api.locations(projectId)]);
+    setTags(t); setScenes(s); setCharacters(c); setElements(e); setLocations(locs);
+  }, [currentId, projectId]);
 
   if (!on) {
     return (
@@ -104,11 +120,12 @@ export function ProjectScript() {
         <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <p className="hint m-0 flex-1">
-              Read the script with each scene's characters and elements beside it. Tap a scene heading or a name to open it.
+              Read the script with each scene's breakdown beside it. Tap a scene heading or a name to open it.
             </p>
             <button type="button" className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
           </div>
-          <ScriptReader lines={lines} projectId={projectId} scenes={scenes} characters={characters} elements={elements} />
+          <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} canTag onChanged={afterTag}
+            items={{ characters, elements, categories, locations }} />
         </Section>
       )}
       {done.length > 0 && (

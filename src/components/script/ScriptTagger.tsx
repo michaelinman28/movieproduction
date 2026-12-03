@@ -1,0 +1,185 @@
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import type { Character, Element, ElementCategory, Location, ScriptTag, ScriptTagKind } from '../../lib/api';
+import { itemPath } from '../../lib/links';
+import { titleCase } from '../../lib/script';
+import { CHARACTER_COLOR, LOCATION_COLOR, PLAIN_COLOR } from '../../lib/script/colors';
+
+/** Where a popover sits, in pixels from the top left of the script. */
+export interface PopoverAt { top: number; left: number }
+
+export const KIND_NAMES: Record<ScriptTagKind, string> = { character: 'Character', location: 'Location', element: 'Element' };
+
+/** The things a highlight can mark, by kind, for pick lists and labels. */
+export interface TagItems {
+  characters: Character[];
+  locations: Location[];
+  elements: Element[];
+  categories: ElementCategory[];
+}
+
+export function itemOf(items: TagItems, t: Pick<ScriptTag, 'kind' | 'character_id' | 'location_id' | 'element_id'>) {
+  if (t.kind === 'character') {
+    const c = items.characters.find((x) => x.id === t.character_id);
+    return c ? { id: c.id, name: c.name, to: itemPath.character(c.project_id, c.id), page: 'Characters' } : null;
+  }
+  if (t.kind === 'location') {
+    const l = items.locations.find((x) => x.id === t.location_id);
+    return l ? { id: l.id, name: l.name, to: itemPath.location(l.project_id, l.id), page: 'Locations' } : null;
+  }
+  const e = items.elements.find((x) => x.id === t.element_id);
+  return e ? { id: e.id, name: e.name, to: itemPath.element(e.project_id, e.id), page: 'Elements' } : null;
+}
+
+/** A highlight's color: red for characters, teal for locations, the element's category color. */
+export function colorFor(items: TagItems, t: Pick<ScriptTag, 'kind' | 'element_id'>) {
+  if (t.kind === 'character') return CHARACTER_COLOR;
+  if (t.kind === 'location') return LOCATION_COLOR;
+  const e = items.elements.find((x) => x.id === t.element_id);
+  return items.categories.find((c) => c.id === e?.category_id)?.color ?? PLAIN_COLOR;
+}
+
+/** "Prop: Hero drone" for a highlight's tooltip and its card. */
+export function tagLabel(items: TagItems, t: ScriptTag) {
+  const name = itemOf(items, t)?.name ?? '(deleted)';
+  if (t.kind !== 'element') return `${KIND_NAMES[t.kind]}: ${name}`;
+  const e = items.elements.find((x) => x.id === t.element_id);
+  const cat = items.categories.find((c) => c.id === e?.category_id)?.name ?? 'Element';
+  return `${cat}: ${name}`;
+}
+
+/** The small card beside the script: placed under the words it's about, kept on screen. */
+export function Popover({ at, onClose, label, children }: { at: PopoverAt; onClose: () => void; label: string; children: ReactNode }) {
+  return (
+    <div className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
+      // Keep the selection on a laptop while a button is pressed.
+      onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault(); }}>
+      <button type="button" className="script-popover-close" aria-label="Close" onClick={onClose}>×</button>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Highlighting chosen words: pick what they are (character, location or element), then
+ * pick it from the project's list or add it.
+ */
+export function TagPicker({ quote, items, busy, onPick }: {
+  quote: string; items: TagItems; busy: boolean;
+  onPick: (kind: ScriptTagKind, choice: { item_id: string } | { new_name: string; category_id: string | null }) => void;
+}) {
+  const [kind, setKind] = useState<ScriptTagKind | null>(null);
+  const [query, setQuery] = useState(() => titleCase(quote));
+  const [categoryId, setCategoryId] = useState<string>(() => items.categories[0]?.id ?? '');
+
+  const list = useMemo(() => {
+    if (!kind) return [];
+    const all = kind === 'character'
+      ? items.characters.map((c) => ({ id: c.id, name: c.name, hint: c.cast_number ? `#${c.cast_number}` : '', color: CHARACTER_COLOR }))
+      : kind === 'location'
+        ? items.locations.filter((l) => l.status !== 'not_using').map((l) => ({ id: l.id, name: l.name, hint: '', color: LOCATION_COLOR }))
+        : items.elements.map((e) => {
+          const cat = items.categories.find((c) => c.id === e.category_id);
+          return { id: e.id, name: e.name, hint: cat?.name ?? '', color: cat?.color ?? PLAIN_COLOR };
+        });
+    const q = query.trim().toLowerCase();
+    const words = q.split(/\s+/).filter(Boolean);
+    const score = (n: string) => { const x = n.toLowerCase(); return x === q ? 3 : x.startsWith(q) ? 2 : words.some((w) => x.includes(w)) ? 1 : 0; };
+    return all.map((i) => ({ ...i, score: q ? score(i.name) : 1 })).filter((i) => i.score > 0)
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 8);
+  }, [kind, items, query]);
+
+  const exact = list.some((i) => i.name.toLowerCase() === query.trim().toLowerCase());
+
+  function addNew(e: FormEvent) {
+    e.preventDefault();
+    const name = query.trim();
+    if (!kind || !name || busy) return;
+    onPick(kind, { new_name: name, category_id: kind === 'element' ? categoryId || null : null });
+  }
+
+  if (!kind) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="m-0 text-sm"><span className="text-muted">Highlight </span><q className="font-semibold">{quote}</q><span className="text-muted"> as</span></p>
+        <div className="flex flex-wrap gap-1">
+          <KindButton color={CHARACTER_COLOR} onClick={() => setKind('character')}>Character</KindButton>
+          <KindButton color={LOCATION_COLOR} onClick={() => setKind('location')}>Location</KindButton>
+          <KindButton color={items.categories[0]?.color ?? PLAIN_COLOR} onClick={() => setKind('element')}>Element</KindButton>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <form className="flex flex-col gap-2" onSubmit={addNew}>
+      <div className="flex items-center gap-2">
+        <button type="button" className="btn-link text-sm" onClick={() => setKind(null)}>‹ {KIND_NAMES[kind]}</button>
+        <span className="min-w-0 flex-1 truncate text-sm text-muted">for <q>{quote}</q></span>
+      </div>
+      <label className="label">Find or name it
+        <input className="field" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      {list.length > 0 && (
+        <ul className="m-0 flex max-h-56 list-none flex-col overflow-y-auto p-0" aria-label={`Matching ${KIND_NAMES[kind].toLowerCase()}s`}>
+          {list.map((i) => (
+            <li key={i.id}>
+              <button type="button" disabled={busy} onClick={() => onPick(kind, { item_id: i.id })}
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left hover:bg-bg disabled:opacity-60">
+                <span className="color-chip" style={{ background: i.color }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                {i.hint && <span className="shrink-0 text-xs text-muted">{i.hint}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!exact && query.trim() && (
+        <div className="flex flex-col gap-2 border-t border-line pt-2">
+          {kind === 'element' && (
+            <label className="label">Category of the new element
+              <select className="field" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                {items.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <option value="">No category</option>
+              </select>
+            </label>
+          )}
+          <button type="submit" className="btn" disabled={busy}>Add “{query.trim()}” as a new {kind}</button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function KindButton({ color, onClick, children }: { color: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="btn btn-secondary flex flex-auto items-center justify-center gap-1 px-3" onClick={onClick}>
+      <span className="color-chip m-0" style={{ background: color }} aria-hidden="true" />{children}
+    </button>
+  );
+}
+
+/** What a highlight marks, with a link to it and (where allowed) Remove. */
+export function TagInfo({ tags, items, canEdit, busy, onRemove }: {
+  tags: ScriptTag[]; items: TagItems; canEdit: boolean; busy: boolean; onRemove: (t: ScriptTag) => void;
+}) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {tags.map((t) => {
+        const item = itemOf(items, t);
+        return (
+          <li key={t.id} className="flex flex-col gap-1">
+            <span className="flex items-center text-sm">
+              <span className="color-chip" style={{ background: colorFor(items, t) }} aria-hidden="true" />
+              {tagLabel(items, t)}
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              {item && <Link to={item.to} className="inline-flex min-h-11 items-center text-sm">Open {item.name}</Link>}
+              {canEdit && <button type="button" className="btn btn-secondary ml-auto text-sm" disabled={busy} onClick={() => onRemove(t)}>Remove highlight</button>}
+            </span>
+          </li>
+        );
+      })}
+      {canEdit && <li className="hint">Removing a highlight also takes the item off the scene, unless it was already there or is highlighted again in it.</li>}
+    </ul>
+  );
+}

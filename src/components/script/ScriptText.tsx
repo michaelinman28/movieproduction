@@ -1,8 +1,9 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { ScriptLine } from '../../lib/api';
+import type { ScriptLine, ScriptTag } from '../../lib/api';
 import { itemPath } from '../../lib/links';
 import { cueName } from '../../lib/script';
+import { markBackground, type Segment } from '../../lib/script/tags';
 
 /** "(V.O.)" from "ELLIE (V.O.)". */
 const extension = (cue: string) => cue.match(/\(.*$/)?.[0] ?? '';
@@ -13,7 +14,7 @@ const extension = (cue: string) => cue.match(/\(.*$/)?.[0] ?? '';
  * their character once the import has linked them. `action` adds a button to each
  * line (the import uses it to fix scene headings).
  */
-export function ScriptText({ lines, projectId, sceneNumber, action, compact = false }: {
+export function ScriptText({ lines, projectId, sceneNumber, action, compact = false, segments, colorOf, labelOf }: {
   lines: ScriptLine[];
   projectId: string;
   /** The number each heading line shows (the scene's number once linked). */
@@ -21,7 +22,24 @@ export function ScriptText({ lines, projectId, sceneNumber, action, compact = fa
   action?: (line: ScriptLine) => ReactNode;
   /** Smaller type, for the import's check step. */
   compact?: boolean;
+  /** Highlights: each line's text cut at their edges (from `lineSegments`). */
+  segments?: Map<string, Segment[]>;
+  /** A highlight's color, and what it marks (for its tooltip). */
+  colorOf?: (t: ScriptTag) => string;
+  labelOf?: (t: ScriptTag) => string;
 }) {
+  // A line's words, with its highlights marked.
+  const words = (l: ScriptLine) => {
+    const segs = segments?.get(l.id);
+    if (!segs) return l.text;
+    return segs.map((g) => g.tags.length
+      ? <mark key={g.from} className="script-mark" data-tags={g.tags.map((t) => t.id).join(',')}
+          title={labelOf ? g.tags.map(labelOf).join(' · ') : undefined}
+          style={{ background: markBackground(g.tags.map((t) => colorOf?.(t) ?? '#64748b')), borderBottomColor: colorOf?.(g.tags[0]) }}>
+          {l.text.slice(g.from, g.to)}
+        </mark>
+      : <Fragment key={g.from}>{l.text.slice(g.from, g.to)}</Fragment>);
+  };
   let page: number | null = null;
   return (
     <div className={`script-text ${compact ? 'script-text-compact' : ''}`}>
@@ -36,10 +54,10 @@ export function ScriptText({ lines, projectId, sceneNumber, action, compact = fa
               {num && <span className="script-num" aria-hidden="true">{num}</span>}
               <span className="script-words">
                 {l.kind === 'heading' && l.scene_id
-                  ? <Link to={itemPath.scene(projectId, l.scene_id)} title={`Open scene ${num ?? ''} on the Scenes page`}>{l.text}</Link>
+                  ? <Link to={itemPath.scene(projectId, l.scene_id)} title={`Open scene ${num ?? ''} on the Scenes page`}>{words(l)}</Link>
                   : l.kind === 'character' && l.character_id
                     ? <><Link to={itemPath.character(projectId, l.character_id)} title={`Open ${cueName(l.text)} on the Characters page`}>{cueName(l.text)}</Link>{extension(l.text) && <> {extension(l.text)}</>}</>
-                    : l.text}
+                    : words(l)}
               </span>
               {action && <span className="script-action">{action(l)}</span>}
             </div>

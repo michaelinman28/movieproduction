@@ -8,6 +8,8 @@ import { parseFountain } from '../src/lib/script/fountain';
 import { pagesFrom, parsePdfPages } from '../src/lib/script/pdf';
 import { cueName, eighthsText, layOutPages, readHeading, sceneEighths, titleCase } from '../src/lib/script/text';
 import type { ParsedLine, RawLine } from '../src/lib/script/types';
+import { lineSegments, markBackground, otherMentions, sceneAt, snapSpan } from '../src/lib/script/tags';
+import type { ScriptLine, ScriptTag } from '../src/lib/api';
 
 let pass = 0;
 let fail = 0;
@@ -80,6 +82,39 @@ expect('pdf: pages count from the script, not the title page', pdf.pageCount ===
 expect('pdf: no page numbers or (MORE)', !pdf.lines.some((l) => /^\d+\.$|MORE/.test(l.text)));
 const pdfEighths = sceneEighths(pdf.lines);
 expect('pdf: scene lengths', [...pdfEighths.values()].every((n) => n >= 1 && n <= 12), [...pdfEighths.values()]);
+
+// ---- Highlights ----
+{
+  const L = (seq: number, kind: ScriptLine['kind'], text: string, scene_id: string | null = null): ScriptLine =>
+    ({ id: `l${seq}`, seq, kind, text, page: 1, page_y: 0, scene_number: null, scene_id, character_id: null });
+  const lines = [
+    L(0, 'heading', 'EXT. FOREST - DAY', 's1'), L(1, 'action', 'Ellie flies the drone over the trees.'),
+    L(2, 'character', 'ELLIE'), L(3, 'dialogue', 'Come on, drone!'),
+    L(4, 'heading', 'INT. CABIN - NIGHT', 's2'), L(5, 'action', 'A broken drone sits on the table. Drones everywhere.'),
+  ];
+  const tag = (id: string, a: string, af: number, b: string, bt: number, element_id = 'e1'): ScriptTag => ({
+    id, version_id: 'v', project_id: 'p', scene_id: 's1', start_line_id: a, start_offset: af, end_line_id: b, end_offset: bt, quote: 'x',
+    kind: 'element', character_id: null, location_id: null, element_id, made_link: true, created_by: null, created_at: '' });
+  expect('scene of a line', sceneAt(lines, 3) === 's1' && sceneAt(lines, 5) === 's2' && sceneAt(lines, 4) === 's2');
+  const snapped = snapSpan(lines, { start: 1, startOffset: 18, end: 1, endOffset: 22 });
+  expect('snap widens to whole words', snapped?.quote === 'drone' && snapped.startOffset === 16 && snapped.endOffset === 21, snapped);
+  const trimmed = snapSpan(lines, { start: 1, startOffset: 15, end: 1, endOffset: 22 });
+  expect('snap drops spaces at the ends', trimmed?.quote === 'drone', trimmed);
+  expect('nothing but spaces is nothing', snapSpan(lines, { start: 1, startOffset: 5, end: 1, endOffset: 6 }) === null);
+  const across = snapSpan(lines, { start: 0, startOffset: 6, end: 1, endOffset: 5 });
+  expect('a selection over two lines', across?.quote === 'FOREST - DAY Ellie' && across.start === 0 && across.end === 1, across);
+  const segs = lineSegments(lines, [tag('t1', 'l1', 16, 'l1', 21), tag('t2', 'l1', 0, 'l1', 5, 'e2'), tag('t3', 'l1', 10, 'l1', 21, 'e3')]);
+  const s1 = segs.get('l1')!;
+  expect('segments cover the line', s1.map((g) => lines[1].text.slice(g.from, g.to)).join('') === lines[1].text);
+  expect('overlapping highlights share a segment', s1.find((g) => lines[1].text.slice(g.from, g.to) === 'drone')?.tags.length === 2, s1.map((g) => [g.from, g.to, g.tags.length]));
+  const multi = lineSegments(lines, [tag('t4', 'l0', 5, 'l1', 5)]);
+  expect('a highlight over two lines', lines[0].text.slice(multi.get('l0')![1].from) === 'FOREST - DAY' && multi.get('l1')![0].to === 5);
+  expect('lines with no highlight are left alone', !segs.has('l3'));
+  const more = otherMentions(lines, [tag('t1', 'l1', 16, 'l1', 21)], 'drone', (t) => t.element_id === 'e1');
+  expect('other mentions: whole words, any case, not the names above dialogue', more.length === 2 && more.every((m) => m.quote.toLowerCase() === 'drone') && more[1].scene_id === 's2', more);
+  expect('other mentions skip "Drones"', !more.some((m) => m.start_line_id === 'l5' && m.start_offset > 40));
+  expect('stripes for two colors', markBackground(['#111111', '#222222']).startsWith('linear-gradient') && markBackground(['#111111']) === '#11111147');
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

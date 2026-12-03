@@ -44,6 +44,8 @@ The call sheet lists the elements of the day's scenes by category, and each scen
 
 The company has 12 starter categories. Company admins add, rename and delete them in the **Element categories** section at the bottom of the page. Deleting a category keeps its elements.
 
+Each category has a color, used for its highlights on the [Script](/help/project/script#highlight-the-script) page. They start with the usual breakdown colors: Props violet, Wardrobe amber, Hair & makeup rose, Set dressing brown, Vehicles pink, Animals lime, SFX blue, VFX cyan, Stunts orange, Extras green, Sound/music mustard and Special equipment slate. To change one, tap its **Color** in the table and pick another, or select the category and pick a color under **Highlight color on the Script page**, then tap **Save category**.
+
 ## Delete an element
 
 Whoever added it, or an admin, taps **Delete element** in its form.

@@ -897,3 +897,20 @@ a.mention:hover { text-decoration: underline; }
 .script-page { display: flex; align-items: center; gap: 0.5rem; margin: 1.5em 0 0.5em; color: var(--color-muted); font-size: 0.75rem; }
 .script-page::before { content: ""; flex: 1; border-top: 1px dashed var(--color-line); }
 .script-text > .script-line:first-child { margin-top: 0; }
+
+/* ---- Highlight colors (element categories, the Script page) ---- */
+.color-chip { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 9999px; margin-right: 0.4rem; vertical-align: -0.1rem; flex-shrink: 0; }
+.color-swatch { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.6rem; border: 1px solid var(--color-line); border-radius: 0.5rem; cursor: pointer; }
+.color-swatch-on { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); font-weight: 600; }
+.color-swatch:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* ---- Script highlights ---- */
+.script-mark { color: inherit; border-bottom: 2px solid; border-radius: 2px; padding: 0 1px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.script-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-bottom: 0.5rem; }
+.script-key-chip { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; padding: 0 0.625rem; border: 1px solid var(--color-line); border-radius: 9999px; background: var(--color-surface); font-size: 0.875rem; cursor: pointer; }
+.script-key-chip .color-chip { margin-right: 0.125rem; }
+.script-key-off { opacity: 0.55; text-decoration: line-through; }
+.script-key-off .color-chip { background: transparent !important; box-shadow: inset 0 0 0 2px var(--color-muted); }
+.script-popover { position: absolute; z-index: 20; width: min(22rem, calc(100% - 1rem)); padding: 0.75rem 2.75rem 0.75rem 0.75rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.script-popover-close { position: absolute; top: 0.25rem; right: 0.25rem; width: 2.75rem; height: 2.75rem; border: 0; background: transparent; color: var(--color-muted); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.script-text { -webkit-user-select: text; user-select: text; }

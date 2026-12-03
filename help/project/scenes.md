@@ -34,6 +34,7 @@ Tap the **Full screen** icon at the right of the Scenes table's toolbar to see j
 | Other needs | Anything that isn't an element |
 | Location | Where it will be shot |
 | Status | Not scheduled, Scheduled or Shot |
+| Breakdown | Not started, In progress or Broken down: how far the script breakdown of the scene has got. Highlighting the scene on the [Script](/help/project/script#highlight-the-script) page makes it In progress |
 
 ## Status
 

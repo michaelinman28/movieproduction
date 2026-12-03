@@ -432,6 +432,7 @@ export const LocationUpdate = LocationInput.partial().openapi('LocationUpdate');
 export const SceneIntExt = z.enum(['int', 'ext', 'int_ext']).openapi('SceneIntExt', { description: 'Interior, exterior, or both' });
 export const SceneTime = z.enum(['day', 'night', 'dawn', 'dusk']).openapi('SceneTime');
 export const SceneStatus = z.enum(['not_scheduled', 'scheduled', 'shot']).openapi('SceneStatus');
+export const SceneBreakdown = z.enum(['not_started', 'in_progress', 'done']).openapi('SceneBreakdown');
 
 export const Scene = z.object({
   id: Uuid,
@@ -446,6 +447,7 @@ export const Scene = z.object({
   needs: nullableText.openapi({ example: 'Rain on windows after 3pm', description: 'Other needs, as a free note; the things the scene needs are its elements' }),
   location_id: Uuid.nullable().openapi({ description: 'One of the project\'s locations' }),
   status: SceneStatus,
+  breakdown: SceneBreakdown.openapi({ description: 'How far the script breakdown of the scene has got (done = broken down)' }),
   sort_order: z.number().int(),
   created_by: Uuid.nullable(),
   created_at: z.string(),
@@ -468,6 +470,7 @@ export const SceneInput = z.object({
   needs: optText(2000),
   location_id: Uuid.nullable().optional(),
   status: SceneStatus.optional().openapi({ description: 'Defaults to not_scheduled' }),
+  breakdown: SceneBreakdown.optional().openapi({ description: 'Defaults to not_started; the first highlight in the scene makes it in_progress' }),
 }).openapi('SceneInput');
 
 export const SceneUpdate = SceneInput.partial().openapi('SceneUpdate');
@@ -843,12 +846,18 @@ export const ElementCategory = z.object({
   company_id: Uuid,
   name: z.string().openapi({ example: 'Props' }),
   sort_order: z.number().int(),
+  color: z.string().openapi({ example: '#8b5cf6', description: 'Its highlight color in the script, #rrggbb' }),
   elements: z.number().int().openapi({ description: 'How many elements use it' }),
 }).openapi('ElementCategory');
 
 export const ElementCategoryInput = z.object({
   name: z.string().trim().min(1).max(60).openapi({ example: 'Drones' }),
 }).openapi('ElementCategoryInput');
+
+export const ElementCategoryUpdate = z.object({
+  name: z.string().trim().min(1).max(60).optional().openapi({ example: 'Drones' }),
+  color: z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'Pick a color').optional().openapi({ example: '#8b5cf6' }),
+}).openapi('ElementCategoryUpdate');
 
 export const ElementScene = z.object({
   scene_id: Uuid,
@@ -1388,3 +1397,46 @@ export const ScriptApplyResult = z.object({
   matched: z.number().int().openapi({ description: 'Existing scenes or characters linked' }),
   links: z.number().int().optional().openapi({ description: 'Characters newly linked to scenes' }),
 }).openapi('ScriptApplyResult');
+
+export const ScriptTagKind = z.enum(['character', 'location', 'element']).openapi('ScriptTagKind');
+
+export const ScriptTag = z.object({
+  id: Uuid,
+  version_id: Uuid,
+  project_id: Uuid,
+  scene_id: Uuid.nullable().openapi({ description: 'The scene the words are in' }),
+  start_line_id: Uuid,
+  start_offset: z.number().int().openapi({ description: 'Where the words start in that line\'s text' }),
+  end_line_id: Uuid,
+  end_offset: z.number().int().openapi({ description: 'Just after the last character, in that line\'s text' }),
+  quote: z.string().openapi({ example: 'drone' }),
+  kind: ScriptTagKind,
+  character_id: Uuid.nullable(),
+  location_id: Uuid.nullable(),
+  element_id: Uuid.nullable(),
+  made_link: z.boolean().openapi({ description: 'Whether this highlight linked the item to the scene (removing the last such highlight removes the link)' }),
+  created_by: Uuid.nullable(),
+  created_at: z.string(),
+}).openapi('ScriptTag');
+
+export const ScriptTagSpan = z.object({
+  scene_id: Uuid.nullable(),
+  start_line_id: Uuid,
+  start_offset: z.number().int().min(0),
+  end_line_id: Uuid,
+  end_offset: z.number().int().min(0),
+  quote: z.string().trim().min(1).max(500),
+}).openapi('ScriptTagSpan');
+
+export const ScriptTagCreate = z.object({
+  kind: ScriptTagKind,
+  item_id: Uuid.optional().openapi({ description: 'The character, location or element; leave out to add a new one named new_name' }),
+  new_name: z.string().trim().min(1).max(200).optional().openapi({ example: 'Hero drone' }),
+  category_id: Uuid.nullable().optional().openapi({ description: 'A new element\'s category' }),
+  spans: z.array(ScriptTagSpan).min(1).max(500).openapi({ description: 'The words to highlight (several for "tag the other mentions")' }),
+}).openapi('ScriptTagCreate');
+
+export const ScriptTagResult = z.object({
+  item_id: Uuid,
+  tags: z.array(ScriptTag),
+}).openapi('ScriptTagResult');
