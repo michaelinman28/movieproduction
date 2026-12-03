@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Section } from '../../components/Section';
 import { ScriptImport } from '../../components/script/ScriptImport';
 import { ScriptReader } from '../../components/script/ScriptReader';
+import { ScriptProgress } from '../../components/script/ScriptProgress';
+import { ScriptSets, setsOf } from '../../components/script/ScriptSets';
 import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptTag, type ScriptVersion } from '../../lib/api';
 import { errorText, longDate } from '../../lib/format';
 import { showScript, useProject } from './ProjectLayout';
@@ -95,6 +97,8 @@ export function ProjectScript() {
   }
 
   const done = versions.filter((v) => v.import_step === 'done');
+  // The scenes the script's headings are linked to.
+  const scriptScenes = new Set(lines.filter((l) => l.kind === 'heading' && l.scene_id).map((l) => l.scene_id!));
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="error">{error}</p>}
@@ -115,6 +119,15 @@ export function ProjectScript() {
             <p className="hint m-0"><Link to="/help/project/script">How script import works</Link></p>
           </div>
         </Section>
+      )}
+      {current && (
+        <ScriptProgress projectId={projectId} lines={lines} scenes={scenes} elements={elements} categories={categories}
+          setsWithout={setsOf(scenes.filter((s) => scriptScenes.has(s.id)), locations).filter((r) => !r.locationId && !r.mixed).length} />
+      )}
+      {current && (
+        <div id="script-sets" className="scroll-mt-24">
+          <ScriptSets projectId={projectId} scenes={scenes.filter((s) => scriptScenes.has(s.id))} locations={locations} onChanged={afterTag} />
+        </div>
       )}
       {current && (
         <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3">
