@@ -22,6 +22,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { scrollToForm, useOpenFromLink, showTableFirst } from '../../lib/reveal';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ZWSP, type BudgetCtx } from './context';
+import { DEFAULT_BUDGET_ALERTS, spendLevel } from '../../lib/costReport';
 
 type Mode = 'simple' | 'detailed';
 const MODE_KEY = 'mp-budget-mode';
@@ -155,6 +156,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   mentionRef.current = mentionables;
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
+  // Budget alert levels: an account's Actual turns amber at the warning level and red at the over
+  // level (actual + committed against this version's estimate), as on the cost report.
+  const alertLevels = useRef(data.alerts ?? DEFAULT_BUDGET_ALERTS);
+  alertLevels.current = data.alerts ?? DEFAULT_BUDGET_ALERTS;
+  const parents = useRef(new Set<string>());
+  parents.current = new Set(data.accounts.filter((a) => a.parent_id).map((a) => a.parent_id!));
 
   const setMode = (m: Mode) => {
     setModeState(m);
@@ -475,6 +482,11 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           field: 'actual', header: 'Actual', type: 'number', width: 130, parse: parseCell, inputMode: 'text', format: money, totalValue: sumOf('actual'),
           // Typed straight in, until expenses are approved on the Spending page (then they add up there).
           editable: (d: TreeRow) => canEdit && d?.kind === 'account' && !d.spent,
+          cellClass: ({ data: d }: { data?: TreeRow }) => {
+            if (!d?.id || !(d.kind === 'account' || (d.kind === 'category' && !parents.current.has(d.id)))) return '';
+            const l = spendLevel(d.estimate ?? 0, d.actual ?? 0, d.committed ?? 0, alertLevels.current);
+            return l === 'over' ? 'budget-over' : l === 'warn' ? 'budget-warn' : '';
+          },
           // With expenses in it, the Actual links to them on the Spending page.
           render: ({ value, data: d }: { value: unknown; data?: TreeRow }) => {
             const text = value == null || value === '' ? '' : money(Number(value));
@@ -489,7 +501,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
             const off = d.offLine && d.offLine !== d.actual && Math.abs(d.offLine) >= 0.005 ? ` ${money(d.offLine)} of it isn't on a line.` : '';
             return `Includes ${money(d.spent)} of approved and paid expenses. Tap the arrow to see them on the Spending page.${off}`;
           },
-          headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses',
+          headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses. Amber when actual and committed reach the budget alerts\' warning level (80% unless changed), red at the over level',
         },
         {
           field: 'variance', header: 'Variance', type: 'number', width: 130, format: money, totalValue: sumOf('variance'),

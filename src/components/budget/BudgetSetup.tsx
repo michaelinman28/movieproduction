@@ -10,6 +10,7 @@ import { displayName, errorText } from '../../lib/format';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { scrollToForm } from '../../lib/reveal';
 import type { BudgetCtx } from './context';
+import { DEFAULT_BUDGET_ALERTS } from '../../lib/costReport';
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 const SHOOT_DAYS = 'Shoot days on the schedule';
@@ -489,6 +490,67 @@ export function BudgetAccess({ projectId, team, admins }: { projectId: string; t
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       <LatticeGrid stateId="budget.access" options={options} rows={rows} height={gridHeight(110, rows.length, 420)} on={{ cellValueChanged: change }} />
+    </Section>
+  );
+}
+
+/**
+ * Budget alerts: when budget managers (and company admins) get an alert under the bell about an
+ * account, as a percent of its baseline budget used by actual + committed, and whether a
+ * projection over the budget alerts too. Managers change them; viewers see them.
+ */
+export function BudgetAlerts(ctx: BudgetCtx) {
+  const { projectId, canEdit, run } = ctx;
+  const saved = ctx.data.alerts ?? DEFAULT_BUDGET_ALERTS;
+  const initial = useMemo(() => ({ warn: saved.warn == null ? '' : String(saved.warn), over: String(saved.over), projected: saved.projected }), [saved.warn, saved.over, saved.projected]);
+  const [draft, setDraft] = useState(initial);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { setDraft(initial); }, [initial]);
+  const changed = draft.warn.trim() !== initial.warn || draft.over.trim() !== initial.over || draft.projected !== initial.projected;
+  useUnsaved(changed);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const warn = draft.warn.trim() ? Number(draft.warn) : null;
+    const over = Number(draft.over);
+    if (warn != null && (!Number.isInteger(warn) || warn < 1 || warn > 999)) { setProblem('Give the warning level as a whole percent, such as 80, or leave it empty for no warning.'); return; }
+    if (!Number.isInteger(over) || over < 1 || over > 999) { setProblem('Give the over-budget level as a whole percent, such as 100.'); return; }
+    if (warn != null && warn >= over) { setProblem('The warning level must be below the over-budget level.'); return; }
+    setProblem(null);
+    await run(() => api.setBudgetAlerts(projectId, { warn, over, projected: draft.projected }), 'Saved the budget alerts.');
+  }
+
+  const summary = `${saved.warn != null ? `${saved.warn}% and ` : ''}${saved.over}%${saved.projected ? ', projected over' : ''}`;
+  return (
+    <Section id="budget.alerts" title="Budget alerts" summary={summary} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+      <p className="hint">
+        Budget managers and company admins get an alert under the bell when an account's actual and committed reach these shares of its budget
+        (in the baseline version), once for each level; it goes away if the account drops back below. In Budget and the cost report, accounts at the
+        warning level show amber, and over red.
+      </p>
+      <form className="card grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-x-4" data-pin-scope data-form-for="budget-alerts" data-form-label="Budget alerts" onSubmit={save}>
+        <label className="label">Warn at (% of budget)
+          <input className="field" inputMode="numeric" value={draft.warn} disabled={!canEdit} placeholder="No warning"
+            onChange={(e) => setDraft({ ...draft, warn: e.target.value.replace(/[^\d]/g, '') })} />
+          <span className="hint font-normal">Leave empty for no warning.</span>
+        </label>
+        <label className="label">Over budget at (% of budget)
+          <input className="field" inputMode="numeric" value={draft.over} disabled={!canEdit} required
+            onChange={(e) => setDraft({ ...draft, over: e.target.value.replace(/[^\d]/g, '') })} />
+        </label>
+        <label className="flex min-h-11 items-center gap-2 md:col-span-2">
+          <input type="checkbox" className="grid-check" checked={draft.projected} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, projected: e.target.checked })} />
+          <span>Also alert when an account's projected cost (on the cost report) goes over its budget</span>
+        </label>
+        {problem && <p className="error md:col-span-2">{problem}</p>}
+        {canEdit ? (
+          <div className="flex gap-2 md:col-span-2">
+            <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
+            <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => { setDraft(initial); setProblem(null); }}>Undo changes</button>
+          </div>
+        ) : <p className="hint md:col-span-2">Only budget managers can change these.</p>}
+        {changed && <p className="hint md:col-span-2">Unsaved changes.</p>}
+      </form>
     </Section>
   );
 }

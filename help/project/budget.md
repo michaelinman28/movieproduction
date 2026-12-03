@@ -58,7 +58,7 @@ For each category and account it shows:
 - **To complete**: what's still to spend beyond actual and committed.
 - **Projected**: Actual + Committed + To complete, what the account is going to cost.
 - **Over / under**: Budget minus Projected. Red means it's heading over.
-- **% used**: actual and committed as a share of the budget.
+- **% used**: actual and committed as a share of the budget. It turns amber when the account reaches the warning level of the [budget alerts](#budget-alerts) (80% unless you change it) and red at the over level (100%).
 
 Sections, categories, the **Subtotal**, markups and the **Grand total** add up as on the top sheet. Markups such as contingency are projected as the same percent of the projected cost.
 
@@ -76,7 +76,7 @@ You can also type it in **To complete (cost report)** in the account's form unde
 
 - Accounts are grouped by section, then category, and each group row adds up its accounts. Tap a group's arrow to fold or open it.
 - To group differently, drag a column header (such as **Section** or **Over / under**) into the bar above the table. Tap the **×** on a group in the bar to stop grouping by it, and with no groups the accounts list on their own.
-- Type in the boxes under the headers to filter: part of a name, or an amount such as `>1000`. To see only what's heading over, type `<0` under **Over / under**. **Section** and **Category** filter with a list to tick. A red pill above the table counts the accounts heading over.
+- Type in the boxes under the headers to filter: part of a name, or an amount such as `>1000`. To see only what's heading over, type `<0` under **Over / under**. **Section** and **Category** filter with a list to tick. A red pill above the table counts the accounts heading over, and an amber one the accounts at the warning level (such as **3 at 80%+**).
 - The **Total** row at the bottom adds up what's showing. Categories without a section aren't counted.
 - Tap an account's name to find it in **Budget detail**, or the arrow in an **Actual** or **Committed** amount to see its expenses or purchase orders on the [Spending](/help/project/spending) page.
 - **Refresh** loads the latest spending, and **Full screen** shows just the report. Esc or the icon leaves it.
@@ -88,6 +88,31 @@ You can also type it in **To complete (cost report)** in the account's form unde
 3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
 If no version is the baseline yet, the report compares with the version you're looking at and says so. Tap **Make baseline** on the approved budget to fix that.
+
+## Budget alerts
+
+Budget managers and company admins get an [alert](/help/working/alerts) under the bell when an account is getting close to its budget, so nobody has to watch the cost report all day:
+
+- **Budget at 80% or more**: the account's actual and committed have reached 80% of its budget.
+- **Budget at 100% or more**: they've reached all of it. Spending on an account with no budget counts as over too.
+- **Projected to go over budget**: the cost report's **Projected** is over the budget, usually because someone typed an estimate to complete. This is the earliest warning.
+
+The budget is the baseline version's, as on the [cost report](#the-cost-report). Viewers and submitters don't get these alerts.
+
+Each account alerts once for each level. If the account drops back below a level (a bigger budget, an expense rejected), that alert goes away, and crossing the level again makes a new one. If an account jumps past both levels at once, only the over-budget alert shows as unread.
+
+Tap the alert to open the **Cost report** with that account highlighted. The alert shows where the account is now, such as "$8,500 of $10,000 spent or committed (85%)".
+
+In the budget table and the cost report, an account at the warning level shows its **Actual** or **% used** in amber, and one at the over level in red.
+
+### Change the levels
+
+1. Open **Budget alerts** near the bottom of the Budget page.
+2. Type the **Warn at** percent (leave it empty for no warning) and the **Over budget at** percent. The warning must be below the over level.
+3. Tick or untick **Also alert when an account's projected cost goes over its budget**.
+4. Tap **Save**. Alerts that no longer apply go away, and new ones appear straight away.
+
+Only budget managers change these; viewers can see them.
 
 ## Fill in the budget
 

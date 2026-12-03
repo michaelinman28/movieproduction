@@ -147,3 +147,20 @@ export function costReport(args: {
   out.push({ id: 'grand', kind: 'total', number: '', name: 'Grand total', ...total });
   return { rows: out, leaves, total, over };
 }
+
+/** Budget alerts' levels when a project hasn't set its own: warn at 80%, over at 100%, and when projected over. */
+export const DEFAULT_BUDGET_ALERTS = { warn: 80 as number | null, over: 100, projected: true };
+
+/**
+ * How far an account's spending (actual + committed) has got against its budget, by the
+ * project's budget alert levels: 'over' at or past the over level, 'warn' at or past the
+ * warning level, else null. Spending on an account with no budget is over. The database
+ * works the alerts out the same way (sync_budget_alerts).
+ */
+export function spendLevel(budget: number, actual: number, committed: number, levels: { warn: number | null; over: number } = DEFAULT_BUDGET_ALERTS): 'over' | 'warn' | null {
+  const used = (actual || 0) + (committed || 0);
+  if (budget <= 0) return used > 0.004 ? 'over' : null;
+  if (used >= budget * levels.over / 100) return 'over';
+  if (levels.warn != null && used >= budget * levels.warn / 100) return 'warn';
+  return null;
+}
