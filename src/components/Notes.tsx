@@ -107,7 +107,8 @@ function Notes({ sectionId, store, canManage, bare, actions }: {
     <>
       {error && <p className="error">{error}</p>}
       {!loaded ? <p className="hint">Loading notes…</p> : !notes.length && <p className="hint">No notes yet.</p>}
-      <ul className="flex flex-col gap-2">
+      {/* In a form the list scrolls in its own box; the floating notes window scrolls as a whole. */}
+      <ul className={`flex flex-col gap-2 ${bare ? '' : 'section-scroll'}`}>
         {notes.map((n) => (
           <li key={n.id} className="rounded-lg border border-line p-2">
             <p className="text-xs text-muted">

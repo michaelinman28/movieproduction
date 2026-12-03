@@ -38,3 +38,5 @@ The new item is selected, its row is highlighted and its form opens, ready for t
 ## Sections
 
 Each part of a page and each part of a form is a section with its own heading. Tap a heading to fold or unfold it. Your device remembers which ones you folded.
+
+The longer lists on a form (**In the script**, **Mentioned in**, **Journal**, **History**, **Sub-tasks**, **Project roles** and **Assigned expenses**) are the exception: they start folded every time you open a form, and load only when you tap them open, so forms open quickly. Once open, a long list is about eight rows tall and scrolls inside its own box, so the page doesn't keep growing. Notes lists stay open but scroll the same way.

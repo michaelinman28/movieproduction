@@ -48,18 +48,26 @@ const sceneOrder = (a: Scene | undefined, b: Scene | undefined) =>
  */
 export function ScriptAppearances({ kind, id }: { kind: 'character' | 'element' | 'location'; id: string }) {
   const { project, projectId } = useProject();
-  const on = showScript(project);
+  if (!showScript(project)) return null;
+  // Nothing loads until the section is opened.
+  return (
+    <Section id={`script.appearances.${kind}`} title="In the script" level="h4" startClosed>
+      <AppearanceList projectId={projectId} kind={kind} id={id} />
+    </Section>
+  );
+}
+
+function AppearanceList({ projectId, kind, id }: { projectId: string; kind: 'character' | 'element' | 'location'; id: string }) {
   const [data, setData] = useState<Read | null | undefined>(undefined);
   useEffect(() => {
-    if (!on) return;
     let live = true;
     const load = () => readTags(projectId).then((d) => { if (live) setData(d); }).catch(() => { if (live) setData(null); });
     load();
     // After the shared copy is cleared (that listener was added first).
     window.addEventListener(DATA_CHANGED, load);
     return () => { live = false; window.removeEventListener(DATA_CHANGED, load); };
-  }, [on, projectId]);
-  if (!on || data === null) return null;
+  }, [projectId]);
+  if (data === null) return <p className="hint">No script has been imported yet. Import one on the <Link to={`/projects/${projectId}/script`}>Script</Link> page.</p>;
 
   const field = kind === 'character' ? 'character_id' : kind === 'element' ? 'element_id' : 'location_id';
   const mine = (data?.tags ?? []).filter((t) => t[field] === id);
@@ -70,12 +78,11 @@ export function ScriptAppearances({ kind, id }: { kind: 'character' | 'element' 
   const rows = [...groups.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : sceneOrder(sceneOf.get(a), sceneOf.get(b))));
 
   return (
-    <Section id={`script.appearances.${kind}`} title="In the script" level="h4"
-      summary={data ? (mine.length ? `${rows.length} ${rows.length === 1 ? 'scene' : 'scenes'}` : undefined) : undefined}>
+    <>
       {data === undefined ? <p className="hint">Loading…</p>
         : !mine.length ? <p className="hint">Not highlighted in the {data.label} yet. Highlight it on the <Link to={`/projects/${projectId}/script`}>Script</Link> page.</p>
         : (
-          <ul className="m-0 flex list-none flex-col divide-y divide-line p-0 text-sm">
+          <ul className="section-scroll m-0 flex list-none flex-col divide-y divide-line p-0 text-sm">
             {rows.map(([sceneId, tags]) => {
               const scene = sceneOf.get(sceneId);
               return (
@@ -102,7 +109,7 @@ export function ScriptAppearances({ kind, id }: { kind: 'character' | 'element' 
             })}
           </ul>
         )}
-      {data && mine.length > 0 && <p className="hint m-0">From the {data.label}. Tap a line to open the script there.</p>}
-    </Section>
+      {data && mine.length > 0 && <p className="hint m-0 mt-1">From the {data.label}. Tap a line to open the script there.</p>}
+    </>
   );
 }

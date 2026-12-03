@@ -911,10 +911,11 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
       <div className="flex flex-col gap-3">
         <TaskNotes taskId={task.id} canManage={canManage} />
 
-        <Section id="task.subtasks" title="Sub-tasks" level="h4" bodyClassName="flex flex-col gap-2"
+        <Section id="task.subtasks" title="Sub-tasks" level="h4" bodyClassName="flex flex-col gap-2" startClosed
           summary={children.length ? `${children.filter((c) => c.status === 'done').length} of ${children.length} done` : undefined}>
+          {children.length === 0 && <p className="hint m-0">No sub-tasks yet. Add one below.</p>}
           {children.length > 0 && (
-            <ul className="flex flex-col">
+            <ul className="section-scroll flex flex-col">
               {children.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 border-b border-line py-1 last:border-b-0">
                   <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer accent-accent" checked={c.status === 'done'} aria-label={`Mark ${c.title} done`}

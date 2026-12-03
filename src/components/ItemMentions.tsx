@@ -20,6 +20,15 @@ const NOTE_KIND: Record<NoteSource, string> = {
  * where it was written. Journal entries that mention it are in the Journal section.
  */
 export function ItemMentions({ projectId, kind, id }: { projectId: string; kind: MentionKind; id: string }) {
+  // Nothing loads until the section is opened.
+  return (
+    <Section id={`mentions.${kind}`} title="Mentioned in" level="h4" startClosed>
+      <MentionList projectId={projectId} kind={kind} id={id} />
+    </Section>
+  );
+}
+
+function MentionList({ projectId, kind, id }: { projectId: string; kind: MentionKind; id: string }) {
   const [notes, setNotes] = useState<ProjectNote[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -30,11 +39,11 @@ export function ItemMentions({ projectId, kind, id }: { projectId: string; kind:
   }, [projectId, kind, id]);
 
   return (
-    <Section id={`mentions.${kind}`} title="Mentioned in" level="h4" summary={notes?.length || undefined} defaultCollapsed>
+    <>
       {notes === null ? <p className="hint">Loading…</p>
         : notes.length === 0 ? <p className="hint">No notes mention this yet. Type @ in any note to mention it.</p>
         : (
-          <ul className="flex flex-col divide-y divide-line text-sm">
+          <ul className="section-scroll flex flex-col divide-y divide-line text-sm">
             {notes.map((n) => {
               const { to, page } = linkFor(projectId, n);
               const where = `${n.item.label}${n.item.detail ? `, ${n.item.detail}` : ''}`;
@@ -53,6 +62,6 @@ export function ItemMentions({ projectId, kind, id }: { projectId: string; kind:
             })}
           </ul>
         )}
-    </Section>
+    </>
   );
 }

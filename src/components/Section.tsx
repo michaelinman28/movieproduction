@@ -23,7 +23,7 @@ export function openSection(id: string) {
  * A page section whose heading opens and closes it. Whether it's closed is
  * remembered on this device, per `id` (e.g. "project.tasks").
  */
-export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false }: {
+export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false }: {
   id: string; title: string; summary?: ReactNode; children: ReactNode;
   /** Small links beside the heading (outside the toggle), such as Pop out. */
   actions?: ReactNode;
@@ -31,6 +31,12 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   titleAction?: ReactNode;
   /** Start closed until the person opens it (e.g. long lists in a form). */
   defaultCollapsed?: boolean;
+  /**
+   * Start closed every time, without remembering being opened: for lists on an item's form
+   * that load their own data (History, Mentioned in, Journal, In the script, Sub-tasks,
+   * Project roles), so nothing loads until it's tapped open. Put the list in `.section-scroll`.
+   */
+  startClosed?: boolean;
   /** h2 for page sections, h4 for smaller sections such as those in a side panel. */
   level?: 'h2' | 'h4';
   bodyClassName?: string;
@@ -40,18 +46,18 @@ export function Section({ id, title, summary, actions, titleAction, children, le
 }) {
   const Heading = level;
   const key = `mp-collapsed:${id}`;
-  const [collapsed, setCollapsed] = useState(() => read(key, defaultCollapsed));
+  const [collapsed, setCollapsed] = useState(() => startClosed || read(key, defaultCollapsed));
   const bodyId = useId();
-  const toggle = () => { setCollapsed(!collapsed); write(key, !collapsed, defaultCollapsed); };
+  const toggle = () => { setCollapsed(!collapsed); if (!startClosed) write(key, !collapsed, defaultCollapsed); };
   useEffect(() => {
     const open = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== id) return;
       setCollapsed(false);
-      write(key, false, defaultCollapsed);
+      if (!startClosed) write(key, false, defaultCollapsed);
     };
     window.addEventListener('mp:open-section', open);
     return () => window.removeEventListener('mp:open-section', open);
-  }, [id, key, defaultCollapsed]);
+  }, [id, key, defaultCollapsed, startClosed]);
 
   return (
     <section className={`flex flex-col ${className}`} data-pin-scope>

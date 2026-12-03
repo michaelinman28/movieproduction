@@ -648,6 +648,13 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   under a stable id such as `project.tasks`. Use `level="h4"` inside panels. The page
   heading itself (h1 and the actions beside it) is never collapsible. New sections
   must follow this.
+- **Long lists on a form (standard).** In the script, Mentioned in, Journal, History,
+  Sub-tasks, Project roles and Assigned expenses use `Section startClosed`: folded each
+  time the form opens, not remembered, and their data loads in a child component that
+  only mounts when opened (so no counts that would need a load). The list itself goes in
+  `.section-scroll` (`max-height: 20rem`, scrolls inside; full height when printed), with
+  any Add button or box outside it. Notes lists (`Notes.tsx`) stay open but use
+  `.section-scroll` too, except in the floating notes window, which scrolls as a whole.
 - **One pinned action button (standard).** While scrolling, the main action of the
   section on screen (Add task, Add location, Create project…) pins under the header
   once it scrolls past the top, so it's always one tap away on a phone. An open
