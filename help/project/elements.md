@@ -44,7 +44,11 @@ The call sheet lists the elements of the day's scenes by category, and each scen
 
 The company has 12 starter categories. Company admins add, rename and delete them in the **Element categories** section at the bottom of the page. Deleting a category keeps its elements.
 
-Each category has a color, used for its highlights on the [Script](/help/project/script#highlight-the-script) page. They start with the usual breakdown colors: Props violet, Wardrobe amber, Hair & makeup rose, Set dressing brown, Vehicles pink, Animals lime, SFX blue, VFX cyan, Stunts orange, Extras green, Sound/music mustard and Special equipment slate. To change one, tap its **Color** in the table and pick another, or select the category and pick a color under **Highlight color on the Script page**, then tap **Save category**.
+When script import is on for the company and the project, each category has a color, used for its highlights on the [Script](/help/project/script#highlight-the-script) page. With script import off, the colors are hidden. They start with the usual breakdown colors: Props violet, Wardrobe amber, Hair & makeup rose, Set dressing brown, Vehicles pink, Animals lime, SFX blue, VFX cyan, Stunts orange, Extras green, Sound/music mustard and Special equipment slate. To change one, tap its **Color** in the table and pick another, or select the category and pick a color under **Highlight color on the Script page**, then tap **Save category**.
+
+Each color belongs to one category. Colors another category uses are left out of the list in the table, and faded in the form with the name of the category that has them. To swap two colors, change one category to a free color first. **Gray** means no color of its own and can be shared. A new category gets the first free color.
+
+The **Elements in it** column shows how many of this project's elements are in each category. Select a category to also see how many it has across all the company's projects, since categories are shared and deleting one affects every project.
 
 ## Delete an element
 

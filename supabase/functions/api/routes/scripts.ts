@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { authed, found, must } from '../context.ts';
 import {
-  IdParam, ScriptApplyResult, ScriptTag, ScriptTagCreate, ScriptTagResult, ScriptCharacterApply, ScriptLine, ScriptLineUpdate, ScriptSceneApply, ScriptVersion, ScriptVersionCreate, ScriptVersionUpdate,
+  IdParam, ScriptApplyResult, ScriptPass, ScriptPassCreate, ScriptTag, ScriptTagCreate, ScriptTagResult, ScriptCharacterApply, ScriptLine, ScriptLineUpdate, ScriptSceneApply, ScriptVersion, ScriptVersionCreate, ScriptVersionUpdate,
 } from '../schemas.ts';
 import { body, errors, ok, router, secured, send } from './common.ts';
 
@@ -301,5 +301,47 @@ scripts.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   found(must(await db.from('script_tags').delete().eq('id', c.req.valid('param').id).select('id')));
+  return c.body(null, 204);
+});
+
+// ---- Department passes -----------------------------------------------------------------
+
+scripts.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/script-passes', tags, security: secured,
+  summary: 'The scenes each department has checked in its pass through the script',
+  request: { params: IdParam },
+  responses: { 200: ok(z.array(ScriptPass)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const id = c.req.valid('param').id;
+  const out: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = must<Row[]>(await db.from('script_passes').select('*').eq('project_id', id).order('checked_at').order('id').range(from, from + PAGE - 1));
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return send(c, out, 200);
+});
+
+scripts.openapi(createRoute({
+  method: 'post', path: '/script-passes', tags, security: secured,
+  summary: 'Tick a scene off in a department\'s pass',
+  request: body(ScriptPassCreate),
+  responses: { 201: ok(ScriptPass, 'Checked'), 400: errors[400], 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const input = c.req.valid('json');
+  const row = { scene_id: input.scene_id, kind: input.kind, category_id: input.kind === 'element' ? input.category_id ?? bad('Pick the category') : null };
+  return send(c, must<Row>(await db.from('script_passes').insert(row).select('*').single()), 201);
+});
+
+scripts.openapi(createRoute({
+  method: 'delete', path: '/script-passes/{id}', tags, security: secured,
+  summary: 'Untick a scene in a department\'s pass',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Unticked' }, 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('script_passes').delete().eq('id', c.req.valid('param').id).select('id')));
   return c.body(null, 204);
 });

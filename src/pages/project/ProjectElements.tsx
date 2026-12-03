@@ -17,7 +17,7 @@ import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
-import { HIGHLIGHT_COLORS, colorName } from '../../lib/script/colors';
+import { HIGHLIGHT_COLORS, colorName, colorsTaken } from '../../lib/script/colors';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -257,7 +257,7 @@ export function ProjectElements() {
           )}
         </div>
       </Section>
-      {isAdmin && <ElementCategories companyId={project.company_id} categories={categories} reload={load} />}
+      {isAdmin && <ElementCategories companyId={project.company_id} categories={categories} elements={elements} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} />}
     </div>
   );
 }
@@ -415,8 +415,18 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
   );
 }
 
-/** The company's element categories (admins): add, rename, delete. */
-function ElementCategories({ companyId, categories, reload }: { companyId: string; categories: ElementCategory[]; reload: () => Promise<void> }) {
+/** The company's element categories (admins): add, rename, delete, and (with script import on) their highlight colors. */
+function ElementCategories({ companyId, categories, elements, reload, colors }: {
+  companyId: string; categories: ElementCategory[];
+  /** This project's elements, to count each category's here. */
+  elements: Element[];
+  reload: () => Promise<void>; colors: boolean;
+}) {
+  const here = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const e of elements) if (e.category_id) n.set(e.category_id, (n.get(e.category_id) ?? 0) + 1);
+    return n;
+  }, [elements]);
   const [newName, setNewName] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
@@ -427,7 +437,7 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
     await reload();
     return true;
   };
-  const rows = useMemo(() => categories.map((t) => ({ id: t.id, name: t.name, color: colorName(t.color), hex: t.color, elements: t.elements })), [categories]);
+  const rows = useMemo(() => categories.map((t) => ({ id: t.id, name: t.name, color: colorName(t.color), hex: t.color, elements: here.get(t.id) ?? 0 })), [categories, here]);
   const options = useMemo(() => ({
     rowId: (r: { id: string }) => r.id,
     toolbar: false, groupPanel: false, statusBar: false,
@@ -435,15 +445,16 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
     emptyMessage: 'No categories',
     columns: [
       { field: 'name', header: 'Category', width: 220, editable: true },
-      {
-        // Its highlight color on the Script page.
-        field: 'color', header: 'Color', width: 140, editable: true, editor: 'select', editorOptions: HIGHLIGHT_COLORS.map((c) => c.label),
+      ...(!colors ? [] : [{
+        // Its highlight color on the Script page: one not used by another category.
+        field: 'color', header: 'Color', width: 140, editable: true, editor: 'select',
+        editorOptions: (r: { id: string }) => { const taken = colorsTaken(categories, r.id); return HIGHLIGHT_COLORS.filter((c) => !taken.has(c.value)).map((c) => c.label); },
         tooltip: () => 'Its highlight color on the Script page',
         render: ({ value, data }: { value: string; data: { hex: string } }) => gridDropdown(`<span class="color-chip" style="background:${gridEsc(data.hex)}"></span>${gridEsc(value)}`),
-      },
-      { field: 'elements', header: 'Elements', type: 'number', width: 110, filter: false },
+      }]),
+      { field: 'elements', header: 'Elements in it', type: 'number', width: 130, filter: false, tooltip: () => 'How many of this project\'s elements are in this category' },
     ],
-  }), []);
+  }), [colors, categories]);
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -466,7 +477,9 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
 
   return (
     <Section id="project.elements.categories" title="Element categories" summary={categories.length} bodyClassName="flex flex-col gap-2">
-      <p className="hint">The kinds of elements, shared by every project in the company, each with its highlight color on the Script page. Double-tap (or double-click) a category to rename it, tap its color to change it, or select it to change or delete it below.</p>
+      <p className="hint">{colors
+        ? 'The kinds of elements, shared by every project in the company, each with its own highlight color on the Script page. Double-tap (or double-click) a category to rename it, tap its color to change it, or select it to change or delete it below.'
+        : 'The kinds of elements, shared by every project in the company. Double-tap (or double-click) a category to rename it, or select it to change or delete it below.'}</p>
       <form className="form-row" onSubmit={add}>
         <input className="field" placeholder="New category, e.g. Drones" aria-label="New element category" value={newName} maxLength={60} required onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" className="btn btn-secondary">Add category</button>
@@ -487,8 +500,8 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
         }} />
       {selected && (
         <div className="card gap-2" data-form-for={selected.id}>
-          <span className="hint">{selected.name}: used by {selected.elements} {selected.elements === 1 ? 'element' : 'elements'}.</span>
-          <CategoryForm key={selected.id} category={selected} onSave={async (patch) => {
+          <span className="hint">{selected.name}: {here.get(selected.id) ?? 0} in this project, {selected.elements} across the company's projects.</span>
+          <CategoryForm key={selected.id} category={selected} taken={colors ? colorsTaken(categories, selected.id) : null} onSave={async (patch) => {
             await run(async () => {
               if (patch.name) await api.renameElementCategory(selected.id, patch.name);
               if (patch.color) await api.setElementCategoryColor(selected.id, patch.color);
@@ -502,7 +515,12 @@ function ElementCategories({ companyId, categories, reload }: { companyId: strin
 }
 
 /** A category's name and highlight color, held until Save. */
-function CategoryForm({ category, onSave }: { category: ElementCategory; onSave: (patch: { name?: string; color?: string }) => Promise<void> }) {
+function CategoryForm({ category, taken, onSave }: {
+  category: ElementCategory;
+  /** Colors other categories use, by color (null while script import is off: no colors shown). */
+  taken: Map<string, string> | null;
+  onSave: (patch: { name?: string; color?: string }) => Promise<void>;
+}) {
   const [name, setName] = useState(category.name);
   const [color, setColor] = useState(category.color);
   const nameChanged = name.trim() !== category.name;
@@ -519,18 +537,19 @@ function CategoryForm({ category, onSave }: { category: ElementCategory; onSave:
       <label className="label">Category name
         <input className="field" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
       </label>
-      <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+      {taken && <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label mb-1">Highlight color on the Script page</legend>
         <div className="flex flex-wrap gap-1">
           {HIGHLIGHT_COLORS.map((c) => (
-            <label key={c.value} className={`color-swatch ${color === c.value ? 'color-swatch-on' : ''}`} title={c.label}>
-              <input type="radio" name={`color-${category.id}`} className="sr-only" value={c.value} checked={color === c.value} onChange={() => setColor(c.value)} />
+            <label key={c.value} className={`color-swatch ${color === c.value ? 'color-swatch-on' : ''}`} title={taken.has(c.value) ? `${c.label}: used by ${taken.get(c.value)}` : c.label}>
+              <input type="radio" name={`color-${category.id}`} className="sr-only" value={c.value} checked={color === c.value} disabled={taken.has(c.value)} onChange={() => setColor(c.value)} />
               <span className="color-chip" style={{ background: c.value }} aria-hidden="true" />
-              <span className="text-sm">{c.label}</span>
+              <span className="text-sm">{c.label}{taken.has(c.value) && <span className="text-muted"> · {taken.get(c.value)}</span>}</span>
             </label>
           ))}
         </div>
-      </fieldset>
+        <p className="hint m-0">Each color belongs to one category; faded ones are taken and show which category has them. Gray means no color of its own and can be shared.</p>
+      </fieldset>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn" data-pin="2" disabled={!changed}>Save category</button>
         {(nameChanged || colorChanged) && <button type="button" className="btn btn-secondary" onClick={() => { setName(category.name); setColor(category.color); }}>Undo changes</button>}

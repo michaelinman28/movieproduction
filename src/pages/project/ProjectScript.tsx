@@ -6,8 +6,8 @@ import { ScriptReader } from '../../components/script/ScriptReader';
 import { ScriptProgress } from '../../components/script/ScriptProgress';
 import { ScriptSets, setsOf } from '../../components/script/ScriptSets';
 import { ScriptChanges } from '../../components/script/ScriptChanges';
-import { carryHighlights } from '../../lib/script/carry';
-import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptTag, type ScriptVersion } from '../../lib/api';
+import { carryHighlights, draftChanges } from '../../lib/script/carry';
+import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptVersion } from '../../lib/api';
 import { errorText, longDate } from '../../lib/format';
 import { showScript, useProject } from './ProjectLayout';
 
@@ -19,7 +19,7 @@ const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', doc
  * it here with each scene's breakdown beside it.
  */
 export function ProjectScript() {
-  const { project, projectId, isAdmin } = useProject();
+  const { project, projectId, isAdmin, reloadLocations } = useProject();
   const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
   const [lines, setLines] = useState<ScriptLine[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -28,6 +28,7 @@ export function ProjectScript() {
   const [categories, setCategories] = useState<ElementCategory[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [tags, setTags] = useState<ScriptTag[]>([]);
+  const [passes, setPasses] = useState<ScriptPass[]>([]);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -36,8 +37,8 @@ export function ProjectScript() {
   const load = useCallback(async () => {
     if (!on) return;
     try {
-      const [v, s, c, e, cats, locs] = await Promise.all([api.scriptVersions(projectId), api.scenes(projectId), api.characters(projectId), api.elements(projectId),
-        api.elementCategories(project.company.id), api.locations(projectId)]);
+      const [v, s, c, e, cats, locs, ps] = await Promise.all([api.scriptVersions(projectId), api.scenes(projectId), api.characters(projectId), api.elements(projectId),
+        api.elementCategories(project.company.id), api.locations(projectId), api.scriptPasses(projectId)]);
       const current = v.find((x) => x.is_current);
       const [l, t] = current ? await Promise.all([api.scriptLines(current.id), api.scriptTags(current.id)]) : [[], []];
       setLines(l);
@@ -48,6 +49,7 @@ export function ProjectScript() {
       setElements(e);
       setCategories(cats);
       setLocations(locs);
+      setPasses(ps);
     } catch (err) { setError(errorText(err)); setVersions((v) => v ?? []); }
   }, [projectId, on, project.company.id]);
   useEffect(() => { load(); }, [load]);
@@ -56,9 +58,11 @@ export function ProjectScript() {
   const currentId = versions?.find((x) => x.is_current)?.id ?? null;
   const afterTag = useCallback(async () => {
     if (!currentId) return;
-    const [t, s, c, e, locs] = await Promise.all([api.scriptTags(currentId), api.scenes(projectId), api.characters(projectId), api.elements(projectId), api.locations(projectId)]);
-    setTags(t); setScenes(s); setCharacters(c); setElements(e); setLocations(locs);
-  }, [currentId, projectId]);
+    const [t, s, c, e, locs, ps] = await Promise.all([api.scriptTags(currentId), api.scenes(projectId), api.characters(projectId), api.elements(projectId), api.locations(projectId), api.scriptPasses(projectId)]);
+    setTags(t); setScenes(s); setCharacters(c); setElements(e); setLocations(locs); setPasses(ps);
+    // A highlight or a set may have added a location: the project's other pages read the shared list.
+    await reloadLocations();
+  }, [currentId, projectId, reloadLocations]);
 
   if (!on) {
     return (
@@ -94,14 +98,21 @@ export function ProjectScript() {
 
   /** Adds the previous draft's highlights to the new one; says how many, and which couldn't be placed. */
   async function carryOver(previous: ScriptVersion, newId: string) {
-    const [oldLines, oldTags, newLines] = await Promise.all([api.scriptLines(previous.id), api.scriptTags(previous.id), api.scriptLines(newId)]);
-    if (!oldTags.length) return '';
+    const [oldLines, oldTags, newLines, ps] = await Promise.all([api.scriptLines(previous.id), api.scriptTags(previous.id), api.scriptLines(newId), api.scriptPasses(projectId)]);
+    // Scenes the new draft changed need checking again in every department's pass.
+    const changed = new Set(draftChanges(oldLines, newLines).changed.map((x) => x.sceneId));
+    const stale = ps.filter((p) => changed.has(p.scene_id));
+    for (const p of stale) await api.uncheckScriptPass(p.id);
+    const n = new Set(stale.map((p) => p.scene_id)).size;
+    const recheck = n ? ` ${n === 1 ? 'One changed scene needs' : `${n} changed scenes need`} checking again in the department passes.` : '';
+    if (!oldTags.length) return recheck;
     const r = carryHighlights(oldLines, oldTags, newLines);
     for (const g of r.groups) await api.addScriptTags(newId, g);
     const number = (id: string | null) => scenes.find((s) => s.id === id)?.number;
     const lost = r.lost.map((t) => `“${t.quote}”${number(t.scene_id) ? ` (scene ${number(t.scene_id)})` : ''}`);
     return ` Carried ${r.placed} of ${oldTags.length} highlights over from ${previous.label}.`
-      + (lost.length ? ` ${lost.length} couldn't be placed, because the scene was cut or the words are gone: ${lost.slice(0, 10).join(', ')}${lost.length > 10 ? ` and ${lost.length - 10} more` : ''}. Their items stay on the scenes; check them there.` : '');
+      + (lost.length ? ` ${lost.length} couldn't be placed, because the scene was cut or the words are gone: ${lost.slice(0, 10).join(', ')}${lost.length > 10 ? ` and ${lost.length - 10} more` : ''}. Their items stay on the scenes; check them there.` : '')
+      + recheck;
   }
 
   async function removeDraft(v: ScriptVersion) {
@@ -142,7 +153,7 @@ export function ProjectScript() {
         </Section>
       )}
       {current && (
-        <ScriptProgress projectId={projectId} lines={lines} scenes={scenes} elements={elements} categories={categories}
+        <ScriptProgress projectId={projectId} lines={lines} scenes={scenes} elements={elements} categories={categories} passes={passes}
           setsWithout={setsOf(scenes.filter((s) => scriptScenes.has(s.id)), locations).filter((r) => !r.locationId && !r.mixed).length} />
       )}
       {current && (
@@ -158,7 +169,7 @@ export function ProjectScript() {
             </p>
             <button type="button" className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
           </div>
-          <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} canTag onChanged={afterTag}
+          <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} passes={passes} canTag onChanged={afterTag}
             items={{ characters, elements, categories, locations }} />
         </Section>
       )}
