@@ -228,7 +228,9 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     const cash = (field: 'pledged' | 'received' | 'expected' | 'unscheduled', header: string, tip: string, editable = false) => ({
       field, header, type: 'number', width: 125, format: (v: number) => money(v), aggregate: 'sum', headerTooltip: tip, editable,
       ...(editable ? { parse: parseCell, inputMode: 'text' } : {}),
-      totalValue: (list: SourceRow[]) => list.reduce((n, r) => n + r[field], 0),
+      // Pledged counts only Pledged and Signed sources (In talks and Declined aren't promised), as in the heading.
+      totalValue: (list: SourceRow[]) => list.filter((r) => field !== 'pledged' || counts(valueOf(FUNDING_STATUSES, r.status) ?? 'pledged'))
+        .reduce((n, r) => n + r[field], 0),
     });
     return {
       rowId: (r: SourceRow) => r.id,
@@ -263,7 +265,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
           render: ({ value }: { value: string }) => gridDropdown(fundingStatusPill(value)),
           headerTooltip: 'Pledged and Signed count toward the money expected; In talks and Declined don\'t',
         },
-        cash('pledged', 'Pledged', 'The amount promised in all', true),
+        cash('pledged', 'Pledged', 'The amount promised in all. The total counts only Pledged and Signed sources', true),
         cash('received', 'Received', 'Payments received'),
         cash('expected', 'Expected', 'Payments set up but not received yet (pledged and signed sources)'),
         cash('unscheduled', 'Not scheduled', 'Pledged but not set up as a payment yet'),
@@ -436,7 +438,9 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   const live = sources.filter((s) => counts(s.status));
   const pledgedTotal = live.reduce((n, s) => n + Number(s.pledged), 0);
   const received = sources.reduce((n, s) => n + s.received, 0);
-  const summary = sources.length ? `${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
+  // Signed deals apart: a pledge can still fall through, a signed deal is money to count on.
+  const signedTotal = sources.filter((s) => s.status === 'signed').reduce((n, s) => n + Number(s.pledged), 0);
+  const summary = sources.length ? `${money(signedTotal)} signed of ${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
 
   return (
     <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2">
