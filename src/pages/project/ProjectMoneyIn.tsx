@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { helpUrl } from '../../components/HelpLink';
 import { FormTitle } from '../../components/FormTitle';
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -739,7 +739,7 @@ function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sourc
         </label>
         <button type="submit" className="btn whitespace-nowrap">Add payment</button>
       </form>
-      <p className="hint">Tax credits usually arrive after wrap, so give them a date then. <Link to="/help/project/money-in">How money in works</Link></p>
+      <p className="hint">Tax credits usually arrive after wrap, so give them a date then. <a href={helpUrl('project/money-in')} target="_blank" rel="noopener">How money in works</a></p>
     </div>
   );
 }

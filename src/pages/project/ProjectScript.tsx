@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Section } from '../../components/Section';
+import { helpUrl } from '../../components/HelpLink';
 import { ScriptImport } from '../../components/script/ScriptImport';
 import { ScriptReader } from '../../components/script/ScriptReader';
 import { ScriptProgress } from '../../components/script/ScriptProgress';
@@ -116,7 +116,7 @@ export function ProjectScript() {
                 : 'There\'s no script yet. A company admin imports it.'}
             </p>
             {isAdmin && <button type="button" className="btn sm:self-start" data-pin onClick={() => setStarting(true)}>Import script</button>}
-            <p className="hint m-0"><Link to="/help/project/script">How script import works</Link></p>
+            <p className="hint m-0"><a href={helpUrl('project/script')} target="_blank" rel="noopener">How script import works</a></p>
           </div>
         </Section>
       )}
