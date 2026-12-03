@@ -1,7 +1,7 @@
 ---
 title: Journal
 summary: A dated log of how the production is going, private or shared, with @ mentions of scenes, days and people.
-order: 15
+order: 17
 ---
 The **Journal** is a free log for the production: what happened on a day, worries, decisions, things to remember. Each entry has a date, an optional title and formatted text. You decide who sees each one.
 

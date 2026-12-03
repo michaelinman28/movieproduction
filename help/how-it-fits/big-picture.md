@@ -34,6 +34,7 @@ Wherever an item appears away from its own page, its name is a link. A scene on 
 
 ## Alongside the chain
 
-- **Notes.** Notes on tasks, scenes, shots, shoot days and calls stay with what they're about. **Project notes** lists them all, newest first, each with a link back.
+- **Notes.** Notes on tasks, scenes, shots, shoot days and calls stay with what they're about. Type **@** in any note to mention a person (they get an alert) or an item. **Project notes** lists them all, newest first, each with a link back.
 - **Journal.** The production's own dated log. Each entry is private, shared with chosen people, or for everyone on the project, and can mention scenes, days and people with @. See [Journal](/help/project/journal).
+- **Money.** If the company uses budgeting, the project's **Budget**, **Spending** and **Money in** pages sit beside the chain. Expenses and purchase orders are coded to budget accounts, and vendors come from the company's [Vendors](/help/company/vendors) list. A budget line can name the role it pays for, and its **Filled by** comes from the project's Team. See [Budget](/help/project/budget).
 - **History.** Every change is recorded. Company admins see it in the **Activity log**, and on the **History** section of each item's form.

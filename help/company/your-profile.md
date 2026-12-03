@@ -1,7 +1,7 @@
 ---
 title: Your profile
 summary: Your name, nickname, phone, sign-in email and password.
-order: 6
+order: 8
 ---
 Your profile holds the details everyone else sees: on team lists, call sheets and task assignments.
 

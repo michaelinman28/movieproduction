@@ -24,8 +24,8 @@ export type HelpSection = { slug: string; title: string; summary: string; pages:
 const SECTIONS: Omit<HelpSection, 'pages'>[] = [
   { slug: 'getting-started', title: 'Getting started', summary: 'What the app does and the first steps for each kind of person.' },
   { slug: 'how-it-fits', title: 'How it all fits together', summary: 'How the parts connect, from setting up a company to a sent call sheet.' },
-  { slug: 'company', title: 'Your company', summary: 'People, roles, task categories and the activity log.' },
-  { slug: 'project', title: 'Your project', summary: 'Every page of a project, from tasks to call sheets.' },
+  { slug: 'company', title: 'Your company', summary: 'People, roles, project types, task categories, vendors and the activity log.' },
+  { slug: 'project', title: 'Your project', summary: 'Every page of a project, from tasks to call sheets and the budget.' },
   { slug: 'working', title: 'Working in the app', summary: 'Tables, forms, links and using the app on a phone or iPad.' },
   { slug: 'permissions', title: 'Who can see and change what', summary: 'What admins, project members and link holders can do.' },
   { slug: 'reference', title: 'Reference', summary: 'Glossary, questions and fixes, and what’s new.' },

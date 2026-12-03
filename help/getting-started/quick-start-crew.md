@@ -11,7 +11,7 @@ Once a company admin has added you to a project, everything for that project is 
 2. Tap your company, then your project under **Projects**. You see the projects you're on.
 3. The project opens on its **Overview**: open and overdue tasks, the next shoot day and how many scenes are shot.
 
-The project's menu runs down the left on an iPad or computer, and across the top on a phone.
+The project's menu runs down the left on an iPad or computer, grouped into **Script**, **Shoot**, **Money** and **Notes and history**, and across the top on a phone in the same order. See [Moving around a project](/help/project/projects-and-overview#moving-around-a-project).
 
 ## Your tasks
 
@@ -42,4 +42,8 @@ Crew see the full sheet. Cast see their own call, with **My call** and **Full sh
 
 ## Notes
 
-Add notes to a task or a scene from its form. Every note on the project, wherever it was written, is listed on **Project notes**, with a link back to where it was taken.
+Add notes to a task or a scene from its form. Type **@** in any note to mention someone (they get an alert) or link a scene, character or other item. Every note on the project, wherever it was written, is listed on **Project notes**, with a link back to where it was taken.
+
+## Expenses
+
+If the production gives you **Submitter** access to the budget, **Spending** shows in the project's menu. Add your own expenses from your phone, and request purchase orders. A budget manager reviews them, and you get an alert when they approve, reject or pay one. See [Spending](/help/project/spending).

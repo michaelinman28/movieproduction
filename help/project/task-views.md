@@ -1,7 +1,7 @@
 ---
 title: Task views
 summary: See tasks as a tree, an overdue list, grouped lists or just your own.
-order: 4
+order: 3
 ---
 The **Show** menu at the top of Tasks changes how the same tasks are laid out. Your choice is remembered on your device.
 
