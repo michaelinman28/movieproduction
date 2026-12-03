@@ -654,7 +654,7 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   form's Save (`data-pin="2"`) takes the spot for as long as the form is open, on every
   page and wherever the form is (disabled until there's something to save). Only one button is pinned at a time
   (`src/components/PinnedAction.tsx`). Mark buttons with `data-pin`; the section or
-  panel they belong to has `data-pin-scope`.
+  panel they belong to has `data-pin-scope`. Buttons marked `data-pin-also` in the same scope (the Script's Refresh) are pinned beside the pinned one.
 - **Forms wait for Save; tables save as you go (standard).** In a form or side panel,
   every change (typed text and picks alike) is held until Save, which sits next to
   Undo changes and pins to the top while there's something to save. Selecting another

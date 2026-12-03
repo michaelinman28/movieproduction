@@ -173,13 +173,13 @@ export function ProjectScript() {
       )}
       {current && (
         <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3"
-          titleAction={big && <button type="button" className="btn-link min-h-11" onClick={addNote}
+          titleAction={big && <button type="button" data-pin className="btn-link min-h-11" onClick={addNote}
             title="Add a note to the scene you're reading, in a window you can move and resize">Add a note</button>}>
           <div className="flex flex-wrap items-center gap-2">
             <p className="hint m-0 flex-1">
               Read the script with each scene's breakdown beside it. Tap a scene heading or a name to open it.
             </p>
-            <button type="button" className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
+            <button type="button" data-pin-also className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
           </div>
           <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} passes={passes} canTag onChanged={afterTag}
             items={{ characters, elements, categories, locations }} />
