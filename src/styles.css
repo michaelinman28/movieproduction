@@ -623,6 +623,7 @@
 .bd-strong { font-weight: 600; }
 .bd-note, .bd-none { color: #5f6b62; }
 .bd-notes { min-height: 1.4in; }
+.bd-note-line { margin: 0 0 3pt !important; white-space: pre-wrap; }
 @media print {
   html[data-print='breakdown'] #root { display: none !important; }
   html[data-print='breakdown'], html[data-print='breakdown'] body { width: 8.5in; min-width: 0; margin: 0; padding: 0; background: #fff !important; }

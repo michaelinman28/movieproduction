@@ -98,6 +98,10 @@ Tap a highlight to see what it marks, with a link to open it. On an iPad or comp
 
 Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's breakdown card. The same status is on the [Scenes](/help/project/scenes) page.
 
+## Scene notes
+
+The scene's breakdown card has its **Notes**, the same notes as on the scene's form on the [Scenes](/help/project/scenes) page. Type in **Add a note** and tap **Add note** to jot down anything you find while reading, such as a question for the director or something to buy. Type @ to mention someone. The notes print on the scene's [breakdown sheet](/help/project/scenes#breakdown-sheets).
+
 ## Department passes
 
 A department pass is one department going through the whole script for its own things: props looks for props, wardrobe for wardrobe, and so on. Each department ticks off the scenes it has checked.

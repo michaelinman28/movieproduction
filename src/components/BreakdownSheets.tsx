@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
-  api, DATA_CHANGED, type Character, type Element, type ElementCategory, type Location, type ProjectDetail, type Scene, type ShootDay,
+  api, DATA_CHANGED, type Character, type ProjectNote, type Element, type ElementCategory, type Location, type ProjectDetail, type Scene, type ShootDay,
 } from '../lib/api';
-import { errorText, labelOf, longDate, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES, shortDate } from '../lib/format';
+import { displayName, errorText, labelOf, longDate, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES, shortDate } from '../lib/format';
 import { eighthsText } from '../lib/script';
 import { CHARACTER_COLOR, PLAIN_COLOR } from '../lib/script/colors';
+import { notePlain } from '../lib/mentions';
 
 /** Safari's engine (iPad, iPhone, Mac Safari) keeps its own page margins when printing (see PrintButtons). */
 const isWebKit = () => /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Firefox|Edg\//.test(navigator.userAgent);
 
 interface Data {
   scenes: Scene[]; characters: Character[]; elements: Element[]; categories: ElementCategory[]; locations: Location[]; days: ShootDay[];
+  /** The scenes' notes (from the scene's Notes, on the Scenes page or the Script page). */
+  notes: ProjectNote[];
 }
 
 // One read of the project's data shared by every print button on the page, read again after any change.
@@ -22,7 +25,8 @@ function readData(project: ProjectDetail): Promise<Data> {
     p = Promise.all([
       api.scenes(project.id), api.characters(project.id), api.elements(project.id), api.elementCategories(project.company.id),
       api.locations(project.id), api.shootDays(project.id).catch(() => [] as ShootDay[]),
-    ]).then(([scenes, characters, elements, categories, locations, days]) => ({ scenes, characters, elements, categories, locations, days }));
+      api.projectNotes(project.id).then((n) => n.filter((x) => x.source === 'scene')).catch(() => [] as ProjectNote[]),
+    ]).then(([scenes, characters, elements, categories, locations, days, notes]) => ({ scenes, characters, elements, categories, locations, days, notes }));
     p.catch(() => shared.delete(project.id));
     shared.set(project.id, p);
   }
@@ -122,6 +126,7 @@ function Sheet({ project, scene, data, colors, printed }: { project: ProjectDeta
   const groups = [...data.categories.map((cat) => ({ key: cat.id, name: cat.name, color: cat.color })), { key: '', name: 'Other elements', color: PLAIN_COLOR }]
     .map((g) => ({ ...g, items: els.filter((e) => (e.category_id && data.categories.some((c) => c.id === e.category_id) ? e.category_id : '') === g.key).sort((a, b) => a.name.localeCompare(b.name)) }))
     .filter((g) => g.items.length);
+  const notes = data.notes.filter((n) => n.item.id === scene.id).sort((a, b) => a.at.localeCompare(b.at));
   const noteFor = (e: Element) => e.scenes.find((x) => x.scene_id === scene.id)?.note ?? null;
   const facts: [string, string][] = [
     ['Int / Ext', scene.int_ext ? labelOf(SCENE_INT_EXT, scene.int_ext) : ''],
@@ -179,7 +184,12 @@ function Sheet({ project, scene, data, colors, printed }: { project: ProjectDeta
         ))}
         {scene.needs && <div className="bd-box bd-cat"><h2>Other needs</h2><p>{scene.needs}</p></div>}
       </div>
-      <div className="bd-box bd-notes"><h2>Notes</h2></div>
+      <div className="bd-box bd-notes">
+        <h2>Notes</h2>
+        {notes.map((n) => (
+          <p key={n.key} className="bd-note-line">{notePlain(n.body)}<span className="bd-note"> · {n.author ? displayName(n.author) : 'Someone'}, {shortDate(n.at.slice(0, 10))}</span></p>
+        ))}
+      </div>
       <footer className="po-doc-foot">
         <p>{project.name} · Breakdown sheet · Scene {scene.number} · Printed {printed}</p>
       </footer>

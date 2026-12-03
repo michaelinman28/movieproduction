@@ -51,7 +51,7 @@ Each scene's form has a **Shot list** and **Notes**. See [Shot lists](/help/proj
 
 ## Breakdown sheets
 
-A breakdown sheet is one printed page per scene with everything departments need: the scene's Int / Ext, set, time, pages and breakdown status; its location and address; the shoot days it's on; the cast (with how each character looks in the scene); its elements grouped by category, with each one's note for the scene; other needs; the synopsis; and space for handwritten notes.
+A breakdown sheet is one printed page per scene with everything departments need: the scene's Int / Ext, set, time, pages and breakdown status; its location and address; the shoot days it's on; the cast (with how each character looks in the scene); its elements grouped by category, with each one's note for the scene; other needs; the synopsis; and the scene's notes (with who wrote each and when), followed by space for handwritten notes.
 
 1. To print every scene, tap **Print breakdown sheets** above the scenes table.
 2. To print one scene, select it and tap **Print breakdown sheet** at the bottom of its form.

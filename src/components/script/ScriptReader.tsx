@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton } from '../BreakdownSheets';
+import { SceneNotes } from '../Notes';
 import { useProject } from '../../pages/project/ProjectLayout';
 import { colorFor, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
 import { api, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
@@ -41,7 +42,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   /** Reload the script's highlights, scenes and items after a change. */
   onChanged: () => Promise<void>;
 }) {
-  const { project } = useProject();
+  const { project, isAdmin } = useProject();
   const heads = useMemo(() => lines.filter((l) => l.kind === 'heading'), [lines]);
   const sceneOf = useMemo(() => new Map(scenes.map((s) => [s.id, s])), [scenes]);
   const number = (l: ScriptLine) => (l.scene_id ? sceneOf.get(l.scene_id)?.number ?? l.scene_number : l.scene_number);
@@ -426,6 +427,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                       const cat = items.categories.find((c) => c.id === e.category_id);
                       return { id: e.id, text: e.name, hint: cat?.name, color: cat?.color ?? PLAIN_COLOR, to: itemPath.element(projectId, e.id) };
                     })} />
+                  <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin} />
                   <BreakdownPrintButton project={project} sceneIds={[scene.id]} label="Print breakdown sheet" className="btn btn-secondary text-sm" />
                 </>
               )}
