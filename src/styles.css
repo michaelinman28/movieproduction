@@ -803,12 +803,12 @@ a.mention:hover { text-decoration: underline; }
 /* Full screen Add ("+ Add scene"), before Refresh: only in full screen, in the accent colour as the
    main action, and just the + on phones so the row keeps Refresh and Full screen beside it. */
 .lg-root .lg-btn.fs-add { display: none; gap: 6px; color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
-.budget-full .lg-root .lg-btn.fs-add { display: inline-flex; }
+.budget-full .lg-root .lg-btn.fs-add, .lg-root .lg-btn.fs-add.fs-add-always { display: inline-flex; }
 @media (max-width: 639px) {
   .fs-add-label { display: none; }
   /* Out of full screen Add is hidden, so Refresh starts the right-hand group. */
   .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: auto; }
-  .budget-full .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: 0; }
+  .budget-full .lg-toolbar .lg-btn.fs-add + .budget-fs, .lg-toolbar .lg-btn.fs-add-always + .budget-fs { margin-left: 0; }
 }
 /* Narrow phones (360px): a tree table's Expand and Collapse plus Add, Refresh and Full screen just fit on one row. */
 @media (max-width: 399px) {

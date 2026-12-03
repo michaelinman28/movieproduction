@@ -774,7 +774,7 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
   const fs = useTableFullScreen('mp-allpayments-full', {
     what: 'all payments', section: 'project.money.payments', refresh: reload,
     add: sources.length ? { label: 'Add payment', onAdd: () => {
-      const b = document.querySelector('.budget-full .fs-add');
+      const b = document.querySelector('[data-all-payments] .fs-add');
       setPickAt(b ? b.getBoundingClientRect() : null);
     } } : undefined,
   });
@@ -794,10 +794,12 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
     description: p.description ?? '', when: whenOf(p, s, now, in30), sort: p.received_on ?? p.expected_on ?? '9999',
   }))).sort((a, b) => a.sort.localeCompare(b.sort) || a.source.localeCompare(b.source)), [sources, now, in30]);
 
+  // + Add payment sits in the table's toolbar on the page too, not only in full screen.
+  const toolbarButtons = useMemo(() => fs.toolbarButtons.map((b) => (b.className.includes('fs-add') ? { ...b, className: `${b.className} fs-add-always` } : b)), [fs.toolbarButtons]);
   const options = useMemo(() => ({
     rowId: (r: AllPaymentRow) => r.id,
     toolbar: { quickFilter: true }, groupPanel: true, statusBar: false, selection: null,
-    toolbarButtons: fs.toolbarButtons,
+    toolbarButtons,
     totalsRow: true, totalsLabel: 'Total',
     emptyMessage: 'No payments yet',
     columns: [
@@ -836,7 +838,7 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
       { field: 'description', header: 'Note', width: 240, editable: true },
       { field: 'kind', header: 'Kind', width: 180, filter: 'set' },
     ],
-  }), [projectId, fs.toolbarButtons, fs.full]);
+  }), [projectId, toolbarButtons, fs.full]);
 
   /** Add a payment to the picked source (what it hasn't scheduled yet, or its last payment's amount), then type its date. */
   async function addTo(sourceId: string) {
@@ -883,10 +885,6 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
 
   return (
     <Section id="project.money.payments" title="All payments" summary={summary} bodyClassName="flex flex-col gap-2">
-      {sources.length > 0 && (
-        <button type="button" className="btn sm:w-auto sm:self-start" data-pin
-          onClick={(e) => setPickAt((e.currentTarget as HTMLElement).getBoundingClientRect())}>Add payment</button>
-      )}
       {rows.length > 0 && (
         <TableHint more="Tap When to see only Overdue or Next 30 days. Tap Status to mark a payment Received; double-tap (or double-click) an amount, date or note to change it. Drag Source to the bar above the table to group by it. The arrow beside an amount opens that payment in its source's Payments; the arrow beside a source opens its details (in full screen, its row in Funding sources). Each source's own Payments table shows the same payments.">
           Every payment from every source, oldest first. Tap a green arrow to open the source or the payment.
@@ -894,14 +892,14 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
       )}
       <FullScreenTable fs={fs} title="All payments" summary={summary} messages={messages}>
         {(t) => (
-          <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
+          <div data-all-payments onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), Math.max(rows.length, 1) + 1, 440)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />
           </div>
         )}
       </FullScreenTable>
-      {!rows.length && <p className="hint">{sources.length ? 'No payments yet. Tap Add payment and pick the source it comes from.' : 'Add a funding source first, then its payments.'}</p>}
+      {!rows.length && <p className="hint">{sources.length ? 'No payments yet. Tap + Add payment above the table and pick the source it comes from.' : 'Add a funding source first, then its payments.'}</p>}
       {pickAt && (
         <PickManyMenu single rect={pickAt} selected={[]}
           choices={sources.map((s) => ({ id: s.id, name: `${s.name}${s.unscheduled > 0 ? ` (${money(s.unscheduled)} not scheduled)` : ''}` }))}

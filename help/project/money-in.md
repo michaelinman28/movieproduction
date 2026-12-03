@@ -80,9 +80,9 @@ A tax credit or rebate usually arrives months after wrap, once the costs are aud
 - Tap the green arrow beside a source to open it: its details under **Funding sources**, or in full screen, the **Funding sources** table in full screen showing just that source. Tap **‹ All payments** to come back.
 - Tap the green arrow beside an amount to open that payment in its source's **Payments** table, highlighted. From full screen it opens in full screen, with **‹ All payments** to come back.
 - Pick **Received** in a payment's **Status** cell when the money arrives, or double-tap (or double-click) an amount, date or note to change it.
-- To add a payment, tap **Add payment**, then pick the source it comes from. The new row starts with what that source hasn't scheduled yet (or its last payment's amount); type the date it's expected.
+- To add a payment, tap **+ Add payment** at the top right of the table (just **+** on a phone), then pick the source it comes from. The new row starts with what that source hasn't scheduled yet (or its last payment's amount); type the date it's expected.
 
-All payments has full screen too, with **+ Add payment** in its toolbar and a trash can on each row.
+All payments has full screen too, with the same **+ Add payment** and a trash can on each row.
 
 ### Delete a funding source
 
