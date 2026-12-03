@@ -23,6 +23,10 @@ import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { showBudget, useProject } from './ProjectLayout';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
+/** An icon column's total: a space, so the grid doesn't squeeze its "Total" label into it. */
+const BLANK = () => '\u00a0';
+/** On a phone the quick filter and the toolbar's icons wrap onto two lines. */
+const phoneToolbar = () => (window.innerWidth < 640 ? 40 : 0);
 
 /**
  * Money in: where the production's money comes from (funding sources and their payments) and
@@ -217,16 +221,16 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
         // Full screen has no forms: a trash can deletes the row, and Payments opens its payments
         // in full screen. Otherwise the Details icon opens the source's form under the table.
         fs.full ? {
-          field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false,
+          field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, totalValue: BLANK,
           render: ({ data: r }: { data: SourceRow }) => (!r ? '' : r.canDelete
             ? `<button type="button" class="budget-icon budget-icon-danger" data-source-delete="${gridEsc(r.id)}" title="Delete this source" aria-label="Delete ${gridEsc(r.name)}">${TRASH_ICON}</button>`
             : `<span class="budget-icon opacity-40" title="Money has come in from it, so it can't be deleted. Mark it Declined instead.">${TRASH_ICON}</span>`),
         } : {
-          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a source\'s details below the table',
+          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, totalValue: BLANK, headerTooltip: 'Open a source\'s details below the table',
           render: ({ data: r }: { data: SourceRow }) => (r
             ? `<button type="button" class="budget-icon" data-source-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.name)}">${DETAILS_ICON}</button>` : ''),
         },
-        { field: 'name', header: 'Source', width: 190, editable: true },
+        { field: 'name', header: 'Source', width: 190, editable: true, totalValue: () => 'Total' },
         ...(fs.full ? [{
           field: 'pay', header: 'Payments', width: 140, filter: false, sortable: false,
           render: ({ data: r }: { data: SourceRow }) => (r ? subFullButton('open-payments', r.id, `Payments${r.payments ? ` (${r.payments})` : ''}`, `Open ${r.name}'s payments in full screen`) : ''),
@@ -397,7 +401,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
             onClick={(e) => { if ((e.target as HTMLElement).closest('[data-source-open],[data-open-payments],[data-source-delete]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
-              height={t.height ?? gridHeight(165, rows.length + 1, 420)} on={{ cellValueChanged: saveCell }} />
+              height={t.height ?? gridHeight(190 + phoneToolbar(), rows.length + 1, 440)} on={{ cellValueChanged: saveCell }} />
           </div>
         )}
       </FullScreenTable>
@@ -576,10 +580,10 @@ function Payments({ s, run, reload, messages, onBack }: {
     emptyMessage: 'No payments yet',
     columns: [
       {
-        field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false,
+        field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, totalValue: BLANK,
         render: ({ data: r }: { data: PaymentRow }) => (r ? `<button type="button" class="budget-icon budget-icon-danger" data-pay-delete="${gridEsc(r.id)}" title="Delete this payment" aria-label="Delete the ${gridEsc(money(r.amount))} payment">${TRASH_ICON}</button>` : ''),
       },
-      { field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text', editable: true,
+      { field: 'amount', header: 'Amount', type: 'number', width: 140, format: (v: number, r: PaymentRow | null) => (r ? money(v) : `Total ${money(v)}`), parse: parseCell, inputMode: 'text', editable: true,
         totalValue: (list: PaymentRow[]) => list.reduce((n, r) => n + r.amount, 0) },
       {
         field: 'status', header: 'Status', width: 125, editable: true, editor: 'select', editorOptions: PAYMENT_STATUSES,
@@ -631,7 +635,7 @@ function Payments({ s, run, reload, messages, onBack }: {
           <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.source.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
-              height={t.height ?? gridHeight(140, Math.max(rows.length, 1) + 1, 360)} on={{ cellValueChanged: saveCell }} />
+              height={t.height ?? gridHeight(150, Math.max(rows.length, 1) + 1, 380)} on={{ cellValueChanged: saveCell }} />
           </div>
         )}
       </FullScreenTable>
@@ -716,11 +720,11 @@ function AllPayments({ projectId, sources, run, reload, messages }: {
     emptyMessage: 'No payments yet',
     columns: [
       {
-        field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false,
+        field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, totalValue: BLANK,
         render: ({ data: r }: { data: AllPaymentRow }) => (r ? `<button type="button" class="budget-icon budget-icon-danger" data-pay-delete="${gridEsc(r.id)}" title="Delete this payment" aria-label="Delete the ${gridEsc(money(r.amount))} payment from ${gridEsc(r.source)}">${TRASH_ICON}</button>` : ''),
       },
       {
-        field: 'source', header: 'Source', width: 190, filter: 'set', headerTooltip: 'Tap a source to open its details',
+        field: 'source', header: 'Source', width: 190, filter: 'set', headerTooltip: 'Tap a source to open its details', totalValue: () => 'Total',
         // In full screen there are no forms, so the name is plain text there.
         render: ({ data: r, value }: { data: AllPaymentRow; value: string }) => (r && !fs.full
           ? gridLinkHtml(value, itemPath.funding(projectId, r.sourceId), `Open ${value}`) : gridEsc(value ?? '')),
@@ -790,7 +794,7 @@ function AllPayments({ projectId, sources, run, reload, messages }: {
           <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
-              height={t.height ?? gridHeight(165, Math.max(rows.length, 1) + 1, 420)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />
+              height={t.height ?? gridHeight(190 + phoneToolbar(), Math.max(rows.length, 1) + 1, 440)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />
           </div>
         )}
       </FullScreenTable>
