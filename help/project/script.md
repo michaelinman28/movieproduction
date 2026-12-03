@@ -58,6 +58,8 @@ The script is set out like a printed screenplay, with page numbers between pages
 
 Tap a scene number to go to that scene in the script. A ✓ shows when a line is all done.
 
+Tap **Print breakdown sheets** for a page for each scene in the script, in script order, or **Print breakdown sheet** in a scene's breakdown card for just that scene. See [Breakdown sheets](/help/project/scenes#breakdown-sheets) for what's on them.
+
 Under **Department passes** you see how far each department has got, for example **Props 12 of 40**. Only departments that have started a pass are listed.
 
 ## Sets and locations

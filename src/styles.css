@@ -606,6 +606,34 @@
   .po-doc > :nth-last-child(2) { margin-bottom: 28pt; }
 }
 
+/* Breakdown sheets (BreakdownSheets.tsx): one Letter page per scene, off screen until printed. */
+.bd-doc .po-doc-title h1 { margin-bottom: 2pt; }
+.bd-scene { margin: 0; font-size: 16pt; font-weight: 700; text-align: right; }
+.bd-facts { width: 100%; margin: 12pt 0 10pt; border-collapse: collapse; table-layout: fixed; }
+.bd-facts th { padding: 0 6pt 2pt 0; font-size: 7pt; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #5f6b62; text-align: left; }
+.bd-facts td { padding: 3pt 6pt 4pt 0; border-bottom: 1pt solid #dce4dd; font-size: 10pt; font-weight: 600; overflow-wrap: anywhere; }
+.bd-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8pt; margin-bottom: 8pt; }
+.bd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8pt; margin: 8pt 0; align-items: start; }
+.bd-box { padding: 6pt 8pt; border: 1pt solid #dce4dd; border-radius: 4pt; break-inside: avoid; }
+.bd-box + .bd-box:not(.bd-cat):not(.bd-notes) { margin-top: 8pt; }
+.bd-row > .bd-box { margin: 0; }
+.bd-cat { border-top: 3pt solid #9aa59c; }
+.bd-box ul { margin: 0; padding: 0; list-style: none; }
+.bd-box li { padding: 1.5pt 0; }
+.bd-strong { font-weight: 600; }
+.bd-note, .bd-none { color: #5f6b62; }
+.bd-notes { min-height: 1.4in; }
+@media print {
+  html[data-print='breakdown'] #root { display: none !important; }
+  html[data-print='breakdown'], html[data-print='breakdown'] body { width: 8.5in; min-width: 0; margin: 0; padding: 0; background: #fff !important; }
+  html[data-print='breakdown'] .bd-print { position: static; left: auto; visibility: visible; }
+  html[data-print-engine='webkit'][data-print='breakdown'], html[data-print-engine='webkit'][data-print='breakdown'] body { width: auto; }
+  html[data-print='breakdown'] .bd-doc { display: flex; flex-direction: column; min-height: 10.98in; break-after: page; }
+  html[data-print='breakdown'] .bd-doc:last-child { break-after: auto; }
+  html[data-print-engine='webkit'][data-print='breakdown'] .bd-doc { width: auto; padding: 0; min-height: 10.1in; }
+  .bd-doc > .bd-notes { flex: 1 0 auto; }
+}
+
 /* Printing (or saving as PDF): the call sheet on white paper, US Letter, in the same design. */
 @media print {
   @page { size: letter; margin: 0.45in 0.5in; }

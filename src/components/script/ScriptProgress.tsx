@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Section, openSection } from '../Section';
+import { BreakdownPrintButton } from '../BreakdownSheets';
+import { useProject } from '../../pages/project/ProjectLayout';
 import type { Element, ElementCategory, Scene, ScriptLine, ScriptPass } from '../../lib/api';
 import { departments, passProgress } from '../../lib/script/passes';
 import { itemPath } from '../../lib/links';
@@ -17,6 +19,7 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
   /** Sets with no location (from Sets and locations). */
   setsWithout: number;
 }) {
+  const { project } = useProject();
   // The script's scenes, in script order, with the heading each starts at.
   const byId = new Map(scenes.map((s) => [s.id, s]));
   const inScript: { scene: Scene; headId: string }[] = [];
@@ -77,6 +80,12 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
         </div>
         <p className="m-0 text-sm text-muted">{done} of {total} scenes broken down{started ? `, ${started} in progress` : ''}. Mark a scene Broken down in its breakdown card when you've been through it.</p>
       </div>
+      {total > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <BreakdownPrintButton project={project} sceneIds={inScript.map((x) => x.scene.id)} label="Print breakdown sheets" className="btn btn-secondary sm:w-auto" />
+          <span className="hint">A page for each scene in the script, to print or save as a PDF.</span>
+        </div>
+      )}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((i) => (
           <li key={i.label} className="flex flex-col gap-1">
