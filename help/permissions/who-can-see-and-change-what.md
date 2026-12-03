@@ -69,6 +69,16 @@ What you can do depends on who you are in a company and a project. The rules are
 | Read a personal link and confirm | Anyone with that link |
 | Read the shared link | Anyone with that link |
 
+## Script
+
+| Action | Who |
+| --- | --- |
+| Turn script import on for the company or a project | Company admins |
+| Import a script or a new draft, delete drafts or the script | Company admins |
+| Read the script | Company admins and crew |
+
+See [Script](/help/project/script).
+
 ## Budget
 
 | Action | Who |

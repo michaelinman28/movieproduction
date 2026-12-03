@@ -1,7 +1,7 @@
 ---
 title: Locations
 summary: Every place you might shoot, with contacts, parking and the nearest hospital.
-order: 10
+order: 11
 ---
 **Locations** holds every place you're scouting or shooting. Scenes, tasks, elements and shoot days point to these locations, and call sheets print their details.
 

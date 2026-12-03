@@ -22,6 +22,7 @@ import { alerts } from './routes/alerts.ts';
 import { budgets } from './routes/budgets.ts';
 import { spending } from './routes/spending.ts';
 import { money } from './routes/money.ts';
+import { scripts } from './routes/scripts.ts';
 
 export const API_VERSION = '0.1.0';
 
@@ -66,6 +67,7 @@ export function createApp(config: ApiConfig) {
   api.route('/', budgets);
   api.route('/', spending);
   api.route('/', money);
+  api.route('/', scripts);
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http', scheme: 'bearer', bearerFormat: 'JWT',
@@ -110,6 +112,7 @@ export function createApp(config: ApiConfig) {
       { name: 'Budget', description: 'A project\'s budget: sections, categories and accounts, versions with their lines, globals and markups, and who can see it. Only company admins and people given access see any of it' },
       { name: 'Spending', description: 'A project\'s expenses (money out, coded to budget accounts, approved by budget managers) and the company\'s vendors. Submitters add and see only their own expenses' },
       { name: 'Activity', description: 'The audit trail: every add, change and delete, sign-ins and call sheet views. Company admins only' },
+      { name: 'Script', description: 'A project\'s script drafts and their lines, when script import is on. The browser reads the file and sends its lines; the file is never stored. Company admins import; admins and crew read' },
       { name: 'Call sheets', description: 'The call sheet built from a shoot day: send a new version, and each person opens and confirms it' },
     ],
   }));

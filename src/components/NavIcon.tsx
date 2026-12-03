@@ -1,6 +1,6 @@
 /** The icons in the project's left nav and phone tabs. Line icons drawn in the text colour, 20px. */
 export type NavIconName =
-  | 'overview' | 'tasks' | 'scenes' | 'characters' | 'elements' | 'shoot-days' | 'locations'
+  | 'overview' | 'tasks' | 'script' | 'scenes' | 'characters' | 'elements' | 'shoot-days' | 'locations'
   | 'team' | 'notes' | 'journal' | 'budget' | 'spending' | 'money-in' | 'activity' | 'company' | 'roles' | 'task-settings' | 'vendors' | 'history'
   | 'collapse' | 'expand';
 
@@ -9,6 +9,7 @@ const PATHS: Record<NavIconName, React.ReactNode> = {
   tasks: (<><path d="m3 6 2 2 4-4" /><path d="m3 13 2 2 4-4" /><path d="m3 20 2 2 4-4" /><path d="M13 6h8M13 13h8M13 20h8" /></>),
   scenes: (<><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /><path d="m6.2 5.3 3.1 3.9M12.4 3.4l3.1 4" /></>),
   characters: (<><circle cx="12" cy="12" r="9" /><path d="M8 14.5s1.5 2 4 2 4-2 4-2" /><path d="M9 9.5h.01M15 9.5h.01" /></>),
+  script: (<><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" /><path d="M14 2v6h6M8 13h3M10 17h6M8 9h2" /></>),
   elements: (<><path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="m3 8 9 5 9-5M12 13v8" /></>),
   'shoot-days': (<><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" /></>),
   locations: (<><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>),

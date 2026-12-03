@@ -53,7 +53,7 @@ projects.openapi(createRoute({
   const { id } = c.req.valid('param');
   const p = must<Row & { company_id: string }>(await db.from('projects').select('*').eq('id', id).single());
   const [co, me, view, level] = await Promise.all([
-    db.from('companies').select('id, name, budgeting_enabled').eq('id', p.company_id).single(),
+    db.from('companies').select('id, name, budgeting_enabled, script_enabled').eq('id', p.company_id).single(),
     db.from('company_members').select('is_admin').match({ company_id: p.company_id, user_id: userId }).maybeSingle(),
     db.rpc('my_project_view', { pid: id }),
     db.rpc('budget_level', { pid: id }),

@@ -1,7 +1,7 @@
 ---
 title: Personal and shared links
 summary: Send call sheets to people without accounts: one link each, or one for everyone.
-order: 13
+order: 14
 ---
 Links let anyone read a sent call sheet without signing in. There are two kinds. Both appear on the call sheet page once a version is sent.
 

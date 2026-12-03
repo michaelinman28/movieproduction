@@ -56,7 +56,7 @@ companies.openapi(createRoute({
 
 companies.openapi(createRoute({
   method: 'patch', path: '/companies/{id}', tags, security: secured,
-  summary: 'Rename or describe a company, or turn budgeting on or off (admins)',
+  summary: 'Rename or describe a company, or turn budgeting or script import on or off (admins)',
   request: { params: IdParam, ...body(CompanyUpdate) },
   responses: { 200: ok(Company), 400: errors[400], 401: errors[401], 404: errors[404] },
 }), async (c) => {
@@ -67,6 +67,7 @@ companies.openapi(createRoute({
   if (b.name !== undefined) patch.name = b.name;
   if (b.description !== undefined) patch.description = b.description || null;
   if (b.budgeting_enabled !== undefined) patch.budgeting_enabled = b.budgeting_enabled;
+  if (b.script_enabled !== undefined) patch.script_enabled = b.script_enabled;
   const row = found(must(await db.from('companies').update(patch).eq('id', id).select('*')));
   return send(c, { ...row, is_admin: true }, 200);
 });

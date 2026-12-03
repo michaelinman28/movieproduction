@@ -1,7 +1,7 @@
 ---
 title: Shot lists
 summary: Plan each scene's shots, then tick them done on set.
-order: 7
+order: 8
 ---
 Each scene has its own shot list, in the order you'll shoot. On set, tick each shot **Done** as it's in the can.
 

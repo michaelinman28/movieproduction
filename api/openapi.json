@@ -116,6 +116,10 @@
       "description": "The audit trail: every add, change and delete, sign-ins and call sheet views. Company admins only"
     },
     {
+      "name": "Script",
+      "description": "A project's script drafts and their lines, when script import is on. The browser reads the file and sends its lines; the file is never stored. Company admins import; admins and crew read"
+    },
+    {
       "name": "Call sheets",
       "description": "The call sheet built from a shoot day: send a new version, and each person opens and confirms it"
     }
@@ -348,6 +352,10 @@
             "type": "boolean",
             "description": "Whether the company uses budgeting; each project then turns it on for itself"
           },
+          "script_enabled": {
+            "type": "boolean",
+            "description": "Whether the company uses script import; each project then turns it on for itself"
+          },
           "is_admin": {
             "type": "boolean",
             "description": "Whether the caller is an admin of this company"
@@ -393,6 +401,10 @@
           "budgeting_enabled": {
             "type": "boolean",
             "description": "Turn budgeting on for the company (admins). Defaults to off"
+          },
+          "script_enabled": {
+            "type": "boolean",
+            "description": "Turn script import on for the company (admins). Defaults to off"
           }
         },
         "required": [
@@ -416,6 +428,10 @@
           "budgeting_enabled": {
             "type": "boolean",
             "description": "Turn budgeting on for the company (admins). Defaults to off"
+          },
+          "script_enabled": {
+            "type": "boolean",
+            "description": "Turn script import on for the company (admins). Defaults to off"
           }
         }
       },
@@ -747,6 +763,10 @@
             "type": "boolean",
             "description": "Whether this project uses budgeting (only works while its company does too)"
           },
+          "script_enabled": {
+            "type": "boolean",
+            "description": "Whether this project uses script import (only works while its company does too)"
+          },
           "created_by": {
             "type": "string",
             "format": "uuid",
@@ -859,6 +879,10 @@
           "budgeting_enabled": {
             "type": "boolean",
             "description": "Turn budgeting on for this project. Defaults to off"
+          },
+          "script_enabled": {
+            "type": "boolean",
+            "description": "Turn script import on for this project. Defaults to off"
           }
         },
         "required": [
@@ -885,6 +909,9 @@
                     "type": "string"
                   },
                   "budgeting_enabled": {
+                    "type": "boolean"
+                  },
+                  "script_enabled": {
                     "type": "boolean"
                   }
                 },
@@ -998,6 +1025,10 @@
           "budgeting_enabled": {
             "type": "boolean",
             "description": "Turn budgeting on for this project. Defaults to off"
+          },
+          "script_enabled": {
+            "type": "boolean",
+            "description": "Turn script import on for this project. Defaults to off"
           }
         }
       },
@@ -8193,6 +8224,434 @@
             "maxLength": 200
           }
         }
+      },
+      "ScriptVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "label": {
+            "type": "string",
+            "example": "White draft"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ScriptFormat"
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The file it was read from. The file itself is not kept."
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "import_step": {
+            "$ref": "#/components/schemas/ScriptImportStep"
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "The draft the Script page shows"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "label",
+          "format",
+          "file_name",
+          "page_count",
+          "import_step",
+          "is_current",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ScriptFormat": {
+        "type": "string",
+        "enum": [
+          "fdx",
+          "fountain",
+          "pdf",
+          "docx",
+          "text"
+        ],
+        "description": "The kind of file the draft was read from: Final Draft, Fountain, PDF, Word, or plain text"
+      },
+      "ScriptImportStep": {
+        "type": "string",
+        "enum": [
+          "scenes",
+          "characters",
+          "done"
+        ],
+        "description": "Where the draft's import stands: checking scenes, confirming characters, or done"
+      },
+      "ScriptVersionCreate": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "White draft"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ScriptFormat"
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "$ref": "#/components/schemas/ScriptLineKind"
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "page": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 2000
+                },
+                "page_y": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "scene_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 20000,
+            "description": "The draft's lines in order, as read from the file in the browser"
+          }
+        },
+        "required": [
+          "label",
+          "format",
+          "lines"
+        ]
+      },
+      "ScriptLineKind": {
+        "type": "string",
+        "enum": [
+          "heading",
+          "action",
+          "character",
+          "dialogue",
+          "parenthetical",
+          "transition",
+          "shot",
+          "lyric",
+          "centered"
+        ],
+        "description": "What a line of the script is: a scene heading, action, a character's name above dialogue, dialogue, a parenthetical, a transition, a shot, a lyric, or centered text"
+      },
+      "ScriptVersionUpdate": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "import_step": {
+            "type": "string",
+            "enum": [
+              "scenes",
+              "characters"
+            ],
+            "description": "Go back to a step of the import"
+          }
+        }
+      },
+      "ScriptLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "seq": {
+            "type": "integer",
+            "description": "Its place in the draft, from 0"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScriptLineKind"
+          },
+          "text": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "page_y": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "How far down the page it starts, from 0 (top) to 1 (bottom)"
+          },
+          "scene_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Headings: the scene number written in the script"
+          },
+          "scene_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Headings: the scene it made or matched"
+          },
+          "character_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "Character lines: the character who speaks"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "kind",
+          "text",
+          "page",
+          "page_y",
+          "scene_number",
+          "scene_id",
+          "character_id"
+        ]
+      },
+      "ScriptLineUpdate": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScriptLineKind"
+              },
+              {
+                "description": "e.g. make a line a scene heading the import missed"
+              }
+            ]
+          },
+          "scene_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20
+          }
+        }
+      },
+      "ScriptApplyResult": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "integer",
+            "description": "Scenes or characters added"
+          },
+          "matched": {
+            "type": "integer",
+            "description": "Existing scenes or characters linked"
+          },
+          "links": {
+            "type": "integer",
+            "description": "Characters newly linked to scenes"
+          }
+        },
+        "required": [
+          "added",
+          "matched"
+        ]
+      },
+      "ScriptSceneApply": {
+        "type": "object",
+        "properties": {
+          "scenes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+                  "description": "The heading line"
+                },
+                "scene_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+                  "description": "An existing scene to match, or null to add a new scene"
+                },
+                "number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "set_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "int_ext": {
+                  "$ref": "#/components/schemas/SceneIntExt"
+                },
+                "time_of_day": {
+                  "$ref": "#/components/schemas/SceneTime"
+                },
+                "pages_eighths": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 8000
+                }
+              },
+              "required": [
+                "line_id",
+                "scene_id",
+                "number",
+                "set_name",
+                "int_ext",
+                "time_of_day",
+                "pages_eighths"
+              ]
+            },
+            "maxItems": 5000
+          }
+        },
+        "required": [
+          "scenes"
+        ]
+      },
+      "ScriptCharacterApply": {
+        "type": "object",
+        "properties": {
+          "characters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cue": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "The name as written above dialogue, without (V.O.), (CONT'D) and the like",
+                  "example": "RANGER DALE"
+                },
+                "character_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+                  "description": "An existing character, or null to add one named `name` (cues given the same name become one character)"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 100
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/CharacterKind"
+                }
+              },
+              "required": [
+                "cue",
+                "character_id"
+              ]
+            },
+            "maxItems": 2000,
+            "description": "Cues left out are not linked to a character"
+          }
+        },
+        "required": [
+          "characters"
+        ]
       }
     },
     "parameters": {}
@@ -8582,7 +9041,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Rename or describe a company, or turn budgeting on or off (admins)",
+        "summary": "Rename or describe a company, or turn budgeting or script import on or off (admins)",
         "parameters": [
           {
             "schema": {
@@ -21453,6 +21912,590 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/script-versions": {
+      "get": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The project's script drafts, newest first (company admins and crew, while script import is on)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScriptVersion"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Import a draft: its lines, read from the file in the browser (company admins)",
+        "description": "The draft starts at the import wizard's first step (check scenes). It becomes the one the Script page shows when its import finishes.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptVersionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-versions/{id}": {
+      "patch": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Rename a draft, or take its import back a step (company admins)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptVersionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a draft and its lines (company admins); the scenes and characters it made stay",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/script": {
+      "delete": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete the project's script: every draft and its lines (company admins); the scenes and characters it made stay",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-versions/{id}/lines": {
+      "get": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "A draft's lines, in order",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScriptLine"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-lines/{id}": {
+      "patch": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Fix a line the import read wrongly, e.g. make it a scene heading (company admins)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptLineUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptLine"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-versions/{id}/scenes": {
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Import step 1: add or match the scenes, one per scene heading (company admins)",
+        "description": "Each heading line either matches an existing scene (whose number, set, INT/EXT, time of day and pages are updated) or adds a new one. The scenes take the script's order. Then the import moves on to confirming characters.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptSceneApply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptApplyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/script-versions/{id}/characters": {
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Import step 2: add or match the characters who speak, and link them to their scenes (company admins)",
+        "description": "Each cue (the name above dialogue) matches an existing character or adds a new one; cues given the same new name become one character, and a new name that a character already has matches it. Each character is linked to every scene they speak in (links already there are kept). This finishes the import: the draft becomes the one the Script page shows.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptCharacterApply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptApplyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or expired access token",

@@ -1241,6 +1241,58 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('audit logs payments', () => as(U.a, `select item_label from audit_log where table_name='funding_payments' and row_key=$1 limit 1`, [pay1.id]), (r) => r[0]?.item_label === 'Aunt May received Dec 2, 2026');
   await expect('deleting the project clears its expenses', () => as(U.a, `delete from projects where id=$1 returning id`, [sp.id]), len(1));
 }
+// ---- Script import ---------------------------------------------------------------------
+{
+  const [sco] = await as(U.a, `insert into companies (name) values ('Script Co') returning id`);
+  const scid = sco.id;
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3)`, [scid, U.b, U.c]);
+  const [sp] = await as(U.a, `insert into projects (company_id,name) values ($1,'Script Test') returning id`, [scid]);
+  const [sp2] = await as(U.a, `insert into projects (company_id,name) values ($1,'Other Film') returning id`, [scid]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3)`, [sp.id, U.b, U.c]);
+  const [dir] = await as(U.a, `select id from roles where name='Director'`);
+  await as(U.a, `insert into project_member_roles values ($1,$2,$3)`, [sp.id, U.b, dir.id]);
+  const draft = (u) => as(u, `insert into script_versions (project_id,label,format,file_name) values ($1,' White draft ','fountain','lost-drone.fountain') returning id, label`, [sp.id]);
+  await expect('no import while the service is off', () => draft(U.a), isErr);
+  await as(U.a, `update projects set script_enabled=true where id=$1`, [sp.id]);
+  await expect('the project switch alone is not enough', () => draft(U.a), isErr);
+  await expect('a non-admin cannot turn it on for the company', () => as(U.b, `update companies set script_enabled=true where id=$1 returning id`, [scid]), len(0));
+  await as(U.a, `update companies set script_enabled=true where id=$1`, [scid]);
+  await expect('crew cannot import', () => draft(U.b), isErr);
+  const [v1] = await draft(U.a);
+  await expect('an admin imports a draft', () => Promise.resolve([v1]), (r) => r[0].label === 'White draft');
+  await as(U.a, `insert into script_lines (version_id,project_id,seq,kind,text,page,scene_number) values
+    ($1,null,0,'heading','INT. RANGER STATION - NIGHT',1,' 1 '),($1,null,1,'action','Rain on the roof.',1,'9'),
+    ($1,null,2,'character','DALE',1,null),($1,null,3,'dialogue','Anyone out there?',1,null)`, [v1.id]);
+  await expect('lines take the draft\'s project and tidy scene numbers', () => as(U.a, `select seq, project_id, scene_number from script_lines where version_id=$1 order by seq`, [v1.id]),
+    (r) => r.length === 4 && r.every((x) => x.project_id === sp.id) && r[0].scene_number === '1' && r[1].scene_number === null);
+  await expect('crew read the script', () => as(U.b, `select * from script_lines where version_id=$1`, [v1.id]), len(4));
+  await expect('cast do not', () => as(U.c, `select * from script_lines`), len(0));
+  await expect('or its drafts', () => as(U.c, `select * from script_versions`), len(0));
+  await expect('crew cannot change lines', () => as(U.b, `update script_lines set text='x' where version_id=$1 returning id`, [v1.id]), len(0));
+  await expect('crew cannot add lines', () => as(U.b, `insert into script_lines (version_id,project_id,seq,kind,text) values ($1,null,9,'action','x')`, [v1.id]), isErr);
+  const [sc] = await as(U.a, `insert into scenes (project_id,number) values ($1,'1') returning id`, [sp.id]);
+  const [ch] = await as(U.a, `insert into characters (project_id,name) values ($1,'Ranger Dale') returning id`, [sp.id]);
+  await expect('a heading links to its scene', () => as(U.a, `update script_lines set scene_id=$2 where version_id=$1 and seq=0 returning scene_id`, [v1.id, sc.id]), (r) => r[0]?.scene_id === sc.id);
+  await expect('a cue links to its character', () => as(U.a, `update script_lines set character_id=$2 where version_id=$1 and seq=2 returning character_id`, [v1.id, ch.id]), (r) => r[0]?.character_id === ch.id);
+  await expect('only headings link to scenes', () => as(U.a, `update script_lines set scene_id=$2 where version_id=$1 and seq=1 returning scene_id`, [v1.id, sc.id]), (r) => r[0]?.scene_id === null);
+  const [other] = await as(U.a, `insert into scenes (project_id,number) values ($1,'1') returning id`, [sp2.id]);
+  await expect('not to another project\'s scene', () => as(U.a, `update script_lines set scene_id=$2 where version_id=$1 and seq=0`, [v1.id, other.id]), isErr);
+  await expect('making a draft current finishes it', async () => { await as(U.a, `select make_script_current($1)`, [v1.id]); return as(U.b, `select is_current, import_step from script_versions where id=$1`, [v1.id]); },
+    (r) => r[0]?.is_current === true && r[0]?.import_step === 'done');
+  const [v2] = await draft(U.a);
+  await as(U.a, `select make_script_current($1)`, [v2.id]);
+  await expect('one current draft per project', () => as(U.a, `select id from script_versions where project_id=$1 and is_current`, [sp.id]), (r) => r.length === 1 && r[0].id === v2.id);
+  await expect('crew cannot make a draft current', () => as(U.b, `select make_script_current($1)`, [v1.id]), isErr);
+  await expect('audit logs drafts', () => as(U.a, `select item_label from audit_log where table_name='script_versions' and row_key=$1 limit 1`, [v1.id]), (r) => r[0]?.item_label === 'script: White draft');
+  await as(U.a, `update projects set script_enabled=false where id=$1`, [sp.id]);
+  await expect('turning it off hides the script', () => as(U.a, `select * from script_lines where project_id=$1`, [sp.id]), len(0));
+  await as(U.a, `update projects set script_enabled=true where id=$1`, [sp.id]);
+  await expect('and keeps it', () => as(U.a, `select * from script_lines where project_id=$1`, [sp.id]), len(4));
+  await expect('deleting a scene keeps its line', async () => { await as(U.a, `delete from scenes where id=$1`, [sc.id]); return as(U.a, `select scene_id from script_lines where version_id=$1 and seq=0`, [v1.id]); }, (r) => r[0]?.scene_id === null);
+  await expect('crew cannot delete a draft', () => as(U.b, `delete from script_versions where id=$1 returning id`, [v1.id]), len(0));
+  await expect('an admin deletes a draft with its lines', async () => { await as(U.a, `delete from script_versions where id=$1`, [v1.id]); return as(U.a, `select * from script_lines where version_id=$1`, [v1.id]); }, len(0));
+  await expect('deleting the company clears its scripts', async () => { await as(U.a, `delete from companies where id=$1`, [scid]); return db.query(`select count(*)::int as n from script_versions`).then((r) => r.rows); }, (r) => r[0].n === 0);
+}
 
 // ---- budget alerts at 80% and 100% ----
 {

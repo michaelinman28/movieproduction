@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Section } from '../../components/Section';
+import { ScriptImport } from '../../components/script/ScriptImport';
+import { ScriptReader } from '../../components/script/ScriptReader';
+import { api, refreshing, type Character, type Element, type Scene, type ScriptLine, type ScriptVersion } from '../../lib/api';
+import { errorText, longDate } from '../../lib/format';
+import { showScript, useProject } from './ProjectLayout';
+
+const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', docx: 'Word', text: 'Plain text' } as const;
+
+/**
+ * The project's script, when script import is on: company admins import a draft with
+ * the import wizard (which builds the scenes and characters), and admins and crew read
+ * it here with each scene's breakdown beside it.
+ */
+export function ProjectScript() {
+  const { project, projectId, isAdmin } = useProject();
+  const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
+  const [lines, setLines] = useState<ScriptLine[]>([]);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [elements, setElements] = useState<Element[]>([]);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const on = showScript(project);
+
+  const load = useCallback(async () => {
+    if (!on) return;
+    try {
+      const [v, s, c, e] = await Promise.all([api.scriptVersions(projectId), api.scenes(projectId), api.characters(projectId), api.elements(projectId)]);
+      const current = v.find((x) => x.is_current);
+      setLines(current ? await api.scriptLines(current.id) : []);
+      setVersions(v);
+      setScenes(s);
+      setCharacters(c);
+      setElements(e);
+    } catch (err) { setError(errorText(err)); setVersions((v) => v ?? []); }
+  }, [projectId, on]);
+  useEffect(() => { load(); }, [load]);
+
+  if (!on) {
+    return (
+      <Section id="project.script" title="Script">
+        <p className="m-0">
+          {!project.company.script_enabled ? `Script import is off for ${project.company.name}. A company admin can turn it on in the company's details.`
+            : !project.script_enabled ? 'Script import is off for this project. A company admin can turn it on in the project\'s details on the Overview.'
+              : 'Only company admins and crew read the script.'}
+        </p>
+      </Section>
+    );
+  }
+  if (!versions) return <p className="text-muted">Loading…</p>;
+
+  const current = versions.find((v) => v.is_current) ?? null;
+  // A draft still in the wizard (the newest one not finished).
+  const pending = versions.find((v) => v.import_step !== 'done') ?? null;
+  const importing = isAdmin && (starting || !!pending);
+
+  async function finished() {
+    setStarting(false);
+    const before = pending;
+    await load();
+    if (before?.import_step === 'characters') setNotice(`Imported ${before.label}. Its scenes and characters are on the Scenes and Characters pages.`);
+  }
+
+  async function removeDraft(v: ScriptVersion) {
+    if (!window.confirm(`Delete the draft ${v.label}? The scenes and characters it made stay.`)) return;
+    try { await api.deleteScriptVersion(v.id); } catch (e) { setError(errorText(e)); return; }
+    await load();
+  }
+
+  async function removeScript() {
+    if (!window.confirm('Delete the whole script, every draft? The scenes and characters it made stay. This can\'t be undone.')) return;
+    try { await api.deleteScript(projectId); } catch (e) { setError(errorText(e)); return; }
+    setNotice('Deleted the script.');
+    await load();
+  }
+
+  const done = versions.filter((v) => v.import_step === 'done');
+  return (
+    <div className="flex flex-col gap-6">
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+      {importing && (
+        <ScriptImport projectId={projectId} version={pending} firstDraft={!current} scenes={scenes} characters={characters}
+          onChanged={finished} onCancel={() => setStarting(false)} />
+      )}
+      {!importing && !current && (
+        <Section id="project.script" title="Script">
+          <div className="flex flex-col gap-3">
+            <p className="m-0">
+              {isAdmin
+                ? 'Import the script to build this project\'s scenes from its scene headings and its characters from the names above dialogue. You can then read it here, with each scene\'s breakdown beside it.'
+                : 'There\'s no script yet. A company admin imports it.'}
+            </p>
+            {isAdmin && <button type="button" className="btn sm:self-start" data-pin onClick={() => setStarting(true)}>Import script</button>}
+            <p className="hint m-0"><Link to="/help/project/script">How script import works</Link></p>
+          </div>
+        </Section>
+      )}
+      {current && (
+        <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="hint m-0 flex-1">
+              Read the script with each scene's characters and elements beside it. Tap a scene heading or a name to open it.
+            </p>
+            <button type="button" className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
+          </div>
+          <ScriptReader lines={lines} projectId={projectId} scenes={scenes} characters={characters} elements={elements} />
+        </Section>
+      )}
+      {done.length > 0 && (
+        <Section id="project.script.drafts" title="Drafts" summary={done.length} bodyClassName="flex flex-col gap-3">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {done.map((v) => (
+              <li key={v.id} className="flex flex-col gap-1 rounded-lg border border-line p-3 sm:flex-row sm:items-center sm:gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{v.label}</span>{v.is_current && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-strong">Showing</span>}
+                  <span className="block text-sm text-muted">{FORMAT_NAMES[v.format]}{v.file_name ? ` · ${v.file_name}` : ''} · imported {longDate(v.created_at.slice(0, 10))}</span>
+                </span>
+                {isAdmin && !v.is_current && <button type="button" className="btn btn-danger" onClick={() => removeDraft(v)}>Delete draft</button>}
+              </li>
+            ))}
+          </ul>
+          {isAdmin && !importing && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button type="button" className="btn btn-secondary" onClick={() => setStarting(true)}>Import a new draft</button>
+              <button type="button" className="btn btn-danger sm:ml-auto" onClick={removeScript}>Delete script</button>
+            </div>
+          )}
+          {isAdmin && <p className="hint m-0">A new draft matches scenes by number and characters by name, so the links you've made stay. The file you pick is read on your device and isn't kept.</p>}
+        </Section>
+      )}
+    </div>
+  );
+}

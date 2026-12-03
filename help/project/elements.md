@@ -1,7 +1,7 @@
 ---
 title: Elements
 summary: Props, wardrobe, vehicles, effects and the rest, linked to the scenes that need them.
-order: 9
+order: 10
 ---
 Elements are the things a scene needs: props, wardrobe, hair and makeup, set dressing, vehicles, animals, effects, stunts, extras, sound and special equipment. Each element is stored once and linked to every scene that uses it.
 

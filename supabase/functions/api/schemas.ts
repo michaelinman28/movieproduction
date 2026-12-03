@@ -85,6 +85,7 @@ export const Company = z.object({
   created_by: Uuid,
   created_at: z.string(),
   budgeting_enabled: z.boolean().openapi({ description: 'Whether the company uses budgeting; each project then turns it on for itself' }),
+  script_enabled: z.boolean().optional().openapi({ description: 'Whether the company uses script import; each project then turns it on for itself' }),
   is_admin: z.boolean().openapi({ description: 'Whether the caller is an admin of this company' }),
   budget_level: z.enum(['manager', 'viewer', 'submitter']).nullable().optional().openapi({ description: 'One company: the caller\'s highest budget access on any of its projects (admins: manager), for the Vendors page' }),
 }).openapi('Company');
@@ -93,6 +94,7 @@ export const CompanyCreate = z.object({
   name: z.string().trim().min(1).openapi({ example: 'Moonlight Pictures' }),
   description: z.string().trim().nullable().optional(),
   budgeting_enabled: z.boolean().optional().openapi({ description: 'Turn budgeting on for the company (admins). Defaults to off' }),
+  script_enabled: z.boolean().optional().openapi({ description: 'Turn script import on for the company (admins). Defaults to off' }),
 }).openapi('CompanyCreate');
 
 export const CompanyUpdate = CompanyCreate.partial().openapi('CompanyUpdate');
@@ -164,6 +166,7 @@ export const Project = z.object({
   call_sheet_layout: CallSheetLayout,
   call_sheet_phones: z.boolean().openapi({ description: 'Show phone numbers on all call sheets: personal links (My call gains key contacts), the shared link and print' }),
   budgeting_enabled: z.boolean().openapi({ description: 'Whether this project uses budgeting (only works while its company does too)' }),
+  script_enabled: z.boolean().optional().openapi({ description: 'Whether this project uses script import (only works while its company does too)' }),
   created_by: Uuid,
   created_at: z.string(),
 }).openapi('Project');
@@ -174,7 +177,7 @@ export const ProjectView = z.enum(['crew', 'cast', 'both']).openapi('ProjectView
 });
 
 export const ProjectDetail = Project.extend({
-  company: z.object({ id: Uuid, name: z.string(), budgeting_enabled: z.boolean() }),
+  company: z.object({ id: Uuid, name: z.string(), budgeting_enabled: z.boolean(), script_enabled: z.boolean().optional() }),
   budget_level: z.enum(['manager', 'viewer', 'submitter']).nullable().openapi({ description: 'The caller\'s access to the budget, or null (none, or budgeting is off)' }),
   can_manage: z.boolean().openapi({ description: 'Whether the caller is an admin of the project\'s company' }),
   view: ProjectView,
@@ -191,6 +194,7 @@ export const ProjectCreate = z.object({
   call_sheet_layout: CallSheetLayout.optional().openapi({ description: 'Defaults to modern' }),
   call_sheet_phones: z.boolean().optional().openapi({ description: 'Defaults to off' }),
   budgeting_enabled: z.boolean().optional().openapi({ description: 'Turn budgeting on for this project. Defaults to off' }),
+  script_enabled: z.boolean().optional().openapi({ description: 'Turn script import on for this project. Defaults to off' }),
 }).openapi('ProjectCreate');
 
 export const ProjectUpdate = ProjectCreate.partial().openapi('ProjectUpdate');
@@ -1298,3 +1302,89 @@ export const MoneyIn = z.object({
   sources: z.array(FundingSource).openapi({ description: 'Budget managers only; empty for anyone else' }),
   flow: z.array(CashFlowEntry).openapi({ description: 'Money in and out by date and kind, naming no source (managers and viewers)' }),
 }).openapi('MoneyIn');
+
+// ---- Script import ----------------------------------------------------------------------
+
+export const ScriptFormat = z.enum(['fdx', 'fountain', 'pdf', 'docx', 'text']).openapi('ScriptFormat', { description: 'The kind of file the draft was read from: Final Draft, Fountain, PDF, Word, or plain text' });
+export const ScriptLineKind = z.enum(['heading', 'action', 'character', 'dialogue', 'parenthetical', 'transition', 'shot', 'lyric', 'centered'])
+  .openapi('ScriptLineKind', { description: 'What a line of the script is: a scene heading, action, a character\'s name above dialogue, dialogue, a parenthetical, a transition, a shot, a lyric, or centered text' });
+export const ScriptImportStep = z.enum(['scenes', 'characters', 'done']).openapi('ScriptImportStep', { description: 'Where the draft\'s import stands: checking scenes, confirming characters, or done' });
+
+export const ScriptVersion = z.object({
+  id: Uuid,
+  project_id: Uuid,
+  label: z.string().openapi({ example: 'White draft' }),
+  format: ScriptFormat,
+  file_name: nullableText.openapi({ description: 'The file it was read from. The file itself is not kept.' }),
+  page_count: z.number().int().nullable(),
+  import_step: ScriptImportStep,
+  is_current: z.boolean().openapi({ description: 'The draft the Script page shows' }),
+  created_by: Uuid.nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+}).openapi('ScriptVersion');
+
+export const ScriptLine = z.object({
+  id: Uuid,
+  seq: z.number().int().openapi({ description: 'Its place in the draft, from 0' }),
+  kind: ScriptLineKind,
+  text: z.string(),
+  page: z.number().int().nullable(),
+  page_y: z.number().nullable().openapi({ description: 'How far down the page it starts, from 0 (top) to 1 (bottom)' }),
+  scene_number: nullableText.openapi({ description: 'Headings: the scene number written in the script' }),
+  scene_id: Uuid.nullable().openapi({ description: 'Headings: the scene it made or matched' }),
+  character_id: Uuid.nullable().openapi({ description: 'Character lines: the character who speaks' }),
+}).openapi('ScriptLine');
+
+export const ScriptLineInput = z.object({
+  kind: ScriptLineKind,
+  text: z.string().max(8000),
+  page: z.number().int().min(1).max(2000).nullable().optional(),
+  page_y: z.number().min(0).max(1).nullable().optional(),
+  scene_number: z.string().trim().max(20).nullable().optional(),
+});
+
+export const ScriptVersionCreate = z.object({
+  label: z.string().trim().min(1).max(80).openapi({ example: 'White draft' }),
+  format: ScriptFormat,
+  file_name: z.string().trim().max(255).nullable().optional(),
+  page_count: z.number().int().min(0).max(2000).nullable().optional(),
+  lines: z.array(ScriptLineInput).min(1).max(20000).openapi({ description: 'The draft\'s lines in order, as read from the file in the browser' }),
+}).openapi('ScriptVersionCreate');
+
+export const ScriptVersionUpdate = z.object({
+  label: z.string().trim().min(1).max(80).optional(),
+  import_step: z.enum(['scenes', 'characters']).optional().openapi({ description: 'Go back to a step of the import' }),
+}).openapi('ScriptVersionUpdate');
+
+export const ScriptLineUpdate = z.object({
+  kind: ScriptLineKind.optional().openapi({ description: 'e.g. make a line a scene heading the import missed' }),
+  scene_number: z.string().trim().max(20).nullable().optional(),
+}).openapi('ScriptLineUpdate');
+
+export const ScriptSceneApply = z.object({
+  scenes: z.array(z.object({
+    line_id: Uuid.openapi({ description: 'The heading line' }),
+    scene_id: Uuid.nullable().openapi({ description: 'An existing scene to match, or null to add a new scene' }),
+    number: z.string().trim().min(1).max(20),
+    set_name: z.string().trim().max(200).nullable(),
+    int_ext: SceneIntExt.nullable(),
+    time_of_day: SceneTime.nullable(),
+    pages_eighths: z.number().int().min(0).max(8000).nullable(),
+  })).max(5000),
+}).openapi('ScriptSceneApply');
+
+export const ScriptCharacterApply = z.object({
+  characters: z.array(z.object({
+    cue: z.string().trim().min(1).max(100).openapi({ description: 'The name as written above dialogue, without (V.O.), (CONT\'D) and the like', example: 'RANGER DALE' }),
+    character_id: Uuid.nullable().openapi({ description: 'An existing character, or null to add one named `name` (cues given the same name become one character)' }),
+    name: z.string().trim().max(100).nullable().optional(),
+    kind: CharacterKind.nullable().optional(),
+  })).max(2000).openapi({ description: 'Cues left out are not linked to a character' }),
+}).openapi('ScriptCharacterApply');
+
+export const ScriptApplyResult = z.object({
+  added: z.number().int().openapi({ description: 'Scenes or characters added' }),
+  matched: z.number().int().openapi({ description: 'Existing scenes or characters linked' }),
+  links: z.number().int().optional().openapi({ description: 'Characters newly linked to scenes' }),
+}).openapi('ScriptApplyResult');
