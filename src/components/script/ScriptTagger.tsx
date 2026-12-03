@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { NoteBox } from '../NoteBox';
-import { FloatingWindow } from './FloatingNotes';
+import { FloatingWindow, forgetPlace } from './FloatingNotes';
 import { NoteText } from '../NoteText';
 import { useUnsaved } from '../../lib/unsaved';
 import { Link } from 'react-router-dom';
@@ -53,18 +53,36 @@ export function tagLabel(items: TagItems, t: ScriptTag) {
   return `${cat}: ${name}`;
 }
 
-/** The small card beside the script: placed under the words it's about, kept on screen. */
+const PINNED_KEY = 'mp-script-card-pinned';
+function readPinned() { try { return localStorage.getItem(PINNED_KEY) === '1'; } catch { return false; } }
+function writePinned(on: boolean) { try { if (on) localStorage.setItem(PINNED_KEY, '1'); else localStorage.removeItem(PINNED_KEY); } catch { /* private mode */ } }
+
+/**
+ * The small card beside the script: placed under the words it's about, kept on screen.
+ * On iPads and computers (`floating`) it's a window that can be moved and resized, until
+ * it's pinned: then it goes back to its first size and sits under the words again, scrolling
+ * with the script. Pinned or floating is kept on this device.
+ */
 export function Popover({ at, onClose, label, children, floating = false }: {
   at: PopoverAt; onClose: () => void; label: string; children: ReactNode;
   /** iPads and computers: a window that can be moved and resized (like the notes window). */
   floating?: boolean;
 }) {
+  const [pinned, setPinned] = useState(readPinned);
+  const pin = (on: boolean) => {
+    // Pinning (and floating again) starts from where the card first opens, at its first size.
+    forgetPlace('card');
+    writePinned(on);
+    setPinned(on);
+  };
   // Keep the selection on a laptop while a button is pressed.
   const keepSelection = (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"], .floating-window-bar, .floating-window-grow')) e.preventDefault(); };
-  if (floating) {
+  if (floating && !pinned) {
     return (
       <FloatingWindow store="card" title={label} onClose={onClose} closeLabel="Close" onMouseDown={keepSelection}
-        start={at.x != null && at.y != null ? { x: at.x, y: at.y } : undefined}>
+        start={at.x != null && at.y != null ? { x: at.x, y: at.y } : undefined}
+        barActions={<button type="button" className="btn-link min-h-11 px-2 text-sm" onClick={() => pin(true)}
+          title="Put the card back at its first size, under the words it's about">📌 Pin</button>}>
         {children}
       </FloatingWindow>
     );
@@ -72,7 +90,13 @@ export function Popover({ at, onClose, label, children, floating = false }: {
   return (
     <div className="script-popover" role="dialog" aria-label={label} style={{ top: at.top, left: at.left }}
       // Keep the selection on a laptop while a button is pressed.
-      onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault(); }}>
+      onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
+      {floating && (
+        <div className="-mt-2 mb-1 flex justify-end">
+          <button type="button" className="btn-link min-h-11 px-2 text-sm" onClick={() => pin(false)}
+            title="Unpin the card so you can move and resize it">Unpin ↗</button>
+        </div>
+      )}
       <button type="button" className="script-popover-close" aria-label="Close" onClick={onClose}>×</button>
       {children}
     </div>

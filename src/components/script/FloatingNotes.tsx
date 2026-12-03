@@ -31,6 +31,10 @@ function readPos(store: string): Pos | null {
 function writePos(store: string, p: Pos) {
   try { localStorage.setItem(keys(store).pos, JSON.stringify(p)); } catch { /* private mode */ }
 }
+/** Forget where a window was put and its size, so it next opens where and as big as it first did. */
+export function forgetPlace(store: string) {
+  try { localStorage.removeItem(keys(store).pos); localStorage.removeItem(keys(store).size); } catch { /* private mode */ }
+}
 
 /** Keep the window on screen: all of it when it fits, else at least its bar. */
 function clamp(p: Pos, el: HTMLElement | null): Pos {
@@ -47,8 +51,10 @@ function clamp(p: Pos, el: HTMLElement | null): Pos {
  * mouse) anywhere on screen, and made bigger or smaller by dragging its bottom right
  * corner. It remembers where it was put, and its size, on this device.
  */
-export function FloatingWindow({ title, onClose, children, store = 'notes', start, closeLabel = 'Put notes back in the card', onMouseDown }: {
+export function FloatingWindow({ title, onClose, children, store = 'notes', start, closeLabel = 'Put notes back in the card', onMouseDown, barActions }: {
   title: ReactNode; onClose: () => void; children: ReactNode;
+  /** More buttons in the top bar, before the close button. */
+  barActions?: ReactNode;
   /** Which window this is, for where its place and size are kept ('notes', 'card'). */
   store?: string;
   /** Where it first opens (on screen) until it's been moved. */
@@ -115,6 +121,7 @@ export function FloatingWindow({ title, onClose, children, store = 'notes', star
       <div className="floating-window-bar" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} title="Drag to move">
         <span aria-hidden="true" className="floating-window-grip">⠿</span>
         <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
+        {barActions}
         <button type="button" className="floating-window-close" onClick={onClose} aria-label={closeLabel} title={closeLabel}>×</button>
       </div>
       <div className="floating-window-body">{children}</div>
