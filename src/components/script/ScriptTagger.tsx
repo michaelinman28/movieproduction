@@ -199,7 +199,7 @@ export function TagInfo({ tags, items, canEdit, busy, onRemove, onLook, sceneNam
  * How a character looks in a scene (costume, hair, makeup), from a tapped highlight: the
  * same look note as on the Characters page. Held until Save, like any form.
  */
-function LookNote({ items, sceneId, characterId, sceneName, canEdit, onSave }: {
+export function LookNote({ items, sceneId, characterId, sceneName, canEdit, onSave }: {
   items: TagItems; sceneId: string; characterId: string; sceneName: string; canEdit: boolean;
   onSave?: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
 }) {
@@ -231,5 +231,26 @@ function LookNote({ items, sceneId, characterId, sceneName, canEdit, onSave }: {
         {changed && <span className="hint">Unsaved changes</span>}
       </span>
     </form>
+  );
+}
+
+/** The card for a character's name above their lines: like a character highlight, without Remove. */
+export function CueInfo({ items, characterId, sceneId, sceneName, canEdit, onLook }: {
+  items: TagItems; characterId: string; sceneId: string | null; sceneName: string; canEdit: boolean;
+  onLook: (sceneId: string, characterId: string, note: string | null) => Promise<void>;
+}) {
+  const t = { kind: 'character' as const, character_id: characterId, location_id: null, element_id: null };
+  const item = itemOf(items, t);
+  const character = items.characters.find((c) => c.id === characterId);
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="flex items-center text-sm">
+        <span className="color-chip" style={{ background: CHARACTER_COLOR }} aria-hidden="true" />
+        Character: {character?.name ?? 'Unknown'}
+      </span>
+      {sceneId && <LookNote key={`${sceneId}:${characterId}`} items={items} sceneId={sceneId} characterId={characterId} sceneName={sceneName} canEdit={canEdit} onSave={onLook} />}
+      {sceneId && character && !character.scenes.some((s) => s.scene_id === sceneId) && <p className="hint m-0">Not linked to this scene, so it has no look here.</p>}
+      {item && <Link to={item.to} className="inline-flex min-h-11 items-center text-sm">Open {item.name}</Link>}
+    </div>
   );
 }

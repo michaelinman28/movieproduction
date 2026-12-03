@@ -982,3 +982,6 @@ a.mention:hover { text-decoration: underline; }
 /* A script line opened from a link ("In the script" on an item's form). */
 @keyframes script-line-flash { 0%, 60% { background: var(--color-accent-soft); } 100% { background: transparent; } }
 .script-line-flash { animation: script-line-flash 2.6s ease-out; border-radius: 0.25rem; }
+
+/* A character's name above their lines, on the Script page: opens their card like a highlight. */
+.script-cue { font: inherit; color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; padding: 0; background: none; min-height: 1.5em; }

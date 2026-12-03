@@ -14,9 +14,15 @@ const extension = (cue: string) => cue.match(/\(.*$/)?.[0] ?? '';
  * their character once the import has linked them. `action` adds a button to each
  * line (the import uses it to fix scene headings).
  */
-export function ScriptText({ lines, projectId, sceneNumber, action, compact = false, segments, colorOf, labelOf }: {
+export function ScriptText({ lines, projectId, sceneNumber, action, compact = false, segments, colorOf, labelOf, cueCards = false }: {
   lines: ScriptLine[];
   projectId: string;
+  /**
+   * A linked character's name above their lines opens the same card as a highlight
+   * (its look in the scene, a link to the character) instead of going straight to the
+   * Characters page. The reader handles the tap (`data-cue`).
+   */
+  cueCards?: boolean;
   /** The number each heading line shows (the scene's number once linked). */
   sceneNumber?: (line: ScriptLine) => string | null;
   action?: (line: ScriptLine) => ReactNode;
@@ -56,7 +62,9 @@ export function ScriptText({ lines, projectId, sceneNumber, action, compact = fa
                 {l.kind === 'heading' && l.scene_id
                   ? <Link to={itemPath.scene(projectId, l.scene_id)} title={`Open scene ${num ?? ''} on the Scenes page`}>{words(l)}</Link>
                   : l.kind === 'character' && l.character_id
-                    ? <><Link to={itemPath.character(projectId, l.character_id)} title={`Open ${cueName(l.text)} on the Characters page`}>{cueName(l.text)}</Link>{extension(l.text) && <> {extension(l.text)}</>}</>
+                    ? <>{cueCards
+                      ? <button type="button" className="script-cue" data-cue={l.character_id} title={`${cueName(l.text)}: look in this scene, open the character`}>{cueName(l.text)}</button>
+                      : <Link to={itemPath.character(projectId, l.character_id)} title={`Open ${cueName(l.text)} on the Characters page`}>{cueName(l.text)}</Link>}{extension(l.text) && <> {extension(l.text)}</>}</>
                     : words(l)}
               </span>
               {action && <span className="script-action">{action(l)}</span>}

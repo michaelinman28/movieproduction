@@ -45,7 +45,7 @@ The script is set out like a printed screenplay, with page numbers between pages
 
 - On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it; a ✓ marks a scene that's broken down) and the breakdown of the scene you're reading sits on the right: its breakdown status, location, characters and elements.
 - On an iPad in portrait or a phone, pick a scene from **Go to scene**, and tap the bar at the bottom of the screen to open the scene's breakdown.
-- Tap a scene heading, a name above dialogue or anything in the breakdown to open it on its own page.
+- Tap a scene heading or anything in the breakdown to open it on its own page. Tap a name above dialogue to see how that character looks in the scene, with a link to open them.
 
 ## Breakdown progress
 
@@ -96,9 +96,9 @@ Tap a highlight to see what it marks, with a link to open it. On an iPad or comp
 
 ## Look notes from a highlight
 
-Tap a character's highlight to say how they look in that scene, such as "Jacket torn, mud on face".
+Tap a character's highlight, or their name above their lines, to say how they look in that scene, such as "Jacket torn, mud on face".
 
-1. Tap the character's name in the script.
+1. Tap the character's name in the script: a highlight, or the name above what they say.
 2. Type in **How Ellie looks in scene 1** (with the character's name and scene).
 3. Tap **Save look**. **Undo changes** puts it back as it was.
 
