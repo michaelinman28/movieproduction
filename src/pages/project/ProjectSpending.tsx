@@ -10,6 +10,7 @@ import { FormTitle } from '../../components/FormTitle';
 import { Section, openSection } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
 import { SearchSelect } from '../../components/SearchSelect';
+import { RoomLine } from '../../components/budget/RoomLine';
 import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PettyCashFloat, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
@@ -26,7 +27,7 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 import { PettyCash } from '../../components/budget/PettyCash';
 import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
 import type { PickChoice } from '../../components/PickManyMenu';
-import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, statusPill, today } from '../../lib/spending';
+import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, roomLong, statusPill, today, useBudgetRoom, type BudgetRoom, type Room } from '../../lib/spending';
 
 interface ExpenseRow {
   id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; lineKey: string | null; paidToId: string; method: string;
@@ -141,6 +142,11 @@ export function ProjectSpending() {
   const lineLabel = useMemo(() => new Map([...lineChoices.values()].flat().map((l) => [l.key, l.label])), [lineChoices]);
   const lineChoicesRef = useRef(lineChoices);
   lineChoicesRef.current = lineChoices;
+  // What's left of each account's and line's budget (managers and viewers), shown in the pick
+  // lists, the form and on hover; loaded again after every save.
+  const room = useBudgetRoom(projectId, seesBudget, data);
+  const roomRef = useRef(room);
+  roomRef.current = room;
   const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
   const people = useMemo(() => team.map((m) => ({ id: m.user_id, name: displayName(m.profile) })).sort((a, b) => a.name.localeCompare(b.name)), [team]);
   const nameOf = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
@@ -265,7 +271,8 @@ export function ProjectSpending() {
   const options = useMemo(() => {
     const sum = (list: ExpenseRow[]) => list.reduce((s, r) => s + (r.status === 'Rejected' ? 0 : r.amount), 0);
     const paidToChoices = paidToChoicesOf(vendors, people);
-    const accountChoices = accountChoicesOf(accounts);
+    const roomTip = (r?: Room) =>
+      (r && roomRef.current ? roomLong(r, roomRef.current.fmt) : '');
     return {
       rowId: (r: ExpenseRow) => r.id,
       toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
@@ -317,7 +324,8 @@ export function ProjectSpending() {
         },
         {
           field: 'account', header: 'Account', width: 200,
-          pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => accountChoices, selected: (r: ExpenseRow) => [r.accountId ?? ''] },
+          pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => accountChoicesOf(accounts, roomRef.current), selected: (r: ExpenseRow) => [r.accountId ?? ''] },
+          tooltip: (_v: unknown, r?: ExpenseRow) => (r?.accountId ? roomTip(roomRef.current?.account.get(r.accountId)) : ''),
           // Opens the Budget table filtered to the account.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
             const to = seesBudget && r?.accountId ? { to: itemPath.budgetFor(projectId, r.accountId, null, full), title: `Open ${value} on the Budget page` } : undefined;
@@ -331,9 +339,10 @@ export function ProjectSpending() {
           pickMany: {
             single: true,
             editable: (r: ExpenseRow) => r.canChange && !!r.accountId && (lineChoicesRef.current.get(r.accountId)?.length ?? 0) > 0,
-            choices: (r: ExpenseRow) => lineChoicesFor(lineChoicesRef.current, r.accountId),
+            choices: (r: ExpenseRow) => lineChoicesFor(lineChoicesRef.current, r.accountId, roomRef.current),
             selected: (r: ExpenseRow) => [r.lineKey ?? ''],
           },
+          tooltip: (_v: unknown, r?: ExpenseRow) => (r?.lineKey ? roomTip(roomRef.current?.line.get(r.lineKey)) : ''),
           // Opens the Budget table filtered to the line's account, with the line selected.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
             const to = seesBudget && r?.accountId && r.lineKey ? { to: itemPath.budgetFor(projectId, r.accountId, r.lineKey, full), title: `Open ${value} on the Budget page` } : undefined;
@@ -591,21 +600,21 @@ export function ProjectSpending() {
           <div className="mt-4">
             <ExpensePanel key={`new-expense-${startN}`} expense={blankExpense} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange run={run} seesBudget={seesBudget}
-              start={start} others={expenses} pos={pos} floats={floats} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
+              start={start} others={expenses} pos={pos} floats={floats} room={room} onDeleted={() => setStart(null)} onCreated={(id) => { setStart(null); open(id); }} />
           </div>
         )}
         {selected && !full && (
           <div className="mt-4">
             <ExpensePanel key={selected.id} expense={selected} accounts={accounts} lineChoices={lineChoices} vendors={vendors} people={people} nameOf={nameOf}
               companyId={project.company_id} isManager={isManager} isAdmin={isAdmin} canChange={canChange(selected)} run={run}
-              onDeleted={() => setSelectedId(null)} onClose={closeDetails} seesBudget={seesBudget} others={expenses} pos={pos} floats={floats} />
+              onDeleted={() => setSelectedId(null)} onClose={closeDetails} seesBudget={seesBudget} others={expenses} pos={pos} floats={floats} room={room} />
           </div>
         )}
       </Section>
       {/* Always there (behind the expenses' full screen too), so a PO link can open it. */}
       {(
         <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
-          lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget}
+          lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget} room={room}
           fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
       )}
@@ -642,7 +651,7 @@ export interface ExpenseStart {
  * An expense's form. With `start`, a new expense: filled in from a budget row, created by
  * Save expense (Cancel drops it), with no review buttons, History or Delete.
  */
-function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, onClose, seesBudget, start, onCreated, others, pos, floats }: {
+function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nameOf, companyId, isManager, isAdmin, canChange, run, onDeleted, onClose, seesBudget, start, onCreated, others, pos, floats, room }: {
   expense: Expense; accounts: ExpenseAccount[]; lineChoices: Map<string, { key: string; label: string }[]>; vendors: Vendor[]; people: { id: string; name: string }[]; nameOf: Map<string, string>;
   companyId: string; isManager: boolean; isAdmin: boolean; canChange: boolean; run: Run; onDeleted: () => void; seesBudget: boolean;
   start?: ExpenseStart; onCreated?: (id: string) => void;
@@ -652,6 +661,8 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   pos: PurchaseOrder[];
   /** Petty cash floats you can see, to put a receipt on one. */
   floats: PettyCashFloat[];
+  /** What's left of each account's and line's budget (people who can read the budget). */
+  room?: BudgetRoom | null;
   /** Close: back to the row in the table (a new expense's Close drops it, as Cancel does). */
   onClose?: () => void;
 }) {
@@ -671,6 +682,12 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   useUnsaved(changed);
   useFollowSaved(initial, draft, () => setDraft(initial));
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  // What this expense adds once approved: all of it while it isn't counted yet (new, submitted or
+  // rejected); for one already approved or paid, only a change in its amount or account.
+  const typedAmount = parseMoney(draft.amount);
+  const counted = !isNew && (ex.status === 'approved' || ex.status === 'paid');
+  const adds = typedAmount == null || Number.isNaN(typedAmount) ? 0
+    : !counted || draft.account_id !== (ex.account_id ?? '') ? typedAmount : typedAmount - Number(ex.amount);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -799,15 +816,17 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
               </label>
             )}
             <div className="label md:col-span-2">Account
-              <SearchSelect label="Account" value={draft.account_id} disabled={disabled} choices={accountChoicesOf(accounts)}
+              <SearchSelect label="Account" value={draft.account_id} disabled={disabled} choices={accountChoicesOf(accounts, room)}
                 onChange={(id) => setDraft({ ...draft, account_id: id, line_key: '' })} />
+              <RoomLine room={room} r={draft.account_id ? room?.account.get(draft.account_id) : undefined} add={adds} />
               {seesBudget && draft.account_id && !draft.line_key && <OpenLink to={itemPath.budgetFor(ex.project_id, draft.account_id)}>Open it on the Budget page</OpenLink>}
               {!draft.account_id && <span className="hint font-normal">Pick the budget account it's paid from{isManager ? '' : ', or leave it for a budget manager'}.</span>}
             </div>
             {!!draft.account_id && !!lineChoices.get(draft.account_id)?.length && (
               <div className="label md:col-span-2">Budget line (optional)
-                <SearchSelect label="Budget line" value={draft.line_key} disabled={disabled} choices={lineChoicesFor(lineChoices, draft.account_id)}
+                <SearchSelect label="Budget line" value={draft.line_key} disabled={disabled} choices={lineChoicesFor(lineChoices, draft.account_id, room)}
                   onChange={(id) => setDraft({ ...draft, line_key: id })} />
+                <RoomLine room={room} r={draft.line_key ? room?.line.get(draft.line_key) : undefined} add={adds} />
                 <span className="hint font-normal">The line in the account it pays for, such as one person's fee. That line then shows its own Actual on the Budget page.</span>
                 {seesBudget && <OpenLink to={itemPath.budgetFor(ex.project_id, draft.account_id, draft.line_key || null)}>{draft.line_key ? 'Open the line' : 'Open the account'} on the Budget page</OpenLink>}
               </div>
@@ -869,3 +888,4 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
     </aside>
   );
 }
+

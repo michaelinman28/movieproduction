@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
-/** A choice in the list. `group` starts a heading (Vendors, People…) above it; `indent` nests it. */
-export interface PickChoice { id: string; name: string; group?: string; indent?: boolean }
+/** A choice in the list. `group` starts a heading (Vendors, People…) above it; `indent` nests it;
+ * `note` shows small at the right (e.g. "$40 left"), styled with `noteClass`. */
+export interface PickChoice { id: string; name: string; group?: string; indent?: boolean; note?: string; noteClass?: string }
 
 export interface PickManyOpen {
   /** The cell's place on screen, to open under (or above) it. */
@@ -94,9 +95,10 @@ function PickOneMenu({ rect, choices, selected, done }: Omit<PickManyOpen, 'sing
             <div key={c.id || '__none'}>
               {heading && <p className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{heading}</p>}
               <button type="button" role="option" aria-selected={on} data-i={i}
-                className={`tag-option block min-h-11 w-full text-left ${c.indent ? 'pl-7' : ''} ${i === active ? 'tag-option-active' : ''} ${on ? 'font-semibold' : ''}`}
+                className={`tag-option flex min-h-11 w-full items-center gap-2 text-left ${c.indent ? 'pl-7' : ''} ${i === active ? 'tag-option-active' : ''} ${on ? 'font-semibold' : ''}`}
                 onMouseEnter={() => setActive(i)} onClick={() => close([c.id])}>
-                {on ? '✓ ' : ''}{c.name}
+                <span className="min-w-0 flex-1">{on ? '✓ ' : ''}{c.name}</span>
+                {c.note && <span className={`shrink-0 text-sm ${c.noteClass || 'text-muted font-normal'}`}>{c.note}</span>}
               </button>
             </div>
           );

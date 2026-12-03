@@ -6,7 +6,9 @@ import { TableHint } from '../TableHint';
 import { FullScreenTable, useTableFullScreen } from '../FullScreenTable';
 import { api, type BudgetVersionDetail } from '../../lib/api';
 import { budgetTotals, parseCell, parseMoney } from '../../lib/budgetMath';
-import { costReport, type CostReportRow } from '../../lib/costReport';
+import { costReport, DEFAULT_BUDGET_ALERTS, spendLevel, type CostReportRow } from '../../lib/costReport';
+import { showTableFirst, useOpenFromLink } from '../../lib/reveal';
+import { openSection } from '../Section';
 import { errorText } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import type { BudgetCtx } from './context';
@@ -55,6 +57,25 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
   fmtRef.current = fmt;
   const fullRef = useRef(fs.full);
   fullRef.current = fs.full;
+  // The project's budget alert levels: accounts at the warning level show amber, over red.
+  const levels = data.alerts ?? DEFAULT_BUDGET_ALERTS;
+  const levelsRef = useRef(levels);
+  levelsRef.current = levels;
+  const levelOf = (d?: CostReportRow) => (d && (d.kind === 'account' || d.kind === 'category') && d.budget != null
+    ? spendLevel(d.budget, d.actual ?? 0, d.committed ?? 0, levelsRef.current) : null);
+
+  // A budget alert opens its account here (?report=<account id>): the cost report open, the
+  // account's row highlighted and in view.
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const rowFor = (id: string) => rows.find((r) => r.accountId === id && (r.kind === 'account' || r.kind === 'category'));
+  useOpenFromLink((id) => !!rowFor(id), (id) => {
+    const r = rowFor(id)!;
+    fs.setFull(false);
+    openSection('budget.costReport');
+    setReveal({ id: r.id, n: Date.now() });
+    showTableFirst(() => wrapRef.current);
+  }, 'report');
 
   const options = useMemo(() => {
     const cash = (v: unknown) => (v == null || v === '' ? '' : fmtRef.current(Number(v)));
@@ -121,7 +142,18 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
         money('projected', 'Projected', { width: 130, cellClass: () => 'font-semibold', headerTooltip: 'Actual + committed + to complete: what it\'s going to cost' }),
         money('overUnder', 'Over / under', { width: 140, cellClass: red, groupCellClass: true, headerTooltip: 'Budget minus projected. Red means it\'s heading over budget' }),
         {
-          field: 'used', header: '% used', type: 'number', width: 115, format: (v: unknown) => (v == null ? '' : `${v}%`), headerTooltip: 'Actual and committed as a share of the budget',
+          field: 'used', header: '% used', type: 'number', width: 115, format: (v: unknown) => (v == null ? '' : `${v}%`),
+          headerTooltip: 'Actual and committed as a share of the budget. Amber at the budget alerts\' warning level (80% unless changed), red at the over level',
+          cellClass: ({ data: d }: { data?: CostReportRow }) => {
+            const l = levelOf(d);
+            return l === 'over' ? 'budget-over' : l === 'warn' ? 'budget-warn' : '';
+          },
+          tooltip: (_v: unknown, d?: CostReportRow) => {
+            const l = levelOf(d);
+            if (!l) return '';
+            const { warn, over } = levelsRef.current;
+            return l === 'over' ? (d!.budget ? `At or past ${over}% of its budget` : 'Spending with no budget') : `At or past ${warn}% of its budget`;
+          },
           totalValue: (shown: CostReportRow[]) => {
             const c = shown.filter((r) => r.counted && r.kind !== 'markup');
             const b = c.reduce((n, r) => n + (r.budget ?? 0), 0);
@@ -151,6 +183,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
     await run(() => api.updateBudgetAccount(row.accountId!, { to_complete: n }));
   }
 
+  const near = rows.filter((r) => levelOf(r) === 'warn').length;
   const total = report?.total;
   const summary = total ? `Projected ${fmt(total.projected)} · ${total.overUnder < 0 ? `${fmt(-total.overUnder)} over` : `${fmt(total.overUnder)} under`}` : undefined;
 
@@ -160,6 +193,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
         Projected is Actual + Committed + To complete; Over / under is Budget minus Projected, red when it's heading over. Actual includes petty cash receipts once they're approved.{' '}
         To complete starts out automatic (grey): what's left of the budget after actual and committed, never below zero. {canEdit ? 'Double-tap (or double-click) it to type your own when you know better, say three more days of a rental; clear it to go back to automatic.' : 'Budget managers can type their own.'}{' '}
         Accounts are grouped by section and category, each group adding up its accounts; drag a column header into the bar above the table to group by it, or a group out of the bar to stop. Type in the boxes under the headers to filter (e.g. {'<0'} under Over / under for what's heading over). The Total row adds up what's showing (categories without a section aren't counted).{' '}
+        % used turns amber when an account reaches the warning level of the budget alerts ({levels.warn != null ? `${levels.warn}%` : 'off'}) and red at the over level ({levels.over}%); see Budget alerts below.{' '}
         Markups (contingency, fees) are projected as the same percent of the projected cost. Tap a name to find it in Budget detail, or an amount's arrow to see its expenses or purchase orders.
       </>}>
         The baseline budget against what each account is now going to cost.
@@ -171,6 +205,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
       {report && (
         <>
           <div className="flex flex-wrap items-center justify-end gap-3">
+            {near > 0 && levels.warn != null && <span className="task-pill task-pill-warn" title={`Actual and committed at ${levels.warn}% or more of the budget`}>{near} at {levels.warn}%+</span>}
             {report.over > 0 && <span className="task-pill task-pill-blocked">{report.over} heading over</span>}
             <button type="button" className="btn-link min-h-11 underline" onClick={printCostReport}
               title="Print the whole cost report, or save it as a PDF to share">
@@ -180,13 +215,15 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
           {/* The cost report in a printed layout, printed or saved as a PDF. */}
           <CostReportDocument rows={report.rows} fmt={fmt} companyName={project.company.name} projectName={project.name}
             baselineName={(baseline ?? detail.version).name} currency={(baseline ?? detail.version).currency} />
+          <div ref={wrapRef}>
           <FullScreenTable fs={fs} title="Cost report" summary={summary} messages={error && <p className="error">{error}</p>}>
               {(t) => (
-                <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget}
+                <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget} reveal={reveal}
                   height={t.height ?? gridHeight(190, rows.length + 12, 900)}
                   onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange, cellValueChanged: onCellChanged }} />
               )}
           </FullScreenTable>
+          </div>
         </>
       )}
     </Section>

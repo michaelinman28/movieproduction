@@ -5574,9 +5574,12 @@
               "task_assigned",
               "mentioned",
               "expense_submitted",
-              "expense_reviewed"
+              "expense_reviewed",
+              "budget_warning",
+              "budget_over",
+              "budget_projected"
             ],
-            "description": "journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid"
+            "description": "journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account's actual + committed reached the project's warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget"
           },
           "project_id": {
             "type": [
@@ -5637,6 +5640,41 @@
           },
           "expense_status": {
             "$ref": "#/components/schemas/ExpenseStatus"
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "budget": {
+                "type": "number"
+              },
+              "actual": {
+                "type": "number"
+              },
+              "committed": {
+                "type": "number"
+              },
+              "projected": {
+                "type": "number"
+              },
+              "warn": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "over": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "budget",
+              "actual",
+              "committed",
+              "projected",
+              "warn",
+              "over"
+            ],
+            "description": "For budget alerts: the account's figures now (baseline budget, actual, committed, projected) and the project's alert levels in percent"
           },
           "actor": {
             "type": "object",
@@ -5775,6 +5813,9 @@
             "items": {
               "$ref": "#/components/schemas/BudgetVersion"
             }
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/BudgetAlertSettings"
           }
         },
         "required": [
@@ -5782,7 +5823,8 @@
           "shoot_days",
           "sections",
           "accounts",
-          "versions"
+          "versions",
+          "alerts"
         ]
       },
       "BudgetLevel": {
@@ -6007,6 +6049,37 @@
           "bid",
           "approved",
           "revised"
+        ]
+      },
+      "BudgetAlertSettings": {
+        "type": "object",
+        "properties": {
+          "warn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 999,
+            "description": "Warn budget managers when an account's actual + committed reaches this percent of its budget; null for no warning",
+            "example": 80
+          },
+          "over": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "The account is over budget at this percent",
+            "example": 100
+          },
+          "projected": {
+            "type": "boolean",
+            "description": "Also alert when an account's projected cost (the cost report's) is over its budget"
+          }
+        },
+        "required": [
+          "warn",
+          "over",
+          "projected"
         ]
       },
       "BudgetStart": {
@@ -17540,6 +17613,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectBudget"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/budget/alerts": {
+      "put": {
+        "tags": [
+          "Budget"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Set when budget managers get budget alerts (managers)",
+        "description": "An account alerts at the warning level and at the over level (percent of its baseline budget used by actual + committed), and optionally when its projected cost goes over.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetAlertSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetAlertSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

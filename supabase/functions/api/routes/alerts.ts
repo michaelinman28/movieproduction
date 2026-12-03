@@ -4,7 +4,8 @@ import { Alert, AlertCount, AlertPage, AlertQuery, AlertUpdate, IdParam } from '
 import { body, errors, ok, profileFields, router, secured, send } from './common.ts';
 
 // Your alerts: things that need your attention, such as a journal entry shared with
-// you, a task given to you, or someone mentioning you with @ in a note. The database makes them; you only see your own and mark them read or unread.
+// you, a task given to you, someone mentioning you with @ in a note, or (budget managers) a
+// budget account reaching its warning or over-budget level. The database makes them; you only see your own and mark them read or unread.
 export const alerts = router();
 const tags = ['Alerts'];
 
@@ -22,6 +23,9 @@ const openKind: Record<string, string> = {
   task: 'task', scene: 'scene', character: 'character', element: 'element', shoot_day: 'shoot_day', team: 'person', journal: 'journal', budget: 'budget', expense: 'expense', purchase_order: 'purchase_order', petty_cash: 'petty_cash', funding: 'funding',
 };
 
+/** Alerts about a budget account reaching its warning or over level, or projected to go over. */
+const budgetKinds = new Set(['budget_warning', 'budget_over', 'budget_projected']);
+
 /** Name each alert from what it points to. An alert whose item you can no longer see is left out. */
 async function present(db: Db, rows: Row[]) {
   if (!rows.length) return [];
@@ -30,6 +34,7 @@ async function present(db: Db, rows: Row[]) {
     if (r.kind === 'journal_shared') return kind === 'journal' ? [r.item_id] : [];
     if (r.kind === 'task_assigned') return kind === 'task' ? [r.item_id] : [];
     if (r.kind === 'expense_submitted' || r.kind === 'expense_reviewed') return kind === 'expense' ? [r.item_id] : [];
+    if (budgetKinds.has(r.kind)) return kind === 'budget' ? [r.item_id] : [];
     return r.source === kind && r.target_id ? [r.target_id] : [];
   }))];
   const pick = (table: string, kind: string, cols: string) => {
@@ -47,7 +52,7 @@ async function present(db: Db, rows: Row[]) {
     pick('shoot_days', 'shoot_day', 'id, day_number, shoot_date'),
     // Team notes: only company admins and the person a note is about can read it.
     pick('team_notes', 'team', 'id, user_id'),
-    projectIds.length ? db.from('projects').select('id, name').in('id', projectIds) : { data: [], error: null },
+    projectIds.length ? db.from('projects').select('id, name, budget_alert_warn, budget_alert_over').in('id', projectIds) : { data: [], error: null },
     // Budget notes are on a category, account or line; only people who can read the budget see them.
     pick('budget_accounts', 'budget', 'id, number, name'),
     pick('budget_lines', 'budget', 'id, description'),
@@ -67,7 +72,14 @@ async function present(db: Db, rows: Row[]) {
     budget: new Map([...must<Row[]>(budgetAccounts), ...must<Row[]>(budgetLines)].map((x) => [x.id, x])),
     expense: byId(expenses), purchase_order: byId(purchaseOrders), petty_cash: byId(floats), funding: byId(funding),
   };
-  const project = new Map(must<Row[]>(projects).map((p) => [p.id, p.name]));
+  const projectRows = new Map(must<Row[]>(projects).map((p) => [p.id, p]));
+  const project = new Map([...projectRows.values()].map((p) => [p.id, p.name]));
+  // Budget alerts show the account's figures now, worked out as on the cost report.
+  const budgetProjects = [...new Set(rows.filter((r) => budgetKinds.has(r.kind) && r.project_id).map((r) => r.project_id))];
+  const figures = new Map<string, Row>();
+  for (const res of await Promise.all(budgetProjects.map((pid) => db.rpc('budget_alert_figures', { pid })))) {
+    for (const f of must<Row[] | null>(res) ?? []) figures.set(f.account_id, f);
+  }
   // Who did it, and who team notes are about.
   const personIds = [...new Set([...actorIds, ...must<Row[]>(teamNotes).map((n) => n.user_id)])];
   const people = personIds.length ? must<Row[]>(await db.from('profiles').select(profileFields).in('id', personIds)) : [];
@@ -93,6 +105,10 @@ async function present(db: Db, rows: Row[]) {
   };
   const target = (r: Row): { kind: string; id: string; label: string } | null => {
     if (r.kind === 'journal_shared') return entry.has(r.item_id) ? { kind: 'journal', id: r.item_id, label: label(entry.get(r.item_id)) } : null;
+    if (budgetKinds.has(r.kind)) {
+      const a = named.budget.get(r.item_id);
+      return a && figures.has(r.item_id) ? { kind: 'budget', id: r.item_id, label: nameOf('budget', a) } : null;
+    }
     if (r.kind === 'task_assigned') return named.task.has(r.item_id) ? { kind: 'task', id: r.item_id, label: named.task.get(r.item_id)!.title } : null;
     if (r.kind === 'expense_submitted' || r.kind === 'expense_reviewed') {
       return named.expense.has(r.item_id) ? { kind: 'expense', id: r.item_id, label: named.expense.get(r.item_id)!.description } : null;
@@ -101,11 +117,20 @@ async function present(db: Db, rows: Row[]) {
     if (!x) return null;
     return { kind: openKind[r.source], id: r.source === 'team' ? x.user_id : r.target_id, label: nameOf(r.source, x) };
   };
+  const budgetOf = (r: Row) => {
+    const f = figures.get(r.item_id)!;
+    const p = projectRows.get(r.project_id);
+    return {
+      budget: Number(f.budget), actual: Number(f.actual), committed: Number(f.committed), projected: Number(f.projected),
+      warn: p ? p.budget_alert_warn : 80, over: p?.budget_alert_over ?? 100,
+    };
+  };
   return rows.map((r) => ({ r, t: target(r) })).filter(({ t }) => t !== null).map(({ r, t }) => ({
     id: r.id, kind: r.kind, project_id: r.project_id, project_name: project.get(r.project_id) ?? null,
     item_id: r.item_id, item_label: t!.label,
     open: { kind: t!.kind, id: t!.id },
     ...(t!.kind === 'expense' && named.expense.has(t!.id) ? { expense_status: named.expense.get(t!.id)!.status } : {}),
+    ...(budgetKinds.has(r.kind) ? { budget: budgetOf(r) } : {}),
     actor: { id: r.actor_id, name: personName(person.get(r.actor_id)) },
     created_at: r.created_at, read_at: r.read_at,
   }));

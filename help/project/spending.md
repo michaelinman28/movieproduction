@@ -66,6 +66,16 @@ In the table, **Account** and **Budget line** have a small open arrow (›) besi
 
 **Paid to**, **Account** and **Budget line** can be long lists, so tapping one opens the list with a search box at the top: type part of a name, such as **camera** or **D1**, then tap the one you want.
 
+### See what's left of the budget as you code an expense
+
+Budget managers and viewers see each account's and line's budget while picking, so there's no need to go back to the Budget page:
+
+- In the **Account** and **Budget line** lists, each name shows what's left of its budget at the right, such as **$40 left** or **$25 over**. It's amber once the account reaches the warning level of the [budget alerts](/help/project/budget#budget-alerts) (80% unless changed) and red at the over level.
+- Under the picked account or line in the form: its budget, what's spent or committed, and what's left, such as "Budget $200 · $160 spent or committed (80%) · $40 left". While you type an amount it adds what's left once this expense is approved: "After this one: $15 left".
+- In the table, rest the pointer on an **Account** or **Budget line** (on a computer) to see the same line.
+
+The budget is the baseline version's, as on the [cost report](/help/project/budget#the-cost-report). Purchase orders show the same in their lists and form. Submitters don't see any money.
+
 ## Approve expenses
 
 Each expense has a **Status**:

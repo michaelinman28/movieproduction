@@ -948,7 +948,7 @@ export const ExpenseStatus = z.enum(['submitted', 'approved', 'paid', 'rejected'
 });
 export const Alert = z.object({
   id: Uuid,
-  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid' }),
+  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed', 'budget_warning', 'budget_over', 'budget_projected']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account\'s actual + committed reached the project\'s warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget' }),
   project_id: Uuid.nullable(),
   project_name: nullableText,
   item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),
@@ -958,6 +958,10 @@ export const Alert = z.object({
     id: Uuid,
   }).openapi({ description: 'What the alert opens: a journal entry, or the item a note is on (person: the team member a team note is about; budget: a budget category, account or line; expense: an expense on the Spending page)' }),
   expense_status: ExpenseStatus.optional().openapi({ description: 'For expense alerts: the expense\'s status now' }),
+  budget: z.object({
+    budget: z.number(), actual: z.number(), committed: z.number(), projected: z.number(),
+    warn: z.number().int().nullable(), over: z.number().int(),
+  }).optional().openapi({ description: 'For budget alerts: the account\'s figures now (baseline budget, actual, committed, projected) and the project\'s alert levels in percent' }),
   actor: z.object({ id: Uuid.nullable(), name: nullableText }).openapi({ description: 'Who did it' }),
   created_at: z.string(),
   read_at: nullableText.openapi({ description: 'When you marked it read; null while unread' }),
@@ -1059,10 +1063,16 @@ export const BudgetMarkup = z.object({
 export const BudgetMarkupInput = z.object({
   name: z.string().trim().min(1).max(60).optional(), percent: z.number().min(0).max(1000).optional(), section_ids: z.array(Uuid).optional(), sort_order: z.number().int().optional(),
 }).openapi('BudgetMarkupInput');
+export const BudgetAlertSettings = z.object({
+  warn: z.number().int().min(1).max(999).nullable().openapi({ description: 'Warn budget managers when an account\'s actual + committed reaches this percent of its budget; null for no warning', example: 80 }),
+  over: z.number().int().min(1).max(999).openapi({ description: 'The account is over budget at this percent', example: 100 }),
+  projected: z.boolean().openapi({ description: 'Also alert when an account\'s projected cost (the cost report\'s) is over its budget' }),
+}).openapi('BudgetAlertSettings');
 export const ProjectBudget = z.object({
   level: BudgetLevel.nullable(),
   shoot_days: z.number().int().openapi({ description: 'How many shoot days the project has, for a Shoot days global' }),
   sections: z.array(BudgetSection), accounts: z.array(BudgetAccount), versions: z.array(BudgetVersion),
+  alerts: BudgetAlertSettings,
 }).openapi('ProjectBudget');
 export const BudgetVersionDetail = z.object({
   version: BudgetVersion, lines: z.array(BudgetLine), globals: z.array(BudgetGlobal), markups: z.array(BudgetMarkup),
