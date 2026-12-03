@@ -1,7 +1,7 @@
 ---
 title: Activity log
 summary: Every change, sign-in and call sheet view, for company admins.
-order: 5
+order: 7
 ---
 The Activity log records every add, change and delete across the company and its projects, plus sign-ins and each time a call sheet is opened. Only company admins can see it.
 

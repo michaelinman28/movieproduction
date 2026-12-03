@@ -1,7 +1,7 @@
 ---
 title: Money in
 summary: Track where the money comes from (investors, loans, grants, sponsors, tax credits, pre-sales, crowdfunding, your own money), what's been pledged and received, and the cash you have against what you've spent.
-order: 19
+order: 17
 ---
 The **Money in** page shows where the production's money comes from and how much cash you have. It puts the money that's come in beside the money that's gone out on the [Spending](/help/project/spending) page, so you can see early if you'll run short.
 

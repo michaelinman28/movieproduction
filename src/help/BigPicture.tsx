@@ -60,7 +60,7 @@ export function BigPicture() {
         <Box item={{ name: 'Print or PDF', line: 'Laid out on US Letter paper', page: 'project/call-sheets' }} />
       </div>
       <figcaption className="mt-2 text-sm text-muted">
-        Alongside the chain: notes on tasks, scenes, shots, days and calls all collect on Project notes, and every change is kept in the Activity log.
+        Alongside the chain: notes on tasks, scenes, shots, days and calls all collect on Project notes, the Budget, Spending and Money in pages keep the money, and every change is kept in the Activity log.
       </figcaption>
     </figure>
   );

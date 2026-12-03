@@ -5,7 +5,7 @@ import { ItemHistory } from '../../components/ItemHistory';
 import { BudgetTree } from '../../components/budget/BudgetTree';
 import { BudgetTopSheet } from '../../components/budget/BudgetTopSheet';
 import { CostReport } from '../../components/budget/CostReport';
-import { BudgetAccess, BudgetCategories, BudgetGlobals, BudgetMarkups, BudgetSections } from '../../components/budget/BudgetSetup';
+import { BudgetAccess, BudgetAlerts, BudgetCategories, BudgetGlobals, BudgetMarkups, BudgetSections } from '../../components/budget/BudgetSetup';
 import type { BudgetCtx } from '../../components/budget/context';
 import { api, type BudgetStatus, type BudgetTemplateInfo, type BudgetTemplateKey, type BudgetVersion, type BudgetVersionDetail, type ProjectBudget as Budget, type Vendor } from '../../lib/api';
 import { BUDGET_STATUSES, budgetTotals, money } from '../../lib/budgetMath';
@@ -126,6 +126,7 @@ export function ProjectBudget() {
       <BudgetSections {...ctx} />
       <BudgetGlobals {...ctx} />
       <BudgetMarkups {...ctx} />
+      <BudgetAlerts {...ctx} />
       {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
     </div>
   );

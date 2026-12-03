@@ -630,7 +630,7 @@ await db.query(`insert into auth.sessions (user_id, user_agent) values ($1, 'Tes
 await expect('sign-ins are logged', () => as(U.a, `select * from audit_log where action='sign_in' and subject_user_id=$1`, [U.c]), r => r.length === 1 && r[0].actor_id === U.c && r[0].detail === 'Test browser');
 // call sheet views
 await makeCrew(ap.id, U.b);
-const [aday] = await as(U.b, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-04-01') returning id`, [ap.id]);
+const [aday] = await as(U.a, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-04-01') returning id`, [ap.id]);
 await as(U.b, `insert into shoot_day_calls (shoot_day_id,user_id) values ($1,$2)`, [aday.id, U.c]);
 await as(U.b, `select publish_call_sheet($1)`, [aday.id]);
 await as(U.b, `select log_call_sheet_view($1)`, [aday.id]);
@@ -1292,6 +1292,71 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('crew cannot delete a draft', () => as(U.b, `delete from script_versions where id=$1 returning id`, [v1.id]), len(0));
   await expect('an admin deletes a draft with its lines', async () => { await as(U.a, `delete from script_versions where id=$1`, [v1.id]); return as(U.a, `select * from script_lines where version_id=$1`, [v1.id]); }, len(0));
   await expect('deleting the company clears its scripts', async () => { await as(U.a, `delete from companies where id=$1`, [scid]); return db.query(`select count(*)::int as n from script_versions`).then((r) => r.rows); }, (r) => r[0].n === 0);
+}
+
+// ---- budget alerts at 80% and 100% ----
+{
+  const [ac] = await as(U.a, `insert into companies (name, budgeting_enabled) values ('Alert Co', true) returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [ac.id, U.b, U.c, U.d]);
+  const [ap] = await as(U.a, `insert into projects (company_id,name) values ($1,'Alert Film') returning id`, [ac.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [ap.id, U.b, U.c, U.d]);
+  await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [ap.id]);
+  // b manager, c viewer, d submitter
+  await as(U.a, `insert into project_budget_access (project_id,user_id,level) values ($1,$2,'manager'),($1,$3,'viewer'),($1,$4,'submitter')`, [ap.id, U.b, U.c, U.d]);
+  const [sec] = await as(U.a, `insert into budget_sections (project_id,name) values ($1,'Production') returning id`, [ap.id]);
+  const [cat] = await as(U.a, `insert into budget_accounts (project_id,section_id,number,name) values ($1,$2,'50','Grip') returning id`, [ap.id, sec.id]);
+  const [acc] = await as(U.a, `insert into budget_accounts (project_id,parent_id,number,name) values ($1,$2,'50.1','Grip rental') returning id`, [ap.id, cat.id]);
+  const [v] = await as(U.b, `insert into budgets (project_id,name,is_baseline) values ($1,'Approved',true) returning id`, [ap.id]);
+  const [g] = await as(U.b, `insert into budget_globals (budget_id,project_id,name,source) values ($1,$2,'Shoot days','shoot_days') returning id`, [v.id, ap.id]);
+  // 2 shoot days × 1 × 500 = 1,000
+  await as(U.a, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-04-01'),($1,'2027-04-02')`, [ap.id]);
+  const [grp] = await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,kind,description) values ($1,$2,$3,'group','Truck') returning id`, [v.id, ap.id, acc.id]);
+  await as(U.b, `insert into budget_lines (budget_id,project_id,account_id,parent_id,description,amount,x,rate,global_id) values ($1,$2,$3,$4,'Truck days',1,1,500,$5)`, [v.id, ap.id, acc.id, grp.id, g.id]);
+  const mine = (u) => as(u, `select kind, read_at is not null as read from alerts where project_id=$1 and kind like 'budget%' order by kind`, [ap.id]);
+  await expect('budget figures follow the cost report', () => as(U.b, `select * from budget_alert_figures($1) where account_id=$2`, [ap.id, acc.id]), (r) => Number(r[0]?.budget) === 1000 && Number(r[0]?.projected) === 1000);
+  await expect('only budget readers get figures', () => as(U.d, `select * from budget_alert_figures($1)`, [ap.id]), len(0));
+  await expect('no alerts under 80%', () => mine(U.b), len(0));
+  const [e1] = await as(U.b, `insert into expenses (project_id,account_id,description,amount,status) values ($1,$2,'Truck',700,'approved') returning id`, [ap.id, acc.id]);
+  await expect('70% is quiet', () => mine(U.b), len(0));
+  const [ven] = await as(U.b, `insert into vendors (company_id,name) values ($1,'Grip House') returning id`, [ac.id]);
+  const [po] = await as(U.b, `insert into purchase_orders (project_id,vendor_id,account_id,description,amount,status) values ($1,$2,$3,'Dolly',150,'approved') returning id`, [ap.id, ven.id, acc.id]);
+  await expect('actual + committed at 85% warns the manager', () => mine(U.b), (r) => r.length === 1 && r[0].kind === 'budget_warning' && !r[0].read);
+  await expect('and the company admin', () => mine(U.a), (r) => r.length === 1 && r[0].kind === 'budget_warning');
+  await expect('not the viewer', () => mine(U.c), len(0));
+  await expect('nor the submitter', () => mine(U.d), len(0));
+  await as(U.b, `update alerts set read_at=now() where kind='budget_warning'`);
+  await as(U.b, `update expenses set description='Truck, 2 days' where id=$1`, [e1.id]);
+  await expect('no repeat while it stays over 80%', () => mine(U.b), (r) => r.length === 1 && r[0].read);
+  await as(U.b, `update budget_accounts set to_complete=300 where id=$1`, [acc.id]);
+  await expect('a projection over the budget alerts too', () => mine(U.b), (r) => r.map((x) => x.kind).join() === 'budget_projected,budget_warning' && !r[0].read);
+  await as(U.b, `update budget_accounts set to_complete=null where id=$1`, [acc.id]);
+  await expect('back under, the projection alert goes', () => mine(U.b), (r) => r.map((x) => x.kind).join() === 'budget_warning');
+  await as(U.b, `update expenses set amount=900 where id=$1`, [e1.id]);
+  await expect('at 105% it is over (projection alert made read)', () => mine(U.b), (r) => r.map((x) => `${x.kind}:${x.read}`).join() === 'budget_over:false,budget_projected:true,budget_warning:true');
+  await as(U.b, `update budget_lines set rate=1000 where description='Truck days'`);
+  await expect('a bigger budget clears them all', () => mine(U.b), len(0));
+  await as(U.a, `delete from shoot_days where project_id=$1 and shoot_date='2027-04-02'`, [ap.id]);
+  await expect('one shoot day fewer halves the budget: 105% again, one unread over', () => mine(U.b), (r) => r.map((x) => `${x.kind}:${x.read}`).join() === 'budget_over:false,budget_projected:true,budget_warning:true');
+  await expect('people cannot make budget alerts by hand', () => as(U.b, `insert into alerts (user_id,kind,project_id,item_id) values ($1,'budget_over',$2,$3)`, [U.b, ap.id, acc.id]), isErr);
+  await expect('viewer cannot change the settings', () => as(U.c, `select set_budget_alerts($1,50,100,true)`, [ap.id]), isErr);
+  await expect('warning must be below over', () => as(U.b, `select set_budget_alerts($1,100,100,true)`, [ap.id]), isErr);
+  await as(U.b, `select set_budget_alerts($1,null,150,false)`, [ap.id]);
+  await expect('manager sets 150% and no warning or projection', () => mine(U.b), len(0));
+  await as(U.b, `select set_budget_alerts($1,80,100,true)`, [ap.id]);
+  await expect('back to the defaults brings them back', () => mine(U.b), (r) => r.length === 3);
+  await as(U.a, `delete from project_budget_access where project_id=$1 and user_id=$2`, [ap.id, U.b]);
+  await expect('no longer a manager: their alerts go', () => mine(U.b), len(0));
+  await expect('the admin keeps theirs', () => mine(U.a), (r) => r.length === 3);
+  const [loose] = await as(U.a, `insert into budget_accounts (project_id,section_id,number,name,quick_actual) values ($1,$2,'60','Unbudgeted',25) returning id`, [ap.id, sec.id]);
+  await expect('spending with no budget is over', () => as(U.a, `select kind from alerts where item_id=$1 order by kind`, [loose.id]), (r) => r.map((x) => x.kind).join() === 'budget_over,budget_projected,budget_warning');
+  await as(U.a, `update projects set budgeting_enabled=false where id=$1`, [ap.id]);
+  await expect('budgeting off clears them', () => mine(U.a), len(0));
+  await as(U.a, `update projects set budgeting_enabled=true where id=$1`, [ap.id]);
+  await expect('budgeting on brings them back', () => mine(U.a), (r) => r.length === 6);
+  await expect('settings changes are audited', () => db.query(`select count(*)::int n from audit_log where table_name='projects' and row_key=$1`, [ap.id]).then((r) => r.rows[0].n), (n) => n >= 3);
+  await expect('deleting the project clears them', () => as(U.a, `delete from projects where id=$1 returning id`, [ap.id]), len(1));
+  await expect('nothing left behind', () => db.query(`select count(*)::int n from alerts where project_id=$1`, [ap.id]).then((r) => r.rows[0].n), (n) => n === 0);
+  void po;
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

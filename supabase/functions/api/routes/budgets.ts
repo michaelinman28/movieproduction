@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { authed, found, must } from '../context.ts';
 import { BUDGET_TEMPLATES } from '../budgetTemplates.ts';
 import {
-  BudgetAccess, BudgetAccessInput, BudgetAccount, BudgetAccountInput, BudgetGlobal, BudgetGlobalInput, BudgetImport, BudgetImportResult,
+  BudgetAccess, BudgetAccessInput, BudgetAlertSettings, BudgetAccount, BudgetAccountInput, BudgetGlobal, BudgetGlobalInput, BudgetImport, BudgetImportResult,
   BudgetLine, BudgetLineInput, BudgetMarkup, BudgetMarkupInput, BudgetSection, BudgetSectionInput, BudgetStart, BudgetTemplateInfo,
   BudgetVersion, BudgetVersionCreate, BudgetVersionDetail, BudgetVersionInput, IdParam, MemberParams, ProjectBudget,
 } from '../schemas.ts';
@@ -36,14 +36,16 @@ budgets.openapi(createRoute({
 });
 
 async function projectBudget(db: Db, pid: string) {
-  const [level, days, sections, accounts, versions, lineRefs] = await Promise.all([
+  const [level, days, sections, accounts, versions, lineRefs, settings] = await Promise.all([
     db.rpc('budget_level', { pid }),
     db.rpc('budget_shoot_day_count', { pid }),
     db.from('budget_sections').select('*').eq('project_id', pid).order('sort_order'),
     db.from('budget_accounts').select('id, project_id, section_id, parent_id, number, name, sort_order, quick_actual, to_complete, notes').eq('project_id', pid).order('sort_order'),
     db.from('budgets').select('*').eq('project_id', pid).order('created_at'),
     db.rpc('budget_line_counts', { pid }),
+    db.from('projects').select('budget_alert_warn, budget_alert_over, budget_alert_projected').eq('id', pid).maybeSingle(),
   ]);
+  const s = must<Row | null>(settings);
   const [spentRows, expenseRefs, committedRows, poRefs] = await Promise.all([
     db.rpc('budget_spent', { pid }), db.rpc('expense_counts', { pid }), db.rpc('budget_committed', { pid }),
     db.from('purchase_orders').select('account_id').eq('project_id', pid).not('account_id', 'is', null).limit(10000),
@@ -64,6 +66,7 @@ async function projectBudget(db: Db, pid: string) {
   return {
     level: must<string | null>(level) ?? null, shoot_days: must<number | null>(days) ?? 0,
     sections: must(sections), versions: must(versions),
+    alerts: { warn: s ? s.budget_alert_warn : 80, over: s?.budget_alert_over ?? 100, projected: s?.budget_alert_projected ?? true },
     accounts: must<{ id: string }[]>(accounts).map((a) => ({
       ...a, line_count: counts.get(a.id) ?? 0, spent: spent.get(a.id)?.amount ?? 0, expense_count: expenses.get(a.id) ?? 0,
       committed: committed.get(a.id) ?? 0, po_count: pos.get(a.id) ?? 0,
@@ -80,6 +83,19 @@ budgets.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   return send(c, await projectBudget(db, c.req.valid('param').id), 200);
+});
+
+budgets.openapi(createRoute({
+  method: 'put', path: '/projects/{id}/budget/alerts', tags, security: secured,
+  summary: 'Set when budget managers get budget alerts (managers)',
+  description: 'An account alerts at the warning level and at the over level (percent of its baseline budget used by actual + committed), and optionally when its projected cost goes over.',
+  request: { params: IdParam, ...body(BudgetAlertSettings) },
+  responses: { 200: ok(BudgetAlertSettings), 400: errors[400], 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const b = c.req.valid('json');
+  must(await db.rpc('set_budget_alerts', { pid: c.req.valid('param').id, warn: b.warn, over: b.over, projected: b.projected }));
+  return send(c, b, 200);
 });
 
 budgets.openapi(createRoute({

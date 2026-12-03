@@ -1,7 +1,7 @@
 ---
 title: Task categories and tags
 summary: The company's lists for sorting tasks on every project.
-order: 4
+order: 5
 ---
 Categories and tags sort tasks so people can find their work. Each company has its own lists, and every project in the company uses them.
 

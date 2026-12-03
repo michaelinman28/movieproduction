@@ -1,7 +1,7 @@
 ---
 title: Tasks and sub-tasks
 summary: Plan the work: tasks, sub-tasks, dates, people, categories, tags and notes.
-order: 3
+order: 2
 ---
 **Tasks** holds everything that has to get done on a project, from permits to wardrobe fittings. Tasks nest: a task can have sub-tasks, and those can have their own.
 

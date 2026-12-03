@@ -16,6 +16,8 @@
   --color-accent-soft: #dcfce7;
   --color-accent-fg: #ffffff;
   --color-danger: #b42318;
+  /* Amber: getting close (a budget account at its warning level). */
+  --color-warn: #b45309;
   --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -31,6 +33,7 @@
   --color-accent-soft: #14321f;
   --color-accent-fg: #052e16;
   --color-danger: #f97066;
+  --color-warn: #fbbf24;
 }
 
 /* Tables scroll inside their box but never bounce or pull away from its edges
@@ -763,6 +766,9 @@ a.mention:hover { text-decoration: underline; }
 
 /* Budget: over budget in red; the top sheet's section, subtotal and total rows stand out. */
 .budget-over { color: var(--color-danger); font-weight: 600; }
+/* Budget alerts: an account at its warning level (amber) or its over level (red). */
+.budget-warn { color: var(--color-warn); font-weight: 600; }
+.task-pill-warn { border-color: var(--color-warn); color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 12%, transparent); }
 .budget-top-section { font-weight: 700; color: var(--color-accent-strong); }
 .budget-top-subtotal { font-weight: 600; background: color-mix(in srgb, var(--color-accent-soft) 45%, transparent); }
 .budget-top-markup { font-style: italic; }

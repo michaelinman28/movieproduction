@@ -8,6 +8,7 @@ import { errorText } from '../lib/format';
 import { itemPath } from '../lib/links';
 import { mentionPath } from '../lib/journal';
 import { linkOut } from '../lib/backLink';
+import { money } from '../lib/budgetMath';
 
 /** Alerts are shown this many at a time; Show more loads the next ones. */
 const PAGE = 5;
@@ -18,6 +19,7 @@ const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 function pathOf(a: Alert): string {
   if (!a.project_id) return '/';
   if (a.kind === 'task_assigned') return itemPath.task(a.project_id, a.item_id);
+  if (isBudgetAlert(a)) return itemPath.costReport(a.project_id, a.item_id);
   if (a.kind === 'expense_submitted' || a.kind === 'expense_reviewed' || a.open?.kind === 'expense') return itemPath.expense(a.project_id, a.open?.id ?? a.item_id);
   if (a.open?.kind === 'purchase_order') return itemPath.purchaseOrder(a.project_id, a.open.id);
   if (a.open?.kind === 'petty_cash') return itemPath.pettyCash(a.project_id, a.open.id);
@@ -31,8 +33,12 @@ const noteOn: Record<string, string> = {
   task: 'a task note', scene: 'a scene note', character: 'a character note', element: 'an element note',
   shoot_day: 'a shoot day note', person: 'a team note', journal: 'a journal entry', budget: 'a budget note', expense: 'an expense note',
 };
+const isBudgetAlert = (a: Alert) => a.kind === 'budget_warning' || a.kind === 'budget_over' || a.kind === 'budget_projected';
 function sentence(a: Alert) {
   const who = a.actor.name ?? 'Someone';
+  if (a.kind === 'budget_warning') return `Budget at ${a.budget?.warn ?? 80}% or more`;
+  if (a.kind === 'budget_over') return a.budget && a.budget.budget <= 0 ? 'Spending with no budget' : `Budget at ${a.budget?.over ?? 100}% or more`;
+  if (a.kind === 'budget_projected') return 'Projected to go over budget';
   if (a.kind === 'task_assigned') return `${who} assigned you a task`;
   if (a.kind === 'expense_submitted') return `${who} submitted an expense for approval`;
   if (a.kind === 'expense_reviewed') {
@@ -41,6 +47,15 @@ function sentence(a: Alert) {
   }
   if (a.kind === 'mentioned') return `${who} mentioned you in ${noteOn[a.open?.kind ?? ''] ?? 'a note'}`;
   return `${who} shared a journal entry with you`;
+}
+
+/** A budget alert's figures now: "$8,500 of $10,000 spent or committed (85%) · projected $10,300". */
+function budgetLine(a: Alert) {
+  const b = a.budget!;
+  const used = b.actual + b.committed;
+  const pct = b.budget > 0 ? ` (${Math.round((used / b.budget) * 100)}%)` : '';
+  const head = b.budget > 0 ? `${money(used)} of ${money(b.budget)} spent or committed${pct}` : `${money(used)} spent or committed, no budget`;
+  return a.kind === 'budget_projected' || b.projected > b.budget ? `${head} · projected ${money(b.projected)}` : head;
 }
 
 /**
@@ -123,7 +138,7 @@ export function AlertsPage() {
     <section className="flex flex-col gap-6" data-page-label="Alerts">
       <header>
         <h1>Alerts</h1>
-        <p className="mt-1 text-muted">Things that need your attention, such as a task assigned to you, a journal entry someone shared with you, or a note that mentions you.</p>
+        <p className="mt-1 text-muted">Things that need your attention, such as a task assigned to you, a journal entry someone shared with you, a note that mentions you, or (for budget managers) a budget account getting close to or over its budget.</p>
       </header>
       <Section id="alerts.list" title="Your alerts" summary={counts ? `${unread} unread` : undefined} bodyClassName="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -152,6 +167,7 @@ export function AlertsPage() {
                       {!a.read_at && <span className="sr-only">Unread: </span>}
                       {sentence(a)}: <span className="text-accent-strong">{a.item_label}</span>
                     </span>
+                    {a.budget && <span className="text-sm">{budgetLine(a)}</span>}
                     <span className="text-sm text-muted">{[a.project_name, friendlyTime(a.created_at)].filter(Boolean).join(' · ')}</span>
                   </Link>
                   <button type="button" className="btn btn-secondary shrink-0 sm:w-40" onClick={() => mark(a, !a.read_at)}>

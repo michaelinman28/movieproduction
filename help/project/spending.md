@@ -1,7 +1,7 @@
 ---
 title: Spending
 summary: Log expenses against the budget, approve them, commit money to vendors with purchase orders, and keep track of petty cash. Crew with Submitter access add their own from their phone.
-order: 18
+order: 16
 ---
 The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
 
@@ -65,6 +65,16 @@ When two expenses have the same date, amount and **Paid to**, they may be the sa
 In the table, **Account** and **Budget line** have a small open arrow (›) beside their name. Tap it to open the [Budget](/help/project/budget) page with its table filtered to that account and the account or line selected. The page shows the filtered table first, with the row's form open below it. If the expenses table is in full screen, the budget table opens in full screen too; if not, it doesn't. Tap **‹ Back to Spending** to return. A person in **Paid to** opens on the Team page the same way, and a **PO** opens in the purchase orders table (see **Open a purchase order from an expense** under [Purchase orders](#purchase-orders)). The expense's form has the same links under each box. Budget managers and viewers see these links; Submitters can't open the budget.
 
 **Paid to**, **Account** and **Budget line** can be long lists, so tapping one opens the list with a search box at the top: type part of a name, such as **camera** or **D1**, then tap the one you want.
+
+### See what's left of the budget as you code an expense
+
+Budget managers and viewers see each account's and line's budget while picking, so there's no need to go back to the Budget page:
+
+- In the **Account** and **Budget line** lists, each name shows what's left of its budget at the right, such as **$40 left** or **$25 over**. It's amber once the account reaches the warning level of the [budget alerts](/help/project/budget#budget-alerts) (80% unless changed) and red at the over level.
+- Under the picked account or line in the form: its budget, what's spent or committed, and what's left, such as "Budget $200 · $160 spent or committed (80%) · $40 left". While you type an amount it adds what's left once this expense is approved: "After this one: $15 left".
+- In the table, rest the pointer on an **Account** or **Budget line** (on a computer) to see the same line.
+
+The budget is the baseline version's, as on the [cost report](/help/project/budget#the-cost-report). Purchase orders show the same in their lists and form. Submitters don't see any money.
 
 ## Approve expenses
 

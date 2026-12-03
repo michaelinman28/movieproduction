@@ -134,14 +134,20 @@ export interface JournalEntry {
 }
 export type JournalEntryInput = Partial<Pick<JournalEntry, 'title' | 'body' | 'visibility' | 'entry_date' | 'tag_ids' | 'shared_with'>>;
 
+/** A budget account reached the warning level, the over level, or is projected to go over (budget managers). */
+export type BudgetAlertKind = 'budget_warning' | 'budget_over' | 'budget_projected';
+/** When budget managers get budget alerts: percent of an account's budget used (actual + committed). */
+export interface BudgetAlertSettings { warn: number | null; over: number; projected: boolean }
 /** One of your alerts: a journal entry someone shared with you, or a task given to you. */
 export interface Alert {
-  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed'; project_id: string | null; project_name: string | null;
+  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed' | BudgetAlertKind; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
   open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash' | 'funding'; id: string };
   /** For expense alerts: the expense's status now. */
   expense_status?: ExpenseStatus;
+  /** For budget alerts: the account's figures now and the project's alert levels (percent). */
+  budget?: { budget: number; actual: number; committed: number; projected: number; warn: number | null; over: number };
   actor: { id: string | null; name: string | null };
   created_at: string; read_at: string | null;
 }
@@ -198,7 +204,7 @@ export interface BudgetGlobal { id: string; budget_id: string; name: string; val
 export type BudgetGlobalInput = Partial<Pick<BudgetGlobal, 'name' | 'value' | 'source' | 'sort_order'>>;
 export interface BudgetMarkup { id: string; budget_id: string; name: string; percent: number; section_ids: string[]; sort_order: number }
 export type BudgetMarkupInput = Partial<Pick<BudgetMarkup, 'name' | 'percent' | 'section_ids' | 'sort_order'>>;
-export interface ProjectBudget { level: BudgetLevel | null; shoot_days: number; sections: BudgetSection[]; accounts: BudgetAccount[]; versions: BudgetVersion[] }
+export interface ProjectBudget { level: BudgetLevel | null; shoot_days: number; sections: BudgetSection[]; accounts: BudgetAccount[]; versions: BudgetVersion[]; alerts?: BudgetAlertSettings }
 export interface BudgetVersionDetail { version: BudgetVersion; lines: BudgetLine[]; globals: BudgetGlobal[]; markups: BudgetMarkup[] }
 // ---- Spending ----
 export type ExpenseStatus = 'submitted' | 'approved' | 'paid' | 'rejected';
@@ -538,6 +544,7 @@ export const api = {
   updateProject: (id: string, b: ProjectInput) => call<Project>('PATCH', `/projects/${enc(id)}`, b),
   budgetTemplates: () => call<BudgetTemplateInfo[]>('GET', '/budget-templates'),
   budget: (projectId: string) => call<ProjectBudget>('GET', `/projects/${enc(projectId)}/budget`),
+  setBudgetAlerts: (projectId: string, b: BudgetAlertSettings) => call<BudgetAlertSettings>('PUT', `/projects/${enc(projectId)}/budget/alerts`, b),
   startBudget: (projectId: string, template: BudgetTemplateKey, name?: string) => call<BudgetVersion>('POST', `/projects/${enc(projectId)}/budget/start`, { template, name }),
   budgetVersion: (id: string) => call<BudgetVersionDetail>('GET', `/budgets/${enc(id)}`),
   createBudgetVersion: (projectId: string, b: { name: string; copy_from?: string }) => call<BudgetVersion>('POST', `/projects/${enc(projectId)}/budgets`, b),
