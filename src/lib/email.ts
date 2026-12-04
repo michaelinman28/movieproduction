@@ -25,8 +25,8 @@ const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
  * Sends the messages and says what happened in one sentence. Throws (with the reason)
  * only when nothing went.
  */
-export async function sendFromApp(messages: EmailMessage[]): Promise<string> {
-  const r = await api.sendEmails(messages);
+export async function sendFromApp(messages: EmailMessage[], forWhat: { company_id?: string; project_id?: string } = {}): Promise<string> {
+  const r = await api.sendEmails(messages, forWhat);
   const to = (list: EmailMessage[] | { to: string[] }[]) => new Set(list.flatMap((m) => m.to)).size;
   if (!r.failed.length) return `Sent to ${people(to(messages))}.`;
   const why = [...new Set(r.failed.map((f) => f.error))].join(' ');

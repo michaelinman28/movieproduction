@@ -68,6 +68,8 @@ companies.openapi(createRoute({
   if (b.description !== undefined) patch.description = b.description || null;
   if (b.budgeting_enabled !== undefined) patch.budgeting_enabled = b.budgeting_enabled;
   if (b.script_enabled !== undefined) patch.script_enabled = b.script_enabled;
+  if (b.email_from_name !== undefined) patch.email_from_name = b.email_from_name || null;
+  if (b.email_reply_to !== undefined) patch.email_reply_to = b.email_reply_to || null;
   const row = found(must(await db.from('companies').update(patch).eq('id', id).select('*')));
   return send(c, { ...row, is_admin: true }, 200);
 });

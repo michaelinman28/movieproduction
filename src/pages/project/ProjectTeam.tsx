@@ -363,7 +363,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
       <h3><Link to={itemPath.person(companyId, member.user_id)} title={`Open ${name} in the company's people`}>{name}</Link></h3>
       <p className="hint mt-2">{member.profile.email}{member.profile.phone ? <><br />{member.profile.phone}</> : null}</p>
       {member.profile.has_account === false && isAdmin && (
-        <InviteButtons info={{ name, email: member.profile.email ?? '', company: companyName, project: projectName }} />
+        <InviteButtons info={{ name, email: member.profile.email ?? '', company: companyName, project: projectName }} sentFor={{ project_id: projectId }} />
       )}
       <PersonContacts userId={member.user_id} name={name} canEdit={false} />
       <form className="flex flex-col gap-2" onSubmit={save}>

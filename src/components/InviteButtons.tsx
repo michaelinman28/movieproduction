@@ -13,7 +13,7 @@ const myName = () => (me ??= api.me().then((p) => displayName(p)).catch(() => ''
  * (from the app, or from your own email app when the app can't send email), or copy it
  * to send another way.
  */
-export function InviteButtons({ info }: { info: Omit<InviteInfo, 'from'> }) {
+export function InviteButtons({ info, sentFor }: { info: Omit<InviteInfo, 'from'>; /** The company or project it's sent for (its send-as name and reply-to). */ sentFor: { company_id?: string; project_id?: string } }) {
   const [from, setFrom] = useState('');
   const [copied, setCopied] = useState<boolean | null>(null);
   const emailOn = useEmailOn();
@@ -25,8 +25,8 @@ export function InviteButtons({ info }: { info: Omit<InviteInfo, 'from'> }) {
   async function sendInvite() {
     setSending(true); setResult(null); setCopied(null);
     try {
-      await sendFromApp([{ to: [full.email], subject: inviteSubject(full), text: inviteBody(full) }]);
-      setResult({ ok: true, text: `Invite sent to ${full.email}. Replies come to you.` });
+      await sendFromApp([{ to: [full.email], subject: inviteSubject(full), text: inviteBody(full) }], sentFor);
+      setResult({ ok: true, text: `Invite sent to ${full.email}.` });
     } catch (e) { setResult({ ok: false, text: errorText(e) }); }
     setSending(false);
   }

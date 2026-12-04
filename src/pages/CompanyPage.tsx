@@ -73,9 +73,9 @@ export function CompanyPage() {
 
   // ---- Company details -----------------------------------------------------
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ name: '', description: '', budgeting_enabled: false, script_enabled: false });
+  const [draft, setDraft] = useState({ name: '', description: '', budgeting_enabled: false, script_enabled: false, email_from_name: '', email_reply_to: '' });
   function startEdit() {
-    setDraft({ name: company?.name ?? '', description: company?.description ?? '', budgeting_enabled: Boolean(company?.budgeting_enabled), script_enabled: Boolean(company?.script_enabled) });
+    setDraft({ name: company?.name ?? '', description: company?.description ?? '', budgeting_enabled: Boolean(company?.budgeting_enabled), script_enabled: Boolean(company?.script_enabled), email_from_name: company?.email_from_name ?? '', email_reply_to: company?.email_reply_to ?? '' });
     setEditing(true);
   }
   // A company just created opens its details form, to add a description.
@@ -89,7 +89,12 @@ export function CompanyPage() {
   }, [company]);
   async function saveCompany(e: FormEvent) {
     e.preventDefault();
-    const ok = await run(() => api.updateCompany(companyId, { name: draft.name.trim(), description: draft.description.trim() || null, budgeting_enabled: draft.budgeting_enabled, script_enabled: draft.script_enabled }));
+    let replyTo: string | null;
+    try { replyTo = emailOrThrow(draft.email_reply_to); } catch (err) { setError(errorText(err)); return; }
+    const ok = await run(() => api.updateCompany(companyId, {
+      name: draft.name.trim(), description: draft.description.trim() || null, budgeting_enabled: draft.budgeting_enabled, script_enabled: draft.script_enabled,
+      email_from_name: draft.email_from_name.trim() || null, email_reply_to: replyTo,
+    }));
     if (ok) setEditing(false);
   }
   async function deleteCompany() {
@@ -297,6 +302,15 @@ export function CompanyPage() {
               <span className="hint block">Import a project's script and build its scenes and characters from it. Each project then turns it on in its own details. Turning it off hides every project's script but keeps it.</span>
             </span>
           </label>
+          <Section id="company.emails" level="h4" title="Emails" summary={draft.email_from_name.trim() || draft.email_reply_to.trim() ? 'Set' : 'App defaults'}>
+            <p className="hint m-0">How invites, call sheets and task summaries sent from the app look for this company. They still go out from the app's email address.</p>
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <label className="label">Send emails as<input className="field" value={draft.email_from_name} maxLength={80} placeholder={`e.g. ${company.name}`} onChange={(e) => setDraft({ ...draft, email_from_name: e.target.value })} />
+                <span className="hint">Shown as "Dana Lee via {draft.email_from_name.trim() || 'Movie Production'}". Leave empty for Movie Production.</span></label>
+              <label className="label">Replies go to<input className="field" type="email" value={draft.email_reply_to} placeholder="e.g. office@yourcompany.com" autoComplete="off" onChange={(e) => setDraft({ ...draft, email_reply_to: e.target.value })} />
+                <span className="hint">Leave empty to send replies to whoever sent the email.</span></label>
+            </div>
+          </Section>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <button type="submit" className="btn">Save</button>
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>Cancel</button>
@@ -456,7 +470,7 @@ function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run
         {member.profile.phone ? <><br /><a href={`tel:${member.profile.phone.replace(/[^\d+]/g, '')}`}>{member.profile.phone}</a></> : null}
       </p>
       {pending ? (
-        <InviteButtons info={{ name, email: member.profile.email ?? '', company: companyName }} />
+        <InviteButtons info={{ name, email: member.profile.email ?? '', company: companyName }} sentFor={{ company_id: companyId }} />
       ) : (
         <p className="hint">
           {isMe

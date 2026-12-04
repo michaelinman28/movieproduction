@@ -111,7 +111,7 @@ export interface EmailResult { sent: number; failed: { to: string[]; error: stri
 export interface AddPersonResult { user_id: string; result: 'added' | 'already_member' | 'invited' }
 /** An extra email address or phone number for someone, e.g. a work email. */
 export interface PersonContact { id: string; user_id: string; kind: 'email' | 'phone'; value: string; label: string | null; created_by: string | null; created_at: string }
-export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean; /** Whether the company uses budgeting (projects then turn it on). */ budgeting_enabled?: boolean;
+export interface Company { id: string; name: string; description: string | null; created_by: string; created_at: string; is_admin: boolean; /** The name its emails come from ("<sender> via <this>"). */ email_from_name?: string | null; /** Where replies to its emails go. */ email_reply_to?: string | null; /** Whether the company uses budgeting (projects then turn it on). */ budgeting_enabled?: boolean;
   /** Whether the company uses script import (projects then turn it on). */ script_enabled?: boolean;
   /** One company: your highest budget access on any of its projects (admins: manager); null for none. */
   budget_level?: BudgetLevel | null }
@@ -571,7 +571,7 @@ export const api = {
   updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null; email_alerts?: boolean }) => call<MyProfile>('PATCH', '/me', b),
   emailStatus: () => call<{ enabled: boolean }>('GET', '/email/status'),
   /** Sends each message on its own from the app's mail account, with replies to you. */
-  sendEmails: (messages: EmailMessage[]) => call<EmailResult>('POST', '/emails', { messages }),
+  sendEmails: (messages: EmailMessage[], forWhat: { company_id?: string; project_id?: string } = {}) => call<EmailResult>('POST', '/emails', { messages, ...forWhat }),
   /** A company admin changes a member's name or phone (or you, your own). */
   updatePerson: (userId: string, b: { full_name?: string; nickname?: string | null; phone?: string | null; email?: string }) => call<Profile>('PATCH', `/people/${enc(userId)}`, b),
   contacts: (userId: string) => call<PersonContact[]>('GET', `/people/${enc(userId)}/contacts`),
@@ -583,7 +583,7 @@ export const api = {
   companies: () => call<Company[]>('GET', '/companies'),
   createCompany: (b: { name: string; description?: string | null }) => call<Company>('POST', '/companies', b),
   company: (id: string) => call<Company>('GET', `/companies/${enc(id)}`),
-  updateCompany: (id: string, b: { name?: string; description?: string | null; budgeting_enabled?: boolean; script_enabled?: boolean }) => call<Company>('PATCH', `/companies/${enc(id)}`, b),
+  updateCompany: (id: string, b: { name?: string; description?: string | null; budgeting_enabled?: boolean; script_enabled?: boolean; email_from_name?: string | null; email_reply_to?: string | null }) => call<Company>('PATCH', `/companies/${enc(id)}`, b),
   deleteCompany: (id: string) => call<void>('DELETE', `/companies/${enc(id)}`),
   roles: (companyId: string) => call<RoleWithUsage[]>('GET', `/companies/${enc(companyId)}/roles`),
   createRole: (companyId: string, b: RoleInput & { name: string }) => call<RoleWithUsage>('POST', `/companies/${enc(companyId)}/roles`, b),
