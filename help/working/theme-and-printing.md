@@ -5,7 +5,7 @@ order: 5
 ---
 ## Light and dark
 
-Tap the moon or sun at the top right of any page to switch between light and dark. Until you tap it, the app follows your device's setting. Your choice is remembered on that device.
+Tap the person icon (your name) at the top right of any page, then **Switch to dark mode** or **Switch to light mode**. On the sign-in page, tap the moon or sun. Until you tap it, the app follows your device's setting. Your choice is remembered on that device.
 
 ## Print a call sheet
 
