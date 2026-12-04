@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { HTTPException } from 'hono/http-exception';
 import type { Context } from 'hono';
+import type { MailConfig } from './mail.ts';
 
 export interface ApiConfig {
   /** Path the API is mounted under, e.g. '/api' on Supabase Edge Functions. */
@@ -16,6 +17,13 @@ export interface ApiConfig {
   /** The project's publishable (anon) key. Never the secret key: the database's
    * row-level security decides what each caller can see and change. */
   supabaseKey: string;
+  /** The mail server for the emails the app sends itself. Left out, those emails are
+   * off and the web app opens people's own email app instead. */
+  mail?: MailConfig;
+  /** The web app's address (ending in /), for links in emails the app sends itself. */
+  appUrl?: string;
+  /** The secret the database's alert email job sends with each batch (X-Alert-Secret). */
+  alertSecret?: string;
 }
 
 export type Env = { Variables: { config: ApiConfig } };

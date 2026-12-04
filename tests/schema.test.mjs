@@ -1518,5 +1518,32 @@ await expect('every function has a fixed search_path', () => db.query(`select co
   await expect('an account that created things can be deleted', () => db.query(`delete from auth.users where id=$1`, [F]), ok);
   await expect('what they created stays', () => as(U.a, `select (select created_by from companies where id=$1) c, (select created_by from projects where id=$2) p, (select count(*)::int from tasks where project_id=$2 and created_by is null) t`, [fco.id, fp.id]), r => r[0]?.c === null && r[0].p === null && r[0].t === 1);
 }
+// Alert emails: each person's unread alerts, gathered by the scheduled job
+{
+  await expect('alert emails are on by default', () => as(U.c, `select email_alerts from profiles where id=$1`, [U.c]), r => r[0]?.email_alerts === true);
+  await expect('an admin cannot turn off someone else\'s alert emails', () => as(U.a, `update profiles set email_alerts=false where id=$1`, [U.c]), isErr);
+  await expect('people cannot run the alert email job', () => as(U.c, `select public.alert_email_batch()`), isErr);
+  await expect('people cannot mark alerts emailed', () => as(U.c, `update alerts set emailed_at=now() returning id`), (r) => isErr(r) || r.length === 0);
+  const [mco] = await as(U.a, `insert into companies (name) values ('Mail Films') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2)`, [mco.id, U.c]);
+  const [mp] = await as(U.a, `insert into projects (company_id,name) values ($1,'Mail Test') returning id`, [mco.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3)`, [mp.id, U.a, U.c]);
+  const [t] = await as(U.a, `insert into tasks (project_id,title,assignee_id) values ($1,'Email me',$2) returning id`, [mp.id, U.c]);
+  const batch = async () => (await db.query(`select public.alert_email_batch() b`)).rows[0].b;
+  await expect('a brand new alert waits a couple of minutes', batch, (b) => !b.some((p) => p.to === 'c@x.com' && p.alerts.some((a) => a.text.includes('Email me'))));
+  await db.query(`update alerts set created_at = now() - interval '5 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
+  await expect('then it is emailed, saying what it is', batch, (b) => b.some((p) => p.to === 'c@x.com' && p.name === 'C' && p.alerts.some((a) => a.text === 'A gave you a task: Email me' && a.project === 'Mail Test')));
+  await expect('and only once', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
+  await db.query(`update alerts set emailed_at = now() - interval '1 hour', created_at = now() - interval '3 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
+  await expect('an alert that comes back is emailed again', batch, (b) => b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
+  await expect('the person turns alert emails off', () => as(U.c, `update profiles set email_alerts=false where id=$1 returning id`, [U.c]), len(1));
+  await db.query(`update alerts set emailed_at = null, created_at = now() - interval '3 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
+  await expect('then they get none', batch, (b) => !b.some((p) => p.to === 'c@x.com'));
+  await as(U.c, `update profiles set email_alerts=true where id=$1`, [U.c]);
+  await db.query(`update alerts set created_at = now() - interval '3 days', emailed_at = null where kind='task_assigned' and item_id=$1`, [t.id]);
+  await expect('old alerts are never emailed', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
+  await db.query(`update alerts set created_at = now() - interval '3 minutes', emailed_at = null, read_at = now() where kind='task_assigned' and item_id=$1`, [t.id]);
+  await expect('read alerts are not emailed', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
+}
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

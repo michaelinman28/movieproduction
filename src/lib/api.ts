@@ -29,7 +29,7 @@ async function send(method: string, path: string, body: unknown, token: string |
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const { data } = await supabase.auth.getSession();
-  const done = method === 'GET' ? null : startWork(method === 'DELETE' ? 'delete' : 'save');
+  const done = method === 'GET' ? null : startWork(method === 'DELETE' ? 'delete' : path === '/emails' ? 'send' : 'save');
   let res: Response;
   try {
     try {
@@ -65,16 +65,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
  * Saves and deletes in progress, for the app-wide "Saving…" status (`SaveStatus`).
  * Every change goes through `call()`, so every page gets it without doing anything.
  */
-export type WorkKind = 'save' | 'delete' | 'refresh';
-export interface WorkState { saving: number; deleting: number; refreshing: number; /** How the last piece of work ended, and when. */ last: { ok: boolean; kind: WorkKind; at: number } | null }
-let work: WorkState = { saving: 0, deleting: 0, refreshing: 0, last: null };
+export type WorkKind = 'save' | 'delete' | 'refresh' | 'send';
+export interface WorkState { saving: number; deleting: number; refreshing: number; sending: number; /** How the last piece of work ended, and when. */ last: { ok: boolean; kind: WorkKind; at: number } | null }
+let work: WorkState = { saving: 0, deleting: 0, refreshing: 0, sending: 0, last: null };
 const workListeners = new Set<(w: WorkState) => void>();
 function setWork(next: WorkState) {
   work = next;
   workListeners.forEach((f) => f(work));
 }
 function startWork(kind: WorkKind): (ok: boolean) => void {
-  const key = kind === 'delete' ? 'deleting' : kind === 'refresh' ? 'refreshing' : 'saving';
+  const key = kind === 'delete' ? 'deleting' : kind === 'refresh' ? 'refreshing' : kind === 'send' ? 'sending' : 'saving';
   setWork({ ...work, [key]: work[key] + 1 });
   let ended = false;
   return (ok) => {
@@ -102,6 +102,11 @@ function announceChange(path: string) {
 }
 
 export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean }
+/** Your own profile, with your own settings. */
+export interface MyProfile extends Profile { /** Whether your alerts also come to you by email. */ email_alerts: boolean }
+/** An email the app sends itself (plain text), to people on your projects. */
+export interface EmailMessage { to: string[]; subject: string; text: string }
+export interface EmailResult { sent: number; failed: { to: string[]; error: string }[] }
 /** The outcome of adding someone: 'invited' means they have no account yet and join when they sign up with that email. */
 export interface AddPersonResult { user_id: string; result: 'added' | 'already_member' | 'invited' }
 /** An extra email address or phone number for someone, e.g. a work email. */
@@ -562,8 +567,11 @@ const query = (o: object) => {
 };
 
 export const api = {
-  me: () => call<Profile>('GET', '/me'),
-  updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null }) => call<Profile>('PATCH', '/me', b),
+  me: () => call<MyProfile>('GET', '/me'),
+  updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null; email_alerts?: boolean }) => call<MyProfile>('PATCH', '/me', b),
+  emailStatus: () => call<{ enabled: boolean }>('GET', '/email/status'),
+  /** Sends each message on its own from the app's mail account, with replies to you. */
+  sendEmails: (messages: EmailMessage[]) => call<EmailResult>('POST', '/emails', { messages }),
   /** A company admin changes a member's name or phone (or you, your own). */
   updatePerson: (userId: string, b: { full_name?: string; nickname?: string | null; phone?: string | null; email?: string }) => call<Profile>('PATCH', `/people/${enc(userId)}`, b),
   contacts: (userId: string) => call<PersonContact[]>('GET', `/people/${enc(userId)}/contacts`),

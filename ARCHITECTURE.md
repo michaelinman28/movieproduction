@@ -238,7 +238,7 @@ day to day.
   only thing the page can change. It shows names, roles, calls
   and phones but no emails. The data comes from `call_sheet_for_link(token)` (security
   definer, callable without signing in) through the public `GET /call-sheet-links/{token}`.
-  The call sheet page's **Personal links** list opens, copies, emails (mailto) or texts
+  The call sheet page's **Personal links** list opens, copies, emails (from the app, or mailto) or texts
   (sms:) each person their own link.
 - **Shared link:** one private, unguessable link per day to a view-only page of the
   whole call sheet, for anyone (`shoot_days.share_token`), at `/call-sheet/{token}`
@@ -354,6 +354,16 @@ day to day.
 - **Budget alerts** (`kind = budget_warning | budget_over | budget_projected`, migration `20261203010000_budget_alerts.sql`, Michael's plan 2026-12-03): budget managers (`budget_managers(pid)`: company admins and Managers, with an account) get one alert per account per level, `item_id` = the account. Levels are on `projects`: `budget_alert_warn` (default 80, null = off), `budget_alert_over` (default 100), `budget_alert_projected` (default on); managers change them with `set_budget_alerts(pid, warn, over, projected)` (`PUT /projects/{id}/budget/alerts`; `GET /projects/{id}/budget` returns them as `alerts`). `budget_figures(pid)` works out each leaf account (accounts, and categories with no accounts) the cost report's way in SQL: budget from the baseline version (newest version when none is the baseline; lines priced as in `budgetMath`), actual, committed, projected. `sync_budget_alerts(pid)` makes an alert while an account is at or past a level (actual + committed ≥ level % of budget; spending with no budget is over; projected > budget), removes it when it drops back below or the person stops being a manager, and leaves existing alerts (and their read marks) alone; a lower level reached together with a higher one is made already read. It runs from statement-level triggers (transition tables, one per event) on `expenses`, `purchase_orders`, `budget_lines`, `budget_globals`, `budget_accounts`, `budgets`, `shoot_days`, `project_budget_access`, plus row triggers on the project's settings, the company's budgeting switch and company admins. The API adds `budget: { budget, actual, committed, projected, warn, over }` (from `budget_alert_figures`) and the page links to `itemPath.costReport` (`/budget?report=<account>`, which opens the Cost report section and highlights the row). Client marks use `spendLevel` in `src/lib/costReport.ts` (same rule): % used in the cost report and Actual in the budget table amber at warn, red at over. Settings UI: `BudgetAlerts` in `BudgetSetup.tsx`.
 - **Mentions** (`kind = mentioned`, migration `20261201000000_mention_alerts.sql`, Michael's choice 2026-12-01): mentioning a person with `@` in any note or journal entry alerts them, if they have an account and can read it. `sync_mention_alerts(note_id, source, target, project, old_text, new_text, allowed)` keeps one note's alerts in step with its text (new mentions alert, removed mentions and deleted notes take the alert away, your own mention never alerts you); `allowed` null means anyone on the project, else only those people (team notes: admins and the person; private journal entries: the people it's shared with). Each note table has a small trigger calling it; a note kept in a field uses `note_key_id('<table>.<field>:<row>')` as its id. `source`/`target_id` say what the alert opens (task, scene, character, element, shoot day, team note, journal entry); the API returns that as `open: { kind, id }`.
 
+### Emails from the app
+
+Michael's choice (2026-12-04): the app sends its own emails through one SMTP account, for now his Gmail (`smtp.gmail.com:465`, an app password; about 500 emails a day). Moving to a service such as Resend only means changing the secrets.
+
+- **Settings** are Edge Function secrets, never in the repo: `SMTP_USER`, `SMTP_PASS` (on once both are set), optional `SMTP_HOST` (default `smtp.gmail.com`), `SMTP_PORT` (465; Supabase blocks outgoing 25 and 587), `MAIL_FROM` (default `SMTP_USER`; Gmail only sends from its own address), `MAIL_FROM_NAME` (default "Movie Production"), `APP_URL` (links in emails, default the Netlify site) and `ALERT_EMAIL_SECRET`. Locally, the same names in `.env.local`. Read by `mailConfigFrom` in `supabase/functions/api/mail.ts` (nodemailer), passed in as `ApiConfig.mail`.
+- **`GET /email/status`** says whether the app can send. While it can't, every button falls back to the person's own email app (`mailto:`), as before; while it can, each place also keeps **Open in my email app** (`src/lib/email.ts`: `useEmailOn`, `sendFromApp`).
+- **`POST /emails`** (`{ messages: [{ to, subject, text }] }`, at most 100 addresses): each message goes on its own, from "<sender> via Movie Production" with Reply-To the sender. Every address must be visible to the caller in the `people` view (people on a project with them, or their company's people for admins), so the app can't be used to email strangers. Returns `{ sent, failed: [{ to, error }] }`; the save status says "Sending…" / "Sent".
+- **Where it's used:** **Send invite** (`InviteButtons`), sending a call sheet version emails each person called their own link (ticked by default) plus **Email everyone again** and each person's **Email it** (`personalEmails` in `src/lib/callSheet.ts`), and **Email summary** to the people assigned (`TaskSummaryBar`). The shared call sheet link still goes by `mailto:`/sms, since its recipients are outside the app.
+- **Alert emails** (migration `20261204030000_alert_emails.sql`): `profiles.email_alerts` (on by default; only the person changes it, on their profile). Every 5 minutes pg_cron runs `send_alert_emails()`, which takes `alert_email_batch()` (each person's unread alerts not yet emailed, 2 minutes to 1 day old, one entry per person with a sentence per alert from `alert_email_text`, marking them `emailed_at`) and posts it with pg_net to `POST /internal/alert-emails` with header `X-Alert-Secret`. The API checks it against `ALERT_EMAIL_SECRET` and sends one email per person (`alertEmail` in routes/emails.ts). The URL and secret live in Supabase Vault (`alert_email_url`, `alert_email_secret`); until both are set the job does nothing. An alert made again (`created_at` after `emailed_at`) is emailed again; existing alerts were marked emailed when it went live.
+
 ### Mentions in notes
 
 - **Every note box** is `NoteBox` (`src/components/NoteBox.tsx`, loading the TipTap `NoteEditor` on demand): plain text and lines, no formatting, and `@` with the same list and picker as the Journal (`useMentionSuggest` in `src/components/MentionSuggest.tsx`, shared with `JournalEditor`). `singleLine` for short notes (call notes, schedule details, per-scene element and look notes).
@@ -372,9 +382,9 @@ day to day.
 2. If nobody has signed up with that email yet, the admin gives their name (and phone)
    and they're added anyway, as a profile with `has_account = false`. They can be put
    on projects, given roles and assigned tasks right away.
-3. The admin sends an invite from the person's form. There's no email server: **Email
-   invite** opens the admin's own email app (`mailto:`) with the message filled in, and
-   **Copy invite** copies it to paste anywhere (`src/lib/invite.ts`,
+3. The admin sends an invite from the person's form: **Send invite** emails it from the
+   app (see Emails from the app; **Email invite** opens the admin's own email app via
+   `mailto:` when the app can't send), and **Copy invite** copies it to paste anywhere (`src/lib/invite.ts`,
    `src/components/InviteButtons.tsx`). The link opens sign-up with their name and
    email filled in (`?invite=1&email=…`).
 4. When someone signs up with that email and confirms it, the waiting profile becomes
@@ -757,9 +767,9 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   of 4" or "Due…".
 - **Task summaries.** The task table has tick boxes (lattice-grid `selection: 'multiple'`;
   ticking a parent ticks its sub-tasks). Ticked tasks show a bar to **Email summary**
-  (opens the person's own email app via `mailto:`, optionally addressed to the people
-  assigned) or **Copy summary** to paste anywhere (`src/lib/taskSummary.ts`,
-  `src/components/TaskSummaryBar.tsx`). Like invites, no email server is involved.
+  (sent from the app to the people assigned, or the person's own email app via `mailto:`
+  to pick who it goes to) or **Copy summary** to paste anywhere (`src/lib/taskSummary.ts`,
+  `src/components/TaskSummaryBar.tsx`). See Emails from the app.
 - **Tables on phones.** Under 640px `LatticeGrid.tsx` unpins every column (including the
   tree, group and tick-box columns), so the whole row scrolls sideways together.
 - **Choosing columns, and a table's view.** Every table has a **Columns** button above it

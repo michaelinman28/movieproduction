@@ -45,10 +45,21 @@ export function ProfilePage() {
 
   useEffect(() => {
     api.me()
-      .then((p) => { setForm({ full_name: p.full_name ?? '', nickname: p.nickname ?? '', phone: p.phone ?? '' }); setEmail(p.email ?? ''); })
+      .then((p) => { setForm({ full_name: p.full_name ?? '', nickname: p.nickname ?? '', phone: p.phone ?? '' }); setEmail(p.email ?? ''); setAlertEmails(p.email_alerts ?? true); })
       .catch((e) => setMessage({ kind: 'error', text: errorText(e) }))
       .finally(() => setLoaded(true));
   }, []);
+
+  // Alert emails: one checkbox, saved as soon as it's ticked or unticked.
+  const [alertEmails, setAlertEmails] = useState(true);
+  const [alertNote, setAlertNote] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  async function changeAlertEmails(on: boolean) {
+    setAlertEmails(on); setAlertNote(null);
+    try {
+      await api.updateMe({ email_alerts: on });
+      setAlertNote({ kind: 'info', text: on ? 'Your alerts will also come by email.' : 'Alert emails are off. Your alerts still show under the bell.' });
+    } catch (err) { setAlertEmails(!on); setAlertNote({ kind: 'error', text: errorText(err) }); }
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -74,6 +85,16 @@ export function ProfilePage() {
         {message && <p className={message.kind === 'error' ? 'error' : 'notice'}>{message.text}</p>}
         <div><button type="submit" className="btn">Save profile</button></div>
       </form>
+      <Section id="profile.alertEmails" title="Alert emails" summary={alertEmails ? 'On' : 'Off'}>
+        <div className="card flex w-full max-w-xl flex-col gap-2">
+          <label className="check">
+            <input type="checkbox" checked={alertEmails} onChange={(e) => changeAlertEmails(e.target.checked)} />
+            Email me my alerts
+          </label>
+          <p className="hint m-0">Tasks given to you, @ mentions, journal entries shared with you, and expense and budget alerts. They come to {email || 'your email'} a few minutes after they happen, gathered into one email, and still show under the bell. Alerts you've already read aren't emailed.</p>
+          {alertNote && <p className={`${alertNote.kind === 'error' ? 'error' : 'notice'} m-0`}>{alertNote.text}</p>}
+        </div>
+      </Section>
       <Section id="profile.email" title="Sign-in email">
       <form className="card w-full max-w-xl" onSubmit={changeEmail}>
         <p className="hint m-0">Only you can change this. We send a link to confirm the new address first.</p>

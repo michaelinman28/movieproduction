@@ -18,7 +18,7 @@ You're the company's first admin. Admins add people, create projects and manage 
 1. On your company's page, open **People**.
 2. Type each person's **Email** and tap **Add person**.
 3. If they haven't signed up yet, also give their **Name**. They're added now, and they join automatically when they sign up with that email.
-4. Open a person to send them an invite: **Email invite** opens your own email app with the message written, and **Copy invite** copies it to paste anywhere.
+4. Open a person to send them an invite: **Send invite** emails it from the app, and **Copy invite** copies it to paste anywhere.
 
 > Give people their **Company roles** (Producer, Director, Gaffer…) now. When you put someone on a project, their company roles are copied to the project for you.
 
@@ -46,7 +46,7 @@ On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates a
 3. Under **Schedule**, add the day's scenes in order, plus meal breaks and company moves.
 4. Under **Who's called**, add people one by one, or tap **Call everyone**. Give each person a call time.
 5. Tap **Open call sheet**, check it, and tap **Send version 1**.
-6. Tell people it's ready: **Email everyone**, or send each person their own link under **Send and share**, **Personal links**.
+6. People called get their own link by email as you send it. To send it again, tap **Email everyone again**, or send one person their link under **Send and share**, **Personal links**.
 
 Each person's line shows Waiting, Viewed or Confirmed, so you can see who still needs a nudge.
 

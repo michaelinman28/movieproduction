@@ -100,6 +100,10 @@
       "description": "The project journal: dated entries with formatted text, private (shared with chosen people or no one) or for everyone on the project"
     },
     {
+      "name": "Email",
+      "description": "Emails the app sends itself (invites, call sheets, task summaries) to people on your projects, from the app's mail account with replies to you"
+    },
+    {
       "name": "Alerts",
       "description": "Your own alerts, such as a journal entry shared with you. Mark them read or unread"
     },
@@ -249,6 +253,25 @@
           "refresh_token"
         ]
       },
+      "MyProfile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Profile"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "email_alerts": {
+                "type": "boolean",
+                "description": "Whether your alerts also come to you by email (a few minutes after they happen, gathered into one email)"
+              }
+            },
+            "required": [
+              "email_alerts"
+            ]
+          }
+        ]
+      },
       "Profile": {
         "type": "object",
         "properties": {
@@ -321,6 +344,10 @@
               "null"
             ],
             "maxLength": 40
+          },
+          "email_alerts": {
+            "type": "boolean",
+            "description": "Whether your alerts also come to you by email"
           }
         }
       },
@@ -2112,21 +2139,32 @@
         }
       },
       "PersonUpdate": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ProfileUpdate"
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "minLength": 1
           },
-          {
-            "type": "object",
-            "properties": {
-              "email": {
-                "type": "string",
-                "maxLength": 254,
-                "description": "Only for someone without an account yet (to correct the address they'll sign up with)."
-              }
-            }
+          "nickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Only for someone without an account yet (to correct the address they'll sign up with)."
           }
-        ]
+        }
       },
       "PersonContact": {
         "type": "object",
@@ -5851,6 +5889,99 @@
           "read"
         ]
       },
+      "EmailStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the app can send emails itself. When false, the web app opens your own email app instead"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "EmailResult": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "description": "How many messages went"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "error"
+              ]
+            },
+            "description": "Messages that didn't go, and why"
+          }
+        },
+        "required": [
+          "sent",
+          "failed"
+        ]
+      },
+      "EmailSend": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "description": "Each address must be someone on one of your projects or in your company whose email you can see"
+                },
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000,
+                  "description": "Plain text"
+                }
+              },
+              "required": [
+                "to",
+                "subject",
+                "text"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Each message is sent on its own (no one sees the other messages' addresses). At most 100 addresses in all"
+          }
+        },
+        "required": [
+          "messages"
+        ]
+      },
       "BudgetTemplateInfo": {
         "type": "object",
         "properties": {
@@ -9247,7 +9378,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile"
+                  "$ref": "#/components/schemas/MyProfile"
                 }
               }
             }
@@ -9273,7 +9404,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Update your name or phone number",
+        "summary": "Update your name, phone number or alert emails",
         "requestBody": {
           "required": true,
           "content": {
@@ -9290,7 +9421,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile"
+                  "$ref": "#/components/schemas/MyProfile"
                 }
               }
             }
@@ -18426,6 +18557,107 @@
           },
           "401": {
             "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email/status": {
+      "get": {
+        "tags": [
+          "Email"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Whether the app can send emails itself",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails": {
+      "post": {
+        "tags": [
+          "Email"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Send emails from the app to people on your projects",
+        "description": "Each message goes on its own, from the app's mail account under your name (\"<you> via Movie Production\"), with replies going to you. Every address must be someone whose email you can see in the app: people on a project with you, or (for company admins) the people in your company, including people added without an account yet.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Invalid request, or a rule in the database refused it",
             "content": {
               "application/json": {
                 "schema": {

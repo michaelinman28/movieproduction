@@ -8,7 +8,8 @@ import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { PrintButtons } from '../../components/PrintButtons';
 import { api, type CallSheet } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { callSheetMailto, copyCallSheet, personalLink, personalMailto, personalSms, sharedLink, sharedMailto, sharedSms } from '../../lib/callSheet';
+import { callSheetMailto, copyCallSheet, personalEmails, personalLink, personalMailto, personalSms, sharedLink, sharedMailto, sharedSms } from '../../lib/callSheet';
+import { sendFromApp, useEmailOn } from '../../lib/email';
 import { displayName, errorText } from '../../lib/format';
 import { callStatus } from './ProjectShootDays';
 import { useProject } from './ProjectLayout';
@@ -39,6 +40,9 @@ export function CallSheetPage() {
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  // The app emails each person their own link when it sends a version (if it can send email).
+  const emailOn = useEmailOn();
+  const [emailWithSend, setEmailWithSend] = useState(true);
 
   const load = useCallback(async () => {
     try { setSheet(await api.callSheet(dayId)); } catch (e) { setError(errorText(e)); }
@@ -63,10 +67,25 @@ export function CallSheetPage() {
     setBusy(true); setError(null); setNotice(null);
     try {
       await api.sendCallSheet(dayId);
-      await load();
+      const fresh = await api.callSheet(dayId);
+      setSheet(fresh);
       setJustSent(true);
-      setNotice(`Version ${next} is ready. Now let people know: email everyone, or copy the message to send another way.`);
+      if (emailOn && emailWithSend && personalEmails(fresh, text).length) {
+        try {
+          setNotice(`Version ${next} is ready. ${await sendFromApp(personalEmails(fresh, text))} Each email has the person's own link.`);
+        } catch (e) { setNotice(`Version ${next} is ready.`); setError(`The emails didn't go: ${errorText(e)} Try Email everyone again, or copy the message.`); }
+      } else {
+        setNotice(`Version ${next} is ready. Now let people know: email everyone, or copy the message to send another way.`);
+      }
     } catch (e) { setError(errorText(e)); }
+    setBusy(false);
+  }
+
+  /** Emails everyone (or one person) their own link from the app. */
+  async function emailLinks(only?: string) {
+    if (!sheet) return;
+    setBusy(true); setError(null); setNotice(null);
+    try { setNotice(await sendFromApp(personalEmails(sheet, text, only))); } catch (e) { setError(errorText(e)); }
     setBusy(false);
   }
 
@@ -157,11 +176,23 @@ export function CallSheetPage() {
               </p>
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button className="btn" data-pin disabled={busy || !sheet.calls.length} onClick={send}>Send version {day.version + 1}</button>
-                {day.version > 0 && <a className={`btn no-underline ${justSent ? '' : 'btn-secondary'}`} href={callSheetMailto(sheet, text)}
-                  title="Opens your email app with everyone called in Bcc and a link to this page (they sign in to read it)">Email everyone</a>}
+                {day.version > 0 && (emailOn
+                  ? <button type="button" className="btn btn-secondary" disabled={busy || !sheet.calls.some((c) => c.profile.email)} onClick={() => emailLinks()}
+                      title="Emails each person called their own link to this version, from the app">Email everyone again</button>
+                  : <a className={`btn no-underline ${justSent ? '' : 'btn-secondary'}`} href={callSheetMailto(sheet, text)}
+                      title="Opens your email app with everyone called in Bcc and a link to this page (they sign in to read it)">Email everyone</a>)}
                 {day.version > 0 && <button type="button" className="btn btn-secondary" onClick={async () => setCopied(await copyCallSheet(sheet, text))}>Copy message</button>}
                 <span className="sm:ml-auto"><PrintButtons layout={project.call_sheet_layout} className="btn-link min-h-11 underline" /></span>
               </div>
+              {emailOn && sheet.calls.length > 0 && (
+                <label className="check text-sm">
+                  <input type="checkbox" checked={emailWithSend} onChange={(e) => setEmailWithSend(e.target.checked)} />
+                  When I send a version, email each person their own link
+                </label>
+              )}
+              {emailOn && day.version > 0 && (
+                <p className="hint m-0">Emails come from the app's address under your name, and replies come to you. Or <a href={callSheetMailto(sheet, text)}>open it in your own email app</a>.</p>
+              )}
               {!sheet.calls.length && <p className="hint m-0">Call people on the day first (Shoot days page).</p>}
               {copied === true && <p className="hint m-0">Copied. Paste it into a text, chat or email.</p>}
               {copied === false && <p className="error m-0">Your browser didn't allow copying. Use Email everyone instead.</p>}
@@ -222,7 +253,8 @@ export function CallSheetPage() {
                         <Menu label={`Share ${displayName(c.profile)}'s link`} buttonClass="btn btn-secondary w-auto gap-2" button={<>Share <span aria-hidden="true">▾</span></>}>
                           <a role="menuitem" className="menu-item" href={personalLink(c.link_token)} target="_blank" rel="noreferrer">Open their page</a>
                           <MenuItem onSelect={() => copyLink(c.user_id, c.link_token)}>Copy link</MenuItem>
-                          {c.profile.email && <a role="menuitem" className="menu-item" href={personalMailto(sheet, c, text)}>Email it<span className="block text-xs text-muted">{c.profile.email}</span></a>}
+                          {c.profile.email && emailOn && <MenuItem disabled={busy} hint={c.profile.email} onSelect={() => emailLinks(c.user_id)}>Email it</MenuItem>}
+                          {c.profile.email && <a role="menuitem" className="menu-item" href={personalMailto(sheet, c, text)}>{emailOn ? 'Email from my email app' : 'Email it'}<span className="block text-xs text-muted">{c.profile.email}</span></a>}
                           {c.profile.phone && <a role="menuitem" className="menu-item" href={personalSms(sheet, c, text)}>Text it<span className="block text-xs text-muted">{c.profile.phone}</span></a>}
                         </Menu>
                       </li>
