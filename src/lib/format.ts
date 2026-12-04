@@ -114,7 +114,7 @@ export const LOCATION_STATUSES: { value: 'considering' | 'confirmed' | 'not_usin
 
 export type SceneIntExt = 'int' | 'ext' | 'int_ext';
 export type SceneTime = 'day' | 'night' | 'dawn' | 'dusk';
-export type SceneStatus = 'not_scheduled' | 'scheduled' | 'shot';
+export type SceneStatus = 'not_scheduled' | 'scheduled' | 'shot' | 'omitted';
 
 export const SCENE_INT_EXT: { value: SceneIntExt; label: string }[] = [
   { value: 'int', label: 'INT' },
@@ -131,6 +131,8 @@ export const SCENE_STATUSES: { value: SceneStatus; label: string }[] = [
   { value: 'not_scheduled', label: 'Not scheduled' },
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'shot', label: 'Shot' },
+  // A later draft dropped it; it keeps its number ("12 OMITTED" in the script).
+  { value: 'omitted', label: 'Omitted' },
 ];
 /** How far the script breakdown of a scene has got. */
 export type SceneBreakdown = 'not_started' | 'in_progress' | 'done';

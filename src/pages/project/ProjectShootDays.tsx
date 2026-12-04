@@ -584,7 +584,8 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   }
 
   const onDay = new Set(items.map((i) => i.scene_id));
-  const free = scenes.filter((s) => !onDay.has(s.id));
+  // Omitted scenes (dropped by a later draft) aren't offered.
+  const free = scenes.filter((s) => !onDay.has(s.id) && s.status !== 'omitted');
 
   async function add(e: FormEvent) {
     e.preventDefault();

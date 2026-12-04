@@ -132,6 +132,7 @@ export function ProjectOverview() {
   const shotCount = scenes?.reduce((n, sc) => n + sc.shots, 0) ?? 0;
   const shotsDone = scenes?.reduce((n, sc) => n + sc.shots_done, 0) ?? 0;
   const scenesShot = scenes?.filter((sc) => sc.status === 'shot').length ?? 0;
+  const liveScenes = scenes?.filter((sc) => sc.status !== 'omitted').length ?? 0;
   const today = localToday();
   const daysAhead = days?.filter((d) => d.shoot_date >= today).sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)) ?? [];
   const nextDay = daysAhead[0];
@@ -237,7 +238,7 @@ export function ProjectOverview() {
             <span className="text-sm font-semibold text-muted">Scenes</span>
             {scenes === null ? <span className="text-muted">Loading…</span> : (
               <>
-                <span className="text-2xl font-bold">{scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'}</span>
+                <span className="text-2xl font-bold">{liveScenes} {liveScenes === 1 ? 'scene' : 'scenes'}</span>
                 <span className="hint">{scenes.length ? `${scenesShot} shot, ${shotsDone} of ${shotCount} shots done` : 'No scenes yet'}</span>
               </>
             )}
@@ -393,7 +394,9 @@ function Bar({ label, done, total, detail }: { label: string; done: number; tota
 }
 
 /** Progress through the scenes and their shot lists. */
-function ScenesSummary({ scenes }: { scenes: Scene[] }) {
+function ScenesSummary({ scenes: all }: { scenes: Scene[] }) {
+  // Omitted scenes (dropped by a later draft) don't count.
+  const scenes = all.filter((sc) => sc.status !== 'omitted');
   const count = (s: Scene['status']) => scenes.filter((sc) => sc.status === s).length;
   const shots = scenes.reduce((n, sc) => n + sc.shots, 0);
   const shotsDone = scenes.reduce((n, sc) => n + sc.shots_done, 0);

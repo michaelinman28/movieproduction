@@ -4,12 +4,13 @@ import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { ScriptText } from './ScriptText';
 import {
-  api, type Character, type CharacterKind, type Scene, type ScriptCharacterInput, type ScriptLine, type ScriptSceneInput, type ScriptVersion,
+  api, type Character, type CharacterKind, type Scene, type ScriptCharacterInput, type ScriptColor, type ScriptLine, type ScriptSceneInput, type ScriptVersion,
 } from '../../lib/api';
 import { CHARACTER_KINDS, NONE, SCENE_INT_EXT, SCENE_TIMES, errorText, labelOf, valueOf } from '../../lib/format';
 
 /** A pick list's label for a value, or '' for none. */
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
+import { REVISION_COLORS, defaultDraftLabel, nextRevisionColor, omittedScenes, revisedLines, revisionPaper } from '../../lib/script/revisions';
 import { SCRIPT_ACCEPT, cueName, eighthsText, parseScriptFile, readHeading, sceneEighths, titleCase, type ParsedScript } from '../../lib/script';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 
@@ -36,12 +37,14 @@ function Steps({ at }: { at: number }) {
  * confirm the characters found from the names above dialogue. Each step writes to the
  * project when you finish it, so you can leave and pick up at the same step later.
  */
-export function ScriptImport({ projectId, version, firstDraft, scenes, characters, onChanged, onCancel }: {
+export function ScriptImport({ projectId, version, firstDraft, previous, scenes, characters, onChanged, onCancel }: {
   projectId: string;
   /** The draft being imported, once it's uploaded. */
   version: ScriptVersion | null;
   /** No draft has been imported before (the name defaults to "White draft"). */
   firstDraft: boolean;
+  /** The draft showing now, and its lines: a new draft is compared with it (scenes it drops, lines it changes). */
+  previous: { version: ScriptVersion; lines: ScriptLine[] } | null;
   scenes: Scene[];
   characters: Character[];
   /** Reload the page's data after a step. */
@@ -70,10 +73,10 @@ export function ScriptImport({ projectId, version, firstDraft, scenes, character
     <Section id="project.script.import" title={version ? `Import: ${version.label}` : 'Import a script'} summary={STEPS[step]} bodyClassName="flex flex-col gap-4">
       <Steps at={step} />
       {error && <p className="error">{error}</p>}
-      {step === 0 && <Upload projectId={projectId} firstDraft={firstDraft} onUploaded={onChanged} onCancel={onCancel} />}
+      {step === 0 && <Upload projectId={projectId} firstDraft={firstDraft} previous={previous} onUploaded={onChanged} onCancel={onCancel} />}
       {step > 0 && !lines && !error && <p className="text-muted">Loading the script…</p>}
       {step === 1 && lines && version && (
-        <CheckScenes version={version} lines={lines} scenes={scenes} projectId={projectId} setLines={setLines} onDone={onChanged} onCancel={cancelImport} />
+        <CheckScenes version={version} lines={lines} previousLines={previous?.lines ?? []} scenes={scenes} projectId={projectId} setLines={setLines} onDone={onChanged} onCancel={cancelImport} />
       )}
       {step === 2 && lines && version && (
         <ConfirmCharacters version={version} lines={lines} characters={characters} onDone={onChanged} onCancel={cancelImport} />
@@ -84,8 +87,15 @@ export function ScriptImport({ projectId, version, firstDraft, scenes, character
 
 // ---- Step 1: upload ------------------------------------------------------------------------
 
-function Upload({ projectId, firstDraft, onUploaded, onCancel }: { projectId: string; firstDraft: boolean; onUploaded: () => Promise<void>; onCancel: () => void }) {
-  const [label, setLabel] = useState(firstDraft ? 'White draft' : '');
+function Upload({ projectId, firstDraft, previous, onUploaded, onCancel }: {
+  projectId: string; firstDraft: boolean; previous: { version: ScriptVersion; lines: ScriptLine[] } | null; onUploaded: () => Promise<void>; onCancel: () => void;
+}) {
+  // White first, then the color after the draft showing now's (Blue, Pink, Yellow…).
+  const [color, setColor] = useState<ScriptColor>(() => (firstDraft || !previous ? 'white' : nextRevisionColor(previous.version.color)));
+  const [label, setLabel] = useState(() => defaultDraftLabel(color, firstDraft));
+  // The name follows the color until it's typed over.
+  const [named, setNamed] = useState(false);
+  const pickColor = (c: ScriptColor) => { setColor(c); if (!named) setLabel(defaultDraftLabel(c, firstDraft)); };
   const [file, setFile] = useState<File | null>(null);
   const [parsed, setParsed] = useState<ParsedScript | null>(null);
   const [reading, setReading] = useState(false);
@@ -108,9 +118,11 @@ function Upload({ projectId, firstDraft, onUploaded, onCancel }: { projectId: st
     setSending(true);
     setError(null);
     try {
+      // Lines new or changed since the draft showing now get an asterisk.
+      const revised = revisedLines(parsed.lines, previous?.lines ?? []);
       await api.importScript(projectId, {
-        label: label.trim(), format: parsed.format, file_name: file.name, page_count: parsed.pageCount,
-        lines: parsed.lines.map((l) => ({ kind: l.kind, text: l.text, page: l.page, page_y: Math.round(l.page_y * 1000) / 1000, scene_number: l.scene_number ?? null })),
+        label: label.trim(), format: parsed.format, file_name: file.name, page_count: parsed.pageCount, color,
+        lines: parsed.lines.map((l, i) => ({ kind: l.kind, text: l.text, page: l.page, page_y: Math.round(l.page_y * 1000) / 1000, scene_number: l.scene_number ?? null, revised: revised[i] })),
       });
     } catch (err) { setError(errorText(err)); setSending(false); return; }
     await onUploaded();
@@ -124,9 +136,20 @@ function Upload({ projectId, firstDraft, onUploaded, onCancel }: { projectId: st
         Pick the script file. It's read here on your device, and only its text is saved: the file itself isn't uploaded or kept.
         Final Draft (.fdx), Fountain, PDF, Word (.docx) and plain text work. For a Google Doc, choose File, Download, Microsoft Word first.
       </p>
-      <label className="label">Draft name
-        <input className="field" value={label} maxLength={80} required placeholder="e.g. White draft or Blue revision" onChange={(e) => setLabel(e.target.value)} />
-      </label>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+        <label className="label">Revision color
+          <span className="flex items-center gap-2">
+            <span className="color-chip revision-chip" style={{ background: revisionPaper(color) ?? undefined }} aria-hidden="true" />
+            <select className="field" value={color} onChange={(e) => pickColor(e.target.value as ScriptColor)}>
+              {REVISION_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </span>
+        </label>
+        <label className="label">Draft name
+          <input className="field" value={label} maxLength={80} required placeholder="e.g. White draft or Blue revision" onChange={(e) => { setLabel(e.target.value); setNamed(true); }} />
+        </label>
+      </div>
+      {previous && <p className="hint m-0">Lines new or changed since {previous.version.label} get an asterisk (*) in the margin, and scenes it has that this draft doesn't are marked Omitted.</p>}
       <label className="label">Script file
         <input className="field" type="file" accept={SCRIPT_ACCEPT} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
       </label>
@@ -151,6 +174,7 @@ function Upload({ projectId, firstDraft, onUploaded, onCancel }: { projectId: st
 
 // ---- Step 2: check scenes ------------------------------------------------------------------
 
+
 interface SceneRow {
   id: string; // the heading line
   heading: string;
@@ -165,8 +189,8 @@ type SceneEdit = Partial<Pick<ScriptSceneInput, 'number' | 'set_name' | 'int_ext
 const NEW_SCENE = 'New scene';
 const sceneLabel = (s: Pick<Scene, 'number' | 'set_name'>) => `Scene ${s.number}${s.set_name ? ` · ${s.set_name}` : ''}`;
 
-function CheckScenes({ version, lines, scenes, projectId, setLines, onDone, onCancel }: {
-  version: ScriptVersion; lines: ScriptLine[]; scenes: Scene[]; projectId: string;
+function CheckScenes({ version, lines, previousLines, scenes, projectId, setLines, onDone, onCancel }: {
+  version: ScriptVersion; lines: ScriptLine[]; previousLines: ScriptLine[]; scenes: Scene[]; projectId: string;
   setLines: (l: ScriptLine[]) => void; onDone: () => Promise<void>; onCancel: () => void;
 }) {
   const [edits, setEdits] = useState<Record<string, SceneEdit>>({});
@@ -201,6 +225,10 @@ function CheckScenes({ version, lines, scenes, projectId, setLines, onDone, onCa
     [...taken.values()].some((n) => n > 1) && 'Two headings match the same scene: change one to New scene or another scene.',
     new Set(proposed.map((p) => p.number.trim().toLowerCase())).size < proposed.length && 'Two scenes have the same number.',
   ].filter(Boolean) as string[];
+
+  const omit = useMemo(() => omittedScenes(proposed, previousLines, scenes), [proposed, previousLines, scenes]);
+  const newlyOmitted = omit.filter((o) => scenes.find((s) => s.id === o.scene_id)?.status !== 'omitted')
+    .map((o) => scenes.find((s) => s.id === o.scene_id)!);
 
   const rows = useMemo<SceneRow[]>(() => proposed.map((p) => {
     const s = scenes.find((x) => x.id === p.scene_id);
@@ -258,7 +286,7 @@ function CheckScenes({ version, lines, scenes, projectId, setLines, onDone, onCa
   async function save() {
     setSaving(true);
     setError(null);
-    try { await api.applyScriptScenes(version.id, proposed); } catch (e) { setError(errorText(e)); setSaving(false); return; }
+    try { await api.applyScriptScenes(version.id, proposed, omit); } catch (e) { setError(errorText(e)); setSaving(false); return; }
     setEdits({});
     await onDone();
   }
@@ -271,11 +299,20 @@ function CheckScenes({ version, lines, scenes, projectId, setLines, onDone, onCa
         The scenes found from the script's headings. Double-tap (or double-click) a number or set to change it; tap a dropdown to pick.
       </TableHint>
       <LatticeGrid stateId="project.script.checkScenes" options={options} rows={rows} height={gridHeight(80, rows.length, 520)} on={{ cellValueChanged: editCell }} />
+      {newlyOmitted.length > 0 && (
+        <div className="notice flex flex-col gap-1">
+          <p className="m-0 font-semibold">{newlyOmitted.length === 1 ? 'One scene isn\'t' : `${newlyOmitted.length} scenes aren't`} in this draft, so {newlyOmitted.length === 1 ? 'it' : 'they'}'ll be marked Omitted:</p>
+          <ul className="m-0 pl-5">
+            {newlyOmitted.map((s) => <li key={s.id}>{sceneLabel(s)}{s.status === 'scheduled' ? ' (on a shoot day: take it off the day\'s schedule)' : s.status === 'shot' ? ' (already shot)' : ''}</li>)}
+          </ul>
+          <p className="m-0 text-sm">An omitted scene keeps its number, its breakdown and its notes, and shows as "OMITTED" in the script. If a heading here is really one of them, pick it in Adds or matches instead.</p>
+        </div>
+      )}
       {problems.map((p) => <p key={p} className="error m-0">{p}</p>)}
       {error && <p className="error m-0">{error}</p>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button type="button" className="btn" data-pin="2" disabled={saving || !proposed.length || problems.length > 0} onClick={save}>
-          {saving ? 'Saving…' : `Save scenes and continue (${[adding && `add ${adding}`, matching && `match ${matching}`].filter(Boolean).join(', ') || 'none'})`}
+          {saving ? 'Saving…' : `Save scenes and continue (${[adding && `add ${adding}`, matching && `match ${matching}`, newlyOmitted.length && `omit ${newlyOmitted.length}`].filter(Boolean).join(', ') || 'none'})`}
         </button>
         {Object.keys(edits).length > 0 && <button type="button" className="btn btn-secondary" onClick={() => setEdits({})}>Undo changes</button>}
         <button type="button" className="btn btn-danger sm:ml-auto" onClick={() => { if (confirmDiscard()) onCancel(); }}>Cancel import</button>

@@ -242,10 +242,13 @@ export function ProjectScenes() {
   useOpenFromLink((id) => scenes.some((s) => s.id === id), open);
 
   const selected = scenes.find((s) => s.id === selectedId) ?? null;
-  const pages = scenes.reduce((n, s) => n + (s.pages_eighths ?? 0), 0);
-  const shots = scenes.reduce((n, s) => n + s.shots, 0);
+  // Omitted scenes (dropped by a later draft) keep their row but don't count.
+  const live = scenes.filter((s) => s.status !== 'omitted');
+  const omitted = scenes.length - live.length;
+  const pages = live.reduce((n, s) => n + (s.pages_eighths ?? 0), 0);
+  const shots = live.reduce((n, s) => n + s.shots, 0);
   const summary = scenes.length
-    ? `${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}${pages ? `, ${pagesLabel(pages)} pages` : ''}${shots ? `, ${shots} ${shots === 1 ? 'shot' : 'shots'}` : ''}`
+    ? `${live.length} ${live.length === 1 ? 'scene' : 'scenes'}${pages ? `, ${pagesLabel(pages)} pages` : ''}${shots ? `, ${shots} ${shots === 1 ? 'shot' : 'shots'}` : ''}${omitted ? `, ${omitted} omitted` : ''}`
     : undefined;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;

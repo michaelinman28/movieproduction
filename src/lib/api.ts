@@ -364,21 +364,28 @@ export type ScriptLineKind = 'heading' | 'action' | 'character' | 'dialogue' | '
 export type ScriptImportStep = 'scenes' | 'characters' | 'done';
 export interface ScriptVersion {
   id: string; project_id: string; label: string; format: ScriptFormat; file_name: string | null; page_count: number | null;
+  /** Its revision color (White, Blue, Pink…), or null for drafts from before colors. */
+  color: ScriptColor | null;
   import_step: ScriptImportStep; is_current: boolean; created_by: string | null; created_at: string; updated_at: string;
 }
+export type ScriptColor = 'white' | 'blue' | 'pink' | 'yellow' | 'green' | 'goldenrod' | 'buff' | 'salmon' | 'cherry';
 export interface ScriptLine {
   id: string; seq: number; kind: ScriptLineKind; text: string; page: number | null; page_y: number | null;
   /** Headings: the number written in the script, and the scene it made or matched. */
   scene_number: string | null; scene_id: string | null;
   /** Character lines: the character who speaks. */
   character_id: string | null;
+  /** New or changed since the draft before: an asterisk in the margin. */
+  revised: boolean;
 }
 export interface ScriptSceneInput {
   line_id: string; scene_id: string | null; number: string; set_name: string | null;
   int_ext: SceneIntExt | null; time_of_day: SceneTime | null; pages_eighths: number | null;
 }
 export interface ScriptCharacterInput { cue: string; character_id: string | null; name?: string | null; kind?: CharacterKind | null }
-export interface ScriptApplyResult { added: number; matched: number; links?: number }
+export interface ScriptApplyResult { added: number; matched: number; links?: number; omitted?: number }
+/** A scene the new draft drops: marked Omitted, kept at this place in the order. */
+export interface ScriptOmit { scene_id: string; sort_order: number }
 export interface ElementCategory { id: string; company_id: string; name: string; sort_order: number; elements: number;
   /** Its highlight color in the script, #rrggbb. */
   color: string }
@@ -658,14 +665,14 @@ export const api = {
   updateCharacterNote: (id: string, body: string) => call<CharacterNote>('PATCH', `/character-notes/${enc(id)}`, { body }),
   deleteCharacterNote: (id: string) => call<void>('DELETE', `/character-notes/${enc(id)}`),
   scriptVersions: (projectId: string) => call<ScriptVersion[]>('GET', `/projects/${enc(projectId)}/script-versions`),
-  importScript: (projectId: string, b: { label: string; format: ScriptFormat; file_name?: string | null; page_count?: number | null; lines: { kind: ScriptLineKind; text: string; page?: number | null; page_y?: number | null; scene_number?: string | null }[] }) =>
+  importScript: (projectId: string, b: { label: string; format: ScriptFormat; file_name?: string | null; page_count?: number | null; color?: ScriptColor | null; lines: { kind: ScriptLineKind; text: string; page?: number | null; page_y?: number | null; scene_number?: string | null; revised?: boolean }[] }) =>
     call<ScriptVersion>('POST', `/projects/${enc(projectId)}/script-versions`, b),
-  updateScriptVersion: (id: string, b: { label?: string; import_step?: 'scenes' | 'characters' }) => call<ScriptVersion>('PATCH', `/script-versions/${enc(id)}`, b),
+  updateScriptVersion: (id: string, b: { label?: string; color?: ScriptColor | null; import_step?: 'scenes' | 'characters' }) => call<ScriptVersion>('PATCH', `/script-versions/${enc(id)}`, b),
   deleteScriptVersion: (id: string) => call<void>('DELETE', `/script-versions/${enc(id)}`),
   deleteScript: (projectId: string) => call<void>('DELETE', `/projects/${enc(projectId)}/script`),
   scriptLines: (versionId: string) => call<ScriptLine[]>('GET', `/script-versions/${enc(versionId)}/lines`),
   updateScriptLine: (id: string, b: { kind?: ScriptLineKind; scene_number?: string | null }) => call<ScriptLine>('PATCH', `/script-lines/${enc(id)}`, b),
-  applyScriptScenes: (versionId: string, scenes: ScriptSceneInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/scenes`, { scenes }),
+  applyScriptScenes: (versionId: string, scenes: ScriptSceneInput[], omit: ScriptOmit[] = []) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/scenes`, { scenes, omit }),
   applyScriptCharacters: (versionId: string, characters: ScriptCharacterInput[]) => call<ScriptApplyResult>('POST', `/script-versions/${enc(versionId)}/characters`, { characters }),
   scriptTags: (versionId: string) => call<ScriptTag[]>('GET', `/script-versions/${enc(versionId)}/tags`),
   scriptPasses: (projectId: string) => call<ScriptPass[]>('GET', `/projects/${enc(projectId)}/script-passes`),

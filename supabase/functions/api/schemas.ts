@@ -431,7 +431,7 @@ export const LocationUpdate = LocationInput.partial().openapi('LocationUpdate');
 
 export const SceneIntExt = z.enum(['int', 'ext', 'int_ext']).openapi('SceneIntExt', { description: 'Interior, exterior, or both' });
 export const SceneTime = z.enum(['day', 'night', 'dawn', 'dusk']).openapi('SceneTime');
-export const SceneStatus = z.enum(['not_scheduled', 'scheduled', 'shot']).openapi('SceneStatus');
+export const SceneStatus = z.enum(['not_scheduled', 'scheduled', 'shot', 'omitted']).openapi('SceneStatus', { description: 'Omitted: a later draft of the script dropped it; it keeps its number' });
 export const SceneBreakdown = z.enum(['not_started', 'in_progress', 'done']).openapi('SceneBreakdown');
 
 export const Scene = z.object({
@@ -1317,6 +1317,8 @@ export const MoneyIn = z.object({
 export const ScriptFormat = z.enum(['fdx', 'fountain', 'pdf', 'docx', 'text']).openapi('ScriptFormat', { description: 'The kind of file the draft was read from: Final Draft, Fountain, PDF, Word, or plain text' });
 export const ScriptLineKind = z.enum(['heading', 'action', 'character', 'dialogue', 'parenthetical', 'transition', 'shot', 'lyric', 'centered'])
   .openapi('ScriptLineKind', { description: 'What a line of the script is: a scene heading, action, a character\'s name above dialogue, dialogue, a parenthetical, a transition, a shot, a lyric, or centered text' });
+export const ScriptColor = z.enum(['white', 'blue', 'pink', 'yellow', 'green', 'goldenrod', 'buff', 'salmon', 'cherry'])
+  .openapi('ScriptColor', { description: 'A draft\'s revision color, in the industry order' });
 export const ScriptImportStep = z.enum(['scenes', 'characters', 'done']).openapi('ScriptImportStep', { description: 'Where the draft\'s import stands: checking scenes, confirming characters, or done' });
 
 export const ScriptVersion = z.object({
@@ -1326,6 +1328,7 @@ export const ScriptVersion = z.object({
   format: ScriptFormat,
   file_name: nullableText.openapi({ description: 'The file it was read from. The file itself is not kept.' }),
   page_count: z.number().int().nullable(),
+  color: ScriptColor.nullable(),
   import_step: ScriptImportStep,
   is_current: z.boolean().openapi({ description: 'The draft the Script page shows' }),
   created_by: Uuid.nullable(),
@@ -1343,6 +1346,7 @@ export const ScriptLine = z.object({
   scene_number: nullableText.openapi({ description: 'Headings: the scene number written in the script' }),
   scene_id: Uuid.nullable().openapi({ description: 'Headings: the scene it made or matched' }),
   character_id: Uuid.nullable().openapi({ description: 'Character lines: the character who speaks' }),
+  revised: z.boolean().openapi({ description: 'New or changed since the draft before (an asterisk in the margin)' }),
 }).openapi('ScriptLine');
 
 export const ScriptLineInput = z.object({
@@ -1351,6 +1355,7 @@ export const ScriptLineInput = z.object({
   page: z.number().int().min(1).max(2000).nullable().optional(),
   page_y: z.number().min(0).max(1).nullable().optional(),
   scene_number: z.string().trim().max(20).nullable().optional(),
+  revised: z.boolean().optional(),
 });
 
 export const ScriptVersionCreate = z.object({
@@ -1358,11 +1363,13 @@ export const ScriptVersionCreate = z.object({
   format: ScriptFormat,
   file_name: z.string().trim().max(255).nullable().optional(),
   page_count: z.number().int().min(0).max(2000).nullable().optional(),
+  color: ScriptColor.nullable().optional(),
   lines: z.array(ScriptLineInput).min(1).max(20000).openapi({ description: 'The draft\'s lines in order, as read from the file in the browser' }),
 }).openapi('ScriptVersionCreate');
 
 export const ScriptVersionUpdate = z.object({
   label: z.string().trim().min(1).max(80).optional(),
+  color: ScriptColor.nullable().optional(),
   import_step: z.enum(['scenes', 'characters']).optional().openapi({ description: 'Go back to a step of the import' }),
 }).openapi('ScriptVersionUpdate');
 
@@ -1381,6 +1388,10 @@ export const ScriptSceneApply = z.object({
     time_of_day: SceneTime.nullable(),
     pages_eighths: z.number().int().min(0).max(8000).nullable(),
   })).max(5000),
+  omit: z.array(z.object({
+    scene_id: Uuid.openapi({ description: 'A scene the last draft had and this one drops' }),
+    sort_order: z.number().int().min(0).openapi({ description: 'Where it stays in the script\'s order (between the scenes around it)' }),
+  })).max(5000).optional().openapi({ description: 'Scenes to mark Omitted: they keep their number and place' }),
 }).openapi('ScriptSceneApply');
 
 export const ScriptCharacterApply = z.object({
@@ -1396,6 +1407,7 @@ export const ScriptApplyResult = z.object({
   added: z.number().int().openapi({ description: 'Scenes or characters added' }),
   matched: z.number().int().openapi({ description: 'Existing scenes or characters linked' }),
   links: z.number().int().optional().openapi({ description: 'Characters newly linked to scenes' }),
+  omitted: z.number().int().optional().openapi({ description: 'Scenes marked Omitted' }),
 }).openapi('ScriptApplyResult');
 
 export const ScriptTagKind = z.enum(['character', 'location', 'element']).openapi('ScriptTagKind');

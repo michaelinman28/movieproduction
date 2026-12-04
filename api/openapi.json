@@ -2403,8 +2403,10 @@
         "enum": [
           "not_scheduled",
           "scheduled",
-          "shot"
-        ]
+          "shot",
+          "omitted"
+        ],
+        "description": "Omitted: a later draft of the script dropped it; it keeps its number"
       },
       "SceneBreakdown": {
         "type": "string",
@@ -8313,6 +8315,9 @@
               "null"
             ]
           },
+          "color": {
+            "$ref": "#/components/schemas/ScriptColor"
+          },
           "import_step": {
             "$ref": "#/components/schemas/ScriptImportStep"
           },
@@ -8342,6 +8347,7 @@
           "format",
           "file_name",
           "page_count",
+          "color",
           "import_step",
           "is_current",
           "created_by",
@@ -8359,6 +8365,25 @@
           "text"
         ],
         "description": "The kind of file the draft was read from: Final Draft, Fountain, PDF, Word, or plain text"
+      },
+      "ScriptColor": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "white",
+          "blue",
+          "pink",
+          "yellow",
+          "green",
+          "goldenrod",
+          "buff",
+          "salmon",
+          "cherry",
+          null
+        ],
+        "description": "A draft's revision color, in the industry order"
       },
       "ScriptImportStep": {
         "type": "string",
@@ -8396,6 +8421,9 @@
             "minimum": 0,
             "maximum": 2000
           },
+          "color": {
+            "$ref": "#/components/schemas/ScriptColor"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -8430,6 +8458,9 @@
                     "null"
                   ],
                   "maxLength": 20
+                },
+                "revised": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -8470,6 +8501,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "color": {
+            "$ref": "#/components/schemas/ScriptColor"
           },
           "import_step": {
             "type": "string",
@@ -8536,6 +8570,10 @@
             "format": "uuid",
             "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
             "description": "Character lines: the character who speaks"
+          },
+          "revised": {
+            "type": "boolean",
+            "description": "New or changed since the draft before (an asterisk in the margin)"
           }
         },
         "required": [
@@ -8547,7 +8585,8 @@
           "page_y",
           "scene_number",
           "scene_id",
-          "character_id"
+          "character_id",
+          "revised"
         ]
       },
       "ScriptLineUpdate": {
@@ -8586,6 +8625,10 @@
           "links": {
             "type": "integer",
             "description": "Characters newly linked to scenes"
+          },
+          "omitted": {
+            "type": "integer",
+            "description": "Scenes marked Omitted"
           }
         },
         "required": [
@@ -8654,6 +8697,31 @@
               ]
             },
             "maxItems": 5000
+          },
+          "omit": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scene_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+                  "description": "A scene the last draft had and this one drops"
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Where it stays in the script's order (between the scenes around it)"
+                }
+              },
+              "required": [
+                "scene_id",
+                "sort_order"
+              ]
+            },
+            "maxItems": 5000,
+            "description": "Scenes to mark Omitted: they keep their number and place"
           }
         },
         "required": [
@@ -22739,7 +22807,7 @@
           }
         ],
         "summary": "Import step 1: add or match the scenes, one per scene heading (company admins)",
-        "description": "Each heading line either matches an existing scene (whose number, set, INT/EXT, time of day and pages are updated) or adds a new one. The scenes take the script's order. Then the import moves on to confirming characters.",
+        "description": "Each heading line either matches an existing scene (whose number, set, INT/EXT, time of day and pages are updated) or adds a new one. The scenes take the script's order. A matched scene that was Omitted comes back (Scheduled if it's on a shoot day). Scenes in `omit` are marked Omitted and keep their number at the place given. Then the import moves on to confirming characters.",
         "parameters": [
           {
             "schema": {

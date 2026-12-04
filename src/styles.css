@@ -136,6 +136,7 @@
 .task-pill-loc-not_using { color: var(--color-muted); text-decoration: line-through; }
 .task-pill-scene-scheduled { border-color: #b7791f; color: #92400e; background: #fef3c7; }
 .task-pill-scene-shot { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
+.task-pill-scene-omitted { border-color: var(--color-line); color: var(--color-muted); background: transparent; text-decoration: line-through; }
 :root[data-theme='dark'] .task-pill-scene-scheduled { border-color: #d69e2e; color: #fcd34d; background: #3a2a0b; }
 .task-pill-el-sourced { border-color: #b7791f; color: #92400e; background: #fef3c7; }
 .task-pill-el-ready { border-color: var(--color-accent); color: var(--color-accent-strong); background: var(--color-accent-soft); }
@@ -938,6 +939,19 @@ a.mention:hover { text-decoration: underline; }
 .script-page { display: flex; align-items: center; gap: 0.5rem; margin: 1.5em 0 0.5em; color: var(--color-muted); font-size: 0.75rem; }
 .script-page::before { content: ""; flex: 1; border-top: 1px dashed var(--color-line); }
 .script-text > .script-line:first-child { margin-top: 0; }
+.kbd { display: inline-block; min-width: 1.25rem; padding: 0 0.3rem; border: 1px solid var(--color-field-line); border-bottom-width: 2px; border-radius: 0.3rem;
+  font: 600 0.75rem/1.25rem ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; color: var(--color-muted); background: var(--color-surface); }
+.script-keys { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 0.75rem; margin: 0 0 0.75rem; padding: 0.75rem; font-size: 0.875rem;
+  border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); }
+.script-keys dt { white-space: nowrap; }
+.script-keys dd { margin: 0; color: var(--color-muted); }
+.revision-chip { border: 1px solid var(--color-field-line); }
+/* A scene a later draft dropped, kept at its number. */
+.script-omitted .script-words { color: var(--color-muted); letter-spacing: 0.05em; }
+/* A line new or changed in this draft: an asterisk in the right margin, like a printed revision. */
+.script-star { position: absolute; right: -0.65rem; top: 0; font-weight: 700; color: var(--color-fg); }
+@media (min-width: 640px) { .script-star { right: -1.15rem; } }
+@media print { .script-star { color: #000; } }
 
 /* ---- Highlight colors (element categories, the Script page) ---- */
 .color-chip { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 9999px; margin-right: 0.4rem; vertical-align: -0.1rem; flex-shrink: 0; }

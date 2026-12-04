@@ -8,7 +8,9 @@ import { parseFountain } from '../src/lib/script/fountain';
 import { pagesFrom, parsePdfPages } from '../src/lib/script/pdf';
 import { cueName, eighthsText, layOutPages, readHeading, sceneEighths, titleCase } from '../src/lib/script/text';
 import type { ParsedLine, RawLine } from '../src/lib/script/types';
+import type { Scene } from '../src/lib/api';
 import { carryHighlights, draftChanges } from '../src/lib/script/carry';
+import { omittedScenes, revisedLines, nextRevisionColor } from '../src/lib/script/revisions';
 import { lineSegments, markBackground, otherMentions, sceneAt, snapSpan } from '../src/lib/script/tags';
 import type { ScriptLine, ScriptTag } from '../src/lib/api';
 
@@ -155,6 +157,23 @@ expect('pdf: scene lengths', [...pdfEighths.values()].every((n) => n >= 1 && n <
   const d = draftChanges(old, neu);
   expect('changes: added, cut, changed, same', d.added.map((x) => x.number).join() === '4' && d.cut.map((x) => x.number).join() === '3'
     && d.changed.map((x) => x.number).join() === '1' && d.same === 1 && d.changed[0].headId === 'b0', d);
+}
+
+{
+  const A = (kind: string, text: string) => ({ kind, text });
+  const before = [A('heading', 'INT. KITCHEN - DAY'), A('action', 'Rain on the windows.'), A('character', 'GRACE'), A('dialogue', 'It came down.')];
+  const after = [A('heading', 'INT. KITCHEN - DAY'), A('action', 'Rain  on the WINDOWS.'), A('character', 'GRACE'), A('dialogue', 'It came down hard.'), A('dialogue', 'It came down.'), A('dialogue', 'It came down.'), A('action', '')];
+  expect('revised: changed and extra lines only (spacing and case don\'t count)', revisedLines(after, before).join() === 'false,false,false,true,false,true,false', revisedLines(after, before));
+  expect('revised: a first draft has none', revisedLines(after, []).every((x) => !x));
+  expect('colors: White, Blue … Cherry, then round again', nextRevisionColor('white') === 'blue' && nextRevisionColor('cherry') === 'white' && nextRevisionColor(null) === 'blue');
+  const S = (id: string, sort_order: number, status: Scene['status'] = 'not_scheduled') => ({ id, sort_order, status });
+  const prev = ['s1', 's2', 's3', 's4', 's5'].map((scene_id) => ({ kind: 'heading' as const, scene_id }));
+  const scenes = [S('s1', 10), S('s2', 20), S('s3', 30), S('s4', 40), S('s5', 50), S('s0', 15, 'omitted'), S('hand', 999)];
+  // The new draft keeps 1, 3 and 5, and adds a new scene between 3 and 5.
+  const om = omittedScenes([{ scene_id: 's1' }, { scene_id: 's3' }, { scene_id: null }, { scene_id: 's5' }], prev, scenes);
+  expect('omitted: dropped scenes keep their place after the scene before them', om.map((o) => `${o.scene_id}@${o.sort_order}`).join() === 's0@11,s2@12,s4@21', om);
+  expect('omitted: none without a draft before', omittedScenes([{ scene_id: null }], [], [S('a', 10)]).length === 0);
+  expect('omitted: a scene matched again comes back', omittedScenes([{ scene_id: 's0' }], [], scenes).length === 0);
 }
 
 console.log(`${pass} passed, ${fail} failed`);
