@@ -1533,6 +1533,9 @@ await expect('every function has a fixed search_path', () => db.query(`select co
   await expect('a brand new alert waits a couple of minutes', batch, (b) => !b.some((p) => p.to === 'c@x.com' && p.alerts.some((a) => a.text.includes('Email me'))));
   await db.query(`update alerts set created_at = now() - interval '5 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
   await expect('then it is emailed, saying what it is', batch, (b) => b.some((p) => p.to === 'c@x.com' && p.name === 'C' && p.alerts.some((a) => a.text === 'A gave you a task: Email me' && a.project === 'Mail Test')));
+  await expect('replies go to whoever caused it, when the company has no reply-to', async () => { await db.query(`update alerts set emailed_at = null where kind='task_assigned' and item_id=$1`, [t.id]); return batch(); }, (b) => b.some((p) => p.to === 'c@x.com' && p.reply_to === 'a@x.com' && p.reply_name === 'A' && !p.from_name));
+  await as(U.a, `update companies set email_from_name='Mail Films', email_reply_to='office@mail.com' where id=$1`, [mco.id]);
+  await expect('the company\'s reply-to and name win', async () => { await db.query(`update alerts set emailed_at = null where kind='task_assigned' and item_id=$1`, [t.id]); return batch(); }, (b) => b.some((p) => p.to === 'c@x.com' && p.reply_to === 'office@mail.com' && p.reply_name === 'Mail Films' && p.from_name === 'Mail Films'));
   await expect('and only once', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
   await db.query(`update alerts set emailed_at = now() - interval '1 hour', created_at = now() - interval '3 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
   await expect('an alert that comes back is emailed again', batch, (b) => b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));

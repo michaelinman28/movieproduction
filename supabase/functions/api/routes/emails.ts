@@ -70,6 +70,11 @@ const AlertBatch = z.object({
   people: z.array(z.object({
     to: z.string().email(),
     name: z.string().nullable().optional(),
+    /** The company's send-as name, when the alerts are all from one company that set it. */
+    from_name: z.string().max(80).optional(),
+    /** Where replies go: the company's reply-to address, or the one person who caused the alerts. */
+    reply_to: z.string().email().optional(),
+    reply_name: z.string().max(200).optional(),
     alerts: z.array(z.object({ text: z.string(), project: z.string().nullable().optional() })).min(1),
   })).max(500),
 });
@@ -113,7 +118,11 @@ emails.post('/internal/alert-emails', async (c) => {
   const parsed = AlertBatch.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Not a batch of alert emails' }, 400);
   const app = appUrl ?? 'https://movie-prod.netlify.app/';
-  const result = await sendMail(mail, parsed.data.people.map((p) => ({ to: [p.to], ...alertEmail(p, app) })));
+  const result = await sendMail(mail, parsed.data.people.map((p) => ({
+    to: [p.to], ...alertEmail(p, app),
+    fromName: p.from_name?.replace(/["<>]/g, '') || undefined,
+    replyTo: p.reply_to ? { name: (p.reply_name ?? p.reply_to).replace(/["<>]/g, ''), address: p.reply_to } : undefined,
+  })));
   if (result.failed.length) console.error(`Alert emails: ${result.sent} sent, ${result.failed.length} not sent`, result.failed.map((f) => f.error));
   return c.json(result, 200);
 });

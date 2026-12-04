@@ -26,7 +26,9 @@ A company admin can make the company's emails look like they come from the compa
 3. To send replies to the production office instead of to whoever sent the email, type its address in **Replies go to**.
 4. Tap **Save**.
 
-Leave both empty to use "Movie Production" and send replies to the sender. The emails still go out from the app's own address. Alert emails always come from Movie Production, since one email can cover several companies.
+Leave both empty to use "Movie Production" and send replies to the sender. The emails still go out from the app's own address.
+
+Alert emails follow the same settings: each person gets one alert email per company, from the company's name, with replies going to its reply address. Without a reply address, replying to an alert email reaches the person who caused it (for example whoever gave you the task).
 
 ## If an email doesn't go
 

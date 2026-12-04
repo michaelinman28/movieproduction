@@ -25,7 +25,8 @@ An alert goes away by itself when it no longer applies: the task is given to som
 
 Your alerts also come to you by email, so you see them away from the app:
 
-- They come a few minutes after they happen, gathered into one email, with a link to your Alerts.
+- They come a few minutes after they happen, gathered into one email (one per company), with a link to your Alerts.
+- Replying goes to your company's reply address, if it has one, or else to the person who caused the alert.
 - An alert you've already read, or one that went away by itself, isn't emailed.
 - To stop them, open **Your profile** from the account menu and untick **Email me my alerts** under **Alert emails**. Your alerts still show under the bell.
 
