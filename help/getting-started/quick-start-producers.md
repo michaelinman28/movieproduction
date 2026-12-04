@@ -46,7 +46,7 @@ On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates a
 3. Under **Schedule**, add the day's scenes in order, plus meal breaks and company moves.
 4. Under **Who's called**, add people one by one, or tap **Call everyone**. Give each person a call time.
 5. Tap **Open call sheet**, check it, and tap **Send version 1**.
-6. Tell people it's ready: **Email everyone**, or send each person their own link from **Personal links**.
+6. Tell people it's ready: **Email everyone**, or send each person their own link under **Send and share**, **Personal links**.
 
 Each person's line shows Waiting, Viewed or Confirmed, so you can see who still needs a nudge.
 

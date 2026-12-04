@@ -4,6 +4,7 @@ import { CallSheetDocument, type SheetData, type SheetLinks } from '../../compon
 import { SheetViewSwitch, ownSheet, useSheetMode } from '../../components/SheetViewSwitch';
 import { itemPath } from '../../lib/links';
 import { Section } from '../../components/Section';
+import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { PrintButtons } from '../../components/PrintButtons';
 import { api, type CallSheet } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -141,91 +142,98 @@ export function CallSheetPage() {
         </div>
       )}
 
-      {mode === 'full' && <div className="no-print flex flex-col gap-4">
-      <Section id="callSheet.send" title="Send" summary={day.version ? `Version ${day.version}, ${day.confirmed} of ${day.called} confirmed` : 'Not sent yet'}>
-        <div className="flex flex-col gap-2" data-pin-scope>
-          <p className="m-0 text-sm">
-            {day.version
-              ? <>Version {day.version} was sent {day.sent_at ? new Date(day.sent_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''}. Changes to the day reach people when you send a new version.</>
-              : <>Check the sheet below, then send it. Everyone called gets asked to confirm.</>}
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <button className="btn" data-pin disabled={busy || !sheet.calls.length} onClick={send}>Send version {day.version + 1}</button>
-            {day.version > 0 && <a className={`btn no-underline ${justSent ? '' : 'btn-secondary'}`} href={callSheetMailto(sheet, text)}>Email everyone</a>}
-            {day.version > 0 && <button type="button" className="btn btn-secondary" onClick={async () => setCopied(await copyCallSheet(sheet, text))}>Copy message</button>}
-            <PrintButtons layout={project.call_sheet_layout} className="btn btn-secondary" />
-          </div>
-          {!sheet.calls.length && <p className="hint m-0">Call people on the day first (Shoot days page).</p>}
-          {copied === true && <p className="hint m-0">Copied. Paste it into a text, chat or email.</p>}
-          {copied === false && <p className="error m-0">Your browser didn't allow copying. Use Email everyone instead.</p>}
-          {notice && <p className="notice m-0">{notice}</p>}
-          {error && <p className="error m-0">{error}</p>}
-          <p className="hint m-0">Email everyone opens your own email app with everyone called in Bcc and a link to this page, which needs a sign-in. For a view-only call sheet that needs no sign-in, use the Shared link (one page for anyone) or Personal links (each person's own, with Confirm) below.</p>
-        </div>
-      </Section>
+      {mode === 'full' && (
+        // Sending and sharing in one compact panel. Once a version is sent it starts folded (its
+        // summary says how many confirmed), so the sheet itself comes first.
+        <div className="no-print">
+          <Section id="callSheet.sendShare" title="Send and share" defaultCollapsed={day.version > 0}
+            summary={day.version ? `Version ${day.version} sent, ${day.confirmed} of ${day.called} confirmed` : 'Not sent yet'}
+            bodyClassName="flex flex-col gap-4">
+            <div className="flex flex-col gap-2" data-pin-scope>
+              <p className="m-0 text-sm">
+                {day.version
+                  ? <>Version {day.version} was sent {day.sent_at ? new Date(day.sent_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''}. Changes to the day reach people when you send a new version.</>
+                  : <>Check the sheet below, then send it. Everyone called is asked to confirm.</>}
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <button className="btn" data-pin disabled={busy || !sheet.calls.length} onClick={send}>Send version {day.version + 1}</button>
+                {day.version > 0 && <a className={`btn no-underline ${justSent ? '' : 'btn-secondary'}`} href={callSheetMailto(sheet, text)}
+                  title="Opens your email app with everyone called in Bcc and a link to this page (they sign in to read it)">Email everyone</a>}
+                {day.version > 0 && <button type="button" className="btn btn-secondary" onClick={async () => setCopied(await copyCallSheet(sheet, text))}>Copy message</button>}
+                <span className="sm:ml-auto"><PrintButtons layout={project.call_sheet_layout} className="btn-link min-h-11 underline" /></span>
+              </div>
+              {!sheet.calls.length && <p className="hint m-0">Call people on the day first (Shoot days page).</p>}
+              {copied === true && <p className="hint m-0">Copied. Paste it into a text, chat or email.</p>}
+              {copied === false && <p className="error m-0">Your browser didn't allow copying. Use Email everyone instead.</p>}
+              {notice && <p className="notice m-0">{notice}</p>}
+              {error && <p className="error m-0">{error}</p>}
+            </div>
 
-      <Section id="callSheet.shared" title="Shared link" summary={!day.version ? 'After sending' : day.share_token ? (day.share_phones || project.call_sheet_phones ? 'On, with phones' : 'On') : 'Off'}>
-        {day.version ? (
-          <div className="flex flex-col gap-2">
-            <p className="hint m-0">One view-only page of the whole call sheet, the same design as the PDF, for anyone you send it to: no sign-in needed. It never shows emails, and shows phone numbers only if you tick the box. It always shows the latest version sent.</p>
-            {day.share_token ? (
+            {day.version > 0 ? (
               <>
-                <input className="field text-sm" readOnly value={sharedLink(day.share_token)} aria-label="Shared call sheet link" onFocus={(e) => e.currentTarget.select()} />
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  <a className="btn btn-secondary no-underline sm:w-auto" href={sharedLink(day.share_token)} target="_blank" rel="noreferrer">Open</a>
-                  <button type="button" className="btn btn-secondary sm:w-auto" onClick={() => copyShared(day.share_token!)}>Copy link</button>
-                  <a className="btn btn-secondary no-underline sm:w-auto" href={sharedMailto(sheet, day.share_token, text)}>Email</a>
-                  <a className="btn btn-secondary no-underline sm:w-auto" href={sharedSms(sheet, day.share_token, text)}>Text</a>
-                </div>
-                {/* The project's "Show phone numbers on all call sheets" covers the shared link too. */}
-                {project.call_sheet_phones ? (
-                  <p className="hint m-0">Phone numbers show on the shared page: this project shows them on all call sheets (Edit project on the Overview).</p>
-                ) : (
-                  <label className="flex min-h-11 items-center gap-2">
-                    <input type="checkbox" checked={day.share_phones} disabled={sharing}
-                      onChange={(e) => share({ enabled: true, phones: e.target.checked }, e.target.checked ? 'Phone numbers now show on the shared page.' : 'Phone numbers are now hidden on the shared page.')} />
-                    <span>Show phone numbers (cast, crew and each location's on-site contact)</span>
-                  </label>
-                )}
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  <button type="button" className="btn btn-secondary sm:w-auto" disabled={sharing}
-                    onClick={() => { if (window.confirm('Make a new link? The current link stops working for everyone who has it.')) share({ enabled: true, new_link: true }, 'New link made. The old one no longer works.'); }}>Make a new link</button>
-                  <button type="button" className="btn btn-secondary sm:w-auto" disabled={sharing}
-                    onClick={() => { if (window.confirm('Turn off the shared link? It stops working for everyone who has it.')) share({ enabled: false }, 'The shared link is off.'); }}>Turn off</button>
-                </div>
-              </>
-            ) : (
-              <button type="button" className="btn sm:w-auto sm:self-start" disabled={sharing} onClick={() => share({ enabled: true }, 'The shared link is on. Copy it, or email or text it.')}>Turn on shared link</button>
-            )}
-            {shareNote && <p className="notice m-0">{shareNote}</p>}
-          </div>
-        ) : <p className="hint m-0">Send the call sheet first. Then you can turn on one link to the whole sheet to send to anyone.</p>}
-      </Section>
+                <Section id="callSheet.shared" level="h4" title="Shared link" summary={day.share_token ? (day.share_phones || project.call_sheet_phones ? 'On, with phones' : 'On') : 'Off'}>
+                  <div className="flex flex-col gap-2">
+                    <p className="hint m-0">One view-only page of the whole sheet for anyone you send it to, with no sign-in. It never shows emails, and always shows the latest version sent.</p>
+                    {day.share_token ? (
+                      <>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <input className="field text-sm" readOnly value={sharedLink(day.share_token)} aria-label="Shared call sheet link" onFocus={(e) => e.currentTarget.select()} />
+                          <div className="flex gap-2">
+                            <button type="button" className="btn btn-secondary flex-1 sm:w-auto" onClick={() => copyShared(day.share_token!)}>Copy link</button>
+                            <Menu label="Share the shared link" buttonClass="btn btn-secondary gap-2" button={<>Share <span aria-hidden="true">▾</span></>}>
+                              <a role="menuitem" className="menu-item" href={sharedLink(day.share_token)} target="_blank" rel="noreferrer">Open</a>
+                              <a role="menuitem" className="menu-item" href={sharedMailto(sheet, day.share_token, text)}>Email</a>
+                              <a role="menuitem" className="menu-item" href={sharedSms(sheet, day.share_token, text)}>Text</a>
+                              <MenuDivider />
+                              <MenuItem hint="The current link stops working" disabled={sharing}
+                                onSelect={() => { if (window.confirm('Make a new link? The current link stops working for everyone who has it.')) share({ enabled: true, new_link: true }, 'New link made. The old one no longer works.'); }}>Make a new link</MenuItem>
+                              <MenuItem danger disabled={sharing}
+                                onSelect={() => { if (window.confirm('Turn off the shared link? It stops working for everyone who has it.')) share({ enabled: false }, 'The shared link is off.'); }}>Turn off</MenuItem>
+                            </Menu>
+                          </div>
+                        </div>
+                        {/* The project's "Show phone numbers on all call sheets" covers the shared link too. */}
+                        {project.call_sheet_phones ? (
+                          <p className="hint m-0">Phone numbers show on the shared page: this project shows them on all call sheets (Edit project on the Overview).</p>
+                        ) : (
+                          <label className="flex min-h-11 items-center gap-2">
+                            <input type="checkbox" checked={day.share_phones} disabled={sharing}
+                              onChange={(e) => share({ enabled: true, phones: e.target.checked }, e.target.checked ? 'Phone numbers now show on the shared page.' : 'Phone numbers are now hidden on the shared page.')} />
+                            <span>Show phone numbers (cast, crew and each location's on-site contact)</span>
+                          </label>
+                        )}
+                      </>
+                    ) : (
+                      <button type="button" className="btn btn-secondary sm:w-auto sm:self-start" disabled={sharing} onClick={() => share({ enabled: true }, 'The shared link is on. Copy it, or email or text it.')}>Turn on shared link</button>
+                    )}
+                    {shareNote && <p className="notice m-0">{shareNote}</p>}
+                  </div>
+                </Section>
 
-      <Section id="callSheet.links" title="Personal links" summary={day.version ? `${people.length} people` : 'After sending'}>
-        {day.version ? (
-          <div className="flex flex-col gap-2">
-            <p className="hint m-0">Each person's own call sheet page: view only, with their call at the top, and no sign-in needed. Anyone with the link can read it, so send it only to that person. Opening it counts as viewed.</p>
-            <ul className="m-0 flex list-none flex-col p-0">
-              {people.map((c) => (
-                <li key={c.user_id} className="flex flex-col gap-2 border-b border-line py-2 last:border-b-0 sm:flex-row sm:items-center">
-                  <div className="min-w-0 sm:flex-1">
-                    <p className="m-0 font-medium"><Link to={itemPath.teamMember(projectId, c.user_id)} title={`Open ${displayName(c.profile)} on the Team page`}>{displayName(c.profile)}</Link></p>
-                    <p className="m-0 text-sm text-muted">{callStatus(day, c)}{copiedLink === c.user_id ? ' · Link copied' : ''}</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                    <a className="btn btn-secondary no-underline sm:w-auto" href={personalLink(c.link_token)} target="_blank" rel="noreferrer">Open</a>
-                    <button type="button" className="btn btn-secondary sm:w-auto" onClick={() => copyLink(c.user_id, c.link_token)}>Copy link</button>
-                    {c.profile.email && <a className="btn btn-secondary no-underline sm:w-auto" href={personalMailto(sheet, c, text)}>Email</a>}
-                    {c.profile.phone && <a className="btn btn-secondary no-underline sm:w-auto" href={personalSms(sheet, c, text)}>Text</a>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : <p className="hint m-0">Send the call sheet first. Then each person gets their own link here to email, text or copy.</p>}
-      </Section>
-      </div>}
+                <Section id="callSheet.links" level="h4" title="Personal links" summary={`${people.length} people`}>
+                  <p className="hint m-0">Each person's own view-only page, with their call at the top and Confirm, and no sign-in. Send it only to that person. Opening it counts as viewed.</p>
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {people.map((c) => (
+                      <li key={c.user_id} className="flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+                        <div className="min-w-0 flex-1">
+                          <p className="m-0 font-medium"><Link to={itemPath.teamMember(projectId, c.user_id)} title={`Open ${displayName(c.profile)} on the Team page`}>{displayName(c.profile)}</Link></p>
+                          <p className="m-0 text-sm text-muted">{callStatus(day, c)}{copiedLink === c.user_id ? ' · Link copied' : ''}</p>
+                        </div>
+                        <Menu label={`Share ${displayName(c.profile)}'s link`} buttonClass="btn btn-secondary w-auto gap-2" button={<>Share <span aria-hidden="true">▾</span></>}>
+                          <a role="menuitem" className="menu-item" href={personalLink(c.link_token)} target="_blank" rel="noreferrer">Open their page</a>
+                          <MenuItem onSelect={() => copyLink(c.user_id, c.link_token)}>Copy link</MenuItem>
+                          {c.profile.email && <a role="menuitem" className="menu-item" href={personalMailto(sheet, c, text)}>Email it<span className="block text-xs text-muted">{c.profile.email}</span></a>}
+                          {c.profile.phone && <a role="menuitem" className="menu-item" href={personalSms(sheet, c, text)}>Text it<span className="block text-xs text-muted">{c.profile.phone}</span></a>}
+                        </Menu>
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              </>
+            ) : <p className="hint m-0">Once it's sent, you can also share one link to the whole sheet, or each person's own link.</p>}
+          </Section>
+        </div>
+      )}
 
       {shown && <CallSheetDocument sheet={shown} me={mode === 'mine' ? me : null} own={mode === 'mine'} contacts={sheet.calls} phones={Boolean(project.call_sheet_phones)} sectionPrefix="callSheet" layout={project.call_sheet_layout} printYou={false} status={(id) => { const c = sheet.calls.find((x) => x.user_id === id); return c ? callStatus(day, c) : ''; }}
         versionNote={day.version ? `Version ${day.version}` : 'Draft, not sent'} links={links} roster={roster} />}

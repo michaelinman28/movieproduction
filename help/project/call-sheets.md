@@ -27,7 +27,7 @@ The times, locations, weather, hospital and key contacts sit together under **Da
 ## Send it
 
 1. Check the sheet.
-2. Under **Send**, tap **Send version 1**.
+2. Under **Send and share**, tap **Send version 1**. (After the first send, this part starts folded so the sheet comes first: tap **Send and share** to open it. Its line shows how many people have confirmed.)
 3. Tell people: **Email everyone** opens your email app with everyone called in Bcc, or **Copy message** copies it to paste anywhere. Or send each person their own link: see [Personal and shared links](/help/project/call-sheet-links).
 
 If you change the day afterwards, send the next version. Everyone is asked to confirm again.
