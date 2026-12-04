@@ -18,7 +18,7 @@ On the call sheet page, tap **Send and share** to open it (it's folded once the 
 - **Email it** opens your email app with a message to them.
 - **Text it** opens your messages app.
 
-A personal link stops working when the person is taken off the day. Someone who is only cast sees just their own call on it.
+A personal link stops working when the person is taken off the day, and a week after the shoot day. Someone who is only cast sees just their own call on it.
 
 ## Shared link
 
@@ -29,6 +29,8 @@ One link to the whole day's sheet, for anyone: a location owner, a vendor, a day
 3. Tap **Copy link**, or tap **Share** to **Open**, **Email** or **Text** it.
 
 Under **Share**, **Make a new link** stops the old one working, and **Turn off** stops it altogether. The shared link always shows the latest sent version.
+
+The shared link also stops working by itself a week after the shoot day, and if the person who turned it on is no longer crew on the project (they left the project, or now only have cast roles). Anyone on the crew can turn it on again.
 
 ## What links never show
 

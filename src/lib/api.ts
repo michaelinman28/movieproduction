@@ -11,20 +11,49 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+/** Reads give up after 30 seconds, saves after 2 minutes (a big script import takes a while). */
+const TIMEOUT_MS = { read: 30_000, write: 120_000 };
+
+async function send(method: string, path: string, body: unknown, token: string | undefined): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), method === 'GET' ? TIMEOUT_MS.read : TIMEOUT_MS.write);
+  try {
+    return await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const { data } = await supabase.auth.getSession();
-  const headers: Record<string, string> = {};
-  if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const done = method === 'GET' ? null : startWork(method === 'DELETE' ? 'delete' : 'save');
   let res: Response;
   try {
-    res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
+    try {
+      res = await send(method, path, body, data.session?.access_token);
+    } catch (e) {
+      // A dropped connection (patchy Wi-Fi on set): try a read once more. Saves aren't
+      // repeated, since the first one may have gone through.
+      if (method !== 'GET') throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+      res = await send(method, path, body, data.session?.access_token);
+    }
+    // The access token ran out (e.g. the iPad slept): get a fresh one and try once more.
+    if (res.status === 401 && data.session) {
+      const fresh = await supabase.auth.refreshSession();
+      if (fresh.data.session) res = await send(method, path, body, fresh.data.session.access_token);
+    }
+  } catch (e) {
     done?.(false);
-    throw new ApiError(`Can't reach the API at ${BASE}. Is it running?`, 0);
+    const timedOut = e instanceof DOMException && e.name === 'AbortError';
+    throw new ApiError(timedOut
+      ? 'The server took too long to answer. Check your connection and try again.'
+      : import.meta.env.DEV ? `Can't reach the API at ${BASE}. Is it running?` : 'Can\'t reach the server. Check your connection and try again.', 0);
   }
-  if (res.ok && method !== 'GET') announceChange();
+  if (res.ok && method !== 'GET') announceChange(path);
   if (res.status === 204) { done?.(true); return undefined as T; }
   const json = await res.json().catch(() => ({}));
   done?.(res.ok);
@@ -65,10 +94,11 @@ export function watchWork(f: (w: WorkState) => void): () => void {
   return () => { workListeners.delete(f); };
 }
 
-/** Fired on window after any change the API accepts (a save, add, delete…), e.g. so an open History reloads. */
+/** Fired on window after any change the API accepts (a save, add, delete…), e.g. so an open History reloads.
+ * The event's `detail` is the API path that changed (e.g. `/me`). */
 export const DATA_CHANGED = 'mp:data-changed';
-function announceChange() {
-  window.dispatchEvent(new Event(DATA_CHANGED));
+function announceChange(path: string) {
+  window.dispatchEvent(new CustomEvent(DATA_CHANGED, { detail: path }));
 }
 
 export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean }
@@ -765,5 +795,3 @@ export const api = {
   markAllAlertsRead: () => call<void>('POST', '/alerts/read-all'),
   openedCallSheet: (dayId: string) => call<void>('POST', `/shoot-days/${enc(dayId)}/opened`),
 };
-
-export const API_BASE = BASE;

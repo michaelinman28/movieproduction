@@ -18,9 +18,10 @@ export function HeaderAccount({ email }: { email: string | undefined }) {
     let live = true;
     const load = () => api.me().then((p) => { if (live) setName(p.nickname?.trim() || p.full_name?.trim() || ''); }).catch(() => {});
     load();
-    // A change on the Profile page shows here straight away.
-    window.addEventListener(DATA_CHANGED, load);
-    return () => { live = false; window.removeEventListener(DATA_CHANGED, load); };
+    // A change on the Profile page shows here straight away (other saves don't reload it).
+    const onChange = (e: Event) => { if (String((e as CustomEvent).detail ?? '').startsWith('/me')) load(); };
+    window.addEventListener(DATA_CHANGED, onChange);
+    return () => { live = false; window.removeEventListener(DATA_CHANGED, onChange); };
   }, []);
   const shown = name || email || 'Account';
   return (

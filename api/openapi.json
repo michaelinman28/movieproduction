@@ -276,14 +276,16 @@
               "string",
               "null"
             ],
-            "example": "ava@example.com"
+            "example": "ava@example.com",
+            "description": "Null unless it's you, you're their company admin, or you're on a project with them"
           },
           "phone": {
             "type": [
               "string",
               "null"
             ],
-            "example": "404-555-0101"
+            "example": "404-555-0101",
+            "description": "Null unless it's you, you're their company admin, or you're on a project with them"
           },
           "has_account": {
             "type": "boolean",

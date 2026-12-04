@@ -39,6 +39,9 @@ Read ARCHITECTURE.md first. These are the standards every change follows.
 - API routes live in `supabase/functions/api/routes/`, with zod schemas in `schemas.ts`; run `npm run api:spec` after changing them.
 - **Every table is audited** (except `alerts`, which only copies an audited share plus a personal read mark, and `script_lines`, written in bulk per import and covered by its audited `script_versions` row). A new table gets the `"Audit change"` trigger and a branch in `audit_row()` (see the activity log in ARCHITECTURE.md), and a new kind of item gets a History section on its form for admins (`ItemHistory`).
 - Database changes are a new numbered file in `supabase/migrations` (never edit an applied one), with tests in `tests/schema.test.mjs`. Security rules live in the database (row-level security).
+- **Read people through the `people` view** (`peopleById` / `PEOPLE` in `routes/common.ts`), never `profiles`' email or phone: the view blanks contact details the caller may not see (only the person, their admins and people on a project with them see them). Adding a column to `profiles` means running `select public.hide_contact_columns();` again in the migration.
+- **New database functions** can be called by signed-in people only. A function a no-sign-in page needs (like the call sheet links) is granted to `anon` explicitly. Give every function `set search_path = public`.
+- **No inline scripts or third-party hosts in the web app.** The Content Security Policy in `netlify.toml` allows only the app's own files and connections to Supabase; a new outside service needs adding there.
 
 ## Checks
 `npm run typecheck`, `npm run test:db`, `npm run test:help` (every Help link and screenshot exists), `npm run build`.

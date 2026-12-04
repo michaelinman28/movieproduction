@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
 import { Alert, AlertCount, AlertPage, AlertQuery, AlertUpdate, IdParam } from '../schemas.ts';
-import { body, errors, ok, profileFields, router, secured, send } from './common.ts';
+import { body, errors, ok, peopleById, router, secured, send } from './common.ts';
 
 // Your alerts: things that need your attention, such as a journal entry shared with
 // you, a task given to you, someone mentioning you with @ in a note, or (budget managers) a
@@ -82,8 +82,7 @@ async function present(db: Db, rows: Row[]) {
   }
   // Who did it, and who team notes are about.
   const personIds = [...new Set([...actorIds, ...must<Row[]>(teamNotes).map((n) => n.user_id)])];
-  const people = personIds.length ? must<Row[]>(await db.from('profiles').select(profileFields).in('id', personIds)) : [];
-  const person = new Map(people.map((p) => [p.id, p]));
+  const person = await peopleById(db, personIds);
   const label = (e: Row) => {
     if (e.title) return e.title;
     const text = String(e.body ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();

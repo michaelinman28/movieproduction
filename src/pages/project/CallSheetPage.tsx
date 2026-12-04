@@ -173,7 +173,7 @@ export function CallSheetPage() {
               <>
                 <Section id="callSheet.shared" level="h4" title="Shared link" summary={day.share_token ? (day.share_phones || project.call_sheet_phones ? 'On, with phones' : 'On') : 'Off'}>
                   <div className="flex flex-col gap-2">
-                    <p className="hint m-0">One view-only page of the whole sheet for anyone you send it to, with no sign-in. It never shows emails, and always shows the latest version sent.</p>
+                    <p className="hint m-0">One view-only page of the whole sheet for anyone you send it to, with no sign-in. It never shows emails, and always shows the latest version sent. It stops working a week after the shoot day, or if whoever turned it on leaves the crew.</p>
                     {day.share_token ? (
                       <>
                         <div className="flex flex-col gap-2 sm:flex-row">
@@ -211,7 +211,7 @@ export function CallSheetPage() {
                 </Section>
 
                 <Section id="callSheet.links" level="h4" title="Personal links" summary={`${people.length} people`}>
-                  <p className="hint m-0">Each person's own view-only page, with their call at the top and Confirm, and no sign-in. Send it only to that person. Opening it counts as viewed.</p>
+                  <p className="hint m-0">Each person's own view-only page, with their call at the top and Confirm, and no sign-in. Send it only to that person. Opening it counts as viewed. It stops working a week after the shoot day.</p>
                   <ul className="m-0 flex list-none flex-col p-0">
                     {people.map((c) => (
                       <li key={c.user_id} className="flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">

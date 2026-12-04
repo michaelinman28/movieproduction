@@ -56,8 +56,8 @@ const dayLabel = (d: Row) => {
 };
 
 /** How to name items of each kind from their live rows. */
-const NAMERS: Record<string, { cols: string; name: (r: Row) => string | null }> = {
-  profiles: { cols: 'id, full_name, nickname, email', name: personName },
+const NAMERS: Record<string, { from?: string; cols: string; name: (r: Row) => string | null }> = {
+  profiles: { from: 'people', cols: 'id, full_name, nickname, email', name: personName },
   project_locations: { cols: 'id, name', name: (r) => r.name },
   task_categories: { cols: 'id, name', name: (r) => r.name },
   task_tags: { cols: 'id, name', name: (r) => r.name },
@@ -96,7 +96,7 @@ async function namesFor(db: Db, table: string, ids: string[]) {
   if (!want.length) return { names, live };
   const namer = NAMERS[table];
   if (namer) {
-    const rows = must<Row[]>(await db.from(table).select(namer.cols).in('id', want));
+    const rows = must<Row[]>(await db.from(namer.from ?? table).select(namer.cols).in('id', want));
     for (const r of rows) { names.set(r.id, namer.name(r)); live.add(r.id); }
   }
   const missing = want.filter((id) => !names.has(id));
