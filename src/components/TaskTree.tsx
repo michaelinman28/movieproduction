@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { EmptyStart } from './EmptyStart';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
@@ -624,6 +625,12 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       {!calendar && !full && loaded && (chosen.length ? (
         <TaskSummaryBar chosen={chosen} ctx={summaryCtx} onClear={() => (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.()} />
       ) : tasks.length > 0 && <p className="hint">Tick tasks to email or copy a summary of them.</p>)}
+      {loaded && !tasks.length && !full && (
+        <EmptyStart title="No tasks yet" help="project/tasks" helpLabel="How tasks work">
+          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a calendar or Gantt chart from Show.</p>
+          <p>Type a task above and tap Add task. People see the tasks assigned to them on the Overview, under For you.</p>
+        </EmptyStart>
+      )}
       {/* The task's form opens under the table or calendar, which keeps the full width. */}
       <div className="flex flex-col gap-4">
         {!loaded ? <p className="text-muted">Loading tasks…</p> : calendar ? (

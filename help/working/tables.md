@@ -7,6 +7,10 @@ Every list in the app is a table that works the same way: tasks, scenes, people,
 
 {{shots tables}}
 
+## An empty table
+
+A list with nothing in it yet, such as Scenes on a new project, says what goes there, how to add the first one, and links to its help page.
+
 ## Change a value in the table
 
 - **Dropdown cells** (status, person, category, location) show a small arrow. Tap once to open the list, then pick. It saves at once.

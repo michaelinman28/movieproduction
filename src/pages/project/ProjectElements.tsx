@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -240,7 +241,12 @@ export function ProjectElements() {
           <TableHint more="Tap a category, status, scene list, character, owner or location to pick from its list. Double-tap (or double-click) any other cell to type a change.">
             Select an element to edit everything about it, including a note for each scene.
           </TableHint>
-        ) : <p className="hint mb-2">Elements are the things the shoot needs: props, wardrobe, vehicles, animals, effects. You can also add them from a scene's form on the Scenes page.</p>}
+        ) : !fs.full && (
+          <EmptyStart title="No elements yet" help="project/elements" helpLabel="How elements work">
+            <p>Elements are the things the shoot needs: props, wardrobe, vehicles, animals, effects. Each one lists its scenes, so the breakdown sheets and call sheets know what to bring.</p>
+            <p>Type a name above and tap Add element. You can also add them from a scene's form on the Scenes page, or by highlighting the script.</p>
+          </EmptyStart>
+        )}
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (

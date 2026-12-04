@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { EmptyStart } from '../../components/EmptyStart';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -282,7 +283,12 @@ export function ProjectJournal() {
           <TableHint more="Select an entry to read it, or to write and format it if it's yours. Tap Who sees it or Shared with to pick from its list. Double-tap (or double-click) a date, title or tags to type a change. You can only change your own entries. Filter Mentions to see every entry about one scene, day or person.">
             Type in Quick filter to find entries by any word, or select one to read it.
           </TableHint>
-        ) : <p className="hint mb-2">A log of how the production is going. Entries start private: only you see them until you choose who else does.</p>}
+        ) : !fs.full && (
+          <EmptyStart title="No journal entries yet" help="project/journal" helpLabel="How the journal works">
+            <p>A log of how the production is going: what happened on a day, decisions, things to remember. Entries start private: only you see them until you choose who else does.</p>
+            <p>Tap Add entry to write the first one. A title is optional.</p>
+          </EmptyStart>
+        )}
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (

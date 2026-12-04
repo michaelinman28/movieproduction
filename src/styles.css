@@ -123,6 +123,8 @@
   .notice { @apply text-sm text-muted; }
   .error { @apply text-sm text-danger; }
   .hint { @apply text-sm text-muted; }
+  /* An empty table's start: what goes here and how to begin (EmptyStart). */
+  .empty-start { @apply mb-3 flex flex-col gap-2 rounded-xl border border-dashed border-field-line bg-surface p-4 sm:p-5; }
   .grid-link { @apply font-medium no-underline hover:underline; }
   /* A Menu's list (src/components/Menu.tsx) and its rows: 44px tall, full width. */
   .menu-list { @apply flex flex-col rounded-lg border border-line bg-surface py-1 shadow-lg; }
