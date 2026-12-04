@@ -1,8 +1,8 @@
 import { createRoute } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
-import { anonClient, authed, must } from '../context.ts';
+import { anonClient, authed, found, must } from '../context.ts';
 import { Profile, ProfileUpdate, Session, SignIn, SignUp } from '../schemas.ts';
-import { body, errors, ok, send, profileFields, router, secured } from './common.ts';
+import { body, errors, ok, send, PEOPLE, profileFields, router, secured } from './common.ts';
 import { z } from '@hono/zod-openapi';
 
 export const auth = router();
@@ -63,7 +63,7 @@ auth.openapi(createRoute({
   responses: { 200: ok(Profile), 401: errors[401] },
 }), async (c) => {
   const { db, userId } = await authed(c);
-  return send(c, must(await db.from('profiles').select(profileFields).eq('id', userId).single()), 200);
+  return send(c, must(await db.from(PEOPLE).select(profileFields).eq('id', userId).single()), 200);
 });
 
 auth.openapi(createRoute({
@@ -78,5 +78,6 @@ auth.openapi(createRoute({
   if (b.full_name !== undefined) patch.full_name = b.full_name;
   if (b.nickname !== undefined) patch.nickname = b.nickname || null;
   if (b.phone !== undefined) patch.phone = b.phone || null;
-  return send(c, must(await db.from('profiles').update(patch).eq('id', userId).select(profileFields).single()), 200);
+  found(must(await db.from('profiles').update(patch).eq('id', userId).select('id')));
+  return send(c, must(await db.from(PEOPLE).select(profileFields).eq('id', userId).single()), 200);
 });

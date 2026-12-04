@@ -504,6 +504,13 @@ There are three layers, and each one can be run and tested by itself.
   - **Locally on Node:** `npm run api` serves it at http://localhost:8787.
   - **On Supabase Edge Functions (Deno):** deployed as the function `api`, at
     `https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api`.
+- **Hardening:** the API checks each access token's signature locally (`getClaims`, against the
+  project's published signing key) rather than asking Supabase Auth on every request; requests over
+  10 MB are refused; unexpected database errors are logged and answered with a plain message. The web
+  host (`netlify.toml`) sends a Content Security Policy (only the app's own files, and connections only to
+  Supabase), `X-Frame-Options: DENY` and other security headers, and keeps call sheet link pages out of
+  search engines. The app's API client gives up on a request after 30 seconds (2 minutes for saves),
+  retries a read once if the connection drops, and refreshes an expired session once before failing.
 - **Security model:** the API never uses the database's secret key. It calls
   Supabase with the publishable key plus the caller's own access token, so
   every request runs as that person. Row-level security in the database is the
@@ -538,7 +545,17 @@ There are three layers, and each one can be run and tested by itself.
 
 - Supabase Postgres. Each schema change is a numbered SQL migration, applied in order.
 - **Row-level security is on for every table.** Highlights:
-  - You see only the companies you belong to, and the profiles of people in them.
+  - You see only the companies you belong to, and the names of people in them. Phones and
+    emails (a profile's and the extra ones in `person_contacts`) show only to the person, their
+    company's admins and people on a project with them (`can_see_contact`). The API reads people
+    through the `people` view, which blanks the rest; `profiles.email` and `profiles.phone` can't
+    be selected directly (`hide_contact_columns()`; run it again after adding a column to `profiles`).
+  - Database functions: nobody signed out can call any, except the three behind call sheet links
+    (`call_sheet_for_link`, `confirm_call_sheet_link`, `call_sheet_for_share`). New functions are
+    callable by signed-in people only (default privileges); grant `anon` explicitly if a link needs one.
+    Every function has a fixed `search_path`. A test checks both.
+  - Call sheet links stop working a week after the shoot day (`link_cutoff()`), and a day's shared
+    link also stops once whoever turned it on (`shoot_days.share_by`) is no longer crew on the project.
   - You see a project if you're assigned to it, or if you're an admin of its company.
   - Only company admins manage people, projects and custom roles.
   - Everyone on a project, and admins of its company, can work on its tasks and

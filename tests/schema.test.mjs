@@ -14,7 +14,9 @@ grant usage on schema public, auth to authenticated;
 grant execute on all functions in schema auth to authenticated;
 `);
 for (const f of fs.readdirSync('supabase/migrations').sort()) await db.exec(fs.readFileSync('supabase/migrations/' + f, 'utf8'));
-await db.exec(`grant all on all tables in schema public to authenticated; select public.hide_share_token();`);
+await db.exec(`grant all on all tables in schema public to authenticated; select public.hide_share_token(); select public.hide_contact_columns();`);
+// Call sheet links stop working a week after the day; the tests' days are fixed dates, so pin "today".
+await db.exec(`create or replace function public.link_cutoff() returns date language sql stable set search_path = public as $$ select date '2026-01-01' $$`);
 const U = { a:'00000000-0000-0000-0000-00000000000a', b:'00000000-0000-0000-0000-00000000000b', c:'00000000-0000-0000-0000-00000000000c', d:'00000000-0000-0000-0000-00000000000d' };
 for (const [n,id] of Object.entries(U)) await db.query(`insert into auth.users (id,email,raw_user_meta_data) values ($1,$2,$3)`, [id, n+'@x.com', {full_name: n.toUpperCase()}]);
 let pass=0, fail=0;
@@ -38,7 +40,7 @@ await expect('b cannot see company', () => as(U.b, `select * from companies`), l
 await expect('b cannot add self', () => as(U.b, `insert into company_members (company_id,user_id) values ($1,$2)`, [cid,U.b]), isErr);
 await expect('a adds b,c,d', () => as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [cid,U.b,U.c,U.d]), ok);
 await expect('b sees company', () => as(U.b, `select * from companies`), len(1));
-await expect('b sees profiles of company', () => as(U.b, `select * from profiles`), len(4));
+await expect('b sees profiles of company', () => as(U.b, `select * from people`), len(4));
 await expect('standard roles visible', () => as(U.b, `select * from roles where company_id is null`), r => r.length === 32);
 await expect('b non-admin cannot create role', () => as(U.b, `insert into roles (company_id,name) values ($1,'Drone Pilot')`, [cid]), isErr);
 await expect('a creates custom role', () => as(U.a, `insert into roles (company_id,name) values ($1,'Drone Pilot')`, [cid]), ok);
@@ -98,14 +100,14 @@ await expect('unconfirmed account cannot be added', () => as(U.a, `select add_co
 await db.query(`update auth.users set email_confirmed_at=now() where id=$1`, [N]);
 await expect('confirmed account added as admin', () => as(U.a, `select add_company_member($1,'new@x.com', true) r`, [c2]), r => r[0].r === 'added');
 await db.query(`update auth.users set email='renamed@x.com' where id=$1`, [N]);
-await expect('profile email follows sign-in email', () => as(U.a, `select email from profiles where id=$1`, [N]), r => r[0]?.email === 'renamed@x.com');
+await expect('profile email follows sign-in email', () => as(U.a, `select email from people where id=$1`, [N]), r => r[0]?.email === 'renamed@x.com');
 // phone numbers
 const P='00000000-0000-0000-0000-0000000000dd';
 await db.query(`insert into auth.users (id,email,raw_user_meta_data) values ($1,'p@x.com',$2)`, [P, {full_name:'P', phone:' 404 555 0100 '}]);
-await expect('phone from sign-up', () => as(P, `select phone from profiles where id=$1`, [P]), r => r[0]?.phone === '404-555-0100');
-await expect('edit own phone', () => as(U.b, `update profiles set phone='4045550199' where id=$1 returning phone`, [U.b]), len(1));
+await expect('phone from sign-up', () => as(P, `select phone from people where id=$1`, [P]), r => r[0]?.phone === '404-555-0100');
+await expect('edit own phone', async () => { await as(U.b, `update profiles set phone='4045550199' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, len(1));
 await expect('cannot edit others phone', () => as(U.b, `update profiles set phone='4045550111' where id=$1 returning id`, [U.a]), len(0));
-await expect('co-member sees phone', () => as(U.a, `select phone from profiles where id=$1`, [U.b]), r => r[0]?.phone === '404-555-0199');
+await expect('co-member sees phone', () => as(U.a, `select phone from people where id=$1`, [U.b]), r => r[0]?.phone === '404-555-0199');
 // step 3: custom roles
 const [co3] = await as(U.a, `insert into companies (name) values ('Third Co') returning id`);
 const c3 = co3.id;
@@ -222,17 +224,17 @@ const [loc2] = await as(U.a, `insert into project_locations (project_id,name) va
 await expect('only the creator or an admin deletes a location', () => as(U.b, `delete from project_locations where id=$1 returning id`, [loc2.id]), len(0));
 await expect('deleting a location clears it from tasks', async () => { await as(U.b, `delete from project_locations where id=$1`, [loc.id]); return as(U.b, `select location_id from tasks where id=$1`, [lt.id]); }, r => r[0]?.location_id === null);
 // people's details: admins edit name and phone and add contacts; only you change your email
-await expect('admin edits a member name and phone', () => as(U.a, `update profiles set full_name=' Bea B ', phone='(404) 555 0100' where id=$1 returning full_name, phone`, [U.b]), r => r[0]?.full_name === 'Bea B' && r[0]?.phone === '404-555-0100');
+await expect('admin edits a member name and phone', async () => { await as(U.a, `update profiles set full_name=' Bea B ', phone='(404) 555 0100' where id=$1 returning id`, [U.b]); return as(U.a, `select full_name, phone from people where id=$1`, [U.b]); }, r => r[0]?.full_name === 'Bea B' && r[0]?.phone === '404-555-0100');
 await expect('non-admin cannot edit another member', () => as(U.b, `update profiles set full_name='Hacked' where id=$1 returning id`, [U.d]), len(0));
 await expect('outsider cannot edit a member', () => as(E, `update profiles set full_name='Hacked' where id=$1 returning id`, [U.b]), len(0));
 await expect('admin cannot change a member email', () => as(U.a, `update profiles set email='new@x.com' where id=$1`, [U.b]), isErr);
 await expect('you cannot change your profile email directly', () => as(U.b, `update profiles set email='new@x.com' where id=$1`, [U.b]), isErr);
-await expect('you edit your own phone', () => as(U.b, `update profiles set phone='+1 404.555.0199' where id=$1 returning phone`, [U.b]), r => r[0]?.phone === '404-555-0199');
-await expect('sign-in email change still reaches the profile', async () => { await db.query(`update auth.users set email='b2@x.com' where id=$1`, [U.b]); return as(U.b, `select email from profiles where id=$1`, [U.b]); }, r => r[0]?.email === 'b2@x.com');
+await expect('you edit your own phone', async () => { await as(U.b, `update profiles set phone='+1 404.555.0199' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === '404-555-0199');
+await expect('sign-in email change still reaches the profile', async () => { await db.query(`update auth.users set email='b2@x.com' where id=$1`, [U.b]); return as(U.b, `select email from people where id=$1`, [U.b]); }, r => r[0]?.email === 'b2@x.com');
 const [pc1] = await as(U.a, `insert into person_contacts (user_id,kind,value,label) values ($1,'email','  Bea@Work.COM ',' Work ') returning *`, [U.b]);
 await expect('admin adds an email for a member, tidied', () => Promise.resolve([pc1]), r => r[0].value === 'bea@work.com' && r[0].label === 'Work' && r[0].created_by === U.a);
 await expect('the person sees their contacts', () => as(U.b, `select * from person_contacts where user_id=$1`, [U.b]), len(1));
-await expect('company colleague sees the contacts', () => as(U.d, `select * from person_contacts where user_id=$1`, [U.b]), len(1));
+await expect('company colleague on no shared project does not see the contacts', () => as(U.d, `select * from person_contacts where user_id=$1`, [U.b]), len(0));
 await expect('outsider cannot see the contacts', () => as(E, `select * from person_contacts`), len(0));
 await expect('non-admin cannot add contacts for others', () => as(U.d, `insert into person_contacts (user_id,kind,value) values ($1,'phone','404 555 0101')`, [U.b]), isErr);
 await expect('you add your own phone', () => as(U.b, `insert into person_contacts (user_id,kind,value,label) values ($1,'phone','404 555 0102','Home') returning id`, [U.b]), len(1));
@@ -242,10 +244,10 @@ await expect('contact cannot move to another person', () => as(U.a, `update pers
 await expect('non-admin cannot delete others contacts', () => as(U.d, `delete from person_contacts where id=$1 returning id`, [pc1.id]), len(0));
 await expect('admin deletes a member contact', () => as(U.a, `delete from person_contacts where id=$1 returning id`, [pc1.id]), len(1));
 // nicknames
-await expect('admin sets a member nickname, tidied', () => as(U.a, `update profiles set nickname='  Bee ' where id=$1 returning nickname`, [U.b]), r => r[0]?.nickname === 'Bee');
-await expect('you set your own nickname', () => as(U.d, `update profiles set nickname='Dee' where id=$1 returning nickname`, [U.d]), r => r[0]?.nickname === 'Dee');
+await expect('admin sets a member nickname, tidied', async () => { await as(U.a, `update profiles set nickname='  Bee ' where id=$1 returning id`, [U.b]); return as(U.a, `select nickname from people where id=$1`, [U.b]); }, r => r[0]?.nickname === 'Bee');
+await expect('you set your own nickname', async () => { await as(U.d, `update profiles set nickname='Dee' where id=$1 returning id`, [U.d]); return as(U.d, `select nickname from people where id=$1`, [U.d]); }, r => r[0]?.nickname === 'Dee');
 await expect('non-admin cannot set another nickname', () => as(U.d, `update profiles set nickname='X' where id=$1 returning id`, [U.b]), len(0));
-await expect('blank nickname is cleared', () => as(U.b, `update profiles set nickname='  ' where id=$1 returning nickname`, [U.b]), r => r[0]?.nickname === null);
+await expect('blank nickname is cleared', async () => { await as(U.b, `update profiles set nickname='  ' where id=$1 returning id`, [U.b]); return as(U.b, `select nickname from people where id=$1`, [U.b]); }, r => r[0]?.nickname === null);
 await expect('overlong nickname refused', () => as(U.b, `update profiles set nickname=repeat('x', 61) where id=$1`, [U.b]), isErr);
 // project roles start as the person's company roles
 const [co7] = await as(U.a, `insert into companies (name) values ('Role Copy Co') returning id`);
@@ -255,16 +257,18 @@ const [std] = await as(U.a, `select id from roles where company_id is null order
 await as(U.a, `insert into company_member_roles (company_id,user_id,role_id) values ($1,$2,$3),($1,$2,$4)`, [co7.id,U.b,r7.id,std.id]);
 const [p7] = await as(U.a, `insert into projects (company_id,name) values ($1,'Copy Film') returning id`, [co7.id]);
 await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3)`, [p7.id,U.b,U.d]);
+await expect('a colleague on a shared project sees the contacts', () => as(U.d, `select * from person_contacts where user_id=$1`, [U.b]), r => r.length >= 1);
+await expect('and their phone and email', () => as(U.d, `select email, phone from people where id=$1`, [U.b]), r => r[0]?.email && r[0]?.phone);
 await expect('new project member gets their company roles', () => as(U.a, `select role_id from project_member_roles where project_id=$1 and user_id=$2`, [p7.id,U.b]), r => r.length === 2 && r.some(x => x.role_id === r7.id) && r.some(x => x.role_id === std.id));
 await expect('member with no company roles starts with none', () => as(U.a, `select * from project_member_roles where project_id=$1 and user_id=$2`, [p7.id,U.d]), len(0));
 await expect('project roles can then differ', async () => { await as(U.a, `delete from project_member_roles where project_id=$1 and user_id=$2 and role_id=$3`, [p7.id,U.b,std.id]); return as(U.a, `select * from company_member_roles where company_id=$1 and user_id=$2`, [co7.id,U.b]); }, len(2));
 // phone and email formats
-await expect('phone digits become ###-###-####', () => as(U.b, `update profiles set phone='404.555.0123' where id=$1 returning phone`, [U.b]), r => r[0]?.phone === '404-555-0123');
-await expect('leading 1 dropped', () => as(U.b, `update profiles set phone='1 (404) 555-0124' where id=$1 returning phone`, [U.b]), r => r[0]?.phone === '404-555-0124');
-await expect('international kept as + digits', () => as(U.b, `update profiles set phone='+44 20 7946 0958' where id=$1 returning phone`, [U.b]), r => r[0]?.phone === '+442079460958');
+await expect('phone digits become ###-###-####', async () => { await as(U.b, `update profiles set phone='404.555.0123' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === '404-555-0123');
+await expect('leading 1 dropped', async () => { await as(U.b, `update profiles set phone='1 (404) 555-0124' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === '404-555-0124');
+await expect('international kept as + digits', async () => { await as(U.b, `update profiles set phone='+44 20 7946 0958' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === '+442079460958');
 await expect('short phone refused', () => as(U.b, `update profiles set phone='555-0100' where id=$1`, [U.b]), isErr);
 await expect('letters in phone refused', () => as(U.b, `update profiles set phone='404-CALL-NOW' where id=$1`, [U.b]), isErr);
-await expect('blank phone cleared', () => as(U.b, `update profiles set phone='  ' where id=$1 returning phone`, [U.b]), r => r[0]?.phone === null);
+await expect('blank phone cleared', async () => { await as(U.b, `update profiles set phone='  ' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === null);
 await expect('contact phone formatted', () => as(U.b, `insert into person_contacts (user_id,kind,value) values ($1,'phone','4045550177') returning value`, [U.b]), r => r[0]?.value === '404-555-0177');
 await expect('contact email without dot refused', () => as(U.b, `insert into person_contacts (user_id,kind,value) values ($1,'email','bea@work')`, [U.b]), isErr);
 await expect('contact email with space refused', () => as(U.b, `insert into person_contacts (user_id,kind,value) values ($1,'email','bea smith@work.com')`, [U.b]), isErr);
@@ -284,7 +288,7 @@ const [pjP] = await as(U.a, `insert into projects (company_id,name) values ($1,'
 const [ip] = await as(U.a, `select add_project_person($1,' Zed@New.com ','Zed Zee','4045550142') r`, [pjP.id]);
 const zid = ip.r.user_id;
 await expect('admin adds someone without an account to a project', () => Promise.resolve([ip]), r => r[0].r.result === 'invited' && !!zid);
-await expect('waiting profile made', () => as(U.a, `select full_name, email, phone, has_account from profiles where id=$1`, [zid]), r => r[0]?.full_name === 'Zed Zee' && r[0]?.email === 'zed@new.com' && r[0]?.phone === '404-555-0142' && r[0]?.has_account === false);
+await expect('waiting profile made', () => as(U.a, `select full_name, email, phone, has_account from people where id=$1`, [zid]), r => r[0]?.full_name === 'Zed Zee' && r[0]?.email === 'zed@new.com' && r[0]?.phone === '404-555-0142' && r[0]?.has_account === false);
 await expect('they are in the company and project', () => as(U.a, `select (select count(*) from company_members where user_id=$1 and company_id=$2) c, (select count(*) from project_members where user_id=$1 and project_id=$3) p`, [zid, coP.id, pjP.id]), r => Number(r[0].c) === 1 && Number(r[0].p) === 1);
 await expect('non-admin cannot add people to a project', () => as(U.b, `select add_project_person($1,'y@new.com','Y')`, [pjP.id]), isErr);
 await expect('bad email refused when adding', () => as(U.a, `select add_project_person($1,'zed@new','Zed')`, [pjP.id]), isErr);
@@ -292,15 +296,15 @@ await expect('adding the same email again finds the same person', () => as(U.a, 
 const [rl] = await as(U.a, `select id from roles where company_id is null order by name limit 1`);
 await as(U.a, `insert into company_member_roles (company_id,user_id,role_id) values ($1,$2,$3)`, [coP.id, zid, rl.id]);
 const [zt] = await as(U.a, `insert into tasks (project_id,title,assignee_id) values ($1,'Scout barn',$2) returning id`, [pjP.id, zid]);
-await expect('admin fixes a waiting person email', () => as(U.a, `update profiles set email='Zed@New.org' where id=$1 returning email`, [zid]), r => r[0]?.email === 'zed@new.org');
+await expect('admin fixes a waiting person email', async () => { await as(U.a, `update profiles set email='Zed@New.org' where id=$1 returning id`, [zid]); return as(U.a, `select email from people where id=$1`, [zid]); }, r => r[0]?.email === 'zed@new.org');
 await as(U.a, `update profiles set email='zed@new.com' where id=$1`, [zid]);
 await expect('cannot mark yourself as having an account', () => as(U.a, `update profiles set has_account=false where id=$1`, [U.a]), isErr);
 const Z = '00000000-0000-0000-0000-0000000000e1';
 await db.query(`insert into auth.users (id,email,raw_user_meta_data,email_confirmed_at) values ($1,'zed@new.com',$2,null)`, [Z, {full_name:'Zed Z', phone:''}]);
 await expect('unconfirmed sign-up does not claim yet', () => as(U.a, `select has_account from profiles where id=$1`, [zid]), r => r[0]?.has_account === false);
 await db.query(`update auth.users set email_confirmed_at=now() where id=$1`, [Z]);
-await expect('confirming claims the waiting profile', () => as(Z, `select id, full_name, phone, has_account from profiles where id=$1`, [Z]), r => r[0]?.has_account === true && r[0]?.full_name === 'Zed Z' && r[0]?.phone === '404-555-0142');
-await expect('old waiting profile is gone', () => as(U.a, `select * from profiles where id=$1`, [zid]), len(0));
+await expect('confirming claims the waiting profile', () => as(Z, `select id, full_name, phone, has_account from people where id=$1`, [Z]), r => r[0]?.has_account === true && r[0]?.full_name === 'Zed Z' && r[0]?.phone === '404-555-0142');
+await expect('old waiting profile is gone', () => as(U.a, `select id from profiles where id=$1`, [zid]), len(0));
 await expect('claimed person sees the company and project', () => as(Z, `select (select count(*) from companies where id=$1) c, (select count(*) from projects where id=$2) p`, [coP.id, pjP.id]), r => Number(r[0].c) === 1 && Number(r[0].p) === 1);
 await expect('their task and roles moved with them', () => as(Z, `select (select assignee_id from tasks where id=$1) a, (select count(*) from company_member_roles where user_id=$2) r, (select count(*) from project_member_roles where user_id=$2) pr`, [zt.id, Z]), r => r[0].a === Z && Number(r[0].r) === 1 && Number(r[0].pr) === 0);
 const [ip2] = await as(U.a, `select add_company_person($1,'gone@new.com','Gone') r`, [coP.id]);
@@ -1209,7 +1213,7 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('a float with receipts cannot be deleted', () => as(U.b, `delete from petty_cash_floats where id=$1`, [fl.id]), isErr);
   await expect('an empty float can be deleted', () => as(U.b, `delete from petty_cash_floats where id=$1 returning id`, [fl2.id]), len(1));
   await expect('audit logs floats', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_floats' and row_key=$1 limit 1`, [fl.id]), (r) => r[0]?.item_label === 'PC-01: Art department');
-  await expect('audit logs cash moves', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_moves' limit 1`), (r) => r[0]?.item_label?.startsWith('PC-01 cash given'));
+  await expect('audit logs cash moves', () => as(U.a, `select item_label from audit_log where table_name='petty_cash_moves' order by id limit 1`), (r) => r[0]?.item_label?.startsWith('PC-01 cash given'));
   // Money in: funding sources and payments (managers only); totals for viewers.
   await expect('viewer cannot add a funding source', () => as(U.c, `insert into funding_sources (project_id,name) values ($1,'Aunt May')`, [sp.id]), isErr);
   await expect('submitter cannot add a funding source', () => as(U.d, `insert into funding_sources (project_id,name) values ($1,'Aunt May')`, [sp.id]), isErr);
@@ -1454,6 +1458,65 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await expect('deleting the project clears them', () => as(U.a, `delete from projects where id=$1 returning id`, [ap.id]), len(1));
   await expect('nothing left behind', () => db.query(`select count(*)::int n from alerts where project_id=$1`, [ap.id]).then((r) => r.rows[0].n), (n) => n === 0);
   void po;
+}
+// ---- Hardening (2026-12-04) ----
+// Functions: only the call sheet links work without signing in; yes/no helpers about any project can't be called directly.
+await expect('anon can call only the call sheet link functions', () => db.query(`select string_agg(p.proname, ',' order by p.proname) f from pg_proc p where p.pronamespace='public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')`).then((r) => r.rows[0].f),
+  (f) => f === 'call_sheet_for_link,call_sheet_for_share,confirm_call_sheet_link');
+await expect('budget_on cannot be called directly', () => as(U.d, `select budget_on($1)`, [pid]), isErr);
+await expect('script_on cannot be called directly', () => as(U.d, `select script_on($1)`, [pid]), isErr);
+await expect('the security rules still work with them', () => as(U.a, `select can_read_budget($1) r`, [pid]), r => r[0]?.r === false);
+await expect('every function has a fixed search_path', () => db.query(`select count(*)::int n from pg_proc p where p.pronamespace='public'::regnamespace and not exists (select 1 from unnest(coalesce(p.proconfig,'{}')) c where c like 'search_path=%')`).then((r) => r.rows[0].n), (n) => n === 0);
+{
+  // Contact details: only the person, their admins and people on a project with them.
+  const [hco] = await as(U.a, `insert into companies (name) values ('Harden Co') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2),($1,$3)`, [hco.id, U.b, U.d]);
+  const [hp] = await as(U.a, `insert into projects (company_id,name) values ($1,'Hardening') returning id`, [hco.id]);
+  const added = await as(U.a, `select add_company_person($1,'quinn@x.com','Quinn Q','404-555-0177') r`, [hco.id]);
+  const Q = added[0].r.user_id;
+  await expect('a colleague sees the name of someone on no shared project', () => as(U.d, `select full_name, email, phone from people where id=$1`, [Q]), r => r[0]?.full_name === 'Quinn Q' && r[0].email === null && r[0].phone === null);
+  await expect('the admin sees their contact details', () => as(U.a, `select email, phone from people where id=$1`, [Q]), r => r[0]?.email === 'quinn@x.com' && r[0].phone === '404-555-0177');
+  await expect('emails cannot be read from profiles directly', () => as(U.d, `select email from profiles where id=$1`, [Q]), isErr);
+  await expect('phones cannot be read from profiles directly', () => as(U.d, `select phone from profiles`), isErr);
+  await expect('names can', () => as(U.d, `select full_name from profiles where id=$1`, [Q]), r => r[0]?.full_name === 'Quinn Q');
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2),($1,$3),($1,$4)`, [hp.id, U.b, U.d, Q]);
+  await expect('once on a project together, they see them', () => as(U.d, `select email, phone from people where id=$1`, [Q]), r => r[0]?.email === 'quinn@x.com' && r[0].phone === '404-555-0177');
+  await expect('outsiders see nobody', () => as(E, `select * from people where id <> $1`, [E]), len(0));
+
+  // Shared link: stops when the sharer is no longer crew, and a week after the day.
+  await as(U.a, `insert into project_member_roles values ($1,$2,$3),($1,$4,$3)`, [hp.id, U.b, dir.id, U.d]);
+  const [hday] = await as(U.b, `insert into shoot_days (project_id,shoot_date) values ($1,'2027-07-01') returning id`, [hp.id]);
+  await as(U.b, `insert into shoot_day_calls (shoot_day_id,user_id) values ($1,$2)`, [hday.id, U.d]);
+  await as(U.b, `select publish_call_sheet($1)`, [hday.id]);
+  const [{ t: tok }] = await as(U.b, `select share_call_sheet($1, true) t`, [hday.id]);
+  await expect('the shared link records who turned it on', () => db.query(`select share_by from shoot_days where id=$1`, [hday.id]).then((r) => r.rows[0].share_by), (v) => v === U.b);
+  await expect('who turned it on cannot be faked', () => as(U.d, `update shoot_days set share_by=$2 where id=$1 returning id`, [hday.id, U.d]).then(() => db.query(`select share_by from shoot_days where id=$1`, [hday.id])).then((r) => r.rows[0].share_by), (v) => v === U.b);
+  await expect('the shared link works', () => asAnon(`select call_sheet_for_share($1) s`, [tok]), r => r[0]?.s?.day?.id === hday.id);
+  await as(U.a, `delete from project_members where project_id=$1 and user_id=$2`, [hp.id, U.b]);
+  await expect('it stops when whoever turned it on leaves the project', () => asAnon(`select call_sheet_for_share($1) s`, [tok]), r => r[0]?.s === null);
+  const [{ t: tok2 }] = await as(U.d, `select share_call_sheet($1, true, true) t`, [hday.id]);
+  await expect('another crew member can turn it on again', () => asAnon(`select call_sheet_for_share($1) s`, [tok2]), r => r[0]?.s?.day?.id === hday.id);
+  await expect('turning it off clears who turned it on', async () => { await as(U.d, `select share_call_sheet($1, false)`, [hday.id]); return db.query(`select share_by from shoot_days where id=$1`, [hday.id]).then((r) => r.rows[0].share_by); }, (v) => v === null);
+  const [{ t: tok3 }] = await as(U.d, `select share_call_sheet($1, true) t`, [hday.id]);
+  const [dCall] = await db.query(`select link_token from shoot_day_calls where shoot_day_id=$1 and user_id=$2`, [hday.id, U.d]).then((r) => r.rows);
+  await expect('the personal link works before the cutoff', () => asAnon(`select call_sheet_for_link($1) s`, [dCall.link_token]), r => r[0]?.s?.day?.id === hday.id);
+  await db.exec(`create or replace function public.link_cutoff() returns date language sql stable set search_path = public as $$ select date '2027-07-02' $$`);
+  await expect('a week after the day the shared link stops', () => asAnon(`select call_sheet_for_share($1) s`, [tok3]), r => r[0]?.s === null);
+  await expect('and the personal link', () => asAnon(`select call_sheet_for_link($1) s`, [dCall.link_token]), r => r[0]?.s === null);
+  await expect('and confirming from it', () => asAnon(`select confirm_call_sheet_link($1)`, [dCall.link_token]), isErr);
+  await db.exec(`create or replace function public.link_cutoff() returns date language sql stable set search_path = public as $$ select date '2026-01-01' $$`);
+  await expect('the shared link\'s owner stays out of the activity log', () => as(U.a, `select count(*)::int n from audit_log where table_name='shoot_days' and row_key=$1 and (before ? 'share_by' or after ? 'share_by')`, [hday.id]), r => r[0]?.n === 0);
+
+  // Deleting an account that created a company, project and task.
+  const F = 'f0f0f0f0-0000-0000-0000-000000000001';
+  await db.query(`insert into auth.users (id,email) values ($1,'f@x.com')`, [F]);
+  const [fco] = await as(F, `insert into companies (name) values ('F Films') returning id`);
+  await as(F, `insert into company_members (company_id,user_id,is_admin) values ($1,$2,true)`, [fco.id, U.a]);
+  const [fp] = await as(F, `insert into projects (company_id,name) values ($1,'F Project') returning id`, [fco.id]);
+  await as(F, `insert into project_members (project_id,user_id) values ($1,$2)`, [fp.id, F]);
+  await as(F, `insert into tasks (project_id,title) values ($1,'F task')`, [fp.id]);
+  await expect('an account that created things can be deleted', () => db.query(`delete from auth.users where id=$1`, [F]), ok);
+  await expect('what they created stays', () => as(U.a, `select (select created_by from companies where id=$1) c, (select created_by from projects where id=$2) p, (select count(*)::int from tasks where project_id=$2 and created_by is null) t`, [fco.id, fp.id]), r => r[0]?.c === null && r[0].p === null && r[0].t === 1);
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -38,9 +38,15 @@ export async function authed(c: Context<Env>) {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
-  const { data, error } = await db.auth.getUser(token);
-  if (error || !data.user) throw new HTTPException(401, { message: 'Your session has expired. Sign in again.' });
-  return { db, userId: data.user.id };
+  // Checks the token's signature and expiry here (the project signs tokens with an
+  // asymmetric key, published at /auth/v1/.well-known/jwks.json), instead of asking
+  // Supabase Auth on every request. The database checks the same token again.
+  const { data, error } = await db.auth.getClaims(token);
+  const userId = data?.claims?.sub;
+  if (error || !userId || data.claims.role !== 'authenticated') {
+    throw new HTTPException(401, { message: 'Your session has expired. Sign in again.' });
+  }
+  return { db, userId };
 }
 
 interface DbError { message: string; code?: string; details?: string | null }
@@ -51,10 +57,13 @@ export function fail(error: DbError): never {
     error.code === 'PGRST116' ? 404 // .single() found nothing
     : error.code === '42501' ? 403 // row-level security refused
     : error.code === '23505' ? 409 // duplicate
-    : error.code === 'P0001' || error.code?.startsWith('22') || error.code?.startsWith('23') ? 400
+    : error.code === 'P0001' || error.code === 'P0002' || error.code?.startsWith('22') || error.code?.startsWith('23') ? 400
     : 500;
+  // Anything unexpected is logged, not shown: its text can describe the database's insides.
+  if (status === 500) console.error('Database error', error.code, error.message, error.details ?? '');
   const message = status === 404 ? 'Not found, or you do not have access to it.'
     : status === 403 ? 'You do not have permission to do that.'
+    : status === 500 ? 'Something went wrong on the server. Try again, and if it keeps happening, tell your admin.'
     : error.message;
   throw new HTTPException(status, { message });
 }

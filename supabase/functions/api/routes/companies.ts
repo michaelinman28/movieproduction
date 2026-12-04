@@ -4,7 +4,7 @@ import {
   AddPersonResult, Company, CompanyCreate, CompanyMember, CompanyMemberAdd, CompanyMemberUpdate, CompanyUpdate,
   IdParam, MemberParams, Role, RoleCreate, RoleIds, RoleUpdate, RoleWithUsage,
 } from '../schemas.ts';
-import { body, errors, ok, send, profileFields, rolesByUser, router, secured, setRoles } from './common.ts';
+import { body, errors, ok, send, peopleById, rolesByUser, router, secured, setRoles } from './common.ts';
 
 export const companies = router();
 const tags = ['Companies'];
@@ -166,8 +166,7 @@ companies.openapi(createRoute({
   const members = must<{ user_id: string }[]>(m);
   const roles = rolesByUser(must(r));
   const ids = members.map((x) => x.user_id);
-  const profiles = ids.length ? must<{ id: string }[]>(await db.from('profiles').select(profileFields).in('id', ids)) : [];
-  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const byId = await peopleById(db, ids);
   return send(c, members.map(({ user_id, ...rest }) => ({
     user_id, ...rest, profile: byId.get(user_id) ?? { id: user_id, full_name: null, nickname: null, email: null, phone: null, has_account: true },
     role_ids: roles.get(user_id) ?? [],

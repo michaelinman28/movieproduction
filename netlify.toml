@@ -16,6 +16,29 @@
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_BquGY3OdzY50DT65X0Vyzw_uzPowxQM"
   VITE_API_URL = "https://qixblelhruxdzxfaeamz.supabase.co/functions/v1/api"
 
+# Security headers for every page. The Content Security Policy only lets the app load its
+# own files and talk to Supabase (sign-in and the API), so injected script couldn't run or
+# send anything elsewhere. Swagger UI needs inline styles too; nothing needs inline script.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://qixblelhruxdzxfaeamz.supabase.co; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=31536000"
+
+# Call sheet links are private: keep search engines from listing them.
+[[headers]]
+  for = "/sheet/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/call-sheet/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # Swagger UI for the API (api-docs/index.html, built as a second page).
 [[redirects]]
   from = "/api-docs"

@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
 import { IdParam, MentionQuery, ProjectNote, ProjectNotePage, ProjectNoteQuery, SceneNote, TaskNoteInput } from '../schemas.ts';
-import { body, errors, ok, profileFields, router, secured, send, withAuthors } from './common.ts';
+import { body, errors, ok, router, secured, send, withAuthors } from './common.ts';
 
 // Scene notes (many per scene, like task notes), and every note on a project in one
 // list for the Project Notes page. The project journal is separate and isn't here.
@@ -77,7 +77,7 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
     db.from('shots').select('id, scene_id, sort_order, notes, note_by, note_at, updated_at').eq('project_id', id).order('sort_order'),
     db.from('shoot_days').select('id, shoot_date, title, notes, note_by, note_at, note, title_note_by, title_note_at, updated_at').eq('project_id', id),
     db.from('shoot_day_items').select('id, shoot_day_id, label, at_time, note_by, note_at, created_at').eq('project_id', id).eq('kind', 'note'),
-    db.from('shoot_day_calls').select(`shoot_day_id, user_id, note, note_by, note_at, created_at, profile:profiles!shoot_day_calls_user_id_fkey(${profileFields})`).eq('project_id', id).not('note', 'is', null),
+    db.from('shoot_day_calls').select('shoot_day_id, user_id, note, note_by, note_at, created_at').eq('project_id', id).not('note', 'is', null),
   ]).then((rs) => rs.map((r) => must<Row[]>(r)));
   const taskById = new Map(tasks.map((t: Row) => [t.id, t]));
   const sceneById = new Map(scenes.map((s: Row) => [s.id, s]));
@@ -120,7 +120,7 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
   ]).then((rs) => rs.map((r) => must<Row[]>(r)));
   const [taskAuthored, sceneAuthored, charAuthored] = await Promise.all([withAuthors(db, taskNotes), withAuthors(db, sceneNotes), withAuthors(db, charNotes)]);
   // Notes kept in a field record who last wrote them (note_by) and when (note_at).
-  const writerIds = [...new Set([...shots, ...days, ...items, ...calls].flatMap((r: Row) => [r.note_by, r.title_note_by]).filter(Boolean))];
+  const writerIds = [...new Set([...[...shots, ...days, ...items, ...calls].flatMap((r: Row) => [r.note_by, r.title_note_by]), ...calls.map((r: Row) => r.user_id)].filter(Boolean))];
   const writers = new Map((await withAuthors(db, writerIds.map((author_id) => ({ author_id })))).map((w) => [w.author_id, w.author]));
   const writer = (r: Row) => (r.note_by ? writers.get(r.note_by) ?? null : null);
   const titleWriter = (r: Row) => (r.title_note_by ? writers.get(r.title_note_by) ?? null : null);
@@ -174,7 +174,7 @@ async function projectNotes(db: Db, id: string): Promise<Note[]> {
   for (const cl of calls) {
     const d = dayById.get(cl.shoot_day_id);
     out.push({ key: `call:${cl.shoot_day_id}:${cl.user_id}`, source: 'call', note_id: null, body: cl.note, author: writer(cl), at: cl.note_at ?? cl.created_at, edited: false,
-      item: { kind: 'shoot_day', id: cl.shoot_day_id, label: d ? dayLabel(d) : 'Shoot day', detail: `Call for ${personName(cl.profile)}` } });
+      item: { kind: 'shoot_day', id: cl.shoot_day_id, label: d ? dayLabel(d) : 'Shoot day', detail: `Call for ${personName(writers.get(cl.user_id))}` } });
   }
   // Element notes, each element's note for a scene, and a character's look in a scene
   // (these don't record who wrote them).

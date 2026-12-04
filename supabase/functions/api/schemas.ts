@@ -15,8 +15,8 @@ export const Profile = z.object({
   id: Uuid,
   full_name: nullableText.openapi({ example: 'Ava Martinez' }),
   nickname: nullableText.openapi({ example: 'Avi' }),
-  email: nullableText.openapi({ example: 'ava@example.com' }),
-  phone: nullableText.openapi({ example: '404-555-0101' }),
+  email: nullableText.openapi({ example: 'ava@example.com', description: 'Null unless it\'s you, you\'re their company admin, or you\'re on a project with them' }),
+  phone: nullableText.openapi({ example: '404-555-0101', description: 'Null unless it\'s you, you\'re their company admin, or you\'re on a project with them' }),
   has_account: z.boolean().openapi({ description: 'False for someone added by an admin who hasn\'t signed up yet. They join when they sign up with this email.' }),
 }).openapi('Profile');
 

@@ -34,13 +34,23 @@ export function rolesByUser(rows: { user_id: string; role_id: string }[] | null)
 
 export const profileFields = 'id, full_name, nickname, email, phone, has_account';
 
+/** People are read from the "people" view, never from profiles: it leaves out the phone
+ * and email of anyone the caller doesn't share a project with (unless they're their admin). */
+export const PEOPLE = 'people';
+
+/** Profiles by id, from the people view. */
+// deno-lint-ignore no-explicit-any
+export async function peopleById(db: any, ids: string[]): Promise<Map<string, any>> {
+  const want = [...new Set(ids.filter(Boolean))];
+  // deno-lint-ignore no-explicit-any
+  const rows: any[] = want.length ? must(await db.from(PEOPLE).select(profileFields).in('id', want)) : [];
+  return new Map(rows.map((p) => [p.id, p]));
+}
+
 /** Attach each note's author profile (from author_id). */
 // deno-lint-ignore no-explicit-any
 export async function withAuthors<T extends { author_id: string }>(db: any, notes: T[]) {
-  const ids = [...new Set(notes.map((n) => n.author_id))];
-  // deno-lint-ignore no-explicit-any
-  const profiles: any[] = ids.length ? must(await db.from('profiles').select(profileFields).in('id', ids)) : [];
-  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const byId = await peopleById(db, notes.map((n) => n.author_id));
   return notes.map((n) => ({ ...n, author: byId.get(n.author_id) ?? { id: n.author_id, full_name: null, nickname: null, email: null, phone: null, has_account: true } }));
 }
 

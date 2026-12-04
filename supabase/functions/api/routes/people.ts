@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, found, must } from '../context.ts';
 import { IdParam, PersonContact, PersonContactInput, PersonContactUpdate, PersonUpdate, Profile } from '../schemas.ts';
-import { body, errors, ok, profileFields, router, secured, send } from './common.ts';
+import { body, errors, ok, PEOPLE, profileFields, router, secured, send } from './common.ts';
 
 // People's details. You change your own name and phone on /me; a company admin can
 // change the name and phone of anyone in their company, and add more email addresses
@@ -24,7 +24,8 @@ people.openapi(createRoute({
   if (b.nickname !== undefined) patch.nickname = b.nickname || null;
   if (b.phone !== undefined) patch.phone = b.phone || null;
   if (b.email !== undefined) patch.email = b.email;
-  return send(c, found(must(await db.from('profiles').update(patch).eq('id', id).select(profileFields))), 200);
+  found(must(await db.from('profiles').update(patch).eq('id', id).select('id')));
+  return send(c, found(must(await db.from(PEOPLE).select(profileFields).eq('id', id))), 200);
 });
 
 people.openapi(createRoute({

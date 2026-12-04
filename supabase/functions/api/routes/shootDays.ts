@@ -5,7 +5,7 @@ import {
   CallSheet, IdParam, LinkedCallSheet, ShareInput, ShareResult, SharedCallSheet, TokenParam, OrderInput, ShootDay, ShootDayCall, ShootDayCallInput, ShootDayInput, ShootDayItem,
   ShootDayItemInput, ShootDayItemUpdate, ShootDayUpdate, UserParams, WeatherLookup, WeatherResult,
 } from '../schemas.ts';
-import { body, errors, ok, profileFields, rolesByUser, router, secured, send } from './common.ts';
+import { body, errors, ok, peopleById, rolesByUser, router, secured, send } from './common.ts';
 
 // Shoot days and their call sheets. Everyone on the project can plan days, call
 // people and send the call sheet; whoever added a day, or a company admin, deletes
@@ -84,7 +84,7 @@ async function oneDay(db: Db, id: string) {
 /** A day's calls with each person's profile and project roles, cast (with a character) first. */
 async function callsFor(db: Db, day: Row) {
   const [calls, roles, chars, members] = await Promise.all([
-    db.from('shoot_day_calls').select(`*, profile:profiles!shoot_day_calls_user_id_fkey(${profileFields})`).eq('shoot_day_id', day.id),
+    db.from('shoot_day_calls').select('*').eq('shoot_day_id', day.id),
     db.from('project_member_roles').select('user_id, role_id').eq('project_id', day.project_id),
     db.from('characters').select('name, cast_number, actor_id').eq('project_id', day.project_id).not('actor_id', 'is', null)
       .order('cast_number', { ascending: true, nullsFirst: false }).order('name'),
@@ -95,8 +95,10 @@ async function callsFor(db: Db, day: Row) {
   const plays = new Map<string, { name: string; cast_number: number | null }[]>();
   for (const ch of must<Row[]>(chars)) plays.set(ch.actor_id, [...(plays.get(ch.actor_id) ?? []), { name: ch.name, cast_number: ch.cast_number }]);
   const food = new Map(must<Row[]>(members).map((m) => [m.user_id, { needs: m.dietary, allergy: m.dietary_allergy }]));
-  return must<Row[]>(calls).map((c) => ({
-    ...c, role_ids: byUser.get(c.user_id) ?? [], characters: plays.get(c.user_id) ?? [], dietary: food.get(c.user_id) ?? null,
+  const callRows = must<Row[]>(calls);
+  const who = await peopleById(db, callRows.map((c) => c.user_id));
+  return callRows.map((c) => ({
+    ...c, profile: who.get(c.user_id) ?? null, role_ids: byUser.get(c.user_id) ?? [], characters: plays.get(c.user_id) ?? [], dietary: food.get(c.user_id) ?? null,
   }));
 }
 
@@ -350,7 +352,7 @@ shootDays.openapi(createRoute({
 }), async (c) => {
   const r = await anonClient(c).rpc('call_sheet_for_link', { token: c.req.valid('param').token });
   if (r.error) fail(r.error);
-  if (!r.data) throw new HTTPException(404, { message: 'This call sheet link isn\'t working. It may not be sent yet, or you\'re no longer called on this day.' });
+  if (!r.data) throw new HTTPException(404, { message: 'This call sheet link isn\'t working. It may not be sent yet, you may no longer be called on this day, or the day was more than a week ago.' });
   c.header('Cache-Control', 'no-store');
   return send(c, r.data, 200);
 });
@@ -363,7 +365,7 @@ shootDays.openapi(createRoute({
 }), async (c) => {
   const r = await anonClient(c).rpc('confirm_call_sheet_link', { token: c.req.valid('param').token });
   if (r.error) {
-    if (r.error.code === 'P0002') throw new HTTPException(404, { message: 'This call sheet link isn\'t working. It may not be sent yet, or you\'re no longer called on this day.' });
+    if (r.error.code === 'P0002') throw new HTTPException(404, { message: 'This call sheet link isn\'t working. It may not be sent yet, you may no longer be called on this day, or the day was more than a week ago.' });
     fail(r.error);
   }
   return c.body(null, 204);
@@ -398,7 +400,7 @@ shootDays.openapi(createRoute({
 }), async (c) => {
   const r = await anonClient(c).rpc('call_sheet_for_share', { token: c.req.valid('param').token });
   if (r.error) fail(r.error);
-  if (!r.data) throw new HTTPException(404, { message: 'This call sheet link isn\'t working. It may have been turned off or replaced with a new link.' });
+  if (!r.data) throw new HTTPException(404, { message: 'This call sheet link isn\'t working. It may have been turned off or replaced with a new link, or the day was more than a week ago.' });
   c.header('Cache-Control', 'no-store');
   return send(c, r.data, 200);
 });
