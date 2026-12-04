@@ -163,8 +163,8 @@ export function ProjectShootDays() {
   const mdGrid = useRef<MdGrid | null>(null);
   const masterReady = useCallback((g: unknown) => {
     fsGrid.current = g;
-    if (readOnly) return;
     const m = g as MdGrid;
+    if (readOnly || !m.detailOpen) return;
     mdGrid.current = m;
     const toggle = m.toggleDetail.bind(m);
     m.toggleDetail = (n) => { toggle(n); setOpenDays(new Set(m.detailOpen)); };
@@ -193,7 +193,8 @@ export function ProjectShootDays() {
     toolbarButtons: fs.toolbarButtons,
     selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No shoot days yet',
-    ...(readOnly ? {} : {
+    // Only full screen, which has no forms: the normal table has the day's Schedule in its form.
+    ...(readOnly || !fs.full ? {} : {
       masterDetail: true,
       detailHeight: (r: DayRow) => detailHeights.current.get(r.id) ?? detailHeight(r.sceneIds.length + 1),
       detailRenderer: ({ data, container }: { data: DayRow; container: HTMLElement }) => {
@@ -203,7 +204,7 @@ export function ProjectShootDays() {
       },
     }),
     columns: [
-      { field: 'day', header: 'Day', width: readOnly ? 90 : 112, filter: false, sortable: false, pinned: 'left' },
+      { field: 'day', header: 'Day', width: readOnly || !fs.full ? 90 : 112, filter: false, sortable: false, pinned: 'left' },
       // Full screen has no forms: this opens the day's schedule in full screen instead.
       ...(fs.full && !readOnly ? [{
         field: 'scheduleOpen', header: 'Schedule', width: 130, filter: false, sortable: false,
@@ -291,7 +292,7 @@ export function ProjectShootDays() {
   }
 
   // The table grows by its open row details (up to a cap, then it scrolls inside).
-  const openDetailsHeight = Math.min(900, days.filter((d) => openDays.has(d.id))
+  const openDetailsHeight = !fs.full ? 0 : Math.min(900, days.filter((d) => openDays.has(d.id))
     .reduce((h, d) => h + (detailHeights.current.get(d.id) ?? detailHeight(d.scene_ids.length + 1)), 0));
   const selected = days.find((d) => d.id === selectedId) ?? null;
   const sent = days.filter((d) => d.version).length;
@@ -334,9 +335,9 @@ export function ProjectShootDays() {
           )}
         </FullScreenTable>
         {[...detailBoxes].map(([id, box]) => {
-          const day = openDays.has(id) ? days.find((d) => d.id === id) : undefined;
+          const day = fs.full && openDays.has(id) ? days.find((d) => d.id === id) : undefined;
           return day ? createPortal(
-            <ScheduleDetail day={day} scenes={scenes} full={fs.full} onSize={sizeDetail} onEdit={() => (fs.full ? openSchedule(day.id) : open(day.id))} />,
+            <ScheduleDetail day={day} scenes={scenes} onSize={sizeDetail} onEdit={() => openSchedule(day.id)} />,
             box, `${id}:${box.dataset.n ?? ''}`,
           ) : null;
         })}
@@ -556,13 +557,13 @@ const detailGridHeight = (items: number) => (ROW_H === 34 ? 38 : 44) + Math.min(
 const detailHeight = (items: number) => 16 + 44 + 4 + detailGridHeight(items);
 
 /**
- * A day's schedule shown inside its row of the Shoot days table (the arrow in the Day cell):
+ * A day's schedule shown inside its row of the Shoot days table in full screen (the arrow in the Day cell):
  * the same rows and columns as the day's Schedule section, with times and break or move
- * words editable in place. Adding, reordering and deleting stay in the Schedule section
- * ("Edit schedule" opens the day's form there, or its schedule in full screen).
+ * words editable in place. Adding, reordering and deleting stay in the day's schedule
+ * ("Edit schedule" opens it in full screen, like the row's Schedule button).
  */
-function ScheduleDetail({ day, scenes, full, onSize, onEdit }: {
-  day: ShootDay; scenes: Scene[]; full: boolean;
+function ScheduleDetail({ day, scenes, onSize, onEdit }: {
+  day: ShootDay; scenes: Scene[];
   onSize: (dayId: string, items: number) => void; onEdit: () => void;
 }) {
   const { projectId } = useProject();
@@ -602,7 +603,7 @@ function ScheduleDetail({ day, scenes, full, onSize, onEdit }: {
         <span className="flex-1" />
         {error && <span className="error truncate text-sm" title={error}>{error}</span>}
         <button type="button" className="btn-link min-h-11 shrink-0 text-sm underline"
-          title={full ? `Open day ${day.day_number}'s schedule in full screen to add, reorder or delete` : `Open day ${day.day_number}'s form at its Schedule to add, reorder or delete`}
+          title={`Open day ${day.day_number}'s schedule in full screen to add, reorder or delete`}
           onClick={onEdit}>Edit schedule</button>
         <div ref={setColsAt} className="shrink-0" />
       </div>
