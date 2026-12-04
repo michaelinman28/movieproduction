@@ -85,8 +85,8 @@ export function ProfilePage() {
       <Section id="profile.password" title="Password">
         <form className="card w-full max-w-xl" onSubmit={changePassword}>
           <p className="hint m-0">Choose a new password for this account. If you can't sign in, use Forgot password on the sign-in page.</p>
-          <label className="label">New password<PasswordField value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} autoComplete="new-password" /></label>
-          <label className="label">Confirm new password<PasswordField value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} autoComplete="new-password" /></label>
+          <label className="label">New password<PasswordField value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" /></label>
+          <label className="label">Confirm new password<PasswordField value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} autoComplete="new-password" /></label>
           {passwordMessage && <p className={passwordMessage.kind === 'error' ? 'error' : 'notice'}>{passwordMessage.text}</p>}
           <div><button type="submit" className="btn btn-secondary">Save password</button></div>
         </form>
