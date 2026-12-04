@@ -50,9 +50,9 @@ The project's pages are in its menu, in the order a production works:
 - **Money**: Budget, Spending and Money in, for the people who can see them.
 - **Notes and history**: Journal, Project notes and, for admins, Activity.
 
-Each page has an icon beside its name. The menu runs down the left on an iPad or computer, with the group names above each group (a thin line when it's minimized), and across the top on a phone, in the same order. Under it are links back to the company.
+Each page has an icon beside its name. The menu runs down the left on an iPad or computer, with the group names above each group (a thin line when it's minimized), and links back to the company under it. On a phone, tap the button under the project's name (it shows the page you're on, such as **Tasks**) to open the same menu.
 
-To give the page more room on an iPad or computer, tap **Minimize** at the top of the menu. The menu then shows only the icons; point at one with a mouse or trackpad to see its name, and tap the top icon to bring the names back. Your choice is remembered on your device.
+To give the page more room on an iPad or computer, tap **Minimize** at the top of the menu. The menu then becomes a narrow strip of icons with small names under them; tap **Expand** at its top to bring the full menu back. Your choice is remembered on your device. Until you choose, an iPad held upright (or any narrow window) starts with the narrow strip.
 
 On an iPad or computer the menu stays on screen as you scroll the page. If it's taller than the screen, scroll the menu by itself to reach the rest of it. Each page you open from it starts at the top.
 

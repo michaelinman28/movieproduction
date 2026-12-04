@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
-import { supabase, supabaseConfigured } from './lib/supabase';
+import { supabaseConfigured } from './lib/supabase';
 import { SignIn } from './pages/SignIn';
 import { SetPassword } from './pages/SetPassword';
 import { Home } from './pages/Home';
@@ -28,7 +28,6 @@ import { ActivityPage } from './pages/ActivityPage';
 import { ProjectActivity } from './pages/project/ProjectActivity';
 import { SheetLinkPage } from './pages/SheetLinkPage';
 import { SharedSheetPage } from './pages/SharedSheetPage';
-import { ThemeSwitch } from './components/ThemeSwitch';
 import { HeaderAccount } from './components/HeaderAccount';
 import { AlertBell } from './components/AlertBell';
 import { AlertsPage } from './pages/AlertsPage';
@@ -84,14 +83,12 @@ export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <PreviewBanner />
-      {/* Phones: the title may wrap onto two lines so every header button fits at 360px. */}
+      {/* Help, Alerts and the account menu (profile, light/dark, sign out) keep the header to one line on a phone. */}
       <header className="no-print sticky top-0 z-10 flex items-center gap-0.5 border-b border-line bg-surface px-3 py-1 sm:gap-2 sm:px-4">
-        <Link to="/" className="mr-auto min-w-0 font-bold leading-tight text-fg no-underline">Movie Production</Link>
+        <Link to="/" className="mr-auto min-w-0 truncate font-bold leading-tight text-fg no-underline" title="Home: your projects">Movie Production</Link>
         <HelpLink />
         <AlertBell />
         <HeaderAccount email={session.user.email} />
-        <ThemeSwitch />
-        <button className="btn-link shrink-0 whitespace-nowrap text-sm" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </header>
       <PinnedAction />
       <FormScroller />

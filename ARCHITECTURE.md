@@ -618,9 +618,11 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   phone and sits side by side on a laptop.
 - **Project pages have a left nav.** A project's areas (Overview, Tasks, Scenes, Shoot days,
   Locations, Team, Project notes, Journal) are separate pages under `/projects/:id`, framed by
-  `src/pages/project/ProjectLayout.tsx`: the project's name, and a nav that is a left
-  column from `md:` up and a row of tabs (scrolling sideways inside itself) on phones,
-  plus links to the company's pages. The layout loads the project, team, roles and
+  `src/pages/project/ProjectLayout.tsx`: the project's name (smaller, without the status
+  pill, on every page but the Overview), and a nav that is a left column from `md:` up
+  (a narrow rail of icons with small names under them when minimized, and by default below
+  1024px until the person chooses) and, on phones, one button naming the area you're in
+  that opens every area in its groups (`PhoneMenu`), plus links to the company's pages. The layout loads the project, team, roles and
   locations once and hands them to each page (`useProject()`).
 - **One column by default.** Forms stack vertically and buttons go full width on
   phones. A row's form or side panel (such as a person's roles) opens under
@@ -775,7 +777,7 @@ Every screen is designed for a phone first, then enhanced for larger screens.
 ```
 src/                         React app
   components/                LatticeGrid wrapper, TaskTree (grid + panel), TaskCalendar, TaskGantt, Notes (task and scene notes),
-                             TagPicker, RolePicker, ThemeSwitch
+                             TagPicker, RolePicker, ThemeSwitch (sign-in page), Menu
   lib/api.ts                 API client used by every page
   lib/supabase.ts, auth.tsx  Sign-in session only
   pages/                     Companies, Company, Roles, Task settings, Project, Profile, Sign in

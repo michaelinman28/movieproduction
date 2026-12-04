@@ -9,14 +9,15 @@ The app is built for an iPad first and works on a phone. Nothing needs installin
 
 ## On an iPad
 
-- The project menu runs down the left, in groups: **Script**, **Shoot**, **Money** and **Notes and history**. Tap **Minimize** at its top to shrink it to icons and give the page more room.
+- The project menu runs down the left, in groups: **Script**, **Shoot**, **Money** and **Notes and history**. Held upright, an iPad shows it as a narrow strip of icons with small names under them, so tables get more room. Tap **Expand** at its top for the full menu, or **Minimize** to shrink it again; your choice is remembered.
 - Rows, buttons and filters are sized for fingers.
 - Tap where a computer would click, and double-tap where it would double-click.
 - Dragging works for reordering scenes, shots and the schedule.
 
 ## On a phone
 
-- The project menu runs across the top, in the same order as on an iPad. Swipe it sideways to see every page.
+- Under the project's name is a button with the page you're on, such as **Tasks**. Tap it to open the whole project menu, in its groups, with the company's pages at the bottom. Tap a page to go there.
+- Your account, light or dark mode and **Sign out** are in the person icon at the top right.
 - Tables scroll sideways as a whole. Swipe the table to see more columns.
 - Forms stack their fields in one column.
 - The calendar shows a count per day; tap a day to see its tasks.
