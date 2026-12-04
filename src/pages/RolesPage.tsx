@@ -142,12 +142,12 @@ export function RolesPage() {
   }), []);
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
-  if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to companies</Link></p>;
+  if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
   return (
     <section className="flex flex-col gap-6">
       <p className="text-sm text-muted">
-        <Link to="/">Companies</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Roles
+        <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Roles
       </p>
       <header>
         <h1>Roles</h1>

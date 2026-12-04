@@ -15,6 +15,7 @@ import { cashSummary } from '../../lib/moneyIn';
 import { today as todayIso } from '../../lib/spending';
 import { audienceFor, entryName, plainText } from '../../lib/journal';
 import { useAuth } from '../../lib/auth';
+import { ForYou, GettingStarted } from './OverviewForYou';
 
 /** 'YYYY-MM-DD' to e.g. 'Mon, Nov 23'. */
 const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -142,6 +143,89 @@ export function ProjectOverview() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
+      {isAdmin && (
+        <GettingStarted projectId={projectId} hasDetails={!!(project.logline || project.start_date)} teamSize={team.length}
+          tasks={tasks} scenes={scenes} days={days} locations={locations}
+          budget={seesBudget ? (budget === undefined ? true : !!budget) : undefined} />
+      )}
+      <ForYou me={me} projectId={projectId} tasks={tasks} daysAhead={daysAhead} locations={locations} />
+
+      <Section id="project.glance" title="At a glance">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Link to={`${base}/tasks`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+            <span className="text-sm font-semibold text-muted">Tasks</span>
+            {tasks === null ? <span className="text-muted">Loading…</span> : (
+              <>
+                <span className="text-2xl font-bold">{open.length} open</span>
+                <span className={late.length ? 'task-overdue' : 'hint'}>{late.length ? `${late.length} overdue` : 'Nothing overdue'}</span>
+              </>
+            )}
+          </Link>
+          <Link to={`${base}/scenes`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+            <span className="text-sm font-semibold text-muted">Scenes</span>
+            {scenes === null ? <span className="text-muted">Loading…</span> : (
+              <>
+                <span className="text-2xl font-bold">{liveScenes} {liveScenes === 1 ? 'scene' : 'scenes'}</span>
+                <span className="hint">{scenes.length ? `${scenesShot} shot, ${shotsDone} of ${shotCount} shots done` : 'No scenes yet'}</span>
+              </>
+            )}
+          </Link>
+          <Link to={nextDay ? `${base}/shoot-days/${nextDay.id}` : `${base}/shoot-days`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+            <span className="text-sm font-semibold text-muted">Shoot days</span>
+            {days === null ? <span className="text-muted">Loading…</span> : (
+              <>
+                <span className="text-2xl font-bold">{days.length} {days.length === 1 ? 'day' : 'days'}</span>
+                <span className="hint">{nextDay ? `Next: ${shortDate(nextDay.shoot_date)}${nextDay.shoot_date === today ? ' (today)' : ''}` : days.length ? 'No shoot days ahead' : 'None planned yet'}</span>
+              </>
+            )}
+          </Link>
+          <Link to={`${base}/locations`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+            <span className="text-sm font-semibold text-muted">Locations</span>
+            <span className="text-2xl font-bold">{inUse.length} in use</span>
+            <span className="hint">{confirmed} confirmed</span>
+          </Link>
+          {seesBudget && (
+            <Link to={`${base}/budget`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+              <span className="text-sm font-semibold text-muted">Budget</span>
+              {budget === undefined ? <span className="text-muted">Loading…</span> : budget === null ? (
+                <>
+                  <span className="text-2xl font-bold">Not started</span>
+                  <span className="hint">Start a budget on the Budget page</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-2xl font-bold">{money(budget.estimate, budget.currency)}</span>
+                  <span className={budget.actual > budget.estimate ? 'budget-over' : 'hint'}>
+                    {money(budget.actual, budget.currency)} spent{budget.estimate ? ` (${Math.round((budget.actual / budget.estimate) * 100)}%)` : ''}
+                    {budget.actual > budget.estimate ? `, ${money(budget.actual - budget.estimate, budget.currency)} over` : `, ${money(budget.estimate - budget.actual, budget.currency)} left`}
+                  </span>
+                  <span className="hint">{budget.name}{budget.baseline ? ' (baseline)' : ''}</span>
+                </>
+              )}
+            </Link>
+          )}
+          {seesBudget && (
+            <Link to={`${base}/money-in`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+              <span className="text-sm font-semibold text-muted">Money in</span>
+              {cash === undefined ? <span className="text-muted">Loading…</span> : cash === null ? <span className="hint">Couldn't load the cash position</span> : (
+                <>
+                  <span className={`text-2xl font-bold ${cash.onHand < 0 ? 'budget-over' : ''}`}>{money(cash.onHand)} on hand</span>
+                  <span className={cash.free < 0 ? 'budget-over' : 'hint'}>{money(cash.free)} free after bills and open POs</span>
+                  <span className="hint">
+                    {cash.overdue ? <span className="task-overdue">{money(cash.overdue)} overdue, </span> : null}{cash.soon ? `${money(cash.soon)} due in the next 30 days` : cash.later ? `${money(cash.later)} still expected` : 'Nothing more expected'}
+                  </span>
+                </>
+              )}
+            </Link>
+          )}
+          <Link to={`${base}/team`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
+            <span className="text-sm font-semibold text-muted">Team</span>
+            <span className="text-2xl font-bold">{team.length} {team.length === 1 ? 'person' : 'people'}</span>
+            <span className="hint">See who's on the project</span>
+          </Link>
+        </div>
+      </Section>
+
       <Section id="project.details" title="Details">
         {editing ? (
           <form className="card w-full max-w-2xl" onSubmit={saveDetails} data-form-for={projectId}>
@@ -221,82 +305,6 @@ export function ProjectOverview() {
             {isAdmin && <button className="btn btn-secondary sm:w-auto" onClick={startEdit}>Edit project</button>}
           </div>
         )}
-      </Section>
-
-      <Section id="project.glance" title="At a glance">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Link to={`${base}/tasks`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-            <span className="text-sm font-semibold text-muted">Tasks</span>
-            {tasks === null ? <span className="text-muted">Loading…</span> : (
-              <>
-                <span className="text-2xl font-bold">{open.length} open</span>
-                <span className={late.length ? 'task-overdue' : 'hint'}>{late.length ? `${late.length} overdue` : 'Nothing overdue'}</span>
-              </>
-            )}
-          </Link>
-          <Link to={`${base}/scenes`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-            <span className="text-sm font-semibold text-muted">Scenes</span>
-            {scenes === null ? <span className="text-muted">Loading…</span> : (
-              <>
-                <span className="text-2xl font-bold">{liveScenes} {liveScenes === 1 ? 'scene' : 'scenes'}</span>
-                <span className="hint">{scenes.length ? `${scenesShot} shot, ${shotsDone} of ${shotCount} shots done` : 'No scenes yet'}</span>
-              </>
-            )}
-          </Link>
-          <Link to={nextDay ? `${base}/shoot-days/${nextDay.id}` : `${base}/shoot-days`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-            <span className="text-sm font-semibold text-muted">Shoot days</span>
-            {days === null ? <span className="text-muted">Loading…</span> : (
-              <>
-                <span className="text-2xl font-bold">{days.length} {days.length === 1 ? 'day' : 'days'}</span>
-                <span className="hint">{nextDay ? `Next: ${shortDate(nextDay.shoot_date)}${nextDay.shoot_date === today ? ' (today)' : ''}` : days.length ? 'No shoot days ahead' : 'None planned yet'}</span>
-              </>
-            )}
-          </Link>
-          <Link to={`${base}/locations`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-            <span className="text-sm font-semibold text-muted">Locations</span>
-            <span className="text-2xl font-bold">{inUse.length} in use</span>
-            <span className="hint">{confirmed} confirmed</span>
-          </Link>
-          {seesBudget && (
-            <Link to={`${base}/budget`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-              <span className="text-sm font-semibold text-muted">Budget</span>
-              {budget === undefined ? <span className="text-muted">Loading…</span> : budget === null ? (
-                <>
-                  <span className="text-2xl font-bold">Not started</span>
-                  <span className="hint">Start a budget on the Budget page</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-2xl font-bold">{money(budget.estimate, budget.currency)}</span>
-                  <span className={budget.actual > budget.estimate ? 'budget-over' : 'hint'}>
-                    {money(budget.actual, budget.currency)} spent{budget.estimate ? ` (${Math.round((budget.actual / budget.estimate) * 100)}%)` : ''}
-                    {budget.actual > budget.estimate ? `, ${money(budget.actual - budget.estimate, budget.currency)} over` : `, ${money(budget.estimate - budget.actual, budget.currency)} left`}
-                  </span>
-                  <span className="hint">{budget.name}{budget.baseline ? ' (baseline)' : ''}</span>
-                </>
-              )}
-            </Link>
-          )}
-          {seesBudget && (
-            <Link to={`${base}/money-in`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-              <span className="text-sm font-semibold text-muted">Money in</span>
-              {cash === undefined ? <span className="text-muted">Loading…</span> : cash === null ? <span className="hint">Couldn't load the cash position</span> : (
-                <>
-                  <span className={`text-2xl font-bold ${cash.onHand < 0 ? 'budget-over' : ''}`}>{money(cash.onHand)} on hand</span>
-                  <span className={cash.free < 0 ? 'budget-over' : 'hint'}>{money(cash.free)} free after bills and open POs</span>
-                  <span className="hint">
-                    {cash.overdue ? <span className="task-overdue">{money(cash.overdue)} overdue, </span> : null}{cash.soon ? `${money(cash.soon)} due in the next 30 days` : cash.later ? `${money(cash.later)} still expected` : 'Nothing more expected'}
-                  </span>
-                </>
-              )}
-            </Link>
-          )}
-          <Link to={`${base}/team`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
-            <span className="text-sm font-semibold text-muted">Team</span>
-            <span className="text-2xl font-bold">{team.length} {team.length === 1 ? 'person' : 'people'}</span>
-            <span className="hint">See who's on the project</span>
-          </Link>
-        </div>
       </Section>
 
       <Section id="project.scenes" title="Scenes and shots" summary={scenes?.length ? `${shotsDone} of ${shotCount} shots done` : undefined}>

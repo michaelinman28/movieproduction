@@ -8,7 +8,7 @@ This is the shortest path from a new account to a sent call sheet. Each step tak
 ## 1. Create your company
 
 1. Sign in, or create an account with your name, email and a password. Confirm your email from the message you receive.
-2. On **Your production companies**, type your company's name and tap **Create company**.
+2. On **Welcome to Movie Production**, under **Running a production?**, type your company's name and tap **Create company**.
 3. The company opens with its details form. Add a description if you like, and tap **Save**.
 
 You're the company's first admin. Admins add people, create projects and manage the company's lists.

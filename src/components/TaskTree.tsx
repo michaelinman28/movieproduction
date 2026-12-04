@@ -67,7 +67,12 @@ const VIEW_KEY = 'mp-task-view';
 const CAL_MODE_KEY = 'mp-calendar-mode';
 const readCalMode = (): 'month' | 'gantt' => { try { return localStorage.getItem(CAL_MODE_KEY) === 'gantt' ? 'gantt' : 'month'; } catch { return 'month'; } };
 // A view that no longer exists (e.g. the old "Grouped by tags") falls back to the tree.
-const readView = () => { try { const v = localStorage.getItem(VIEW_KEY) ?? ''; return VIEWS.some((x) => x.value === v) ? v : ''; } catch { return ''; } };
+// A link may ask for a view (?show=mine from the Overview's "All your tasks").
+const readView = () => {
+  const asked = new URLSearchParams(window.location.search).get('show');
+  if (asked && VIEWS.some((x) => x.value === asked)) return asked;
+  try { const v = localStorage.getItem(VIEW_KEY) ?? ''; return VIEWS.some((x) => x.value === v) ? v : ''; } catch { return ''; }
+};
 
 // Columns edited by picking from a list (editor: 'select') show a caret and open with one click.
 const dropdown = gridDropdown;

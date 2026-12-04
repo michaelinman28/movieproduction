@@ -3,20 +3,20 @@ title: Quick start for crew
 summary: Find your tasks, your scenes and your call for each day.
 order: 3
 ---
-Once a company admin has added you to a project, everything for that project is one tap from your companies list.
+Once a company admin has added you to a project, it's one tap from **Your projects**, the first page after you sign in.
 
 ## Get in
 
 1. Sign in with the email your production added you with. If you don't have an account yet, see [Joining a production](/help/getting-started/joining-a-production).
-2. Tap your company, then your project under **Projects**. You see the projects you're on.
-3. The project opens on its **Overview**: open and overdue tasks, the next shoot day and how many scenes are shot.
+2. **Your projects** shows a card for each project you're on, grouped by company. The one you opened last is at the top under **Pick up where you left off**. Tap a card.
+3. The project opens on its **Overview**. **For you** at the top shows your next call (day, time and place) and your open tasks, overdue first.
 
-The project's menu runs down the left on an iPad or computer, grouped into **Script**, **Shoot**, **Money** and **Notes and history**, and across the top on a phone in the same order. See [Moving around a project](/help/project/projects-and-overview#moving-around-a-project).
+The project's menu runs down the left on an iPad or computer, grouped into **Script**, **Shoot**, **Money** and **Notes and history**. On a phone, tap the button under the project's name to open it. See [Moving around a project](/help/project/projects-and-overview#moving-around-a-project).
 
 ## Your tasks
 
-1. Open **Tasks**.
-2. In the **Show** menu, choose **My tasks** to see only what's assigned to you, soonest due first.
+1. On the Overview, tap **Open your tasks** under **For you**. (Or open **Tasks** and choose **My tasks** in the **Show** menu.) You see only what's assigned to you, soonest due first.
+2. Your tasks are also listed under **For you**: tap one to open it.
 3. Tap a task to open its form under the table. Change its status, add a note, or tick its sub-tasks done.
 4. Tap **Save** to keep changes made in the form. Changes typed straight into the table are saved as soon as you finish.
 

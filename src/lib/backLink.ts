@@ -72,7 +72,7 @@ const PAGE_NAMES: [RegExp, string][] = [
   [/^\/companies\/[^/]+\/?$/, 'Company'],
   [/^\/profile/, 'Profile'],
   [/^\/alerts/, 'Alerts'],
-  [/^\/?$/, 'Companies'],
+  [/^\/?$/, 'Your projects'],
 ];
 
 function pageLabel(path: string) {

@@ -4,6 +4,7 @@ import { api, type CompanyMember, type Location, type ProjectDetail, type Projec
 import { errorText, statusLabel } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
 import { NavIcon, type NavIconName } from '../../components/NavIcon';
+import { rememberProject } from '../../lib/recent';
 
 /** What every project page gets from the layout: the project and what's shared between pages. */
 export interface ProjectContext {
@@ -124,6 +125,7 @@ export function ProjectLayout() {
       const p = await api.project(projectId);
       const [cm, t, r, l] = await Promise.all([api.members(p.company_id), api.team(projectId), api.roles(p.company_id), api.locations(projectId)]);
       setProject(p);
+      rememberProject(p.id);
       setCompanyMembers(cm);
       setTeam(t);
       setRoles(r);
@@ -151,7 +153,7 @@ export function ProjectLayout() {
   const { pathname } = useLocation();
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
-  if (!project) return <p>{error ?? "That project doesn't exist or you aren't assigned to it."} <Link to="/">Back to companies</Link></p>;
+  if (!project) return <p>{error ?? "That project doesn't exist or you aren't assigned to it."} <Link to="/">Back to your projects</Link></p>;
 
   const base = `/projects/${projectId}`;
   const ctx: ProjectContext = { project, projectId, isAdmin: Boolean(project.can_manage), team, companyMembers, roles, locations, reload, reloadLocations };
@@ -172,7 +174,7 @@ export function ProjectLayout() {
     <div className="flex flex-col gap-4">
       <div className="no-print flex flex-col gap-1">
         <p className="text-sm text-muted">
-          <Link to="/">Companies</Link> / <Link to={company}>{project.company.name}</Link>
+          <Link to="/">Your projects</Link> / <Link to={company}>{project.company.name}</Link>
         </p>
         {/* The project's name is the page heading; on its inner pages it's smaller, so the area's own content starts higher. */}
         <h1 className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${onOverview ? '' : 'text-xl sm:text-2xl'}`}>

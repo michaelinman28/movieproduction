@@ -28,7 +28,7 @@ export function VendorsPage() {
   return (
     <section className="flex flex-col gap-6" data-page-label="Vendors">
       <p className="text-sm text-muted">
-        <Link to="/">Companies</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Vendors
+        <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Vendors
       </p>
       <header>
         <h1>Vendors</h1>

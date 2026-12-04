@@ -275,11 +275,11 @@ export function CompanyPage() {
   const selected = members.find((m) => m.user_id === selectedId) ?? null;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
-  if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to companies</Link></p>;
+  if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted"><Link to="/">Companies</Link> / {company.name}</p>
+      <p className="text-sm text-muted"><Link to="/">Your projects</Link> / {company.name}</p>
 
       {editing ? (
         <form className="card w-full max-w-2xl" onSubmit={saveCompany}>
