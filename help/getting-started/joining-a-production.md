@@ -22,7 +22,7 @@ Forgot the password? On the sign-in page, tap **Forgot password?**, enter your e
 
 ## If nobody has added you yet
 
-You can create an account first with **New here? Create an account** on the sign-in page. You'll see no companies until an admin adds your email. Send them the email address you signed up with.
+You can create an account first with **New here? Create an account** on the sign-in page. Until an admin adds your email, the first page explains what to do next. Send them the email address you signed up with.
 
 ## Your profile
 

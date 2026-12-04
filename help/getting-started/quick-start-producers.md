@@ -8,7 +8,7 @@ This is the shortest path from a new account to a sent call sheet. Each step tak
 ## 1. Create your company
 
 1. Sign in, or create an account with your name, email and a password. Confirm your email from the message you receive.
-2. On **Your production companies**, type your company's name and tap **Create company**.
+2. On **Welcome to Movie Production**, under **Running a production?**, type your company's name and tap **Create company**.
 3. The company opens with its details form. Add a description if you like, and tap **Save**.
 
 You're the company's first admin. Admins add people, create projects and manage the company's lists.
@@ -46,7 +46,7 @@ On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates a
 3. Under **Schedule**, add the day's scenes in order, plus meal breaks and company moves.
 4. Under **Who's called**, add people one by one, or tap **Call everyone**. Give each person a call time.
 5. Tap **Open call sheet**, check it, and tap **Send version 1**.
-6. Tell people it's ready: **Email everyone**, or send each person their own link from **Personal links**.
+6. Tell people it's ready: **Email everyone**, or send each person their own link under **Send and share**, **Personal links**.
 
 Each person's line shows Waiting, Viewed or Confirmed, so you can see who still needs a nudge.
 

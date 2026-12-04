@@ -87,7 +87,7 @@ You can also type it in **To complete (cost report)** in the account's form unde
 2. It prints landscape. The grand total is under the title. Accounts with nothing budgeted or spent are left off, and so are empty categories, empty sections and markups that come to nothing. The totals still include them. To complete amounts a budget manager typed are marked *, and an amount over budget is red, in parentheses.
 3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
-If no version is the baseline yet, the report compares with the version you're looking at and says so. Tap **Make baseline** on the approved budget to fix that.
+If no version is the baseline yet, the report compares with the version you're looking at and says so. Show the approved budget, then tap **Version actions** and **Make baseline** to fix that.
 
 ## Budget alerts
 
@@ -276,11 +276,12 @@ A **markup** adds a percent on top, such as Contingency, a production fee or ins
 Keep several versions, such as a first draft, a bid and the approved budget.
 
 - **Showing version** switches between them.
-- **Copy to a new version** copies the lines, globals and markups into a new version.
-- **Edit version** changes its name, **Status** (Draft, Bid, Approved or Revised), estimate date, currency and notes.
-- **Make baseline** marks the version the project measures against: the **Budget** column of the [cost report](#the-cost-report). One version is the baseline.
-- **Lock** stops anyone changing the version's lines, globals and markups until it's unlocked. Actuals can still be typed.
-- **Delete version** deletes it and its lines. The categories and accounts stay for the other versions.
+- **Version actions** opens the rest:
+    - **Edit version details** changes its name, **Status** (Draft, Bid, Approved or Revised), estimate date, currency and notes.
+    - **Copy to a new version** copies the lines, globals and markups into a new version.
+    - **Make baseline** marks the version the project measures against: the **Budget** column of the [cost report](#the-cost-report). One version is the baseline.
+    - **Lock** stops anyone changing the version's lines, globals and markups until it's unlocked. Actuals can still be typed.
+    - **Delete version** deletes it and its lines. The categories and accounts stay for the other versions.
 
 ## Import and export
 

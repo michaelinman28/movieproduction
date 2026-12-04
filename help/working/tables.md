@@ -7,10 +7,14 @@ Every list in the app is a table that works the same way: tasks, scenes, people,
 
 {{shots tables}}
 
+## An empty table
+
+A list with nothing in it yet, such as Scenes on a new project, says what goes there, how to add the first one, and links to its help page.
+
 ## Change a value in the table
 
 - **Dropdown cells** (status, person, category, location) show a small arrow. Tap once to open the list, then pick. It saves at once.
-- **Text, dates and numbers**: double-tap (or double-click) the cell, type, then tap elsewhere or press Enter. It saves as soon as you finish.
+- **Text, dates and numbers**: double-tap (or double-click) the cell, type, then tap elsewhere or press Enter. It saves as soon as you finish. On an iPad or phone you can also tap a cell to select it, then tap it again to start typing.
 - **Lists of names** such as roles and tags are typed comma-separated, like "urgent, permits".
 - **Lists picked from other items**, such as a scene's characters, open a dropdown of tick boxes.
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { EmptyStart } from './EmptyStart';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
@@ -67,7 +68,12 @@ const VIEW_KEY = 'mp-task-view';
 const CAL_MODE_KEY = 'mp-calendar-mode';
 const readCalMode = (): 'month' | 'gantt' => { try { return localStorage.getItem(CAL_MODE_KEY) === 'gantt' ? 'gantt' : 'month'; } catch { return 'month'; } };
 // A view that no longer exists (e.g. the old "Grouped by tags") falls back to the tree.
-const readView = () => { try { const v = localStorage.getItem(VIEW_KEY) ?? ''; return VIEWS.some((x) => x.value === v) ? v : ''; } catch { return ''; } };
+// A link may ask for a view (?show=mine from the Overview's "All your tasks").
+const readView = () => {
+  const asked = new URLSearchParams(window.location.search).get('show');
+  if (asked && VIEWS.some((x) => x.value === asked)) return asked;
+  try { const v = localStorage.getItem(VIEW_KEY) ?? ''; return VIEWS.some((x) => x.value === v) ? v : ''; } catch { return ''; }
+};
 
 // Columns edited by picking from a list (editor: 'select') show a caret and open with one click.
 const dropdown = gridDropdown;
@@ -619,6 +625,12 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       {!calendar && !full && loaded && (chosen.length ? (
         <TaskSummaryBar chosen={chosen} ctx={summaryCtx} onClear={() => (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.()} />
       ) : tasks.length > 0 && <p className="hint">Tick tasks to email or copy a summary of them.</p>)}
+      {loaded && !tasks.length && !full && (
+        <EmptyStart title="No tasks yet" help="project/tasks" helpLabel="How tasks work">
+          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a calendar or Gantt chart from Show.</p>
+          <p>Type a task above and tap Add task. People see the tasks assigned to them on the Overview, under For you.</p>
+        </EmptyStart>
+      )}
       {/* The task's form opens under the table or calendar, which keeps the full width. */}
       <div className="flex flex-col gap-4">
         {!loaded ? <p className="text-muted">Loading tasks…</p> : calendar ? (
@@ -695,6 +707,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             tags={tags}
             run={run}
             onDeleted={() => setSelectedId(null)}
+            onClose={() => { if (confirmDiscard()) setSelectedId(null); }}
             onAdded={(id) => { if (confirmDiscard()) open(id); }}
           />
         )}
@@ -703,7 +716,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   );
 }
 
-function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locations, tags, people, canManage, run, onDeleted, onAdded }: {
+function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locations, tags, people, canManage, run, onDeleted, onAdded, onClose }: {
+  onClose: () => void;
   task: Task; projectId: string; companyId: string; tasks: Task[]; kids: Map<string, Task[]>;
   categories: TaskCategory[]; locations: Location[]; tags: TaskTag[]; people: { id: string; name: string }[]; canManage: boolean;
   run: (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
@@ -903,6 +917,7 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
         <div className="flex gap-2">
           <button type="submit" className="btn flex-1" disabled={!changed} data-pin="2">Save</button>
           <button type="button" className="btn btn-secondary" disabled={!changed} onClick={discard}>Undo changes</button>
+          <button type="button" className="btn btn-secondary w-auto" data-form-close onClick={onClose}>Close</button>
         </div>
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>

@@ -11,12 +11,12 @@ Links let anyone read a sent call sheet without signing in. There are two kinds.
 
 Each person called has their own private link. It shows the sheet with their call at the top, and lets them tap **Confirm I got it**.
 
-Under **Personal links**, for each person:
+On the call sheet page, tap **Send and share** to open it (it's folded once the sheet is sent, so the sheet comes first). Under **Personal links**, tap **Share** beside a person:
 
-- **Open** shows their link.
+- **Open their page** shows their link.
 - **Copy link** copies it.
-- **Email** opens your email app with a message to them.
-- **Text** opens your messages app.
+- **Email it** opens your email app with a message to them.
+- **Text it** opens your messages app.
 
 A personal link stops working when the person is taken off the day, and a week after the shoot day. Someone who is only cast sees just their own call on it.
 
@@ -24,11 +24,11 @@ A personal link stops working when the person is taken off the day, and a week a
 
 One link to the whole day's sheet, for anyone: a location owner, a vendor, a day player. It's view only, with no confirming.
 
-1. Under **Shared link**, tap **Turn on shared link**.
+1. Tap **Send and share**, then under **Shared link** tap **Turn on shared link**.
 2. Tick **Show phone numbers** to include cast, crew and on-site contact phones. They're hidden otherwise, unless the project shows [phone numbers on all call sheets](/help/project/call-sheets#show-phone-numbers-on-all-call-sheets).
-3. **Open**, **Copy link**, **Email** or **Text** it.
+3. Tap **Copy link**, or tap **Share** to **Open**, **Email** or **Text** it.
 
-**Make a new link** stops the old one working. **Turn off** stops it altogether. The shared link always shows the latest sent version.
+Under **Share**, **Make a new link** stops the old one working, and **Turn off** stops it altogether. The shared link always shows the latest sent version.
 
 The shared link also stops working by itself a week after the shoot day, and if the person who turned it on is no longer crew on the project (they left the project, or now only have cast roles). Anyone on the crew can turn it on again.
 

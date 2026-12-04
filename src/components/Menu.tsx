@@ -48,7 +48,7 @@ export function Menu({ label, button, children, align = 'right', className = '',
     <div ref={box} className={`relative ${className}`}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={label} title={title ?? label}
         onClick={() => setOpen((o) => !o)}
-        className={buttonClass ?? 'btn btn-secondary'}>
+        className={buttonClass ?? 'btn btn-secondary gap-2'}>
         {button ?? <>{label} <span aria-hidden="true">▾</span></>}
       </button>
       {open && (

@@ -8,7 +8,7 @@ export function FormTitle({ children, onClose, actions }: { children: React.Reac
       <h3 className="min-w-0">{children}</h3>
       <div className="flex shrink-0 items-center gap-2">
         {actions}
-        <button type="button" className="btn btn-secondary w-auto shrink-0" onClick={onClose}>Close</button>
+        <button type="button" className="btn btn-secondary w-auto shrink-0" data-form-close onClick={onClose}>Close</button>
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
+import { Link } from 'react-router-dom';
+import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -20,7 +22,7 @@ import {
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
-import { useProject } from './ProjectLayout';
+import { showScript, useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
@@ -266,6 +268,13 @@ export function ProjectScenes() {
         <div className="flex justify-end">
           <BreakdownPrintButton project={project} label="Print all scenes" title="Breakdown sheets for every scene, one page each, in one PDF" />
         </div>
+      )}
+      {!rows.length && !fs.full && (
+        <EmptyStart title="No scenes yet" help="project/scenes" helpLabel="How scenes work"
+          actions={showScript(project) ? <Link to={`/projects/${projectId}/script`} className="btn btn-secondary">Import the script</Link> : undefined}>
+          <p>Scenes are the backbone of the project: shot lists, shoot days, call sheets, characters and elements all hang off them.</p>
+          <p>{showScript(project) ? 'Import the script to build them all at once, or type' : 'Type'} a scene number above and tap Add scene.</p>
+        </EmptyStart>
       )}
       {rows.length > 0 && (
         <TableHint more="Drag the handle at the left of a row to change the order (clear any sort or filter first). Pages are in eighths, like 1 3/8.">

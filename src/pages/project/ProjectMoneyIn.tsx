@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { EmptyStart } from '../../components/EmptyStart';
 import { helpUrl } from '../../components/HelpLink';
 import { FormTitle } from '../../components/FormTitle';
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
@@ -459,6 +460,12 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
         <button type="submit" className="btn whitespace-nowrap" data-pin>Add source</button>
       </form>
       <p className="hint">Only company admins and budget managers see this list. Budget viewers see the cash position, never who put in what.</p>
+      {!rows.length && !fs.full && (
+        <EmptyStart title="No funding sources yet" help="project/money-in" helpLabel="How money in works">
+          <p>Who's paying for the film: investors, grants, crowdfunding, tax credits, your own money. Each source has its payments, so the cash position above shows what's in the bank and what's still to come.</p>
+          <p>Fill in a source above and tap Add source, then add its payments in its form.</p>
+        </EmptyStart>
+      )}
       {rows.length > 0 && (
         <TableHint more="Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Drag a column header to the bar above the table to group by it, for example by Kind. Tap a Next due date to see the source's payments. In full screen, each row has a trash can and a Payments button.">
           Tap the Details icon at the left of a source to see and add its payments.

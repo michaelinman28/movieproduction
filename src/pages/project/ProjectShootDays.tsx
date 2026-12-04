@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
+import { EmptyStart } from '../../components/EmptyStart';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
@@ -257,6 +258,14 @@ export function ProjectShootDays() {
       </form>}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
+      {!rows.length && !fs.full && (
+        <EmptyStart title="No shoot days yet" help="project/shoot-days" helpLabel="How shoot days work">
+          {readOnly ? <p>The days of the shoot show here once the crew plans them. Your call for each day is on its call sheet.</p> : <>
+            <p>Each day of the shoot: where you are, which scenes you shoot, and who's called when. Each day's call sheet is built from it, ready to send.</p>
+            <p>Pick a date above and tap Add shoot day.</p>
+          </>}
+        </EmptyStart>
+      )}
       {rows.length > 0 && readOnly && <p className="hint mb-2">Open a day's Call sheet to see your call. Crew plan the days.</p>}
       {rows.length > 0 && !readOnly && (
         <TableHint more="Type times like 4:30 PM. Days are numbered by date. Scenes come from the Scenes page.">

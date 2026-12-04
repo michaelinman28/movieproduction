@@ -19,13 +19,13 @@ export function ActivityPage() {
   }, [companyId]);
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
-  if (!company) return <p>{error ?? "That company doesn't exist or you aren't in it."} <Link to="/">Back to companies</Link></p>;
+  if (!company) return <p>{error ?? "That company doesn't exist or you aren't in it."} <Link to="/">Back to your projects</Link></p>;
 
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted">
-          <Link to="/">Companies</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Activity
+          <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Activity
         </p>
         <h1>Activity</h1>
       </div>

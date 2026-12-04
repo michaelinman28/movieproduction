@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from './FullScreenTable';
+import { EmptyStart } from './EmptyStart';
 import { useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
@@ -172,6 +173,12 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {/* The form opens under the table, which keeps the full width. */}
+      {!locations.length && !fs.full && (
+        <EmptyStart title="No locations yet" help="project/locations" helpLabel="How locations work">
+          <p>Where you shoot, with the address and who to call there. Scenes, shoot days and call sheets pick from this list, and each address opens in maps.</p>
+          <p>Type a name above and tap Add location. Mark places you're still scouting as Considering.</p>
+        </EmptyStart>
+      )}
       {rows.length > 0 && (
         <TableHint more="Assign tasks to a location on the Tasks page.">Double-tap (or double-click) a cell to change it, or select a location to edit it in a form.</TableHint>
       )}

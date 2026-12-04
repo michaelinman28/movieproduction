@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { EmptyStart } from '../../components/EmptyStart';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -582,6 +583,14 @@ export function ProjectSpending() {
         {!full && notice && <p className="notice">{notice}</p>}
         {!full && uncodedNote}
         {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
+        {!full && !rows.length && (
+          <EmptyStart title={mineOnly ? "You haven't added any expenses" : 'No expenses yet'} help="project/spending" helpLabel="How spending works">
+            {canAdd ? <>
+              <p>Every receipt and bill for the project, each coded to a budget account so the budget's Actual keeps itself up to date.</p>
+              <p>Type what it was for and the amount above, then tap Add expense and fill in the rest in its form.</p>
+            </> : <p>Every receipt and bill for the project shows here once someone adds one.</p>}
+          </EmptyStart>
+        )}
         {!full && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
             Tap the Details icon at the left of an expense to see and change everything about it{isManager ? ', or approve it' : ''}.

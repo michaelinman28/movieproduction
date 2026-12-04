@@ -15,6 +15,7 @@ import { cashSummary } from '../../lib/moneyIn';
 import { today as todayIso } from '../../lib/spending';
 import { audienceFor, entryName, plainText } from '../../lib/journal';
 import { useAuth } from '../../lib/auth';
+import { ForYou, GettingStarted } from './OverviewForYou';
 
 /** 'YYYY-MM-DD' to e.g. 'Mon, Nov 23'. */
 const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -142,86 +143,12 @@ export function ProjectOverview() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <Section id="project.details" title="Details">
-        {editing ? (
-          <form className="card w-full max-w-2xl" onSubmit={saveDetails} data-form-for={projectId}>
-            <label className="label">Project name<input className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required /></label>
-            <label className="label">Logline<input className="field" value={draft.logline} onChange={(e) => setDraft({ ...draft, logline: e.target.value })} /></label>
-            <label className="label">Description<textarea className="field" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="label">Type
-                <select className="field" value={draft.project_type_id} onChange={(e) => setDraft({ ...draft, project_type_id: e.target.value })}>
-                  <option value="">No type</option>
-                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  {/* A type deleted while the form is open still shows until Save. */}
-                  {draft.project_type_id && !types.some((t) => t.id === draft.project_type_id) && <option value={draft.project_type_id}>(deleted type)</option>}
-                </select>
-                {(() => {
-                  const t = types.find((x) => x.id === draft.project_type_id);
-                  return t ? <OpenLink to={itemPath.projectType(project.company_id, t.id)}>Open the {t.name} project type</OpenLink> : null;
-                })()}
-                <span className="hint">Add or rename types under Project types on the company page.</span>
-              </label>
-              <label className="label">Status
-                <select className="field" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as ProjectStatus })}>
-                  {PROJECT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
-              </label>
-              <label className="label">Start date<input className="field" type="date" value={draft.start_date} onChange={(e) => setDraft({ ...draft, start_date: e.target.value })} /></label>
-              <label className="label">End date<input className="field" type="date" value={draft.end_date} min={draft.start_date || undefined} onChange={(e) => setDraft({ ...draft, end_date: e.target.value })} /></label>
-            </div>
-            <label className="label">Call sheet print
-              <select className="field" value={draft.call_sheet_layout} onChange={(e) => setDraft({ ...draft, call_sheet_layout: e.target.value as CallSheetLayout })}>
-                {CALL_SHEET_LAYOUTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-              <span className="hint">Modern has the full header and cards (usually two pages). One page fits the whole day on one sheet. Both gives a print button for each.</span>
-            </label>
-            <label className="flex min-h-11 items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={draft.call_sheet_phones} onChange={(e) => setDraft({ ...draft, call_sheet_phones: e.target.checked })} />
-              <span>Show phone numbers on all call sheets
-                <span className="hint block">On the project's call sheet, everyone's personal link (My call adds Key contacts with their phones), the shared link, and both printed layouts.</span>
-              </span>
-            </label>
-            {project.company.budgeting_enabled ? (
-              <label className="flex min-h-11 items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={draft.budgeting_enabled} onChange={(e) => setDraft({ ...draft, budgeting_enabled: e.target.checked })} />
-                <span>Use budgeting
-                  <span className="hint block">Adds a Budget page for company admins and the people you give access. Turning it off hides the budget but keeps it.</span>
-                </span>
-              </label>
-            ) : (
-              <p className="hint m-0">Budgeting is off for {project.company.name}. A company admin can turn it on in the company's details.</p>
-            )}
-            {project.company.script_enabled ? (
-              <label className="flex min-h-11 items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={draft.script_enabled} onChange={(e) => setDraft({ ...draft, script_enabled: e.target.checked })} />
-                <span>Use script import
-                  <span className="hint block">Adds a Script page for company admins and crew: import the script and build the scenes and characters from it. Turning it off hides the script but keeps it.</span>
-                </span>
-              </label>
-            ) : (
-              <p className="hint m-0">Script import is off for {project.company.name}. A company admin can turn it on in the company's details.</p>
-            )}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <button type="submit" className="btn" disabled={!changed} data-pin="2">Save</button>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>Cancel</button>
-              <button type="button" className="btn btn-danger sm:ml-auto" onClick={deleteProject}>Delete project</button>
-            </div>
-            {changed && <p className="hint">Unsaved changes.</p>}
-          </form>
-        ) : (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex flex-col gap-2">
-              {project.logline ? <p className="m-0 italic">{project.logline}</p> : <p className="hint m-0">No logline yet.</p>}
-              {(typeName || project.start_date) && (
-                <p className="hint m-0">{[typeName, project.start_date ? dateRange(project.start_date, project.end_date) : ''].filter(Boolean).join(' · ')}</p>
-              )}
-              {project.description && <p className="m-0">{project.description}</p>}
-            </div>
-            {isAdmin && <button className="btn btn-secondary sm:w-auto" onClick={startEdit}>Edit project</button>}
-          </div>
-        )}
-      </Section>
+      {isAdmin && (
+        <GettingStarted projectId={projectId} hasDetails={!!(project.logline || project.start_date)} teamSize={team.length}
+          tasks={tasks} scenes={scenes} days={days} locations={locations}
+          budget={seesBudget ? (budget === undefined ? true : !!budget) : undefined} />
+      )}
+      <ForYou me={me} projectId={projectId} tasks={tasks} daysAhead={daysAhead} locations={locations} />
 
       <Section id="project.glance" title="At a glance">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -297,6 +224,87 @@ export function ProjectOverview() {
             <span className="hint">See who's on the project</span>
           </Link>
         </div>
+      </Section>
+
+      <Section id="project.details" title="Details">
+        {editing ? (
+          <form className="card w-full max-w-2xl" onSubmit={saveDetails} data-form-for={projectId}>
+            <label className="label">Project name<input className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required /></label>
+            <label className="label">Logline<input className="field" value={draft.logline} onChange={(e) => setDraft({ ...draft, logline: e.target.value })} /></label>
+            <label className="label">Description<textarea className="field" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="label">Type
+                <select className="field" value={draft.project_type_id} onChange={(e) => setDraft({ ...draft, project_type_id: e.target.value })}>
+                  <option value="">No type</option>
+                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  {/* A type deleted while the form is open still shows until Save. */}
+                  {draft.project_type_id && !types.some((t) => t.id === draft.project_type_id) && <option value={draft.project_type_id}>(deleted type)</option>}
+                </select>
+                {(() => {
+                  const t = types.find((x) => x.id === draft.project_type_id);
+                  return t ? <OpenLink to={itemPath.projectType(project.company_id, t.id)}>Open the {t.name} project type</OpenLink> : null;
+                })()}
+                <span className="hint">Add or rename types under Project types on the company page.</span>
+              </label>
+              <label className="label">Status
+                <select className="field" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as ProjectStatus })}>
+                  {PROJECT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+              <label className="label">Start date<input className="field" type="date" value={draft.start_date} onChange={(e) => setDraft({ ...draft, start_date: e.target.value })} /></label>
+              <label className="label">End date<input className="field" type="date" value={draft.end_date} min={draft.start_date || undefined} onChange={(e) => setDraft({ ...draft, end_date: e.target.value })} /></label>
+            </div>
+            <label className="label">Call sheet print
+              <select className="field" value={draft.call_sheet_layout} onChange={(e) => setDraft({ ...draft, call_sheet_layout: e.target.value as CallSheetLayout })}>
+                {CALL_SHEET_LAYOUTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+              <span className="hint">Modern has the full header and cards (usually two pages). One page fits the whole day on one sheet. Both gives a print button for each.</span>
+            </label>
+            <label className="flex min-h-11 items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={draft.call_sheet_phones} onChange={(e) => setDraft({ ...draft, call_sheet_phones: e.target.checked })} />
+              <span>Show phone numbers on all call sheets
+                <span className="hint block">On the project's call sheet, everyone's personal link (My call adds Key contacts with their phones), the shared link, and both printed layouts.</span>
+              </span>
+            </label>
+            {project.company.budgeting_enabled ? (
+              <label className="flex min-h-11 items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={draft.budgeting_enabled} onChange={(e) => setDraft({ ...draft, budgeting_enabled: e.target.checked })} />
+                <span>Use budgeting
+                  <span className="hint block">Adds a Budget page for company admins and the people you give access. Turning it off hides the budget but keeps it.</span>
+                </span>
+              </label>
+            ) : (
+              <p className="hint m-0">Budgeting is off for {project.company.name}. A company admin can turn it on in the company's details.</p>
+            )}
+            {project.company.script_enabled ? (
+              <label className="flex min-h-11 items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={draft.script_enabled} onChange={(e) => setDraft({ ...draft, script_enabled: e.target.checked })} />
+                <span>Use script import
+                  <span className="hint block">Adds a Script page for company admins and crew: import the script and build the scenes and characters from it. Turning it off hides the script but keeps it.</span>
+                </span>
+              </label>
+            ) : (
+              <p className="hint m-0">Script import is off for {project.company.name}. A company admin can turn it on in the company's details.</p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button type="submit" className="btn" disabled={!changed} data-pin="2">Save</button>
+              <button type="button" className="btn btn-secondary" data-form-close onClick={() => setEditing(false)}>Cancel</button>
+              <button type="button" className="btn btn-danger sm:ml-auto" onClick={deleteProject}>Delete project</button>
+            </div>
+            {changed && <p className="hint">Unsaved changes.</p>}
+          </form>
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-2">
+              {project.logline ? <p className="m-0 italic">{project.logline}</p> : <p className="hint m-0">No logline yet.</p>}
+              {(typeName || project.start_date) && (
+                <p className="hint m-0">{[typeName, project.start_date ? dateRange(project.start_date, project.end_date) : ''].filter(Boolean).join(' · ')}</p>
+              )}
+              {project.description && <p className="m-0">{project.description}</p>}
+            </div>
+            {isAdmin && <button className="btn btn-secondary sm:w-auto" onClick={startEdit}>Edit project</button>}
+          </div>
+        )}
       </Section>
 
       <Section id="project.scenes" title="Scenes and shots" summary={scenes?.length ? `${shotsDone} of ${shotCount} shots done` : undefined}>

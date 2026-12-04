@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
 import { BudgetTree } from '../../components/budget/BudgetTree';
@@ -230,14 +231,19 @@ function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: Bud
         </p>
       </div>
       {canEdit && (
-        <div className="flex flex-wrap gap-2">
-          {!editing && <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>Edit version</button>}
-          <button type="button" className="btn btn-secondary" onClick={copy}>Copy to a new version</button>
-          {!v.is_baseline && <button type="button" className="btn btn-secondary" onClick={() => run(() => api.updateBudgetVersion(v.id, { is_baseline: true }), `${v.name} is now the baseline.`)}>Make baseline</button>}
-          <button type="button" className="btn btn-secondary" onClick={() => run(() => api.updateBudgetVersion(v.id, { locked: !v.locked }), v.locked ? `Unlocked ${v.name}.` : `Locked ${v.name}; its lines can't change until it's unlocked.`)}>
+        // The version's tools in one menu, so the budget itself starts higher on the page.
+        <Menu label="Version actions" align="left" className="self-start" buttonClass="btn btn-secondary gap-2"
+          button={<>Version actions <span aria-hidden="true">▾</span></>}>
+          {!editing && <MenuItem onSelect={() => setEditing(true)}>Edit version details</MenuItem>}
+          <MenuItem onSelect={copy} hint="Start a new version from this one">Copy to a new version</MenuItem>
+          {!v.is_baseline && <MenuItem onSelect={() => run(() => api.updateBudgetVersion(v.id, { is_baseline: true }), `${v.name} is now the baseline.`)} hint="The version the Overview and cost report compare against">Make baseline</MenuItem>}
+          <MenuItem onSelect={() => run(() => api.updateBudgetVersion(v.id, { locked: !v.locked }), v.locked ? `Unlocked ${v.name}.` : `Locked ${v.name}; its lines can't change until it's unlocked.`)}
+            hint={v.locked ? 'Let its lines change again' : "Stop its lines changing"}>
             {v.locked ? 'Unlock' : 'Lock'}
-          </button>
-        </div>
+          </MenuItem>
+          <MenuDivider />
+          <MenuItem danger onSelect={remove}>Delete version</MenuItem>
+        </Menu>
       )}
       {(editing || !canEdit) && <form className="card grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" data-pin-scope data-form-for={v.id} data-form-label={`Version ${v.name}`} onSubmit={save}>
         <label className="label">Version name
@@ -261,14 +267,13 @@ function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: Bud
           <div className="flex gap-2 md:col-span-2 lg:col-span-4">
             <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
             <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
-            <button type="button" className="btn btn-secondary" onClick={() => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); } }}>Close</button>
+            <button type="button" className="btn btn-secondary" data-form-close onClick={() => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); } }}>Close</button>
           </div>
         )}
         {changed && <p className="hint md:col-span-2 lg:col-span-4">Unsaved changes.</p>}
       </form>}
       <p className="hint">Added {longDate(v.created_at.slice(0, 10))}; last changed {longDate(v.updated_at.slice(0, 10))}.</p>
       {isAdmin && <ItemHistory companyId={companyId} kind="budgets" id={v.id} refresh={v.updated_at} />}
-      {canEdit && <button type="button" className="btn btn-danger sm:self-start" onClick={remove}>Delete version</button>}
     </Section>
   );
 }

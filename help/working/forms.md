@@ -15,9 +15,16 @@ Selecting a row opens its form under the table, with every field of that item. A
 
 Actions such as adding a note or a sub-task, or ticking a shot done, happen at once.
 
-## The pinned Save button
+## The form's bar
 
-While a form is open, its Save button stays pinned under the page header as you scroll. It reads **No changes** until you change something. If the form is out of sight, a link beside it jumps back to the form. With the keyboard open on an iPad or phone, it stays at the top of what you can see.
+While a form is open, a bar stays pinned under the page header as you scroll, with:
+
+- **‹** and **›** to open the row before or after in the table, in the order the table shows (sorted and filtered), without scrolling back up. If you have unsaved changes, it asks first.
+- The name of what's open, such as **Scene 3**. Tap it to go to the form (an arrow ↓ shows when the form is out of sight).
+- **Save**, which reads **No changes** until you change something.
+- **×** to close the form.
+
+With the keyboard open on an iPad or phone, the bar stays at the top of what you can see.
 
 When no form is open, the page's main Add button pins there instead.
 

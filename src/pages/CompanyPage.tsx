@@ -275,11 +275,11 @@ export function CompanyPage() {
   const selected = members.find((m) => m.user_id === selectedId) ?? null;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
-  if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to companies</Link></p>;
+  if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted"><Link to="/">Companies</Link> / {company.name}</p>
+      <p className="text-sm text-muted"><Link to="/">Your projects</Link> / {company.name}</p>
 
       {editing ? (
         <form className="card w-full max-w-2xl" onSubmit={saveCompany}>
@@ -309,14 +309,17 @@ export function CompanyPage() {
             <h1>{company.name}</h1>
             {company.description && <p className="mt-1 text-muted">{company.description}</p>}
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Link to={`/companies/${companyId}/roles`} className="btn btn-secondary no-underline">{isAdmin ? 'Manage roles' : 'Roles'}</Link>
-            <Link to={`/companies/${companyId}/task-settings`} className="btn btn-secondary no-underline">Task categories and tags</Link>
-            {company.budget_level && <Link to={`/companies/${companyId}/vendors`} className="btn btn-secondary no-underline">Vendors</Link>}
-            {isAdmin && <Link to={`/companies/${companyId}/activity`} className="btn btn-secondary no-underline">Activity</Link>}
-            {isAdmin && <button className="btn btn-secondary" onClick={startEdit}>Edit company</button>}
-          </div>
+          {isAdmin && <button className="btn btn-secondary shrink-0 sm:w-auto" onClick={startEdit}>Edit company</button>}
         </header>
+      )}
+      {/* The company's other pages: a row of links (they wrap on phones) rather than a stack of buttons above the projects. */}
+      {!editing && (
+        <nav aria-label="Company pages" data-no-back className="-mt-3 flex flex-wrap gap-x-5 text-sm">
+          <Link to={`/companies/${companyId}/roles`} className="inline-flex min-h-11 items-center">{isAdmin ? 'Manage roles' : 'Roles'} ›</Link>
+          <Link to={`/companies/${companyId}/task-settings`} className="inline-flex min-h-11 items-center">Task categories and tags ›</Link>
+          {company.budget_level && <Link to={`/companies/${companyId}/vendors`} className="inline-flex min-h-11 items-center">Vendors ›</Link>}
+          {isAdmin && <Link to={`/companies/${companyId}/activity`} className="inline-flex min-h-11 items-center">Activity ›</Link>}
+        </nav>
       )}
 
       {error && <p className="error">{error}</p>}

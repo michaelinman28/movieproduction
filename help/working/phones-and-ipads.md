@@ -12,6 +12,7 @@ The app is built for an iPad first and works on a phone. Nothing needs installin
 - The project menu runs down the left, in groups: **Script**, **Shoot**, **Money** and **Notes and history**. Held upright, an iPad shows it as a narrow strip of icons with small names under them, so tables get more room. Tap **Expand** at its top for the full menu, or **Minimize** to shrink it again; your choice is remembered.
 - Rows, buttons and filters are sized for fingers.
 - Tap where a computer would click, and double-tap where it would double-click.
+- In a table, tapping a cell that's already selected starts typing in it, so a slow second tap works as well as a double-tap.
 - Dragging works for reordering scenes, shots and the schedule.
 
 ## On a phone

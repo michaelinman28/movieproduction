@@ -34,8 +34,10 @@ Admins change them with **Edit project** on the Overview, or in the Projects tab
 
 ## The Overview page
 
-- **Details**: the logline, type, dates and description.
+- **Getting started** (admins, while a project is new): the first steps, such as adding the team, scenes, locations and shoot days. Each ticks itself off once it's done, and tapping one goes to its page. It goes away when every step is done, or tap **Hide these steps**.
+- **For you**: your next call (the first shoot day ahead you're called on, with your call time and the location) and your open tasks, overdue first. Tap **Open your tasks** for the full list.
 - **At a glance**: counts of open and overdue tasks, scenes, shoot days, locations and people, each linking to its page. If you can see the project's [budget](/help/project/budget), a **Budget** box shows the baseline version's grand total, how much has been spent (in red when it's over) and how much is left. A **Money in** box, for the same people, shows the cash on hand, the free cash once bills and open purchase orders are paid, and the money due in the next 30 days (with anything overdue in red). Tap it to open [Money in](/help/project/money-in).
+- **Details**: the logline, type, dates and description.
 - **Scenes and shots**: scenes, pages and shots done so far.
 - **Shoot days**: the next shoot day (or "Shooting today") with its crew call, shooting call, lunch and scenes, and a link to its call sheet. It warns when that day's call sheet hasn't been sent.
 - **Coming up**: the next tasks due.

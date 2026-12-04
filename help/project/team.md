@@ -13,7 +13,7 @@ Company admins:
 
 1. Open **Team** in the project's menu.
 2. Choose someone from **Choose someone from the company…** and tap **Assign to project**.
-3. For someone who isn't in the company yet, open **Add someone who isn't in the company yet**, give their email and name, and tap **Add to project**. They're added to the company too.
+3. For someone who isn't in the company yet, tap **Add someone who isn't in the company yet** to open its form, give their email and name, and tap **Add to project**. They're added to the company too.
 
 Their company roles are copied to the project as their **Project roles**.
 

@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -232,6 +233,12 @@ export function ProjectCharacters() {
       </form>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
+      {!rows.length && !fs.full && (
+        <EmptyStart title="No characters yet" help="project/characters" helpLabel="How characters work">
+          <p>Each part in the script, who plays them, and the scenes they're in. Cast members' calls on a shoot day come from here.</p>
+          <p>Type a name above and tap Add character. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
+        </EmptyStart>
+      )}
       {rows.length > 0 && (
         <TableHint more="Tap a type, casting status or person to pick from its list. Double-tap (or double-click) any other cell to type a change; type scenes as their numbers, like 1, 4, 12A.">
           Select a character to edit everything about them, including how they look in each scene.
@@ -253,7 +260,6 @@ export function ProjectCharacters() {
             onDeleted={() => setSelectedId(null)} />
         )}
       </div>
-      {!rows.length && <p className="hint mt-2">Characters typed into a scene's Characters on the Scenes page show up here too.</p>}
     </Section>
   );
 }
