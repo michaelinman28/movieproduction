@@ -9,7 +9,7 @@ A company admin adds you by your email address. You're part of the company and i
 
 1. Open the link in the invite. It opens **Create an account** with your name and email filled in.
 2. Add your phone number if you like, and choose a password.
-3. Tap **Create account**, then open the confirmation email and tap its link.
+3. Tap **Create account**. The page changes to **Check your email**. Open the confirmation email and tap its link, then sign in. No email after a few minutes? Look in Spam, then tap **Send the email again**.
 4. Sign in. Your company and projects are already there, along with any tasks you were given.
 
 > Use the email address the invite was sent to. Signing up with a different one creates a separate account that your production can't see.
