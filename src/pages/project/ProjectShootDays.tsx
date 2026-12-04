@@ -2,10 +2,11 @@ import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullSc
 import { EmptyStart } from '../../components/EmptyStart';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { Link } from 'react-router-dom';
-import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
+import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { TagPicker } from '../../components/TagPicker';
 import { characterChoices, characterIdsPlayedBy, characterLabel, setCharactersPlayed } from '../../lib/casting';
@@ -147,6 +148,42 @@ export function ProjectShootDays() {
   const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', section: 'project.shootDays', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add shoot day', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
+
+  // Master/detail: the arrow in each day's Day cell opens its schedule as a table inside the row.
+  // lattice-grid draws the detail box; React fills it through a portal (ScheduleDetail).
+  // Which days are open is kept here, so it survives the table being rebuilt (full screen on or off).
+  const [openDays, setOpenDays] = useState<Set<string>>(new Set());
+  const openDaysRef = useRef(openDays);
+  openDaysRef.current = openDays;
+  const [detailBoxes, setDetailBoxes] = useState<Map<string, HTMLElement>>(new Map());
+  // Each open day's detail height, once its schedule has loaded (until then a guess from its scenes).
+  const detailHeights = useRef(new Map<string, number>());
+  const [, setSized] = useState(0);
+  type MdGrid = { detailOpen: Set<string>; toggleDetail: (n: { id: string }) => void; _flatten: () => void; _afterModelChange: () => void; _rendered: unknown };
+  const mdGrid = useRef<MdGrid | null>(null);
+  const masterReady = useCallback((g: unknown) => {
+    fsGrid.current = g;
+    if (readOnly) return;
+    const m = g as MdGrid;
+    mdGrid.current = m;
+    const toggle = m.toggleDetail.bind(m);
+    m.toggleDetail = (n) => { toggle(n); setOpenDays(new Set(m.detailOpen)); };
+    if (openDaysRef.current.size) {
+      openDaysRef.current.forEach((id) => m.detailOpen.add(id));
+      m._flatten();
+      m._afterModelChange();
+    }
+  }, [readOnly]);
+  const sizeDetail = useCallback((id: string, items: number) => {
+    const h = detailHeight(items);
+    const m = mdGrid.current;
+    if (detailHeights.current.get(id) === h || !m) return;
+    detailHeights.current.set(id, h);
+    setSized((n) => n + 1);
+    m._rendered = null;
+    m._afterModelChange();
+  }, []);
+
   const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
 
   const options = useMemo(() => ({
@@ -156,8 +193,17 @@ export function ProjectShootDays() {
     toolbarButtons: fs.toolbarButtons,
     selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No shoot days yet',
+    ...(readOnly ? {} : {
+      masterDetail: true,
+      detailHeight: (r: DayRow) => detailHeights.current.get(r.id) ?? detailHeight(r.sceneIds.length + 1),
+      detailRenderer: ({ data, container }: { data: DayRow; container: HTMLElement }) => {
+        // Called while the grid draws: hand the box to React just after.
+        container.dataset.n = String(++detailBoxCount);
+        queueMicrotask(() => setDetailBoxes((m) => new Map(m).set(data.id, container)));
+      },
+    }),
     columns: [
-      { field: 'day', header: 'Day', width: 90, filter: false, sortable: false, pinned: 'left' },
+      { field: 'day', header: 'Day', width: readOnly ? 90 : 112, filter: false, sortable: false, pinned: 'left' },
       // Full screen has no forms: this opens the day's schedule in full screen instead.
       ...(fs.full && !readOnly ? [{
         field: 'scheduleOpen', header: 'Schedule', width: 130, filter: false, sortable: false,
@@ -244,6 +290,9 @@ export function ProjectShootDays() {
     }
   }
 
+  // The table grows by its open row details (up to a cap, then it scrolls inside).
+  const openDetailsHeight = Math.min(900, days.filter((d) => openDays.has(d.id))
+    .reduce((h, d) => h + (detailHeights.current.get(d.id) ?? detailHeight(d.scene_ids.length + 1)), 0));
   const selected = days.find((d) => d.id === selectedId) ?? null;
   const sent = days.filter((d) => d.version).length;
   const summary = days.length ? `${days.length} ${days.length === 1 ? 'day' : 'days'}${sent ? `, ${sent} sent` : ''}` : undefined;
@@ -276,7 +325,7 @@ export function ProjectShootDays() {
         <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-schedule]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
@@ -284,6 +333,13 @@ export function ProjectShootDays() {
           </div>
           )}
         </FullScreenTable>
+        {[...detailBoxes].map(([id, box]) => {
+          const day = openDays.has(id) ? days.find((d) => d.id === id) : undefined;
+          return day ? createPortal(
+            <ScheduleDetail day={day} scenes={scenes} full={fs.full} onSize={sizeDetail} onEdit={() => (fs.full ? openSchedule(day.id) : open(day.id))} />,
+            box, `${id}:${box.dataset.n ?? ''}`,
+          ) : null;
+        })}
         {selected && !fs.full && !readOnly && (
           <DayPanel key={selected.id} day={selected} scenes={scenes} run={run} onChanged={load}
             canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)}
@@ -489,9 +545,122 @@ function DayLocations({ projectId, locations, ids, saved, onChange }: {
   );
 }
 
+// ---- A day's schedule inside its Shoot days row (master/detail) ----------------
+
+let detailBoxCount = 0;
+/** Rows a row detail's schedule table shows before it scrolls inside its box. */
+const DETAIL_MAX_ROWS = 8;
+/** The schedule table's height inside a row detail, for `items` items (header row, rows, border). */
+const detailGridHeight = (items: number) => (ROW_H === 34 ? 38 : 44) + Math.min(Math.max(items, 2), DETAIL_MAX_ROWS) * ROW_H + 2;
+/** A row detail's whole height: padding, its title line and the schedule table. */
+const detailHeight = (items: number) => 16 + 44 + 4 + detailGridHeight(items);
+
+/**
+ * A day's schedule shown inside its row of the Shoot days table (the arrow in the Day cell):
+ * the same rows and columns as the day's Schedule section, with times and break or move
+ * words editable in place. Adding, reordering and deleting stay in the Schedule section
+ * ("Edit schedule" opens the day's form there, or its schedule in full screen).
+ */
+function ScheduleDetail({ day, scenes, full, onSize, onEdit }: {
+  day: ShootDay; scenes: Scene[]; full: boolean;
+  onSize: (dayId: string, items: number) => void; onEdit: () => void;
+}) {
+  const { projectId } = useProject();
+  const { mentionables } = useNoteMentionables();
+  const mentionRef = useRef(mentionables);
+  mentionRef.current = mentionables;
+  const [items, setItems] = useState<ShootDayItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [colsAt, setColsAt] = useState<HTMLElement | null>(null);
+  const load = useCallback(async () => {
+    try { setItems((await api.callSheet(day.id)).items); } catch (e) { setError(errorText(e)); }
+  }, [day.id]);
+  useEffect(() => { load(); }, [load, day.updated_at]);
+  useEffect(() => { if (items) onSize(day.id, items.length); }, [items, day.id, onSize]);
+  const rows = useMemo(() => scheduleRows(items ?? [], scenes), [items, scenes]);
+  const options = useMemo(() => ({
+    rowId: (r: ItemRow) => r.id,
+    toolbar: false, groupPanel: false, statusBar: false, floatingFilters: false, selection: null,
+    emptyMessage: items ? 'Nothing scheduled yet' : 'Loading…',
+    // The synopsis takes up what's left of the row's width.
+    columns: scheduleColumns(projectId).map((c) => (c.field === 'synopsis' ? { ...c, flex: 1, minWidth: 240 } : c)),
+  }), [projectId, items === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function saveCell(e: { data: ItemRow; column: string; newValue: unknown }) {
+    setError(null);
+    try { await saveScheduleCell(e, mentionRef.current); } catch (err) { setError(errorText(err)); }
+    await load();
+  }
+  const scenesOn = items?.filter((i) => i.kind === 'scene').length ?? 0;
+  const summary = items ? `${items.length} ${items.length === 1 ? 'item' : 'items'}${scenesOn ? `, ${scenesOn} ${scenesOn === 1 ? 'scene' : 'scenes'}` : ''}` : '';
+  return (
+    <div className="sd-detail flex h-full min-w-0 flex-col gap-1">
+      <div className="flex h-11 min-w-0 items-center gap-3">
+        <span className="min-w-0 truncate text-sm">
+          <span className="font-semibold">Day {day.day_number} schedule</span>
+          {summary && <span className="text-muted">, {summary}</span>}
+        </span>
+        <span className="flex-1" />
+        {error && <span className="error truncate text-sm" title={error}>{error}</span>}
+        <button type="button" className="btn-link min-h-11 shrink-0 text-sm underline"
+          title={full ? `Open day ${day.day_number}'s schedule in full screen to add, reorder or delete` : `Open day ${day.day_number}'s form at its Schedule to add, reorder or delete`}
+          onClick={onEdit}>Edit schedule</button>
+        <div ref={setColsAt} className="shrink-0" />
+      </div>
+      <LatticeGrid stateId="project.shootDays.detail" options={options} rows={rows} columnsTarget={colsAt}
+        height={`${detailGridHeight(items?.length ?? 0)}px`} on={{ cellValueChanged: saveCell }} />
+    </div>
+  );
+}
+
 // ---- The day's schedule -------------------------------------------------------
 
 interface ItemRow { id: string; time: string; what: string; labelRaw: string; set_name: string; dn: string; pages: string; cast: string; synopsis: string; kind: ShootItemKind; sceneId: string | null }
+
+/** A day's schedule as table rows: the same rows in the Schedule section and in Shoot days' row details. */
+function scheduleRows(items: ShootDayItem[], scenes: Scene[]): ItemRow[] {
+  return items.map((i): ItemRow => {
+    const s = scenes.find((x) => x.id === i.scene_id);
+    const what = i.kind === 'scene' ? `Scene ${s?.number ?? '?'}` : `${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${notePlain(i.label)}` : ''}`;
+    return {
+      id: i.id, kind: i.kind, labelRaw: i.label ?? '', sceneId: i.scene_id, time: clockLabel(i.at_time), what,
+      set_name: s?.set_name ?? '', dn: s ? [s.int_ext ? labelOf(SCENE_INT_EXT, s.int_ext) : '', s.time_of_day ? labelOf(SCENE_TIMES, s.time_of_day) : ''].filter(Boolean).join(' / ') : '',
+      pages: pagesLabel(s?.pages_eighths), cast: s?.characters ?? '', synopsis: s?.synopsis ?? '',
+    };
+  });
+}
+
+/** The schedule table's columns (Schedule section and Shoot days' row details). */
+function scheduleColumns(projectId: string) {
+  return [
+    { field: 'time', header: 'Time', width: 100, editable: true, filter: false },
+    {
+      // A scene links to it on the Scenes page; breaks and moves are typed here.
+      field: 'what', header: 'What', width: 220, editable: (r: ItemRow) => r.kind !== 'scene',
+      render: ({ value, data }: { value: string; data: ItemRow }) => data.kind === 'scene' && data.sceneId
+        ? gridLinkHtml(value, itemPath.scene(projectId, data.sceneId), `Open ${value.toLowerCase()} on the Scenes page`)
+        : data.labelRaw ? `${gridEsc(labelOf(SHOOT_ITEM_KINDS, data.kind))}: ${gridNoteHtml(data.labelRaw, projectId)}` : gridEsc(value),
+    },
+    { field: 'set_name', header: 'Set', width: 200 },
+    { field: 'dn', header: 'I/E, D/N', width: 120, filter: 'set' },
+    { field: 'pages', header: 'Pages', width: 80, filter: false },
+    { field: 'cast', header: 'Characters', width: 180, filterSplit: ',' },
+    { field: 'synopsis', header: 'Synopsis', width: 240 },
+  ];
+}
+
+/** Saves a schedule cell (a time, or a break's or move's words); false when nothing changed. */
+async function saveScheduleCell(e: { data: ItemRow; column: string; newValue: unknown }, mentionables: Parameters<typeof relinkMentions>[2]) {
+  const v = String(e.newValue ?? '').trim();
+  if (e.column === 'time') { await api.updateShootDayItem(e.data.id, { at_time: parseTime(v) }); return true; }
+  if (e.column === 'what' && e.data.kind !== 'scene') {
+    // The kind's name is shown in front of the words; keep only the words.
+    const prefix = `${labelOf(SHOOT_ITEM_KINDS, e.data.kind)}:`;
+    const words = (v.startsWith(prefix) ? v.slice(prefix.length) : v).trim();
+    await api.updateShootDayItem(e.data.id, { label: relinkMentions(words, e.data.labelRaw, mentionables) || null });
+    return true;
+  }
+  return false;
+}
 
 function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes: Scene[]; onChanged: () => Promise<void>; onBack?: () => void }) {
   const { projectId } = useProject();
@@ -542,49 +711,18 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
     }
   }
 
-  const rows = useMemo(() => items.map((i): ItemRow => {
-    const s = sceneOf(i.scene_id);
-    const what = i.kind === 'scene' ? `Scene ${s?.number ?? '?'}` : `${labelOf(SHOOT_ITEM_KINDS, i.kind)}${i.label ? `: ${notePlain(i.label)}` : ''}`;
-    return {
-      id: i.id, kind: i.kind, labelRaw: i.label ?? '', sceneId: i.scene_id, time: clockLabel(i.at_time), what,
-      set_name: s?.set_name ?? '', dn: s ? [s.int_ext ? labelOf(SCENE_INT_EXT, s.int_ext) : '', s.time_of_day ? labelOf(SCENE_TIMES, s.time_of_day) : ''].filter(Boolean).join(' / ') : '',
-      pages: pagesLabel(s?.pages_eighths), cast: s?.characters ?? '', synopsis: s?.synopsis ?? '',
-    };
-  }), [items, scenes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => scheduleRows(items, scenes), [items, scenes]);
 
   const options = useMemo(() => ({
     rowId: (r: ItemRow) => r.id,
     toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
     selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'Nothing scheduled yet',
-    columns: [
-      { field: 'time', header: 'Time', width: 100, editable: true, filter: false },
-      {
-        // A scene links to it on the Scenes page; breaks and moves are typed here.
-        field: 'what', header: 'What', width: 220, editable: (r: ItemRow) => r.kind !== 'scene',
-        render: ({ value, data }: { value: string; data: ItemRow }) => data.kind === 'scene' && data.sceneId
-          ? gridLinkHtml(value, itemPath.scene(projectId, data.sceneId), `Open ${value.toLowerCase()} on the Scenes page`)
-          : data.labelRaw ? `${gridEsc(labelOf(SHOOT_ITEM_KINDS, data.kind))}: ${gridNoteHtml(data.labelRaw, projectId)}` : gridEsc(value),
-      },
-      { field: 'set_name', header: 'Set', width: 200 },
-      { field: 'dn', header: 'I/E, D/N', width: 120, filter: 'set' },
-      { field: 'pages', header: 'Pages', width: 80, filter: false },
-      { field: 'cast', header: 'Characters', width: 180, filterSplit: ',' },
-      { field: 'synopsis', header: 'Synopsis', width: 240 },
-    ],
+    columns: scheduleColumns(projectId),
   }), [projectId, fs.toolbarButtons, fs.full]);
 
   async function saveCell(e: { data: ItemRow; column: string; newValue: unknown }) {
-    const v = String(e.newValue ?? '').trim();
-    if (e.column === 'time') { await run(async () => api.updateShootDayItem(e.data.id, { at_time: parseTime(v) })); return; }
-    if (e.column === 'what' && e.data.kind !== 'scene') {
-      // The kind's name is shown in front of the words; keep only the words.
-      const prefix = `${labelOf(SHOOT_ITEM_KINDS, e.data.kind)}:`;
-      const words = (v.startsWith(prefix) ? v.slice(prefix.length) : v).trim();
-      await run(() => api.updateShootDayItem(e.data.id, { label: relinkMentions(words, e.data.labelRaw, mentionRef.current) || null }));
-      return;
-    }
-    await load();
+    await run(() => saveScheduleCell(e, mentionRef.current));
   }
 
   async function reordered() {

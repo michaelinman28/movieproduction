@@ -20,8 +20,9 @@ export const unregisterGrid = (box: Element) => grids.delete(box);
 /** The table whose row a form (`[data-form-for]`) belongs to: the nearest one before it, outside it. */
 export function gridForForm(form: HTMLElement): GridInternals | null {
   for (let at: HTMLElement | null = form.parentElement; at && at.tagName !== 'MAIN'; at = at.parentElement) {
+    // A table inside another table's row detail (master/detail) isn't the form's table.
     const boxes = [...at.querySelectorAll('[data-lattice]')].filter((b) =>
-      !form.contains(b) && (b.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING));
+      !form.contains(b) && !b.parentElement?.closest('[data-lattice]') && (b.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING));
     for (const b of boxes.reverse()) { const g = grids.get(b); if (g) return g; }
   }
   return null;

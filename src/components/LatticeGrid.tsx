@@ -178,7 +178,10 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     };
     let lastRangeAt = 0;
     let tapEdit: { r: number; c: number } | null = null;
+    // A table inside a row's detail (master/detail) is a table of its own: leave its events to it.
+    const inNested = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-lattice]') !== container;
     const onPointer = (e: PointerEvent) => {
+      if (inNested(e.target)) return;
       clickedAt = Date.now();
       tapEdit = null;
       if (e.pointerType === 'mouse' || gt.editing) return;
@@ -224,7 +227,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       return true;
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || (e.target as HTMLElement).closest('.lg-editor')) return;
+      if (e.key !== 'Enter' || inNested(e.target) || (e.target as HTMLElement).closest('.lg-editor')) return;
       const f = gp.focus;
       if (f && openPickMany(f.r, f.c)) { e.preventDefault(); e.stopPropagation(); }
     };
@@ -419,6 +422,8 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   // The grid redraws cells on mousedown, so act on mousedown before it does.
   const navigate = useNavigate();
   function onMouseDown(e: MouseEvent<HTMLDivElement>) {
+    // A table inside a row's detail (master/detail) handles its own links.
+    if ((e.target as HTMLElement).closest('[data-lattice]') !== e.currentTarget) return;
     // Map links (see gridMapLink) open the device's maps app.
     const m = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-map]');
     if (m && e.button === 0) {
