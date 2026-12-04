@@ -185,7 +185,10 @@
 .section-chevron-open { transform: rotate(90deg); }
 /* A closed section's body kept only for printing (Section printOpen). */
 @media screen { .section-print-only { display: none !important; } }
-.section-summary { margin-left: auto; font-size: 0.875rem; font-weight: 400; color: var(--color-muted); }
+.section-summary { margin-left: auto; font-size: 0.875rem; font-weight: 400; color: var(--color-muted); text-align: right; }
+/* A long summary moves under the title (at the right) rather than squeezing the title onto two lines. */
+.section-toggle { flex-wrap: wrap; row-gap: 0; }
+.section-toggle > .section-summary { flex: 1 0 9rem; }
 /* A long list inside a section (History, Mentioned in, Journal, In the script, Sub-tasks, Project roles):
    about 8 rows tall, then it scrolls in its own box instead of making the page longer. */
 .section-scroll {

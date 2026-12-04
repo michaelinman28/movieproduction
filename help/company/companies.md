@@ -33,7 +33,7 @@ The company page has these sections:
 - **Project types** (admins only): the list of types projects pick from. See [Project types](/help/company/project-types).
 - **People**: everyone in the company. See [People and invites](/help/company/people).
 
-Buttons at the top lead to **Roles**, **Task categories and tags**, and, for admins, **Activity**.
+Links under the company's name lead to **Roles**, **Task categories and tags**, **Vendors** (for people with budget access) and, for admins, **Activity**. Admins change the company's details with **Edit company**.
 
 ## Leave or delete a company
 

@@ -234,7 +234,7 @@ export function ProjectTeam() {
           )
         )}
         {isAdmin && (
-          <details className="mb-2" open={!available.length}>
+          <details className="mb-2">
             <summary className="flex min-h-11 cursor-pointer items-center text-accent">Add someone who isn't in the company yet</summary>
             <form className="form-row mt-1" onSubmit={addNew}>
               <label className="label">Email

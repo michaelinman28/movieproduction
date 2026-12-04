@@ -1,6 +1,7 @@
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LatticeGrid, gridEsc, gridLinkHtml } from '../../components/LatticeGrid';
+import { TableHint } from '../../components/TableHint';
 import { Section } from '../../components/Section';
 import { api, type NoteSource, type ProjectNote, type ProjectNotePage } from '../../lib/api';
 import { setValues, useServerPages, type PageRequest } from '../../lib/serverPages';
@@ -139,10 +140,9 @@ export function ProjectNotes() {
   return (
     <Section id="project.notes" title="Project notes" summary={summary}>
       {error && <p className="error">{error}</p>}
-      <p className="hint mb-2">
-        Every note on the project, newest first: notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on
-        people's calls. Select where a note was taken to open it there, where you can edit it. Filters and search cover every note.
-      </p>
+      <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
+        Every note on the project, newest first. Tap where a note was taken to open it there and edit it.
+      </TableHint>
       <FullScreenTable fs={fs} title="Project notes" summary={summary} messages={error && <p className="error">{error}</p>}>
         {(t) => (
           <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
