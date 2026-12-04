@@ -45,7 +45,7 @@ On **Shoot days**, add December 7. In its form:
 
 1. **Open call sheet** shows the finished sheet: times, locations, hospital, weather, scenes with their cast and elements, cast and crew lists, and an advance look at the next day.
 2. Tap **Send version 1**.
-3. Send people their **Personal links** by email or text, or tap **Email everyone**.
+3. Everyone called gets their own link by email as you send it. You can also send **Personal links** one at a time by email or text.
 4. As people open their links, their status moves from Waiting to Viewed to Confirmed.
 
 If the plan changes, edit the day and send version 2. Everyone is asked to confirm again, and anyone still on version 1 shows as "Confirmed an old version".

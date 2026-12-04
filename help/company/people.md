@@ -18,10 +18,10 @@ Someone who already has an account is added straight away. Someone without one i
 
 ## Send an invite
 
-There's no email server yet, so the invite goes from your own email:
-
 1. Select the person in the People table. Their form opens under the table.
-2. Tap **Email invite** to open your email app with the message written, or **Copy invite** to paste it into a text or chat.
+2. Tap **Send invite**. The app emails it under your name, and replies come to you (see [Emails from the app](/help/working/email)).
+
+Or tap **Copy invite** to paste it into a text or chat, or **Open in my email app** to send it from your own email.
 
 The link in the invite opens sign-up with their name and email filled in. What they see is explained in [Joining a production](/help/getting-started/joining-a-production).
 

@@ -10,7 +10,7 @@ type Shown = { mode: 'busy'; text: string } | { mode: 'done'; ok: boolean; text:
 
 /**
  * The app-wide working status: a small pill at the bottom of the screen that says
- * "Saving…" or "Deleting…" while a change is on its way to the server (once it has taken
+ * "Saving…", "Sending…" or "Deleting…" while a change is on its way to the server (once it has taken
  * more than a moment), then "Saved" / "Deleted" (or "Couldn't save") briefly. It never
  * blocks the page. Every change goes through `call()` in api.ts, so it covers every page.
  */
@@ -23,10 +23,10 @@ export function SaveStatus() {
   useEffect(() => {
     const clear = () => { window.clearTimeout(showTimer.current); window.clearTimeout(hideTimer.current); };
     const unwatch = watchWork((w: WorkState) => {
-      const busy = w.saving + w.deleting + w.refreshing;
+      const busy = w.saving + w.deleting + w.refreshing + w.sending;
       if (busy) {
         window.clearTimeout(hideTimer.current);
-        const text = w.saving ? 'Saving…' : w.deleting ? 'Deleting…' : 'Refreshing…';
+        const text = w.sending ? 'Sending…' : w.saving ? 'Saving…' : w.deleting ? 'Deleting…' : 'Refreshing…';
         if (visible.current) setShown({ mode: 'busy', text });
         else if (!showTimer.current) {
           showTimer.current = window.setTimeout(() => {
@@ -47,8 +47,8 @@ export function SaveStatus() {
       visible.current = true;
       setShown({
         mode: 'done', ok: last.ok,
-        text: last.ok ? (last.kind === 'delete' ? 'Deleted' : last.kind === 'refresh' ? 'Up to date' : 'Saved')
-          : last.kind === 'delete' ? "Couldn't delete" : last.kind === 'refresh' ? "Couldn't refresh" : "Couldn't save",
+        text: last.ok ? (last.kind === 'delete' ? 'Deleted' : last.kind === 'refresh' ? 'Up to date' : last.kind === 'send' ? 'Sent' : 'Saved')
+          : last.kind === 'delete' ? "Couldn't delete" : last.kind === 'refresh' ? "Couldn't refresh" : last.kind === 'send' ? "Couldn't send" : "Couldn't save",
       });
       window.clearTimeout(hideTimer.current);
       hideTimer.current = window.setTimeout(() => { visible.current = false; setShown(null); }, last.ok ? DONE_FOR : DONE_FOR * 2);

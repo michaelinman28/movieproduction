@@ -24,6 +24,7 @@ import { budgets } from './routes/budgets.ts';
 import { spending } from './routes/spending.ts';
 import { money } from './routes/money.ts';
 import { scripts } from './routes/scripts.ts';
+import { emails } from './routes/emails.ts';
 
 export const API_VERSION = '0.1.0';
 
@@ -67,6 +68,7 @@ export function createApp(config: ApiConfig) {
   api.route('/', audit);
   api.route('/', journal);
   api.route('/', alerts);
+  api.route('/', emails);
   api.route('/', budgets);
   api.route('/', spending);
   api.route('/', money);
@@ -111,6 +113,7 @@ export function createApp(config: ApiConfig) {
       { name: 'Shots', description: 'Each scene\'s shot list, in shooting order, ticked off on set' },
       { name: 'Shoot days', description: 'Each day of filming: location, times, weather, the day\'s schedule of scenes and breaks, and who is called when' },
       { name: 'Journal', description: 'The project journal: dated entries with formatted text, private (shared with chosen people or no one) or for everyone on the project' },
+      { name: 'Email', description: 'Emails the app sends itself (invites, call sheets, task summaries) to people on your projects, from the app\'s mail account with replies to you' },
       { name: 'Alerts', description: 'Your own alerts, such as a journal entry shared with you. Mark them read or unread' },
       { name: 'Budget', description: 'A project\'s budget: sections, categories and accounts, versions with their lines, globals and markups, and who can see it. Only company admins and people given access see any of it' },
       { name: 'Spending', description: 'A project\'s expenses (money out, coded to budget accounts, approved by budget managers) and the company\'s vendors. Submitters add and see only their own expenses' },

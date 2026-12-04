@@ -20,13 +20,22 @@ export const Profile = z.object({
   has_account: z.boolean().openapi({ description: 'False for someone added by an admin who hasn\'t signed up yet. They join when they sign up with this email.' }),
 }).openapi('Profile');
 
-export const ProfileUpdate = z.object({
+const ProfileFields = z.object({
   full_name: z.string().trim().min(1).optional(),
   nickname: z.string().trim().max(60).nullable().optional(),
   phone: z.string().trim().max(40).nullable().optional(),
+});
+
+export const ProfileUpdate = ProfileFields.extend({
+  email_alerts: z.boolean().optional().openapi({ description: 'Whether your alerts also come to you by email' }),
 }).openapi('ProfileUpdate');
 
-export const PersonUpdate = ProfileUpdate.extend({
+/** Your own profile, with your own settings. */
+export const MyProfile = Profile.extend({
+  email_alerts: z.boolean().openapi({ description: 'Whether your alerts also come to you by email (a few minutes after they happen, gathered into one email)' }),
+}).openapi('MyProfile');
+
+export const PersonUpdate = ProfileFields.extend({
   email: z.string().trim().max(254).optional().openapi({ description: 'Only for someone without an account yet (to correct the address they\'ll sign up with).' }),
 }).openapi('PersonUpdate');
 
@@ -1468,3 +1477,24 @@ export const ScriptTagResult = z.object({
   item_id: Uuid,
   tags: z.array(ScriptTag),
 }).openapi('ScriptTagResult');
+
+// ---- Email ------------------------------------------------------------------------
+
+export const EmailStatus = z.object({
+  enabled: z.boolean().openapi({ description: 'Whether the app can send emails itself. When false, the web app opens your own email app instead' }),
+}).openapi('EmailStatus');
+
+const Address = z.string().trim().toLowerCase().email().max(254);
+
+export const EmailSend = z.object({
+  messages: z.array(z.object({
+    to: z.array(Address).min(1).max(50).openapi({ description: 'Each address must be someone on one of your projects or in your company whose email you can see' }),
+    subject: z.string().trim().min(1).max(200),
+    text: z.string().trim().min(1).max(20000).openapi({ description: 'Plain text' }),
+  })).min(1).max(100).openapi({ description: 'Each message is sent on its own (no one sees the other messages\' addresses). At most 100 addresses in all' }),
+}).openapi('EmailSend');
+
+export const EmailResult = z.object({
+  sent: z.number().int().openapi({ description: 'How many messages went' }),
+  failed: z.array(z.object({ to: z.array(z.string()), error: z.string() })).openapi({ description: 'Messages that didn\'t go, and why' }),
+}).openapi('EmailResult');

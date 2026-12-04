@@ -21,6 +21,16 @@ You only get alerts once you've signed up.
 
 An alert goes away by itself when it no longer applies: the task is given to someone else or nobody, the entry is no longer shared with you, the mention is taken out of the note, an expense is no longer waiting for approval, a budget account drops back below the level it alerted for, or the task, entry, expense or note is deleted.
 
+## Alert emails
+
+Your alerts also come to you by email, so you see them away from the app:
+
+- They come a few minutes after they happen, gathered into one email, with a link to your Alerts.
+- An alert you've already read, or one that went away by itself, isn't emailed.
+- To stop them, open **Your profile** from the account menu and untick **Email me my alerts** under **Alert emails**. Your alerts still show under the bell.
+
+See [Emails from the app](/help/working/email) for who they come from.
+
 ## Read your alerts
 
 1. Tap the bell. The Alerts page shows **‹ Back to …** at the top, which takes you back to where you were (with the same form open).

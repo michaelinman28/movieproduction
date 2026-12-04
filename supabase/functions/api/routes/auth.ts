@@ -1,9 +1,21 @@
 import { createRoute } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { anonClient, authed, found, must } from '../context.ts';
-import { Profile, ProfileUpdate, Session, SignIn, SignUp } from '../schemas.ts';
+import { MyProfile, ProfileUpdate, Session, SignIn, SignUp } from '../schemas.ts';
 import { body, errors, ok, send, PEOPLE, profileFields, router, secured } from './common.ts';
 import { z } from '@hono/zod-openapi';
+
+// deno-lint-ignore no-explicit-any
+type Db = any;
+
+/** Your profile, with your own settings. */
+async function myProfile(db: Db, userId: string) {
+  const [p, own] = await Promise.all([
+    db.from(PEOPLE).select(profileFields).eq('id', userId).single(),
+    db.from('profiles').select('email_alerts').eq('id', userId).single(),
+  ]);
+  return { ...must(p), email_alerts: must(own).email_alerts };
+}
 
 export const auth = router();
 
@@ -60,17 +72,17 @@ auth.openapi(createRoute({
 auth.openapi(createRoute({
   method: 'get', path: '/me', tags: ['Account'], security: secured,
   summary: 'Your profile',
-  responses: { 200: ok(Profile), 401: errors[401] },
+  responses: { 200: ok(MyProfile), 401: errors[401] },
 }), async (c) => {
   const { db, userId } = await authed(c);
-  return send(c, must(await db.from(PEOPLE).select(profileFields).eq('id', userId).single()), 200);
+  return send(c, await myProfile(db, userId), 200);
 });
 
 auth.openapi(createRoute({
   method: 'patch', path: '/me', tags: ['Account'], security: secured,
-  summary: 'Update your name or phone number',
+  summary: 'Update your name, phone number or alert emails',
   request: body(ProfileUpdate),
-  responses: { 200: ok(Profile), 400: errors[400], 401: errors[401] },
+  responses: { 200: ok(MyProfile), 400: errors[400], 401: errors[401] },
 }), async (c) => {
   const { db, userId } = await authed(c);
   const b = c.req.valid('json');
@@ -78,6 +90,7 @@ auth.openapi(createRoute({
   if (b.full_name !== undefined) patch.full_name = b.full_name;
   if (b.nickname !== undefined) patch.nickname = b.nickname || null;
   if (b.phone !== undefined) patch.phone = b.phone || null;
+  if (b.email_alerts !== undefined) patch.email_alerts = b.email_alerts;
   found(must(await db.from('profiles').update(patch).eq('id', userId).select('id')));
-  return send(c, must(await db.from(PEOPLE).select(profileFields).eq('id', userId).single()), 200);
+  return send(c, await myProfile(db, userId), 200);
 });

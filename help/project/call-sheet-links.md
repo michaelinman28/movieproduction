@@ -15,7 +15,8 @@ On the call sheet page, tap **Send and share** to open it (it's folded once the 
 
 - **Open their page** shows their link.
 - **Copy link** copies it.
-- **Email it** opens your email app with a message to them.
+- **Email it** emails them their link from the app (see [Emails from the app](/help/working/email)).
+- **Email from my email app** opens your own email app with the message written.
 - **Text it** opens your messages app.
 
 A personal link stops working when the person is taken off the day, and a week after the shoot day. Someone who is only cast sees just their own call on it.

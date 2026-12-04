@@ -59,7 +59,7 @@ A task that isn't Done turns red once its due time passes: noon for Morning, 5 P
 
 ## Send a summary
 
-Tick the tasks you want, then tap **Email summary** to open your email app with them listed, or **Copy summary** to paste them anywhere. **Clear ticks** clears the ticks.
+Tick the tasks you want, then tap **Email summary** to email them, listed, to the people they're assigned to (from the app, under your name; see [Emails from the app](/help/working/email)). To pick who it goes to, untick **Address the email to the people assigned** and the button opens your own email app. **Copy summary** copies them to paste anywhere. **Clear ticks** clears the ticks.
 
 ## Delete a task
 

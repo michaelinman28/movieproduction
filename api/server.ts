@@ -2,6 +2,7 @@
 import { serve } from '@hono/node-server';
 import { loadEnv } from 'vite';
 import { createApp } from '../supabase/functions/api/app.ts';
+import { mailConfigFrom } from '../supabase/functions/api/mail.ts';
 
 const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
 const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
@@ -12,6 +13,9 @@ if (!supabaseUrl || !supabaseKey) {
 }
 
 const port = Number(env.API_PORT || 8787);
-serve({ fetch: createApp({ supabaseUrl, supabaseKey }).fetch, port }, () => {
+// Emails the app sends itself: set SMTP_USER and SMTP_PASS in .env.local to try them locally.
+const mail = mailConfigFrom((k) => env[k]);
+const appUrl = env.APP_URL || 'http://localhost:5173/';
+serve({ fetch: createApp({ supabaseUrl, supabaseKey, mail, appUrl, alertSecret: env.ALERT_EMAIL_SECRET }).fetch, port }, () => {
   console.log(`Movie Production API on http://localhost:${port}  (Swagger: http://localhost:${port}/docs)`);
 });

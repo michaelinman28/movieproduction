@@ -108,6 +108,13 @@ function personalText(sheet: CallSheet, c: ShootDayCall, t: SheetText) {
   ].filter((l, i) => l || i === 2).join('\n');
 }
 
+/** Each called person's email with their own link, for the app to send (people with an email only). */
+export function personalEmails(sheet: CallSheet, t: SheetText, only?: string) {
+  return sheet.calls
+    .filter((c) => c.profile.email && (!only || c.user_id === only))
+    .map((c) => ({ to: [c.profile.email!], subject: callSheetSubject(sheet, t), text: personalText(sheet, c, t) }));
+}
+
 /** An email to one person with their own link, from the sender's email app. */
 export function personalMailto(sheet: CallSheet, c: ShootDayCall, t: SheetText) {
   return `mailto:${encodeURIComponent(c.profile.email ?? '')}?subject=${encodeURIComponent(callSheetSubject(sheet, t))}&body=${encodeURIComponent(personalText(sheet, c, t))}`;
