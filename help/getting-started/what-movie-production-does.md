@@ -29,7 +29,7 @@ Start with the guide that fits you: [Quick start for producers](/help/getting-st
 
 ## Where it works
 
-It runs in a web browser, on an iPad, a phone or a computer. There's nothing to install. Tables, forms and call sheets all fit a phone screen, and the switch at the top right turns on light or dark mode.
+It runs in a web browser, on an iPad, a phone or a computer. There's nothing to install. Tables, forms and call sheets all fit a phone screen, and your account menu at the top right turns on light or dark mode.
 
 ## How the parts connect
 

@@ -124,6 +124,9 @@
   .error { @apply text-sm text-danger; }
   .hint { @apply text-sm text-muted; }
   .grid-link { @apply font-medium no-underline hover:underline; }
+  /* A Menu's list (src/components/Menu.tsx) and its rows: 44px tall, full width. */
+  .menu-list { @apply flex flex-col rounded-lg border border-line bg-surface py-1 shadow-lg; }
+  .menu-item { @apply flex min-h-11 w-full cursor-pointer flex-col items-start justify-center px-4 py-2 text-left text-base text-fg no-underline hover:bg-accent-soft focus:bg-accent-soft focus:outline-none disabled:cursor-default disabled:opacity-50; }
 }
 
 /* Task status and priority pills in the task grid. */
@@ -230,11 +233,6 @@
 
 /* A project's tab row on phones (ProjectLayout): fade an edge while more tabs are past it. */
 @media (max-width: 767px) {
-  .project-tabs { scrollbar-width: none; }
-  .project-tabs::-webkit-scrollbar { display: none; }
-  .project-tabs[data-right='true'] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
-  .project-tabs[data-left='true'] { mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
-  .project-tabs[data-left='true'][data-right='true'] { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 }
 
 /* The call sheet (src/components/CallSheetDocument.tsx): the project's call sheet page,

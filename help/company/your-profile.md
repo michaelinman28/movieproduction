@@ -9,7 +9,7 @@ Your profile holds the details everyone else sees: on team lists, call sheets an
 
 ## Where to find it
 
-Tap your name, next to the person icon, at the top of any page.
+Tap your name (the person icon) at the top right of any page, then **Your profile**. On a phone only the icon shows.
 
 ## Change your details
 

@@ -26,7 +26,7 @@ You can create an account first with **New here? Create an account** on the sign
 
 ## Your profile
 
-Tap your name (the person icon) at the top of the page to open **Your profile**. There you change your name, nickname and phone number. To change your sign-in email, type the new one and tap **Send confirmation**, then confirm it from your inbox.
+Tap your name (the person icon) at the top of the page, then **Your profile**. There you change your name, nickname and phone number. To change your sign-in email, type the new one and tap **Send confirmation**, then confirm it from your inbox.
 
 Company admins can also correct your name and phone, and add other emails and phones for you. Only you can change your sign-in email.
 
