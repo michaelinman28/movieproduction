@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Section } from '../../components/Section';
+import { Section, openSection } from '../../components/Section';
+import { scrollToForm } from '../../lib/reveal';
 import { TaskTree } from '../../components/TaskTree';
 import { ProjectLocations } from '../../components/ProjectLocations';
 import { api, type CallSheetLayout, type JournalEntry, type Location, type ProjectType, type Scene, type ShootDay, type Task } from '../../lib/api';
@@ -90,6 +91,12 @@ export function ProjectOverview() {
   const changed = editing && (Object.keys(initial) as (keyof typeof initial)[]).some((k) => draft[k] !== initial[k]);
   useUnsaved(changed);
   function startEdit() { setDraft(initial); setEditing(true); }
+  // Getting started's "Add a logline and dates": open Edit project and bring it into view.
+  function editFromSteps() {
+    openSection('project.details');
+    if (!editing) startEdit();
+    scrollToForm(projectId);
+  }
   // A project just created opens its details form, to fill in the rest.
   useEffect(() => {
     if ((location.state as { created?: boolean } | null)?.created) {
@@ -144,7 +151,7 @@ export function ProjectOverview() {
       {notice && <p className="notice">{notice}</p>}
 
       {isAdmin && (
-        <GettingStarted projectId={projectId} hasDetails={!!(project.logline || project.start_date)} teamSize={team.length}
+        <GettingStarted projectId={projectId} onEditDetails={editFromSteps} hasDetails={!!(project.logline || project.start_date)} teamSize={team.length}
           tasks={tasks} scenes={scenes} days={days} locations={locations}
           budget={seesBudget ? (budget === undefined ? true : !!budget) : undefined} />
       )}

@@ -93,15 +93,17 @@ const HIDE_KEY = (projectId: string) => `mp-getting-started-hidden:${projectId}`
  * as the project fills in, with a link to where it's done. Hidden for good (on this device)
  * with Hide, and gone by itself once every step is done.
  */
-export function GettingStarted({ projectId, hasDetails, teamSize, tasks, scenes, days, locations, budget }: {
+export function GettingStarted({ projectId, hasDetails, teamSize, tasks, scenes, days, locations, budget, onEditDetails }: {
   projectId: string; hasDetails: boolean; teamSize: number; tasks: Task[] | null; scenes: Scene[] | null; days: ShootDay[] | null;
   locations: Location[]; budget?: boolean | null;
+  /** Opens Edit project on this same page (the details step has nowhere else to go). */
+  onEditDetails: () => void;
 }) {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(HIDE_KEY(projectId)) === '1'; } catch { return false; } });
   if (hidden || tasks === null || scenes === null || days === null) return null;
   const base = `/projects/${projectId}`;
-  const steps = [
-    { done: hasDetails, label: 'Add a logline and dates', to: base, hint: 'Edit project, under Details' },
+  const steps: { done: boolean; label: string; to: string; hint?: string; onClick?: () => void }[] = [
+    { done: hasDetails, label: 'Add a logline and dates', to: base, hint: 'Opens Edit project, under Details', onClick: onEditDetails },
     { done: teamSize > 1, label: 'Add your team', to: `${base}/team`, hint: 'People join from the company list' },
     { done: scenes.length > 0, label: 'Add your scenes', to: `${base}/scenes`, hint: 'Or import the script to build them for you' },
     { done: locations.length > 0, label: 'Add locations', to: `${base}/locations` },
@@ -118,7 +120,9 @@ export function GettingStarted({ projectId, hasDetails, teamSize, tasks, scenes,
       <ul className="flex flex-col">
         {steps.map((s) => (
           <li key={s.label} className="border-b border-line last:border-b-0">
-            <Link to={s.to} className="flex min-h-11 items-center gap-3 py-1.5 text-fg no-underline hover:text-accent">
+            <Link to={s.to} className="flex min-h-11 items-center gap-3 py-1.5 text-fg no-underline hover:text-accent"
+              data-no-back={s.onClick ? '' : undefined}
+              onClick={s.onClick ? (e) => { e.preventDefault(); s.onClick!(); } : undefined}>
               <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border text-sm ${s.done ? 'border-accent bg-accent text-accent-fg' : 'border-field-line'}`}>{s.done ? '✓' : ''}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className={s.done ? 'text-muted line-through' : 'font-medium'}>{s.label}<span className="sr-only">{s.done ? ' (done)' : ''}</span></span>
