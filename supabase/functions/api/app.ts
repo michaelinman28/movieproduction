@@ -1,6 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { swaggerUI } from '@hono/swagger-ui';
 import { cors } from 'hono/cors';
+import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import type { ApiConfig, Env } from './context.ts';
 import { auth } from './routes/auth.ts';
@@ -40,6 +41,8 @@ export function createApp(config: ApiConfig) {
 
   api.use('*', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] }));
   api.use('*', async (c, next) => { c.set('config', config); await next(); });
+  // The largest request is a script import (its lines as JSON); nothing needs more than this.
+  api.use('*', bodyLimit({ maxSize: 10 * 1024 * 1024, onError: (c) => c.json({ error: 'That is too much to send at once (over 10 MB).' }, 413) }));
 
   api.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

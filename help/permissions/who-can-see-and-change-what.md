@@ -22,7 +22,8 @@ What you can do depends on who you are in a company and a project. The rules are
 | Action | Who |
 | --- | --- |
 | Create a company | Anyone signed in |
-| See the company and its people | Company members |
+| See the company and its people's names | Company members |
+| See someone's phone numbers and emails | The person, company admins, and anyone on a project with them |
 | Change its name and description, or delete it | Company admins |
 | Add, change and remove people; send invites | Company admins |
 | Change someone's name, nickname and phone | Company admins, or the person |

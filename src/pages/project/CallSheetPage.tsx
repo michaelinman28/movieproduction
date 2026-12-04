@@ -167,7 +167,7 @@ export function CallSheetPage() {
       <Section id="callSheet.shared" title="Shared link" summary={!day.version ? 'After sending' : day.share_token ? (day.share_phones || project.call_sheet_phones ? 'On, with phones' : 'On') : 'Off'}>
         {day.version ? (
           <div className="flex flex-col gap-2">
-            <p className="hint m-0">One view-only page of the whole call sheet, the same design as the PDF, for anyone you send it to: no sign-in needed. It never shows emails, and shows phone numbers only if you tick the box. It always shows the latest version sent.</p>
+            <p className="hint m-0">One view-only page of the whole call sheet, the same design as the PDF, for anyone you send it to: no sign-in needed. It never shows emails, and shows phone numbers only if you tick the box. It always shows the latest version sent. It stops working a week after the shoot day, or if whoever turned it on leaves the crew.</p>
             {day.share_token ? (
               <>
                 <input className="field text-sm" readOnly value={sharedLink(day.share_token)} aria-label="Shared call sheet link" onFocus={(e) => e.currentTarget.select()} />
@@ -205,7 +205,7 @@ export function CallSheetPage() {
       <Section id="callSheet.links" title="Personal links" summary={day.version ? `${people.length} people` : 'After sending'}>
         {day.version ? (
           <div className="flex flex-col gap-2">
-            <p className="hint m-0">Each person's own call sheet page: view only, with their call at the top, and no sign-in needed. Anyone with the link can read it, so send it only to that person. Opening it counts as viewed.</p>
+            <p className="hint m-0">Each person's own call sheet page: view only, with their call at the top, and no sign-in needed. Anyone with the link can read it, so send it only to that person. Opening it counts as viewed. It stops working a week after the shoot day.</p>
             <ul className="m-0 flex list-none flex-col p-0">
               {people.map((c) => (
                 <li key={c.user_id} className="flex flex-col gap-2 border-b border-line py-2 last:border-b-0 sm:flex-row sm:items-center">

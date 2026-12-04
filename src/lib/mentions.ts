@@ -36,9 +36,6 @@ export function noteParts(text: string | null | undefined): NotePart[] {
   return out;
 }
 
-/** Whether a note has any mention in it. */
-export const hasMentions = (text: string | null | undefined) => Boolean(text && noteParts(text).some((p) => typeof p !== 'string'));
-
 /** A note as plain words: each mention as "@" and the name it was written with. */
 export function notePlain(text: string | null | undefined): string {
   return noteParts(text).map((p) => (typeof p === 'string' ? p : `@${p.label}`)).join('');
@@ -80,9 +77,6 @@ export function relinkMentions(plain: string, before: string | null | undefined,
   }
   return out;
 }
-
-/** How long a note reads (mentions count as their names), for "N of max characters". */
-export const noteLength = (text: string) => notePlain(text).length;
 
 // ---- What can be mentioned on the project ---------------------------------------
 

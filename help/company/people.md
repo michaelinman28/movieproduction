@@ -35,6 +35,8 @@ Select a person to open their form. Company admins can change:
 - **Company roles**, picked from the role groups. See [Roles](/help/company/roles).
 - **Other emails and phones**, for a work email or a second number.
 
+Everyone in the company sees each other's names. Phone numbers and emails show only to admins and to people on a project with that person; others see a blank.
+
 Tap **Save** when you're done. Title and roles can also be changed in the table.
 
 Only the person can change their sign-in email, from [Your profile](/help/company/your-profile).

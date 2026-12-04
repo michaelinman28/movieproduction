@@ -3,7 +3,7 @@ import { authed, fail, found, must } from '../context.ts';
 import {
   AddPersonResult, DietaryInput, IdParam, MemberParams, Project, ProjectCreate, ProjectDetail, ProjectMember, ProjectMemberAdd, ProjectPersonAdd, ProjectType, ProjectTypeInput, ProjectTypeUpdate, ProjectUpdate, RoleIds,
 } from '../schemas.ts';
-import { body, errors, ok, send, profileFields, rolesByUser, router, secured, setRoles } from './common.ts';
+import { body, errors, ok, send, peopleById, rolesByUser, router, secured, setRoles } from './common.ts';
 
 export const projects = router();
 const tags = ['Projects'];
@@ -104,8 +104,7 @@ projects.openapi(createRoute({
   const members = must<{ user_id: string; joined_at: string; dietary: string | null; dietary_allergy: boolean }[]>(m);
   const roles = rolesByUser(must(r));
   const ids = members.map((x) => x.user_id);
-  const profiles = ids.length ? must<{ id: string }[]>(await db.from('profiles').select(profileFields).in('id', ids)) : [];
-  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const byId = await peopleById(db, ids);
   return send(c, members.map((x) => ({
     ...x, profile: byId.get(x.user_id) ?? { id: x.user_id, full_name: null, nickname: null, email: null, phone: null, has_account: true },
     role_ids: roles.get(x.user_id) ?? [],
