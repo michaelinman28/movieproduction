@@ -924,6 +924,9 @@ a.mention:hover { text-decoration: underline; }
 .script-scene-card-head { border-radius: calc(0.5rem - 1px); overflow: hidden; }
 .script-scene-card-head.script-scene-card-open { border-bottom: 1px solid var(--color-accent); border-radius: calc(0.5rem - 1px) calc(0.5rem - 1px) 0 0; }
 .script-scene-details { padding: 0.5rem; }
+.script-open { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; margin-left: 0.25rem; border-radius: 0.375rem; color: var(--color-accent); }
+.script-open:hover { background: var(--color-accent-soft); }
+@media (pointer: coarse) { .script-open { width: 2.75rem; height: 2.75rem; } }
 .script-scene-details .section-toggle-sm { font-size: 0.9375rem; }
 /* The column is narrow: each heading's count stays on its line. */
 .script-scene-details .section-toggle { flex-wrap: nowrap; }
