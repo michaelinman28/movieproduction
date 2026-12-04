@@ -169,8 +169,32 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     // keyboard movement only focuses the cell. `visible`, `display`, `_isEditable`,
     // `editing` and `startEdit` are lattice-grid internals outside its type declarations.
     let clickedAt = 0;
-    const onPointer = () => { clickedAt = Date.now(); };
+    // Touch screens: tapping the cell that's already selected opens its editor, as in Numbers
+    // and Sheets on an iPad (double-tap still works). `focus`, `editing`, `startEdit` and
+    // `_cellFromPoint` are lattice-grid internals.
+    const gt = grid as unknown as {
+      focus?: { r: number; c: number } | null; editing?: unknown; startEdit?: (r: number, c: number) => boolean;
+      _cellFromPoint?: (x: number, y: number) => { r: number; c: number } | null;
+    };
+    let lastRangeAt = 0;
+    let tapEdit: { r: number; c: number } | null = null;
+    const onPointer = (e: PointerEvent) => {
+      clickedAt = Date.now();
+      tapEdit = null;
+      if (e.pointerType === 'mouse' || gt.editing) return;
+      if ((e.target as HTMLElement).closest('a, button, input, select, textarea, [data-toggle], [data-detail], [data-select], [data-row-drag], .cell-dd, .lg-header, .lg-ffcell')) return;
+      const p = gt._cellFromPoint?.(e.clientX, e.clientY);
+      const f = gt.focus;
+      // Selected a moment ago means this is the second tap of a double-tap, which edits by itself.
+      if (p && f && p.r === f.r && p.c === f.c && Date.now() - lastRangeAt > 500) tapEdit = p;
+    };
+    const onTap = () => {
+      const p = tapEdit;
+      tapEdit = null;
+      if (p && !gt.editing) setTimeout(() => { if (!gt.editing) gt.startEdit?.(p.r, p.c); }, 0);
+    };
     container.addEventListener('pointerdown', onPointer, true);
+    container.addEventListener('mouseup', onTap);
 
     // Pick-many cells (see PickMany) open a dropdown of tick boxes on a click or Enter.
     // `display`, `visible`, `focus` and `_cellEl` are lattice-grid internals.
@@ -206,6 +230,8 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     };
     container.addEventListener('keydown', onKey, true);
     grid.on('rangeChanged', (r: { r1: number; r2: number; c1: number; c2: number }) => {
+      // A focus that moved to another cell makes a tap on it a first tap, not an edit.
+      if (!gt.focus || gt.focus.r !== r.r1 || gt.focus.c !== r.c1 || !tapEdit) lastRangeAt = Date.now();
       const g = grid as unknown as {
         display?: unknown[]; visible?: { def?: { editor?: string } }[];
         _isEditable?: (col: unknown, entry: unknown) => boolean;
@@ -337,6 +363,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       phone.removeEventListener('change', applyPins);
       container.removeEventListener('change', onChange);
       container.removeEventListener('pointerdown', onPointer, true);
+      container.removeEventListener('mouseup', onTap);
       container.removeEventListener('keydown', onKey, true);
       setPicker(null);
       keptFilters.current = { model: grid.getFilterModel?.() ?? {}, quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '' };
