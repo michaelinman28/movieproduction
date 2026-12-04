@@ -508,9 +508,10 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
             return (
               <Fragment key={h.id}>
               {omittedBefore.get(h.id)?.map(omittedRow)}
-              <li>
+              {/* Wide screens: the scene you're reading is one card, its green name on top and its details under it. */}
+              <li className={wide && h.id === at ? 'script-scene-card' : undefined}>
                 <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}
-                  className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
+                  className={`flex min-h-11 w-full cursor-pointer items-center gap-2 px-2 text-left text-sm ${wide && h.id === at ? '' : 'rounded-md'} ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
                   <span className="w-8 shrink-0 text-muted">{number(h)}</span>
                   <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
                   {revisedScenes.has(h.id) && <span className="shrink-0 font-bold" title="Has lines new or changed in this draft">*</span>}
