@@ -700,6 +700,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             tags={tags}
             run={run}
             onDeleted={() => setSelectedId(null)}
+            onClose={() => { if (confirmDiscard()) setSelectedId(null); }}
             onAdded={(id) => { if (confirmDiscard()) open(id); }}
           />
         )}
@@ -708,7 +709,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   );
 }
 
-function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locations, tags, people, canManage, run, onDeleted, onAdded }: {
+function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locations, tags, people, canManage, run, onDeleted, onAdded, onClose }: {
+  onClose: () => void;
   task: Task; projectId: string; companyId: string; tasks: Task[]; kids: Map<string, Task[]>;
   categories: TaskCategory[]; locations: Location[]; tags: TaskTag[]; people: { id: string; name: string }[]; canManage: boolean;
   run: (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
@@ -908,6 +910,7 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
         <div className="flex gap-2">
           <button type="submit" className="btn flex-1" disabled={!changed} data-pin="2">Save</button>
           <button type="button" className="btn btn-secondary" disabled={!changed} onClick={discard}>Undo changes</button>
+          <button type="button" className="btn btn-secondary w-auto" data-form-close onClick={onClose}>Close</button>
         </div>
         {changed && <p className="hint">Unsaved changes.</p>}
       </form>

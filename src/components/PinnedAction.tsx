@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { BackTo } from './BackLink';
 import type { LinkState } from '../lib/backLink';
 import { onViewportChange, visibleArea } from '../lib/viewport';
+import { gridForForm, neighbours, selectRow, unselectRow } from '../lib/gridRegistry';
 
 /**
  * Keeps one action button in reach while scrolling.
@@ -26,10 +27,11 @@ import { onViewportChange, visibleArea } from '../lib/viewport';
  * A page reached by an item link has "‹ Back to …" at its top (BackLink); once that
  * scrolls out of sight, the bar shows a copy of it on the left, beside any pinned button.
  *
- * While an open form's Save is pinned but the form itself is out of sight (on a phone or
- * iPad, tapping a row opens its form below the table, off screen), the bar also shows
- * "<the form's data-form-label> ↓", which scrolls to the form. A disabled Save reads
- * "No changes" in grey, so it doesn't look like a button you can press.
+ * While a form is open the bar is its title bar: the form's name (its data-form-label;
+ * tap it to go to the form, with ↓ while the form is out of sight), Previous and Next to
+ * step to the rows before and after in its table (as shown, sorted and filtered), Save,
+ * and × to close the form (its own [data-form-close] button, or unselecting the row). A
+ * disabled Save reads "No changes" in grey, so it doesn't look like a button you can press.
  */
 /** Just under the header, or at the top of what's on screen when the header is off it. */
 function barTop(viewTop: number) {
@@ -38,7 +40,9 @@ function barTop(viewTop: number) {
 }
 
 export function PinnedAction() {
-  const [pin, setPin] = useState<{ label: string; disabled: boolean; className: string; top: number; save: boolean; goTo: string | null } | null>(null);
+  const [pin, setPin] = useState<{ label: string; disabled: boolean; className: string; top: number; save: boolean; goTo: string | null; title: string | null; prev: boolean; next: boolean; close: boolean } | null>(null);
+  // The open form's table position, for Previous, Next and Close.
+  const nav = useRef<{ prev: number; next: number; at: number } | null>(null);
   const target = useRef<HTMLButtonElement | null>(null);
   const [also, setAlso] = useState<{ label: string; disabled: boolean; className: string }[]>([]);
   const alsoEls = useRef<HTMLButtonElement[]>([]);
@@ -110,12 +114,20 @@ export function PinnedAction() {
       const formEl = save ? best!.el.closest<HTMLElement>('[data-form-for]') : null;
       form.current = formEl;
       let goTo: string | null = null;
+      let title: string | null = null;
+      let prev = false, nextRow = false, close = false;
+      nav.current = null;
       if (formEl) {
         const f = formEl.getBoundingClientRect();
         const barH = space.current || 60;
-        if (f.top > bottom - 80 || f.bottom < top + barH + 40) goTo = formEl.dataset.formLabel || 'the form';
+        title = formEl.dataset.formLabel || null;
+        if (f.top > bottom - 80 || f.bottom < top + barH + 40) goTo = title || 'the form';
+        const grid = gridForForm(formEl);
+        const nb = grid && formEl.dataset.formFor ? neighbours(grid, formEl.dataset.formFor) : null;
+        if (nb && nb.at !== undefined) { nav.current = { prev: nb.prev, next: nb.next, at: nb.at }; prev = nb.prev >= 0; nextRow = nb.next >= 0; }
+        close = !!formEl.querySelector('[data-form-close]') || (!!nav.current && grid?.o?.selection === 'single');
       }
-      const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className, top, save, goTo } : null;
+      const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className, top, save, goTo, title, prev, next: nextRow, close } : null;
       setPin((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
@@ -141,6 +153,23 @@ export function PinnedAction() {
     };
   }, [pathname]);
 
+  /** Step the form to the row before (-1) or after (1) in its table. */
+  function step(dir: -1 | 1) {
+    const f = form.current, n = nav.current;
+    const grid = f ? gridForForm(f) : null;
+    if (!grid || !n) return;
+    const r = dir < 0 ? n.prev : n.next;
+    if (r >= 0) selectRow(grid, r);
+  }
+  function closeForm() {
+    const f = form.current;
+    if (!f) return;
+    const own = f.querySelector<HTMLButtonElement>('[data-form-close]');
+    if (own) { own.click(); return; }
+    const grid = gridForForm(f);
+    if (grid && nav.current) unselectRow(grid, nav.current.at);
+  }
+
   function click() {
     const el = target.current;
     if (!el) return;
@@ -158,21 +187,30 @@ export function PinnedAction() {
       <div aria-hidden="true" style={{ height: spaceH }} />
       {showBar && (
     <div ref={bar} className="pinned-action" style={{ top: pin?.top ?? barTop(visibleArea().top) }}>
-      <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-end gap-3 px-4">
+      <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-end gap-1 px-3 sm:gap-3 sm:px-4">
         {back && backHidden && <BackTo back={back} className="mr-auto" />}
-        {pin?.goTo && (
-          <button type="button" className="btn-link mr-auto min-w-0 truncate text-sm font-medium"
-            title={`Go to ${pin.goTo}`} onClick={() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-            <span className="truncate">{pin.goTo}</span><span aria-hidden="true" className="ml-1">↓</span>
-          </button>
+        {pin?.save && (pin.prev || pin.next) && (
+          <span className="flex shrink-0">
+            <button type="button" className="pinned-icon" disabled={!pin.prev} onClick={() => step(-1)} aria-label="Previous row" title="Previous row">‹</button>
+            <button type="button" className="pinned-icon" disabled={!pin.next} onClick={() => step(1)} aria-label="Next row" title="Next row">›</button>
+          </span>
         )}
+        {pin?.save && (pin.goTo || pin.title) ? (
+          <button type="button" className={`btn-link mr-auto min-w-0 truncate text-sm font-medium ${back && backHidden ? 'hidden sm:inline-flex' : ''}`}
+            title={`Go to ${pin.goTo ?? pin.title}`} onClick={() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            <span className="truncate">{pin.goTo ?? pin.title}</span>{pin.goTo && <span aria-hidden="true" className="ml-1">↓</span>}
+          </button>
+        ) : pin?.save && <span className="mr-auto" />}
         {pin && also.map((a, i) => (
           <button key={i} type="button" className={`${a.className} w-auto shrink-0`} disabled={a.disabled} onClick={() => alsoEls.current[i]?.click()}>{a.label}</button>
         ))}
         {pin && (
-          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.goTo || also.length ? 'shrink-0' : 'w-full'} sm:w-auto`} disabled={pin.disabled} onClick={click}>
+          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.save || also.length ? 'shrink-0' : 'w-full'} ${pin.save ? 'px-3 sm:px-4' : ''} sm:w-auto`} disabled={pin.disabled} onClick={click}>
             {pin.save && pin.disabled ? 'No changes' : pin.label}
           </button>
+        )}
+        {pin?.save && pin.close && (
+          <button type="button" className="pinned-icon shrink-0 text-2xl" onClick={closeForm} aria-label="Close the form" title="Close the form">×</button>
         )}
       </div>
     </div>

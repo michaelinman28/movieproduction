@@ -288,7 +288,7 @@ export function ProjectOverview() {
             )}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <button type="submit" className="btn" disabled={!changed} data-pin="2">Save</button>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>Cancel</button>
+              <button type="button" className="btn btn-secondary" data-form-close onClick={() => setEditing(false)}>Cancel</button>
               <button type="button" className="btn btn-danger sm:ml-auto" onClick={deleteProject}>Delete project</button>
             </div>
             {changed && <p className="hint">Unsaved changes.</p>}

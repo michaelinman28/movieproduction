@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tableDate } from '../lib/format';
 import { useNavigate } from 'react-router-dom';
 import { PickManyMenu, type PickChoice, type PickManyOpen } from './PickManyMenu';
+import { registerGrid, unregisterGrid } from '../lib/gridRegistry';
 import { useTheme } from '../lib/theme';
 import { confirmDiscard } from '../lib/unsaved';
 import { linkOut, wantsBack } from '../lib/backLink';
@@ -145,6 +146,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       rows: rowsRef.current,
     });
     gridRef.current = grid;
+    registerGrid(containerRef.current, grid);
 
     // Forward events through a ref so handler changes don't rebuild the grid.
     const forwarders: Handlers = {};
@@ -339,6 +341,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       setPicker(null);
       keptFilters.current = { model: grid.getFilterModel?.() ?? {}, quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '' };
       grid.destroy();
+      unregisterGrid(container);
       gridRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -423,7 +426,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
         if (columnsTarget) return createPortal(clear ? <div className="flex items-center gap-4">{clear}{cc}</div> : cc, columnsTarget);
         return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
       })()}
-      <div ref={containerRef} className={className}
+      <div ref={containerRef} data-lattice className={className}
         style={{ height: typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height }}
         onMouseDownCapture={onMouseDown} onClick={onClick} />
       {paging && <ServerPager {...paging} />}

@@ -267,7 +267,7 @@ function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: Bud
           <div className="flex gap-2 md:col-span-2 lg:col-span-4">
             <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
             <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
-            <button type="button" className="btn btn-secondary" onClick={() => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); } }}>Close</button>
+            <button type="button" className="btn btn-secondary" data-form-close onClick={() => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); } }}>Close</button>
           </div>
         )}
         {changed && <p className="hint md:col-span-2 lg:col-span-4">Unsaved changes.</p>}

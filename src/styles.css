@@ -227,6 +227,11 @@
 /* A pinned Save with nothing to save yet: solid (not see-through) and muted. */
 .pinned-action .btn:disabled { opacity: 1; background: var(--color-bg); color: var(--color-muted); border: 1px dashed var(--color-line); }
 
+/* The pinned bar's Previous, Next and Close (×) for an open form: 44px square icons. */
+.pinned-action .pinned-icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.375rem; font-size: 1.6rem; line-height: 1; color: var(--color-fg); cursor: pointer; }
+.pinned-action .pinned-icon:hover:not(:disabled) { background: var(--color-accent-soft); }
+.pinned-action .pinned-icon:disabled { color: var(--color-line); cursor: default; }
+
 /* Pick-list column filters open a tick list; show a caret so they read as dropdowns. */
 .lg-ff-set { position: relative; padding-right: 1.25rem !important; text-align: left; }
 .lg-ff-set::after { content: '▾'; position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%); color: var(--color-muted); font-size: 0.7rem; }
