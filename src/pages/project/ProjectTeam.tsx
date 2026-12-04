@@ -1,4 +1,5 @@
 import { PickManyMenu } from '../../components/PickManyMenu';
+import { SearchSelect } from '../../components/SearchSelect';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
@@ -223,11 +224,9 @@ export function ProjectTeam() {
         {isAdmin && (
           available.length ? (
             <form className="form-row mb-2" onSubmit={assign}>
-              <select className="field" value={addUser} onChange={(e) => setAddUser(e.target.value)} required>
-                <option value="">Choose someone from the company…</option>
-                {available.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-              <button type="submit" className="btn" data-pin>Assign to project</button>
+              <SearchSelect value={addUser} choices={available} onChange={setAddUser}
+                placeholder="Choose someone from the company…" label="Person to add" />
+              <button type="submit" className="btn" data-pin disabled={!addUser}>Assign to project</button>
             </form>
           ) : (
             <p className="hint mt-2">Everyone in the company is on this project.</p>

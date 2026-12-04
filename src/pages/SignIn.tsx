@@ -16,6 +16,9 @@ export function SignIn() {
   const [email, setEmail] = useState(invite?.email ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  // After sign-up, the page swaps to a "Check your email" screen naming where the link went.
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resend, setResend] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(() => {
     const text = authUrlError();
     return text ? { kind: 'error', text } : null;
@@ -53,8 +56,46 @@ export function SignIn() {
             } });
     setBusy(false);
     if (error) setMessage({ kind: 'error', text: error.message });
-    else if (mode === 'sign-up' && !data.session)
-      setMessage({ kind: 'info', text: 'Check your email to confirm your account, then sign in.' });
+    else if (mode === 'sign-up' && !data.session) {
+      setSentTo(email.trim());
+      setResend(null);
+      window.scrollTo(0, 0);
+    }
+  }
+
+  async function resendConfirmation() {
+    if (!sentTo) return;
+    setBusy(true);
+    setResend(null);
+    const { error } = await supabase.auth.resend({ type: 'signup', email: sentTo, options: { emailRedirectTo: authRedirect() } });
+    setBusy(false);
+    setResend(error ? { kind: 'error', text: error.message } : { kind: 'info', text: 'Sent again. It can take a minute to arrive.' });
+  }
+
+  if (sentTo) {
+    return (
+      <main className="relative grid flex-1 place-items-center p-4">
+        <div className="absolute top-2 right-2"><ThemeSwitch /></div>
+        <section className="card w-full max-w-sm" aria-live="polite">
+          <h1>Check your email</h1>
+          <p>
+            Your account is created. We sent a confirmation link to <strong className="break-all">{sentTo}</strong>.
+            Tap the link in that email, then sign in.
+          </p>
+          <p className="hint m-0">Not there after a few minutes? Look in Spam, Promotions or All Mail.</p>
+          {resend && <p className={resend.kind === 'error' ? 'error' : 'notice'}>{resend.text}</p>}
+          <button type="button" className="btn sm:w-full" onClick={() => { setSentTo(null); setMode('sign-in'); setMessage(null); setPassword(''); }}>
+            Go to sign in
+          </button>
+          <button type="button" className="btn-link justify-center" disabled={busy} onClick={resendConfirmation}>
+            {busy ? 'Please wait…' : 'Send the email again'}
+          </button>
+          <button type="button" className="btn-link justify-center" onClick={() => { setSentTo(null); setResend(null); }}>
+            Wrong email? Go back
+          </button>
+        </section>
+      </main>
+    );
   }
 
   return (
