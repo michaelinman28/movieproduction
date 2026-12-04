@@ -39,11 +39,11 @@ export function SetPassword() {
         <p className="hint m-0">This replaces the password on your account.</p>
         <label className="label">
           New password
-          <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+          <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
         </label>
         <label className="label">
           Confirm new password
-          <PasswordField value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
+          <PasswordField value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} autoComplete="new-password" />
         </label>
         {message && <p className={message.kind === 'error' ? 'error' : 'notice'}>{message.text}</p>}
         <button type="submit" className="btn sm:w-full" disabled={busy}>
