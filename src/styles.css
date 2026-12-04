@@ -907,7 +907,7 @@ a.mention:hover { text-decoration: underline; }
 
 /* ---- Script reader: the script set out like a printed screenplay ---------------------- */
 .script-reader { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 768px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr); } .script-breakdown { grid-column: 1 / -1; } }
+@media (min-width: 768px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr); row-gap: 0; } .script-breakdown, .script-tools { grid-column: 1 / -1; } }
 /* 1180px and up: the scene's details sit under its name in the scene list, so the list is wider. */
 @media (min-width: 1180px) { .script-reader { grid-template-columns: 17rem minmax(0, 1fr); } }
 /* Under 1180px the scene's details are a bar pinned to the bottom of the screen; tap it to open. */
