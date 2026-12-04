@@ -1019,3 +1019,11 @@ a.mention:hover { text-decoration: underline; }
 
 /* A character's name above their lines, on the Script page: opens their card like a highlight. */
 .script-cue { font: inherit; color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; padding: 0; background: none; min-height: 1.5em; }
+
+/* Master/detail (a Shoot days row opens to its schedule): the row's detail box holds a table of
+   its own, sized to its rows (so no 240px minimum), and the row's open arrow is tap-sized. */
+.lg-root .lg-detail { padding: 8px 12px 8px 28px; }
+@media (max-width: 639px) { .lg-root .lg-detail { padding: 8px; } }
+.lg-detail .lg-root { min-height: 0; }
+.lg-chev[data-detail] { width: 28px; height: 28px; font-size: 13px; margin-right: 2px; }
+@media (pointer: coarse) { .lg-chev[data-detail] { width: 36px; height: 36px; } }

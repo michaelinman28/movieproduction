@@ -19,6 +19,14 @@ Days are numbered by date: "Day 1 of 3".
 
 Tap the **Full screen** icon at the right of the Shoot days table's toolbar to see just the table. There, **+ Add shoot day** adds the day after the last shoot day and you can change its date right in the row. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 
+## See each day's schedule in full screen
+
+In the Shoot days table's full screen, tap the arrow (**▸**) beside a day's number to open that day's schedule right under its row, as a small table: time, scene or break, set, I/E and D/N, pages, characters and synopsis. Tap the arrow again to fold it. (Outside full screen, the schedule is in the day's form below the table.)
+
+- Double-tap (or double-click) a time, or a break's or move's words, to change it there. It saves as soon as you're done.
+- Tap a scene to open it on the Scenes page.
+- To add, reorder or delete, tap **Edit schedule** (or the day's **Schedule** button): it opens the day's schedule in full screen.
+
 ## Details
 
 Changes here wait for **Save day**.

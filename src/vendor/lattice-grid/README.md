@@ -17,3 +17,11 @@ Patched here (marked `movieproduction patch` in `lattice-grid.js`); worth upstre
 - **`filterSplit`** (column option, with `filter: 'set'`): for a column whose value is a
   list such as `"Director, Gaffer"`, give the separator (`','`). The dropdown filter then
   lists each item on its own, and a row matches when any of its items is ticked.
+
+- **`detailHeight` as a function** (with `masterDetail`): `detailHeight: (row) => px` gives
+  each row's detail its own height (e.g. to fit a child table's rows). After a height
+  changes, call the grid's `_computeOffsets()` and redraw.
+
+- **Tables inside a row detail work** (`_inOwnDetail`): lattice-grid ignored every event inside
+  any `.lg-detail`, so a child table in a master/detail row couldn't be clicked or edited. It
+  now ignores only events inside its own rows' details.
