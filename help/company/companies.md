@@ -24,6 +24,7 @@ You become the company's first admin.
 - **In the form**: on the company page, an admin taps **Edit company**, changes the name or description, and taps **Save**.
 - **Use budgeting**: tick it in the Edit company form to let the company's projects keep a [budget](/help/project/budget). Each project then turns it on for itself.
 - **Use script import**: tick it in the Edit company form to let the company's projects [import their script](/help/project/script). Each project then turns it on for itself.
+- **Emails**: the name the company's emails come from, and where replies go. See [Emails from the app](/help/working/email#your-companys-name-and-reply-address).
 
 ## The company page
 

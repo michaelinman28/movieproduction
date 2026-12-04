@@ -95,6 +95,8 @@ export const Company = z.object({
   created_at: z.string(),
   budgeting_enabled: z.boolean().openapi({ description: 'Whether the company uses budgeting; each project then turns it on for itself' }),
   script_enabled: z.boolean().optional().openapi({ description: 'Whether the company uses script import; each project then turns it on for itself' }),
+  email_from_name: nullableText.optional().openapi({ example: 'Moonlight Pictures', description: 'The name emails sent for this company come from ("<sender> via <this>"). Null: "Movie Production"' }),
+  email_reply_to: nullableText.optional().openapi({ example: 'office@moonlight.example', description: 'Where replies to emails sent for this company go. Null: to whoever sent it' }),
   is_admin: z.boolean().openapi({ description: 'Whether the caller is an admin of this company' }),
   budget_level: z.enum(['manager', 'viewer', 'submitter']).nullable().optional().openapi({ description: 'One company: the caller\'s highest budget access on any of its projects (admins: manager), for the Vendors page' }),
 }).openapi('Company');
@@ -104,6 +106,8 @@ export const CompanyCreate = z.object({
   description: z.string().trim().nullable().optional(),
   budgeting_enabled: z.boolean().optional().openapi({ description: 'Turn budgeting on for the company (admins). Defaults to off' }),
   script_enabled: z.boolean().optional().openapi({ description: 'Turn script import on for the company (admins). Defaults to off' }),
+  email_from_name: z.string().trim().max(80).nullable().optional().openapi({ description: 'The name its emails come from, e.g. the company\'s name. Empty or null: "Movie Production"' }),
+  email_reply_to: z.string().trim().max(254).nullable().optional().openapi({ description: 'Where replies to its emails go. Empty or null: to whoever sent it' }),
 }).openapi('CompanyCreate');
 
 export const CompanyUpdate = CompanyCreate.partial().openapi('CompanyUpdate');
@@ -1492,6 +1496,8 @@ export const EmailSend = z.object({
     subject: z.string().trim().min(1).max(200),
     text: z.string().trim().min(1).max(20000).openapi({ description: 'Plain text' }),
   })).min(1).max(100).openapi({ description: 'Each message is sent on its own (no one sees the other messages\' addresses). At most 100 addresses in all' }),
+  company_id: Uuid.optional().openapi({ description: 'The company it\'s sent for (or give project_id): its send-as name and reply-to address are used' }),
+  project_id: Uuid.optional().openapi({ description: 'The project it\'s sent for: its company\'s send-as name and reply-to address are used' }),
 }).openapi('EmailSend');
 
 export const EmailResult = z.object({

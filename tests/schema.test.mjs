@@ -1533,6 +1533,9 @@ await expect('every function has a fixed search_path', () => db.query(`select co
   await expect('a brand new alert waits a couple of minutes', batch, (b) => !b.some((p) => p.to === 'c@x.com' && p.alerts.some((a) => a.text.includes('Email me'))));
   await db.query(`update alerts set created_at = now() - interval '5 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
   await expect('then it is emailed, saying what it is', batch, (b) => b.some((p) => p.to === 'c@x.com' && p.name === 'C' && p.alerts.some((a) => a.text === 'A gave you a task: Email me' && a.project === 'Mail Test')));
+  await expect('replies go to whoever caused it, when the company has no reply-to', async () => { await db.query(`update alerts set emailed_at = null where kind='task_assigned' and item_id=$1`, [t.id]); return batch(); }, (b) => b.some((p) => p.to === 'c@x.com' && p.reply_to === 'a@x.com' && p.reply_name === 'A' && !p.from_name));
+  await as(U.a, `update companies set email_from_name='Mail Films', email_reply_to='office@mail.com' where id=$1`, [mco.id]);
+  await expect('the company\'s reply-to and name win', async () => { await db.query(`update alerts set emailed_at = null where kind='task_assigned' and item_id=$1`, [t.id]); return batch(); }, (b) => b.some((p) => p.to === 'c@x.com' && p.reply_to === 'office@mail.com' && p.reply_name === 'Mail Films' && p.from_name === 'Mail Films'));
   await expect('and only once', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
   await db.query(`update alerts set emailed_at = now() - interval '1 hour', created_at = now() - interval '3 minutes' where kind='task_assigned' and item_id=$1`, [t.id]);
   await expect('an alert that comes back is emailed again', batch, (b) => b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
@@ -1544,6 +1547,16 @@ await expect('every function has a fixed search_path', () => db.query(`select co
   await expect('old alerts are never emailed', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
   await db.query(`update alerts set created_at = now() - interval '3 minutes', emailed_at = null, read_at = now() where kind='task_assigned' and item_id=$1`, [t.id]);
   await expect('read alerts are not emailed', batch, (b) => !b.some((p) => p.alerts.some((a) => a.text.includes('Email me'))));
+}
+// How a company's emails look
+{
+  const [co2] = await as(U.a, `insert into companies (name) values ('Sender Films') returning id`);
+  await as(U.a, `insert into company_members (company_id,user_id) values ($1,$2)`, [co2.id, U.b]);
+  await expect('an admin sets the send-as name and reply-to', () => as(U.a, `update companies set email_from_name='  Sender Films  ', email_reply_to=' Office@Sender.COM ' where id=$1 returning email_from_name, email_reply_to`, [co2.id]), (r) => r[0]?.email_from_name === 'Sender Films' && r[0].email_reply_to === 'office@sender.com');
+  await expect('the reply-to must be a real address', () => as(U.a, `update companies set email_reply_to='office' where id=$1`, [co2.id]), isErr);
+  await expect('the name cannot hold angle brackets', () => as(U.a, `update companies set email_from_name='Evil <x@y.z>' where id=$1`, [co2.id]), isErr);
+  await expect('a member cannot change them', () => as(U.b, `update companies set email_from_name='Mine' where id=$1 returning id`, [co2.id]), (r) => isErr(r) || r.length === 0);
+  await expect('members can see them', () => as(U.b, `select email_reply_to from companies where id=$1`, [co2.id]), (r) => r[0]?.email_reply_to === 'office@sender.com');
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

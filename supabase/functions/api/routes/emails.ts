@@ -29,7 +29,7 @@ emails.openapi(createRoute({
 emails.openapi(createRoute({
   method: 'post', path: '/emails', tags, security: secured,
   summary: 'Send emails from the app to people on your projects',
-  description: 'Each message goes on its own, from the app\'s mail account under your name ("<you> via Movie Production"), with replies going to you. '
+  description: 'Each message goes on its own, from the app\'s mail account under your name ("<you> via Movie Production", or via the company\'s send-as name), with replies going to you (or to the company\'s reply-to address). '
     + 'Every address must be someone whose email you can see in the app: people on a project with you, or (for company admins) the people in your company, '
     + 'including people added without an account yet.',
   request: body(EmailSend),
@@ -38,7 +38,7 @@ emails.openapi(createRoute({
   const { db, userId } = await authed(c);
   const cfg = c.get('config').mail;
   if (!cfg) throw notSetUp();
-  const { messages } = c.req.valid('json');
+  const { messages, company_id, project_id } = c.req.valid('json');
   const all = [...new Set(messages.flatMap((m) => m.to))];
   if (all.length > 100) throw new HTTPException(400, { message: 'That\'s more than 100 addresses at once. Send it in smaller groups.' });
   // Only people you can see in the app: the "people" view leaves out emails you may not see.
@@ -49,10 +49,17 @@ emails.openapi(createRoute({
   }
   const me = must<Row>(await db.from(PEOPLE).select('full_name, nickname, email').eq('id', userId).single());
   const name = (me.full_name?.trim() || me.nickname?.trim() || '').replace(/["<>]/g, '');
+  // The company it's sent for can set the name it comes from and where replies go.
+  const companyId = company_id ?? (project_id ? must<Row>(await db.from('projects').select('company_id').eq('id', project_id).single()).company_id : null);
+  const company = companyId ? must<Row>(await db.from('companies').select('email_from_name, email_reply_to').eq('id', companyId).single()) : null;
+  const via = company?.email_from_name || cfg.fromName;
+  const replyTo = company?.email_reply_to
+    ? { name: via, address: company.email_reply_to }
+    : me.email ? { name: name || me.email, address: me.email } : undefined;
   const out: Outgoing[] = messages.map((m) => ({
     to: m.to, subject: m.subject, text: m.text,
-    fromName: name ? `${name} via ${cfg.fromName}` : cfg.fromName,
-    replyTo: me.email ? { name: name || me.email, address: me.email } : undefined,
+    fromName: name ? `${name} via ${via}` : via,
+    replyTo,
   }));
   return send(c, await sendMail(cfg, out), 200);
 });
@@ -63,6 +70,11 @@ const AlertBatch = z.object({
   people: z.array(z.object({
     to: z.string().email(),
     name: z.string().nullable().optional(),
+    /** The company's send-as name, when the alerts are all from one company that set it. */
+    from_name: z.string().max(80).optional(),
+    /** Where replies go: the company's reply-to address, or the one person who caused the alerts. */
+    reply_to: z.string().email().optional(),
+    reply_name: z.string().max(200).optional(),
     alerts: z.array(z.object({ text: z.string(), project: z.string().nullable().optional() })).min(1),
   })).max(500),
 });
@@ -106,7 +118,11 @@ emails.post('/internal/alert-emails', async (c) => {
   const parsed = AlertBatch.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Not a batch of alert emails' }, 400);
   const app = appUrl ?? 'https://movie-prod.netlify.app/';
-  const result = await sendMail(mail, parsed.data.people.map((p) => ({ to: [p.to], ...alertEmail(p, app) })));
+  const result = await sendMail(mail, parsed.data.people.map((p) => ({
+    to: [p.to], ...alertEmail(p, app),
+    fromName: p.from_name?.replace(/["<>]/g, '') || undefined,
+    replyTo: p.reply_to ? { name: (p.reply_name ?? p.reply_to).replace(/["<>]/g, ''), address: p.reply_to } : undefined,
+  })));
   if (result.failed.length) console.error(`Alert emails: ${result.sent} sent, ${result.failed.length} not sent`, result.failed.map((f) => f.error));
   return c.json(result, 200);
 });

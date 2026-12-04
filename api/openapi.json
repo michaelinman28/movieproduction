@@ -385,6 +385,22 @@
             "type": "boolean",
             "description": "Whether the company uses script import; each project then turns it on for itself"
           },
+          "email_from_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Moonlight Pictures",
+            "description": "The name emails sent for this company come from (\"<sender> via <this>\"). Null: \"Movie Production\""
+          },
+          "email_reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "office@moonlight.example",
+            "description": "Where replies to emails sent for this company go. Null: to whoever sent it"
+          },
           "is_admin": {
             "type": "boolean",
             "description": "Whether the caller is an admin of this company"
@@ -434,6 +450,22 @@
           "script_enabled": {
             "type": "boolean",
             "description": "Turn script import on for the company (admins). Defaults to off"
+          },
+          "email_from_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "The name its emails come from, e.g. the company's name. Empty or null: \"Movie Production\""
+          },
+          "email_reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254,
+            "description": "Where replies to its emails go. Empty or null: to whoever sent it"
           }
         },
         "required": [
@@ -461,6 +493,22 @@
           "script_enabled": {
             "type": "boolean",
             "description": "Turn script import on for the company (admins). Defaults to off"
+          },
+          "email_from_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "The name its emails come from, e.g. the company's name. Empty or null: \"Movie Production\""
+          },
+          "email_reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254,
+            "description": "Where replies to its emails go. Empty or null: to whoever sent it"
           }
         }
       },
@@ -5976,6 +6024,18 @@
             "minItems": 1,
             "maxItems": 100,
             "description": "Each message is sent on its own (no one sees the other messages' addresses). At most 100 addresses in all"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The company it's sent for (or give project_id): its send-as name and reply-to address are used"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b",
+            "description": "The project it's sent for: its company's send-as name and reply-to address are used"
           }
         },
         "required": [
@@ -18614,7 +18674,7 @@
           }
         ],
         "summary": "Send emails from the app to people on your projects",
-        "description": "Each message goes on its own, from the app's mail account under your name (\"<you> via Movie Production\"), with replies going to you. Every address must be someone whose email you can see in the app: people on a project with you, or (for company admins) the people in your company, including people added without an account yet.",
+        "description": "Each message goes on its own, from the app's mail account under your name (\"<you> via Movie Production\", or via the company's send-as name), with replies going to you (or to the company's reply-to address). Every address must be someone whose email you can see in the app: people on a project with you, or (for company admins) the people in your company, including people added without an account yet.",
         "requestBody": {
           "required": true,
           "content": {

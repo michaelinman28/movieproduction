@@ -72,7 +72,7 @@ export function CallSheetPage() {
       setJustSent(true);
       if (emailOn && emailWithSend && personalEmails(fresh, text).length) {
         try {
-          setNotice(`Version ${next} is ready. ${await sendFromApp(personalEmails(fresh, text))} Each email has the person's own link.`);
+          setNotice(`Version ${next} is ready. ${await sendFromApp(personalEmails(fresh, text), { project_id: projectId })} Each email has the person's own link.`);
         } catch (e) { setNotice(`Version ${next} is ready.`); setError(`The emails didn't go: ${errorText(e)} Try Email everyone again, or copy the message.`); }
       } else {
         setNotice(`Version ${next} is ready. Now let people know: email everyone, or copy the message to send another way.`);
@@ -85,7 +85,7 @@ export function CallSheetPage() {
   async function emailLinks(only?: string) {
     if (!sheet) return;
     setBusy(true); setError(null); setNotice(null);
-    try { setNotice(await sendFromApp(personalEmails(sheet, text, only))); } catch (e) { setError(errorText(e)); }
+    try { setNotice(await sendFromApp(personalEmails(sheet, text, only), { project_id: projectId })); } catch (e) { setError(errorText(e)); }
     setBusy(false);
   }
 
@@ -191,7 +191,7 @@ export function CallSheetPage() {
                 </label>
               )}
               {emailOn && day.version > 0 && (
-                <p className="hint m-0">Emails come from the app's address under your name, and replies come to you. Or <a href={callSheetMailto(sheet, text)}>open it in your own email app</a>.</p>
+                <p className="hint m-0">Emails come from the app's address under your name, and replies come to you (or to your company's reply-to address). Or <a href={callSheetMailto(sheet, text)}>open it in your own email app</a>.</p>
               )}
               {!sheet.calls.length && <p className="hint m-0">Call people on the day first (Shoot days page).</p>}
               {copied === true && <p className="hint m-0">Copied. Paste it into a text, chat or email.</p>}

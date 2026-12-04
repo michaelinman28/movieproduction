@@ -24,7 +24,7 @@ export function TaskSummaryBar({ chosen, ctx, onClear }: { chosen: Task[]; ctx: 
 
   async function sendSummary() {
     setSending(true); setResult(null); setCopied(null);
-    try { setResult({ ok: true, text: `${await sendFromApp([{ to: emails, subject: summary.subject, text: summary.body }])} Replies come to you.` }); }
+    try { setResult({ ok: true, text: await sendFromApp([{ to: emails, subject: summary.subject, text: summary.body }], { project_id: ctx.projectId }) }); }
     catch (e) { setResult({ ok: false, text: errorText(e) }); }
     setSending(false);
   }
