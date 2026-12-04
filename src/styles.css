@@ -921,8 +921,9 @@ a.mention:hover { text-decoration: underline; }
   .script-scenes ol { position: sticky; top: calc(4.25rem + var(--pin-h, 0px)); max-height: calc(100dvh - 5.25rem - var(--pin-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 }
 .script-scene-card { flex-shrink: 0; margin: 0.25rem 0 0.75rem; border: 1px solid var(--color-accent); border-radius: 0.5rem; background: var(--color-surface); }
-.script-scene-card > button { border-bottom: 1px solid var(--color-accent); border-radius: calc(0.5rem - 1px) calc(0.5rem - 1px) 0 0; }
-.script-scene-details { padding: 0 0.5rem 0.5rem; }
+.script-scene-card-head { border-radius: calc(0.5rem - 1px); }
+.script-scene-card-head.script-scene-card-open { border-bottom: 1px solid var(--color-accent); border-radius: calc(0.5rem - 1px) calc(0.5rem - 1px) 0 0; }
+.script-scene-details { padding: 0.5rem; }
 .script-scene-details .section-toggle-sm { font-size: 0.9375rem; }
 /* The column is narrow: each heading's count stays on its line. */
 .script-scene-details .section-toggle { flex-wrap: nowrap; }

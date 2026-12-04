@@ -19,6 +19,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
 const HIDDEN_KEY = 'mp-script-hidden';
 const PASS_KEY = 'mp-script-pass';
+const DETAILS_KEY = 'mp-collapsed:project.script.scene-details';
 const NOTES_OUT_KEY = 'mp-script-notes-out';
 /** Sent by the Script heading's Add a note link: open the notes window, ready to type. */
 export const ADD_SCENE_NOTE = 'mp:script-add-note';
@@ -93,6 +94,9 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     return () => { w.removeEventListener('change', on); b.removeEventListener('change', on); };
   }, []);
   const tagging = canTag && big;
+  // Wide screens: whether the scene's details are folded up into its green header, kept per device.
+  const [detailsOpen, setDetailsOpen] = useState(() => { try { return localStorage.getItem(DETAILS_KEY) !== '1'; } catch { return true; } });
+  const toggleDetails = () => setDetailsOpen((o) => { try { if (o) localStorage.setItem(DETAILS_KEY, '1'); else localStorage.removeItem(DETAILS_KEY); } catch { /* private mode */ } return !o; });
   // The scene's notes in a window floating over the script (iPads and computers), kept per device.
   const [notesOut, setNotesOutState] = useState(() => { try { return localStorage.getItem(NOTES_OUT_KEY) === '1'; } catch { return false; } });
   const setNotesOut = (v: boolean) => { setNotesOutState(v); try { if (v) localStorage.setItem(NOTES_OUT_KEY, '1'); else localStorage.removeItem(NOTES_OUT_KEY); } catch { /* private mode */ } };
@@ -510,8 +514,9 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
               {omittedBefore.get(h.id)?.map(omittedRow)}
               {/* Wide screens: the scene you're reading is one card, its green name on top and its details under it. */}
               <li className={wide && h.id === at ? 'script-scene-card' : undefined}>
+                <div className={wide && h.id === at ? `script-scene-card-head flex bg-accent-soft ${detailsOpen ? 'script-scene-card-open' : ''}` : 'flex'}>
                 <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}
-                  className={`flex min-h-11 w-full cursor-pointer items-center gap-2 px-2 text-left text-sm ${wide && h.id === at ? '' : 'rounded-md'} ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
+                  className={`flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-left text-sm ${wide && h.id === at ? '' : 'rounded-md'} ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
                   <span className="w-8 shrink-0 text-muted">{number(h)}</span>
                   <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
                   {revisedScenes.has(h.id) && <span className="shrink-0 font-bold" title="Has lines new or changed in this draft">*</span>}
@@ -520,9 +525,17 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                     : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
                 </button>
                 {wide && h.id === at && (
-                  <div className="script-scene-details">
-                    <Section id="project.script.scene-details" level="h4" title="Scene details" summary={s ? lab(SCENE_BREAKDOWNS, s.breakdown ?? 'not_started') : 'Not linked'}>{details}</Section>
-                  </div>
+                  // The green header folds the scene's details up into it.
+                  <button type="button" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-accent-strong hover:bg-accent-soft"
+                    aria-expanded={detailsOpen} aria-controls="script-scene-details" onClick={() => toggleDetails()}
+                    title={detailsOpen ? `Fold scene ${number(h) ?? ''}'s details` : `Show scene ${number(h) ?? ''}'s details`}>
+                    <span className={`section-chevron ${detailsOpen ? 'section-chevron-open' : ''}`} style={{ color: 'inherit' }} aria-hidden="true">▸</span>
+                    <span className="sr-only">Scene details</span>
+                  </button>
+                )}
+                </div>
+                {wide && h.id === at && detailsOpen && (
+                  <div className="script-scene-details" id="script-scene-details">{details}</div>
                 )}
               </li>
               </Fragment>
