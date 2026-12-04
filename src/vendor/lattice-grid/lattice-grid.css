@@ -338,6 +338,48 @@
 .lg-set-more { color: var(--lg-muted); font-size: 11px; padding: 4px 8px; }
 .lg-filter-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
+/* ---------- advanced filter ---------- */
+.lg-adv {
+  flex: none; border-bottom: 1px solid var(--lg-border); background: var(--lg-header-bg); color: var(--lg-header-fg);
+}
+.lg-adv-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; }
+.lg-adv-label { font-weight: 600; white-space: nowrap; }
+.lg-adv-row .lg-clearable { flex: 1 1 220px; }
+.lg-adv-msg { display: none; font-size: 12px; line-height: 1.3; padding: 0 10px 8px; color: #b91c1c; }
+.lg-adv-msg.lg-on { display: block; }
+.lg-theme-dark .lg-adv-msg { color: #fca5a5; }
+.lg-adv .lg-input[aria-invalid="true"] { border-color: #dc2626; }
+.lg-theme-dark .lg-adv .lg-input[aria-invalid="true"] { border-color: #fca5a5; }
+.lg-popup.lg-popup-adv { overflow: hidden; padding: 0; }
+.lg-adv-builder {
+  width: min(640px, calc(100vw - 24px)); max-height: min(70vh, 520px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.lg-adv-builder-head {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 8px 10px; border-bottom: 1px solid var(--lg-border);
+  background: var(--lg-header-bg); color: var(--lg-header-fg);
+  cursor: grab; user-select: none; touch-action: none;
+}
+.lg-adv-builder-title { font-weight: 700; margin-right: auto; min-width: 0; }
+.lg-adv-builder-head .lg-btn { cursor: pointer; flex: none; }
+.lg-adv-dragging, .lg-adv-dragging * { cursor: grabbing !important; }
+.lg-adv-builder-body {
+  overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  min-height: 0; max-height: calc(min(70vh, 520px) - 44px);
+}
+.lg-adv-group {
+  display: flex; flex-direction: column; gap: 6px;
+  border: 1px solid var(--lg-border); border-radius: 6px; padding: 8px; background: var(--lg-bg);
+}
+.lg-adv-group .lg-adv-group { background: var(--lg-group-bg); }
+.lg-adv-group-bar, .lg-adv-cond { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lg-adv-join { width: auto; flex: none; }
+.lg-adv-col { flex: 1.2 1 140px; min-width: 120px; }
+.lg-adv-op { flex: 0.9 1 120px; min-width: 110px; }
+.lg-adv-val { flex: 1 1 120px; min-width: 100px; }
+.lg-adv-x { flex: none; min-width: 30px; padding: 0 8px; }
+
 /* ---------- drag ghost ---------- */
 .lg-drag-ghost {
   position: fixed; z-index: 10001; pointer-events: none; padding: 5px 10px; border-radius: 6px;
@@ -369,3 +411,8 @@
   .lg-find .lg-clearable { width: 120px; }
   .lg-sidebar { position: absolute; right: 0; top: 0; bottom: 0; z-index: 6; box-shadow: var(--lg-shadow); width: min(270px, 85%); }
 }
+
+/* Tree cell extras (treeCellStart / treeCellEnd) and the toolbar's centre slot (toolbarCenter) */
+.lg-tree-start { display: inline-flex; flex: none; }
+.lg-tree-end { display: inline-flex; flex: none; margin-left: auto; padding-left: 4px; }
+.lg-toolbar-center { display: flex; flex: none; }

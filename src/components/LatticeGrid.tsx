@@ -130,6 +130,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       // A table can still turn on lattice-grid's own pager with `pagination: true`.
       pagination: false,
       pageSize: savedView?.pageSize ?? PAGE_SIZE,
+      pageSizes: [25, 50, 100, 250],
       serverSide: server,
       // Touch screens (iPad, phones) get rows and header rows tall enough to tap (44px);
       // a mouse keeps the compact sizes. The matching CSS is in styles.css (pointer: coarse).
