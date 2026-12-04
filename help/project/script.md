@@ -84,6 +84,24 @@ Highlighting marks words in the script as a character, a location or an element 
 
 Highlights stay inside one scene, and leave out the names above dialogue: the import has already linked those to their characters.
 
+### Undo
+
+Made a highlight by mistake, or removed the wrong one? A line above the script says what you just did, with **Undo** beside it. Tap **Undo** to take it back; tap it again to undo the one before. If the highlight added a new character, location or element, Undo takes the highlight off but leaves the new item: delete it on its own page if you don't need it. Undo remembers what you did until you leave the page.
+
+### Keyboard shortcuts
+
+On a computer, these keys speed up highlighting and reading (they don't work while you're typing in a box). Tap **Keyboard shortcuts** above the script, or press **?**, to see them.
+
+| Key | What it does |
+| --- | --- |
+| **C**, **L** or **E** | After selecting words: highlight them as a Character, Location or Element |
+| **Enter** | In the card's search box: pick the one with that name, or add it as a new one |
+| **Ctrl Z** (**⌘ Z** on a Mac) | Undo the last highlight you made or removed |
+| **]** and **[** (or **J** and **K**) | Go to the next or previous scene |
+| **N** | Add a note to the scene you're reading |
+| **Esc** | Close the card (in the search box: go back to Character, Location or Element) |
+| **?** | Show or hide the list of shortcuts |
+
 ## Colors and Show
 
 Characters are red, locations are teal, and each element category has its own color, which company admins can change (see [Element categories](/help/project/elements#element-categories)). When words are highlighted twice, they show both colors in stripes.
@@ -144,6 +162,26 @@ Each department's pass is separate, and everyone sees the same ticks. On a phone
 ## New drafts
 
 When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
+
+### Revision colors
+
+Each draft has a revision color, in the order productions use: **White** for the first draft, then **Blue**, **Pink**, **Yellow**, **Green**, **Goldenrod**, **Buff**, **Salmon** and **Cherry** (after Cherry it starts again at White, which you can name "Double White"). When you import a new draft, **Revision color** starts at the color after the draft that's showing, and the **Draft name** follows it ("Pink revision") until you type your own. Each draft under **Drafts** shows its color, and company admins can change it there.
+
+### Changed lines
+
+When a new draft is imported, every line that's new or changed since the draft before gets an asterisk (*) in the right margin, like the printed revision pages a crew is used to. Lines that only moved aren't marked, and neither are changes to spacing or capitals. The scene list beside the script puts an asterisk next to each scene with changed lines, and the **Script** heading says how many lines changed.
+
+### Omitted scenes
+
+Scene numbers stay fixed once a script is being prepared, so a scene that a new draft drops isn't lost: it's marked **Omitted** and keeps its number. In the **Check scenes** step, a note lists the scenes that aren't in the new draft before you save. If one of them is really there under a new heading, pick it in **Adds or matches** instead, and it stays.
+
+An omitted scene:
+
+- Shows as "**12 OMITTED**" in the script and the scene list, in its old place. Tap it to open the scene.
+- Keeps its breakdown, notes and links on the Scenes page, with the status **Omitted**. It isn't counted in the scene and page totals, isn't offered for shoot days, and isn't printed with **Print all scenes**.
+- Comes back if a later draft has it again (Scheduled if it's on a shoot day, otherwise Not scheduled).
+
+If an omitted scene was already on a shoot day, take it off the day's schedule.
 
 ### Highlights carry over
 

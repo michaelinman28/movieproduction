@@ -22,7 +22,7 @@ type Db = any;
 
 const bad = (message: string): never => { throw new HTTPException(400, { message }); };
 
-const LINE_FIELDS = 'id, seq, kind, text, page, page_y, scene_number, scene_id, character_id';
+const LINE_FIELDS = 'id, seq, kind, text, page, page_y, scene_number, scene_id, character_id, revised';
 const PAGE = 1000; // rows per read: the database hands out at most 1000 at a time
 
 /**
@@ -77,7 +77,7 @@ scripts.openapi(createRoute({
     // project_id is filled in from the draft by the database.
     for (const [n, part] of chunks(lines, 1000).entries()) {
       must(await db.from('script_lines').insert(part.map((l, i) => ({
-        version_id: row.id, project_id: row.project_id, seq: n * 1000 + i, kind: l.kind, text: l.text, page: l.page ?? null, page_y: l.page_y ?? null, scene_number: l.scene_number || null,
+        version_id: row.id, project_id: row.project_id, seq: n * 1000 + i, kind: l.kind, text: l.text, page: l.page ?? null, page_y: l.page_y ?? null, scene_number: l.scene_number || null, revised: !!l.revised,
       }))));
     }
   } catch (e) {
@@ -147,13 +147,14 @@ scripts.openapi(createRoute({
   method: 'post', path: '/script-versions/{id}/scenes', tags, security: secured,
   summary: 'Import step 1: add or match the scenes, one per scene heading (company admins)',
   description: 'Each heading line either matches an existing scene (whose number, set, INT/EXT, time of day and pages are updated) or adds a new one. '
-    + 'The scenes take the script\'s order. Then the import moves on to confirming characters.',
+    + 'The scenes take the script\'s order. A matched scene that was Omitted comes back (Scheduled if it\'s on a shoot day). '
+    + 'Scenes in `omit` are marked Omitted and keep their number at the place given. Then the import moves on to confirming characters.',
   request: { params: IdParam, ...body(ScriptSceneApply) },
   responses: { 200: ok(ScriptApplyResult), 400: errors[400], 401: errors[401], 404: errors[404] },
 }), async (c) => {
   const { db } = await authed(c);
   const v = await version(db, c.req.valid('param').id);
-  const { scenes } = c.req.valid('json');
+  const { scenes, omit = [] } = c.req.valid('json');
   const headings = new Map((await readLines(db, v.id, ['heading'])).map((l) => [l.id, l]));
   for (const s of scenes) if (!headings.has(s.line_id)) bad(`Line ${s.line_id} isn't a scene heading in this draft`);
   // Scenes already in the project sort after the script's.
@@ -164,7 +165,12 @@ scripts.openapi(createRoute({
     const fields = { number: s.number, set_name: s.set_name || null, int_ext: s.int_ext, time_of_day: s.time_of_day, pages_eighths: s.pages_eighths, sort_order: (i + 1) * 10 };
     let sceneId = s.scene_id;
     if (sceneId) {
-      found(must<Row[]>(await db.from('scenes').update(fields).eq('id', sceneId).eq('project_id', v.project_id).select('id')));
+      const was = found(must<Row[]>(await db.from('scenes').update(fields).eq('id', sceneId).eq('project_id', v.project_id).select('id, status')));
+      // Back in the script: no longer omitted.
+      if (was.status === 'omitted') {
+        const onDay = must<Row[]>(await db.from('shoot_day_items').select('id').eq('scene_id', sceneId).limit(1)).length > 0;
+        must(await db.from('scenes').update({ status: onDay ? 'scheduled' : 'not_scheduled' }).eq('id', sceneId));
+      }
       matched++;
     } else {
       sceneId = must<Row>(await db.from('scenes').insert({ ...fields, project_id: v.project_id }).select('id').single()).id;
@@ -172,8 +178,14 @@ scripts.openapi(createRoute({
     }
     must(await db.from('script_lines').update({ scene_id: sceneId, scene_number: s.number }).eq('id', s.line_id));
   });
+  const kept = new Set(scenes.map((s) => s.scene_id).filter(Boolean));
+  let omitted = 0;
+  await inBatches(omit.filter((o) => !kept.has(o.scene_id)), 10, async (o) => {
+    found(must<Row[]>(await db.from('scenes').update({ status: 'omitted', sort_order: o.sort_order }).eq('id', o.scene_id).eq('project_id', v.project_id).select('id')));
+    omitted++;
+  });
   must(await db.from('script_versions').update({ import_step: 'characters' }).eq('id', v.id));
-  return send(c, { added, matched }, 200);
+  return send(c, { added, matched, omitted }, 200);
 });
 
 scripts.openapi(createRoute({

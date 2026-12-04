@@ -1381,6 +1381,13 @@ await expect('turning phones off hides the key contacts from cast again', () => 
   await as(U.a, `delete from script_versions where id=$1`, [v.id]);
   await expect('deleting the draft keeps the links', () => as(U.a, `select * from scene_characters where scene_id=$1`, [s1.id]), len(1));
   await expect('and the location', () => as(U.a, `select location_id from scenes where id=$1`, [s1.id]), (r) => r[0].location_id === forest.id);
+  // Revisions: omitted scenes, revision colors and revised lines.
+  await expect('a scene can be omitted', () => as(U.b, `update scenes set status='omitted' where id=$1 returning status`, [s1.id]), (r) => r[0]?.status === 'omitted');
+  await expect('a draft takes a revision color', () => as(U.a, `insert into script_versions (project_id,label,format,color) values ($1,'Blue revision','fountain','blue') returning color`, [tp.id]), (r) => r[0]?.color === 'blue');
+  await expect('only the industry colors', () => as(U.a, `insert into script_versions (project_id,label,format,color) values ($1,'Teal','fountain','teal')`, [tp.id]), isErr);
+  const [bv] = await as(U.a, `select id from script_versions where project_id=$1 and color='blue'`, [tp.id]);
+  await expect('lines are not revised unless marked', () => as(U.a, `insert into script_lines (version_id,project_id,seq,kind,text) values ($1,null,0,'action','Same'),($1,null,1,'action','New') returning revised`, [bv.id]), (r) => r.every((x) => x.revised === false));
+  await expect('a line can be marked revised', () => as(U.a, `update script_lines set revised=true where version_id=$1 and text='New' returning revised`, [bv.id]), (r) => r[0]?.revised === true);
   await as(U.a, `delete from companies where id=$1`, [tco.id]);
 }
 

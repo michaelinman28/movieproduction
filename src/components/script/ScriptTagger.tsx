@@ -123,6 +123,19 @@ export function TagPicker({ quote, items, busy, onPick }: {
   const [kind, setKind] = useState<ScriptTagKind | null>(null);
   const [query, setQuery] = useState(() => titleCase(quote));
   const [categoryId, setCategoryId] = useState<string>(() => items.categories[0]?.id ?? '');
+  // On a computer: C, L or E picks the kind, and the search box takes the typing.
+  const keys = useKeyboard();
+  useEffect(() => {
+    if (kind || !keys) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      const k = e.key.toLowerCase();
+      const next = k === 'c' ? 'character' : k === 'l' ? 'location' : k === 'e' ? 'element' : null;
+      if (next) { e.preventDefault(); setKind(next); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [kind, keys]);
 
   const list = useMemo(() => {
     if (!kind) return [];
@@ -143,10 +156,13 @@ export function TagPicker({ quote, items, busy, onPick }: {
 
   const exact = list.some((i) => i.name.toLowerCase() === query.trim().toLowerCase());
 
+  // Enter picks the item with exactly that name, or else adds it as a new one.
   function addNew(e: FormEvent) {
     e.preventDefault();
     const name = query.trim();
     if (!kind || !name || busy) return;
+    const same = list.find((i) => i.name.toLowerCase() === name.toLowerCase());
+    if (same) { onPick(kind, { item_id: same.id }); return; }
     onPick(kind, { new_name: name, category_id: kind === 'element' ? categoryId || null : null });
   }
 
@@ -155,9 +171,9 @@ export function TagPicker({ quote, items, busy, onPick }: {
       <div className="flex flex-col gap-2">
         <p className="m-0 text-sm"><span className="text-muted">Highlight </span><q className="font-semibold">{quote}</q><span className="text-muted"> as</span></p>
         <div className="flex flex-wrap gap-1">
-          <KindButton color={CHARACTER_COLOR} onClick={() => setKind('character')}>Character</KindButton>
-          <KindButton color={LOCATION_COLOR} onClick={() => setKind('location')}>Location</KindButton>
-          <KindButton color={items.categories[0]?.color ?? PLAIN_COLOR} onClick={() => setKind('element')}>Element</KindButton>
+          <KindButton color={CHARACTER_COLOR} onClick={() => setKind('character')} keyName={keys ? 'C' : undefined}>Character</KindButton>
+          <KindButton color={LOCATION_COLOR} onClick={() => setKind('location')} keyName={keys ? 'L' : undefined}>Location</KindButton>
+          <KindButton color={items.categories[0]?.color ?? PLAIN_COLOR} onClick={() => setKind('element')} keyName={keys ? 'E' : undefined}>Element</KindButton>
         </div>
       </div>
     );
@@ -169,8 +185,10 @@ export function TagPicker({ quote, items, busy, onPick }: {
         <span className="min-w-0 flex-1 truncate text-sm text-muted">for <q>{quote}</q></span>
       </div>
       <label className="label">Find or name it
-        <input className="field" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
+        <input className="field" value={query} maxLength={200} autoFocus={keys} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape' && keys) { e.preventDefault(); e.stopPropagation(); setKind(null); } }} />
       </label>
+      {keys && <p className="hint m-0 text-xs">Enter picks {exact ? 'the match' : `or adds “${query.trim()}”`}; Esc goes back.</p>}
       {list.length > 0 && (
         <ul className="m-0 flex max-h-56 list-none flex-col overflow-y-auto p-0" aria-label={`Matching ${KIND_NAMES[kind].toLowerCase()}s`}>
           {list.map((i) => (
@@ -202,13 +220,30 @@ export function TagPicker({ quote, items, busy, onPick }: {
   );
 }
 
-function KindButton({ color, onClick, children }: { color: string; onClick: () => void; children: ReactNode }) {
+function KindButton({ color, onClick, children, keyName }: { color: string; onClick: () => void; children: ReactNode; keyName?: string }) {
   return (
-    <button type="button" className="btn btn-secondary flex flex-auto items-center justify-center gap-1 px-3" onClick={onClick}>
+    <button type="button" className="btn btn-secondary flex flex-auto items-center justify-center gap-1 px-3" onClick={onClick}
+      aria-keyshortcuts={keyName} title={keyName ? `Shortcut: ${keyName}` : undefined}>
       <span className="color-chip m-0" style={{ background: color }} aria-hidden="true" />{children}
+      {keyName && <kbd className="kbd ml-1">{keyName}</kbd>}
     </button>
   );
 }
+
+/** A computer with a mouse or trackpad (so a keyboard is likely): shortcuts show there, not on an iPad or phone. */
+export function useKeyboard() {
+  const [on, setOn] = useState(() => window.matchMedia('(pointer: fine)').matches);
+  useEffect(() => {
+    const m = window.matchMedia('(pointer: fine)');
+    const f = () => setOn(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return on;
+}
+
+/** Whether a key press is someone typing in a box (shortcuts leave those alone). */
+export const typing = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input, textarea, select, [contenteditable="true"]');
 
 /** What a highlight marks, with a link to it and (where allowed) Remove. */
 export function TagInfo({ tags, items, canEdit, busy, onRemove, onLook, sceneName }: {

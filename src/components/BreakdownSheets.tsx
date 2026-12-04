@@ -97,7 +97,7 @@ export function BreakdownPrintButton({ project, sceneIds, label, ariaLabel, clas
 
   function print() {
     if (!data) return;
-    const list = sceneIds ? sceneIds.map((id) => data.scenes.find((s) => s.id === id)).filter((s): s is Scene => !!s) : data.scenes;
+    const list = sceneIds ? sceneIds.map((id) => data.scenes.find((s) => s.id === id)).filter((s): s is Scene => !!s) : data.scenes.filter((s) => s.status !== 'omitted');
     if (!list.length) return;
     flushSync(() => setPrinting(list));
     setPrint();

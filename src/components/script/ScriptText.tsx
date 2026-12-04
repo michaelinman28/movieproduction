@@ -14,7 +14,7 @@ const extension = (cue: string) => cue.match(/\(.*$/)?.[0] ?? '';
  * their character once the import has linked them. `action` adds a button to each
  * line (the import uses it to fix scene headings).
  */
-export function ScriptText({ lines, projectId, sceneNumber, action, compact = false, segments, colorOf, labelOf, cueCards = false }: {
+export function ScriptText({ lines, projectId, sceneNumber, action, compact = false, segments, colorOf, labelOf, cueCards = false, omittedBefore, revisions = false }: {
   lines: ScriptLine[];
   projectId: string;
   /**
@@ -28,6 +28,10 @@ export function ScriptText({ lines, projectId, sceneNumber, action, compact = fa
   action?: (line: ScriptLine) => ReactNode;
   /** Smaller type, for the import's check step. */
   compact?: boolean;
+  /** Omitted scenes ("12 OMITTED") shown just before a heading line, by its id; key '' for after the last line. */
+  omittedBefore?: Map<string, { id: string; number: string }[]>;
+  /** Mark revised lines with an asterisk in the right margin. */
+  revisions?: boolean;
   /** Highlights: each line's text cut at their edges (from `lineSegments`). */
   segments?: Map<string, Segment[]>;
   /** A highlight's color, and what it marks (for its tooltip). */
@@ -56,7 +60,8 @@ export function ScriptText({ lines, projectId, sceneNumber, action, compact = fa
         return (
           <Fragment key={l.id}>
             {newPage && <div className="script-page" aria-label={`Page ${l.page}`}><span>{l.page}.</span></div>}
-            <div id={`line-${l.id}`} data-line={l.id} className={`script-line script-${l.kind}`}>
+            {omittedBefore?.get(l.id)?.map((o) => <Omitted key={o.id} projectId={projectId} scene={o} />)}
+            <div id={`line-${l.id}`} data-line={l.id} className={`script-line script-${l.kind}${revisions && l.revised ? ' script-revised' : ''}`}>
               {num && <span className="script-num" aria-hidden="true">{num}</span>}
               <span className="script-words">
                 {l.kind === 'heading' && l.scene_id
@@ -68,10 +73,22 @@ export function ScriptText({ lines, projectId, sceneNumber, action, compact = fa
                     : words(l)}
               </span>
               {action && <span className="script-action">{action(l)}</span>}
+              {revisions && l.revised && <span className="script-star" title="New or changed in this draft">*</span>}
             </div>
           </Fragment>
         );
       })}
+      {omittedBefore?.get('')?.map((o) => <Omitted key={o.id} projectId={projectId} scene={o} />)}
+    </div>
+  );
+}
+
+/** A scene a later draft dropped: its number kept, "OMITTED" in place of the scene. */
+function Omitted({ projectId, scene }: { projectId: string; scene: { id: string; number: string } }) {
+  return (
+    <div className="script-line script-heading script-omitted" id={`omitted-${scene.id}`}>
+      <span className="script-num" aria-hidden="true">{scene.number}</span>
+      <span className="script-words"><Link to={itemPath.scene(projectId, scene.id)} title={`Open scene ${scene.number} on the Scenes page`}>OMITTED</Link></span>
     </div>
   );
 }

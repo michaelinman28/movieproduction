@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
 import { SceneNotes } from '../Notes';
 import { FloatingWindow } from './FloatingNotes';
 import { useProject } from '../../pages/project/ProjectLayout';
-import { colorFor, CueInfo, itemOf, Popover, TagInfo, tagLabel, TagPicker, type PopoverAt, type TagItems } from './ScriptTagger';
+import { colorFor, CueInfo, itemOf, KIND_NAMES, Popover, TagInfo, tagLabel, TagPicker, typing, useKeyboard, type PopoverAt, type TagItems } from './ScriptTagger';
 import { api, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptTagKind, type ScriptTagSpan, type SceneBreakdown } from '../../lib/api';
 import { errorText, labelOf, SCENE_BREAKDOWNS, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
 import { itemPath } from '../../lib/links';
@@ -38,6 +38,10 @@ type Pop =
  * admins and crew highlight words to mark a character, location or element; on a phone
  * the script and its highlights are for reading.
  */
+/** Something done here that Undo takes back: highlights added (by id), or one removed (made again). */
+type Undo = { what: 'added'; ids: string[]; text: string; isNew: string | null } | { what: 'removed'; tag: ScriptTag; text: string };
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
 export function ScriptReader({ lines, versionId, projectId, scenes, items, tags, passes, canTag, onChanged }: {
   lines: ScriptLine[]; versionId: string; projectId: string; scenes: Scene[]; items: TagItems; tags: ScriptTag[];
   /** The scenes each department has checked. */
@@ -51,6 +55,30 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   const heads = useMemo(() => lines.filter((l) => l.kind === 'heading'), [lines]);
   const sceneOf = useMemo(() => new Map(scenes.map((s) => [s.id, s])), [scenes]);
   const number = (l: ScriptLine) => (l.scene_id ? sceneOf.get(l.scene_id)?.number ?? l.scene_number : l.scene_number);
+  // Scenes a later draft dropped: "12 OMITTED" just before the first heading whose scene comes after them.
+  const omittedBefore = useMemo(() => {
+    const map = new Map<string, { id: string; number: string }[]>();
+    for (const o of scenes.filter((s) => s.status === 'omitted').sort((a, b) => a.sort_order - b.sort_order)) {
+      const h = heads.find((x) => x.scene_id && (sceneOf.get(x.scene_id)?.sort_order ?? Infinity) > o.sort_order);
+      const key = h?.id ?? '';
+      map.set(key, [...(map.get(key) ?? []), { id: o.id, number: o.number }]);
+    }
+    return map;
+  }, [scenes, heads, sceneOf]);
+  // Scenes with lines new or changed in this draft (an asterisk beside them in the list).
+  const revisedScenes = useMemo(() => {
+    const out = new Set<string>();
+    let head = '';
+    for (const l of lines) { if (l.kind === 'heading') head = l.id; if (l.revised && head) out.add(head); }
+    return out;
+  }, [lines]);
+  const omittedRow = (o: { id: string; number: string }) => (
+    <li key={o.id}>
+      <span className="flex min-h-11 w-full items-center gap-2 px-2 text-sm text-muted" title={`Scene ${o.number} was dropped by a later draft`}>
+        <span className="w-8 shrink-0">{o.number}</span><span className="min-w-0 flex-1 truncate tracking-wide">OMITTED</span>
+      </span>
+    </li>
+  );
   const [at, setAt] = useState<string | null>(heads[0]?.id ?? null);
   const media = (q: string) => window.matchMedia(q);
   // At 1180px and up the breakdown is a card beside the script, always open.
@@ -146,12 +174,18 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     setAt(id);
     document.getElementById(`line-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const jumpRef = useRef(jump); jumpRef.current = jump;
 
   // ---- Highlighting ----
   const wrap = useRef<HTMLDivElement>(null);
   const [pop, setPop] = useState<Pop | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Undo: the highlights made or removed here, newest last (this visit only).
+  const [undo, setUndo] = useState<Undo[]>([]);
+  const lastUndo = undo[undo.length - 1] ?? null;
+  const keys = useKeyboard();
+  const [showKeys, setShowKeys] = useState(false);
   const lineIndex = useMemo(() => new Map(lines.map((l, i) => [l.id, i])), [lines]);
 
   /** A point in the page as (line, offset in its text), or null if it's not in the script. */
@@ -260,6 +294,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     try {
       const res = await api.addScriptTags(versionId, { kind, ...choice, spans: [span] });
       window.getSelection()?.removeAllRanges();
+      const made = 'new_name' in choice ? choice.new_name : itemOf(items, { kind, character_id: res.item_id, location_id: res.item_id, element_id: res.item_id })?.name ?? span.quote;
+      setUndo((u) => [...u.slice(-19), { what: 'added', ids: res.tags.map((t) => t.id), text: `Highlighted “${span.quote}” as ${made}`, isNew: 'new_name' in choice ? `${KIND_NAMES[kind].toLowerCase()} ${made}` : null }]);
       await onChanged();
       const all = [...tags, ...res.tags];
       const same = (t: ScriptTag) => t.kind === kind && (t.character_id ?? t.location_id ?? t.element_id) === res.item_id;
@@ -275,7 +311,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   async function tagMore(p: Extract<Pop, { mode: 'more' }>) {
     setBusy(true); setError(null);
     try {
-      await api.addScriptTags(versionId, { kind: p.kind, item_id: p.itemId, spans: p.spans });
+      const res = await api.addScriptTags(versionId, { kind: p.kind, item_id: p.itemId, spans: p.spans });
+      setUndo((u) => [...u.slice(-19), { what: 'added', ids: res.tags.map((t) => t.id), text: `Highlighted ${plural(res.tags.length, 'more mention')} of “${p.quote}”`, isNew: null }]);
       await onChanged();
       setPop(null);
     } catch (e) { setError(errorText(e)); }
@@ -291,8 +328,28 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     setBusy(true); setError(null);
     try {
       await api.deleteScriptTag(t.id);
+      setUndo((u) => [...u.slice(-19), { what: 'removed', tag: t, text: `Removed the highlight on “${t.quote}”` }]);
       await onChanged();
       setPop((p) => (p?.mode === 'info' && p.ids.length > 1 ? { ...p, ids: p.ids.filter((x) => x !== t.id) } : null));
+    } catch (e) { setError(errorText(e)); }
+    setBusy(false);
+  }
+
+  /** Takes back the last highlight made or removed here. */
+  async function undoLast() {
+    const u = lastUndo;
+    if (!u || busy) return;
+    setBusy(true); setError(null);
+    try {
+      if (u.what === 'added') { for (const id of u.ids) await api.deleteScriptTag(id); }
+      else {
+        const t = u.tag;
+        await api.addScriptTags(versionId, { kind: t.kind, item_id: (t.character_id ?? t.location_id ?? t.element_id)!,
+          spans: [{ scene_id: t.scene_id, start_line_id: t.start_line_id, start_offset: t.start_offset, end_line_id: t.end_line_id, end_offset: t.end_offset, quote: t.quote }] });
+      }
+      setUndo((list) => list.slice(0, -1));
+      setPop(null);
+      await onChanged();
     } catch (e) { setError(errorText(e)); }
     setBusy(false);
   }
@@ -320,6 +377,29 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [pop]);
+
+  // Shortcuts on a computer: Ctrl or ⌘ Z undoes, ] and [ (or J and K) go to the next and
+  // previous scene, N adds a note, ? lists them. Not while typing in a box.
+  const undoRef = useRef(undoLast); undoRef.current = undoLast;
+  useEffect(() => {
+    if (!keys) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e.target)) return;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        if (!tagging) return;
+        e.preventDefault(); undoRef.current();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const i = heads.findIndex((h) => h.id === at);
+      if (e.key === ']' || e.key === 'j') { const n = heads[Math.min(i + 1, heads.length - 1)]; if (n) { e.preventDefault(); jumpRef.current(n.id); } }
+      else if (e.key === '[' || e.key === 'k') { const n = heads[Math.max(i - 1, 0)]; if (n) { e.preventDefault(); jumpRef.current(n.id); } }
+      else if (e.key === 'n' && !pop) { e.preventDefault(); window.dispatchEvent(new Event(ADD_SCENE_NOTE)); }
+      else if (e.key === '?') { e.preventDefault(); setShowKeys((v) => !v); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [keys, tagging, heads, at, pop]);
 
   const head = heads.find((h) => h.id === at) ?? null;
   const scene = head?.scene_id ? sceneOf.get(head.scene_id) ?? null : null;
@@ -352,18 +432,23 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           {heads.map((h) => {
             const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
             return (
-              <li key={h.id}>
+              <Fragment key={h.id}>
+              {omittedBefore.get(h.id)?.map(omittedRow)}
+              <li>
                 <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}
                   className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
                   <span className="w-8 shrink-0 text-muted">{number(h)}</span>
                   <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
+                  {revisedScenes.has(h.id) && <span className="shrink-0 font-bold" title="Has lines new or changed in this draft">*</span>}
                   {dept ? (s && checked.has(s.id) ? <span className="shrink-0 text-xs text-accent-strong" title={`${dept.label} checked`}>✓</span> : null)
                     : s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
                     : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
                 </button>
               </li>
+              </Fragment>
             );
           })}
+          {omittedBefore.get('')?.map(omittedRow)}
         </ol>
       </nav>
       <div className="script-page-wrap relative min-w-0" ref={wrap}>
@@ -394,9 +479,33 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
         {tagging
           ? <p className="hint mb-2 mt-0">Select words to highlight them as a character, location or element. Tap a highlight to see or remove it.</p>
           : <p className="hint mb-2 mt-0">Tap a highlight to see what it marks.{canTag ? ' Highlight on an iPad or computer.' : ''}</p>}
+        {tagging && lastUndo && (
+          <p className="script-undo m-0 mb-2 flex flex-wrap items-center gap-x-2 text-sm" role="status">
+            <span>{lastUndo.text}.{lastUndo.what === 'added' && lastUndo.isNew ? ` Undo leaves the new ${lastUndo.isNew}; delete it on its page if you don't need it.` : ''}</span>
+            <button type="button" className="btn-link min-h-11" disabled={busy} onClick={undoLast} aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
+            {keys && <span className="text-muted"><kbd className="kbd">{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd className="kbd">Z</kbd></span>}
+          </p>
+        )}
+        {keys && (
+          <p className="hint m-0 mb-2">
+            <button type="button" className="btn-link" onClick={() => setShowKeys((v) => !v)} aria-expanded={showKeys}>Keyboard shortcuts</button>
+            {!showKeys && <span> (press <kbd className="kbd">?</kbd>)</span>}
+          </p>
+        )}
+        {keys && showKeys && (
+          <dl className="script-keys">
+            {tagging && <><dt><kbd className="kbd">C</kbd> <kbd className="kbd">L</kbd> <kbd className="kbd">E</kbd></dt><dd>After selecting words: highlight them as a Character, Location or Element</dd></>}
+            {tagging && <><dt><kbd className="kbd">Enter</kbd></dt><dd>Pick the match, or add the name as a new one</dd></>}
+            {tagging && <><dt><kbd className="kbd">{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd className="kbd">Z</kbd></dt><dd>Undo the last highlight made or removed</dd></>}
+            <dt><kbd className="kbd">]</kbd> <kbd className="kbd">[</kbd></dt><dd>Next or previous scene (or <kbd className="kbd">J</kbd> <kbd className="kbd">K</kbd>)</dd>
+            <dt><kbd className="kbd">N</kbd></dt><dd>Add a note to the scene you're reading</dd>
+            <dt><kbd className="kbd">Esc</kbd></dt><dd>Close the card</dd>
+            <dt><kbd className="kbd">?</kbd></dt><dd>Show or hide this list</dd>
+          </dl>
+        )}
         {error && <p className="error">{error}</p>}
         <div onClick={onScriptClick}>
-          <ScriptText cueCards lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
+          <ScriptText cueCards revisions omittedBefore={omittedBefore} lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
             colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
         </div>
         {pop?.mode === 'pick' && (

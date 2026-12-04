@@ -8,7 +8,8 @@ import { ScriptProgress } from '../../components/script/ScriptProgress';
 import { ScriptSets, setsOf } from '../../components/script/ScriptSets';
 import { ScriptChanges } from '../../components/script/ScriptChanges';
 import { carryHighlights, draftChanges } from '../../lib/script/carry';
-import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptPass, type ScriptTag, type ScriptVersion } from '../../lib/api';
+import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptPass, type ScriptColor, type ScriptTag, type ScriptVersion } from '../../lib/api';
+import { REVISION_COLORS, revisionLabel, revisionPaper } from '../../lib/script/revisions';
 import { errorText, longDate } from '../../lib/format';
 import { showScript, useProject } from './ProjectLayout';
 
@@ -130,6 +131,13 @@ export function ProjectScript() {
       + recheck;
   }
 
+  // A draft's color is changed at once, like a table cell.
+  async function setColor(v: ScriptVersion, color: ScriptColor | null) {
+    setError(null);
+    try { await api.updateScriptVersion(v.id, { color }); } catch (e) { setError(errorText(e)); return; }
+    await load();
+  }
+
   async function removeDraft(v: ScriptVersion) {
     if (!window.confirm(`Delete the draft ${v.label}? The scenes and characters it made stay.`)) return;
     try { await api.deleteScriptVersion(v.id); } catch (e) { setError(errorText(e)); return; }
@@ -144,6 +152,7 @@ export function ProjectScript() {
   }
 
   const done = versions.filter((v) => v.import_step === 'done');
+  const revisedCount = lines.filter((l) => l.revised).length;
   // The scenes the script's headings are linked to.
   const scriptScenes = new Set(lines.filter((l) => l.kind === 'heading' && l.scene_id).map((l) => l.scene_id!));
   return (
@@ -151,7 +160,7 @@ export function ProjectScript() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {importing && (
-        <ScriptImport projectId={projectId} version={pending} firstDraft={!current} scenes={scenes} characters={characters}
+        <ScriptImport projectId={projectId} version={pending} firstDraft={!current} previous={current && current.id !== pending?.id ? { version: current, lines } : null} scenes={scenes} characters={characters}
           onChanged={finished} onCancel={() => setStarting(false)} />
       )}
       {!importing && !current && (
@@ -177,7 +186,7 @@ export function ProjectScript() {
         </div>
       )}
       {current && (
-        <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages`} bodyClassName="flex flex-col gap-3"
+        <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages${revisedCount ? ` · ${revisedCount} revised ${revisedCount === 1 ? 'line' : 'lines'}` : ''}`} bodyClassName="flex flex-col gap-3"
           titleAction={big && <button type="button" data-pin className="btn-link min-h-11" onClick={addNote}
             title="Add a note to the scene you're reading, in a window you can move and resize">Add a note</button>}>
           <div className="flex flex-wrap items-center gap-2">
@@ -196,10 +205,19 @@ export function ProjectScript() {
             {done.map((v) => (
               <li key={v.id} className="flex flex-col gap-1 rounded-lg border border-line p-3 sm:flex-row sm:items-center sm:gap-3">
                 <span className="min-w-0 flex-1">
+                  {v.color && <span className="color-chip revision-chip" style={{ background: revisionPaper(v.color) ?? undefined }} title={`${revisionLabel(v.color)} pages`} aria-hidden="true" />}
                   <span className="font-semibold">{v.label}</span>{v.is_current && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-strong">Showing</span>}
                   <span className="block text-sm text-muted">{FORMAT_NAMES[v.format]}{v.file_name ? ` · ${v.file_name}` : ''} · imported {longDate(v.created_at.slice(0, 10))}</span>
                 </span>
-                {isAdmin && !v.is_current && <button type="button" className="btn btn-danger" onClick={() => removeDraft(v)}>Delete draft</button>}
+                {isAdmin && (
+                  <label className="label sm:w-40">Revision color
+                    <select className="field" value={v.color ?? ''} onChange={(e) => setColor(v, (e.target.value || null) as ScriptColor | null)}>
+                      <option value="">None</option>
+                      {REVISION_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                {isAdmin && !v.is_current && <button type="button" className="btn btn-danger sm:self-end" onClick={() => removeDraft(v)}>Delete draft</button>}
               </li>
             ))}
           </ul>
