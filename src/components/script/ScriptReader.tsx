@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
 import { SceneNotes } from '../Notes';
+import { Section } from '../Section';
 import { FloatingWindow } from './FloatingNotes';
 import { useProject } from '../../pages/project/ProjectLayout';
 import { colorFor, CueInfo, itemOf, KIND_NAMES, Popover, TagInfo, tagLabel, TagPicker, typing, useKeyboard, type PopoverAt, type TagItems } from './ScriptTagger';
@@ -81,7 +82,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   );
   const [at, setAt] = useState<string | null>(heads[0]?.id ?? null);
   const media = (q: string) => window.matchMedia(q);
-  // At 1180px and up the breakdown is a card beside the script, always open.
+  // At 1180px and up the scene's details sit under its name in the scene list.
   const [wide, setWide] = useState(() => media('(min-width: 1180px)').matches);
   // Highlighting is for iPads and computers; phones read.
   const [big, setBig] = useState(() => media('(min-width: 640px)').matches);
@@ -143,9 +144,11 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         let current: string | null = heads[0]?.id ?? null;
+        // A heading counts as reached a little below the header, or below the pinned bar while it shows.
+        const line = Math.max(160, (document.querySelector('.pinned-action')?.getBoundingClientRect().bottom ?? 0) + 48);
         for (const h of heads) {
           const el = document.getElementById(`line-${h.id}`);
-          if (el && el.getBoundingClientRect().top < 160) current = h.id; else if (el) break;
+          if (el && el.getBoundingClientRect().top < line) current = h.id; else if (el) break;
         }
         setAt(current);
       });
@@ -175,6 +178,14 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     document.getElementById(`line-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const jumpRef = useRef(jump); jumpRef.current = jump;
+  // Wide screens: keep the scene you're reading, and its details under it, at the top of the scene list.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const ol = list.current;
+    const row = ol?.querySelector('[aria-current="location"]')?.closest('li');
+    if (!ol || !row || !wide) return;
+    ol.scrollTo({ top: row.offsetTop - 4 }); // the list is sticky, so rows measure from its top
+  }, [at, wide]);
 
   // ---- Highlighting ----
   const wrap = useRef<HTMLDivElement>(null);
@@ -420,6 +431,69 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   const catOrder = new Map(items.categories.map((c, i) => [c.id, i]));
   sceneElements.sort((a, b) => (catOrder.get(a.category_id ?? '') ?? 99) - (catOrder.get(b.category_id ?? '') ?? 99) || a.name.localeCompare(b.name));
 
+  const detailsSummary = scene ? `${plural(scene.character_ids.length, 'character')} · ${plural(scene.element_ids.length, 'element')}` : 'not linked to a scene yet';
+  // The scene's details: on wide screens under its name in the scene list, otherwise in the bar at the bottom.
+  const details = head && (
+    <div className={`flex flex-col gap-2 ${wide ? '' : 'pt-2'}`}>
+      <div className="flex items-start gap-2">
+      <p className="m-0 min-w-0 flex-1 text-sm text-muted">
+        {scene ? <Link to={itemPath.scene(projectId, scene.id)}>Open scene {scene.number}</Link> : null}
+        {scene ? ' · ' : ''}
+        {[lab(SCENE_INT_EXT, scene?.int_ext ?? null), scene?.set_name ?? readHeading(head.text).set_name, lab(SCENE_TIMES, scene?.time_of_day ?? null),
+          scene?.pages_eighths != null ? `${eighthsText(scene.pages_eighths)} pg` : ''].filter(Boolean).join(' · ')}
+      </p>
+      {scene && (
+        <BreakdownPrintButton project={project} sceneIds={[scene.id]} label={<PrintIcon />} ariaLabel={`Print scene ${scene.number}`}
+          title={`Print scene ${scene.number}'s breakdown sheet, or save it as a PDF`}
+          className="-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent hover:bg-accent-soft disabled:text-muted" />
+      )}
+      </div>
+      {!scene && <p className="hint m-0">This heading isn't linked to a scene yet.</p>}
+      {scene && dept && (
+        <div className="script-pass-box">
+          {tagging
+            ? <button type="button" className={`btn ${checked.has(scene.id) ? 'btn-secondary' : ''}`} onClick={() => togglePass(scene.id)}>
+              {checked.has(scene.id) ? `✓ ${dept.label} checked` : `Mark ${dept.label} checked`}
+            </button>
+            : <p className="m-0 text-sm">{dept.label}: {checked.has(scene.id) ? 'checked' : 'not checked yet'}</p>}
+          {nextToCheck
+            ? <button type="button" className="btn-link min-h-11 text-sm" onClick={() => jump(nextToCheck.id)}>Next to check: scene {number(nextToCheck)} ›</button>
+            : <p className="hint m-0">Every scene is checked for {dept.label}.</p>}
+        </div>
+      )}
+      {scene && (
+        <>
+          {tagging ? (
+            <label className="label">Breakdown
+              <select className="field" value={scene.breakdown ?? 'not_started'} onChange={(e) => setBreakdown(scene, e.target.value as SceneBreakdown)}>
+                {SCENE_BREAKDOWNS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+              </select>
+            </label>
+          ) : <p className="m-0 text-sm">Breakdown: {lab(SCENE_BREAKDOWNS, scene.breakdown ?? 'not_started')}</p>}
+          <Breakdown title="Location" empty="No location yet"
+            items={location ? [{ id: location.id, text: location.name, color: LOCATION_COLOR, to: itemPath.location(projectId, location.id) }] : []} />
+          <Breakdown title="Characters" empty="No characters linked"
+            items={scene.character_ids.map((id) => items.characters.find((c) => c.id === id)).filter(Boolean).map((c) => ({ id: c!.id, text: c!.cast_number ? `${c!.cast_number}. ${c!.name}` : c!.name, color: CHARACTER_COLOR, to: itemPath.character(projectId, c!.id) }))} />
+          <Breakdown title="Elements" empty="No elements linked"
+            items={sceneElements.map((e) => {
+              const cat = items.categories.find((c) => c.id === e.category_id);
+              return { id: e.id, text: e.name, hint: cat?.name, color: cat?.color ?? PLAIN_COLOR, to: itemPath.element(projectId, e.id) };
+            })} />
+          {floating ? (
+            <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">Notes are in the floating window.
+              <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(false)}>Put them back here</button>
+            </p>
+          ) : (
+            <>
+              <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin}
+                actions={big ? <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(true)} title="Open the notes in a window you can move and resize">Pop out ↗</button> : undefined} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="script-reader">
       <nav className="script-scenes" aria-label="Scenes in the script">
@@ -428,7 +502,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
             {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}{dept && h.scene_id && checked.has(h.scene_id) ? ' ✓' : ''}</option>)}
           </select>
         </label>
-        <ol className="hidden md:flex md:flex-col md:gap-0.5">
+        <ol ref={list} className="hidden md:flex md:flex-col md:gap-0.5">
           {heads.map((h) => {
             const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
             return (
@@ -444,6 +518,11 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
                     : s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
                     : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
                 </button>
+                {wide && h.id === at && (
+                  <div className="script-scene-details">
+                    <Section id="project.script.scene-details" level="h4" title="Scene details" summary={s ? lab(SCENE_BREAKDOWNS, s.breakdown ?? 'not_started') : 'Not linked'}>{details}</Section>
+                  </div>
+                )}
               </li>
               </Fragment>
             );
@@ -541,78 +620,20 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           </Popover>
         )}
       </div>
-      <aside className="script-breakdown" aria-label="This scene's breakdown">
-        {head && (
-          // Wide screens: a card beside the script. iPad portrait and phones: a bar pinned to
-          // the bottom of the screen that opens to show the same.
-          <details className="script-breakdown-card" open={wide || undefined} onToggle={(e) => { if (wide) (e.currentTarget as HTMLDetailsElement).open = true; }}>
-            <summary className="script-breakdown-summary">
-              <span className="font-semibold">Scene {scene?.number ?? number(head) ?? ''}{dept && scene && checked.has(scene.id) ? ' ✓' : ''}</span>
-              <span className="min-w-0 flex-1 truncate text-muted">
-                {scene ? ` · ${plural(scene.character_ids.length, 'character')} · ${plural(scene.element_ids.length, 'element')}` : ' · not linked to a scene yet'}
-              </span>
-            </summary>
-            <div className="flex flex-col gap-2 pt-2">
-              <div className="flex items-start gap-2">
-              <p className="m-0 min-w-0 flex-1 text-sm text-muted">
-                {scene ? <Link to={itemPath.scene(projectId, scene.id)}>Open scene {scene.number}</Link> : null}
-                {scene ? ' · ' : ''}
-                {[lab(SCENE_INT_EXT, scene?.int_ext ?? null), scene?.set_name ?? readHeading(head.text).set_name, lab(SCENE_TIMES, scene?.time_of_day ?? null),
-                  scene?.pages_eighths != null ? `${eighthsText(scene.pages_eighths)} pg` : ''].filter(Boolean).join(' · ')}
-              </p>
-              {scene && (
-                <BreakdownPrintButton project={project} sceneIds={[scene.id]} label={<PrintIcon />} ariaLabel={`Print scene ${scene.number}`}
-                  title={`Print scene ${scene.number}'s breakdown sheet, or save it as a PDF`}
-                  className="-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent hover:bg-accent-soft disabled:text-muted" />
-              )}
-              </div>
-              {!scene && <p className="hint m-0">This heading isn't linked to a scene yet.</p>}
-              {scene && dept && (
-                <div className="script-pass-box">
-                  {tagging
-                    ? <button type="button" className={`btn ${checked.has(scene.id) ? 'btn-secondary' : ''}`} onClick={() => togglePass(scene.id)}>
-                      {checked.has(scene.id) ? `✓ ${dept.label} checked` : `Mark ${dept.label} checked`}
-                    </button>
-                    : <p className="m-0 text-sm">{dept.label}: {checked.has(scene.id) ? 'checked' : 'not checked yet'}</p>}
-                  {nextToCheck
-                    ? <button type="button" className="btn-link min-h-11 text-sm" onClick={() => jump(nextToCheck.id)}>Next to check: scene {number(nextToCheck)} ›</button>
-                    : <p className="hint m-0">Every scene is checked for {dept.label}.</p>}
-                </div>
-              )}
-              {scene && (
-                <>
-                  {tagging ? (
-                    <label className="label">Breakdown
-                      <select className="field" value={scene.breakdown ?? 'not_started'} onChange={(e) => setBreakdown(scene, e.target.value as SceneBreakdown)}>
-                        {SCENE_BREAKDOWNS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
-                      </select>
-                    </label>
-                  ) : <p className="m-0 text-sm">Breakdown: {lab(SCENE_BREAKDOWNS, scene.breakdown ?? 'not_started')}</p>}
-                  <Breakdown title="Location" empty="No location yet"
-                    items={location ? [{ id: location.id, text: location.name, color: LOCATION_COLOR, to: itemPath.location(projectId, location.id) }] : []} />
-                  <Breakdown title="Characters" empty="No characters linked"
-                    items={scene.character_ids.map((id) => items.characters.find((c) => c.id === id)).filter(Boolean).map((c) => ({ id: c!.id, text: c!.cast_number ? `${c!.cast_number}. ${c!.name}` : c!.name, color: CHARACTER_COLOR, to: itemPath.character(projectId, c!.id) }))} />
-                  <Breakdown title="Elements" empty="No elements linked"
-                    items={sceneElements.map((e) => {
-                      const cat = items.categories.find((c) => c.id === e.category_id);
-                      return { id: e.id, text: e.name, hint: cat?.name, color: cat?.color ?? PLAIN_COLOR, to: itemPath.element(projectId, e.id) };
-                    })} />
-                  {floating ? (
-                    <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">Notes are in the floating window.
-                      <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(false)}>Put them back here</button>
-                    </p>
-                  ) : (
-                    <>
-                      <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin}
-                        actions={big ? <button type="button" className="btn-link min-h-11" onClick={() => setNotesOut(true)} title="Open the notes in a window you can move and resize">Pop out ↗</button> : undefined} />
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          </details>
-        )}
-      </aside>
+      {!wide && (
+        <aside className="script-breakdown" aria-label="This scene's breakdown">
+          {head && (
+            // iPad portrait and phones: a bar pinned to the bottom of the screen that opens to show the scene's details.
+            <details className="script-breakdown-card">
+              <summary className="script-breakdown-summary">
+                <span className="font-semibold">Scene {scene?.number ?? number(head) ?? ''}{dept && scene && checked.has(scene.id) ? ' ✓' : ''}</span>
+                <span className="min-w-0 flex-1 truncate text-muted">{scene ? ` · ${detailsSummary}` : ' · not linked to a scene yet'}</span>
+              </summary>
+              {details}
+            </details>
+          )}
+        </aside>
+      )}
       {floating && (
         <FloatingWindow title={scene ? `Scene ${scene.number} notes` : "Scene notes"} onClose={() => setNotesOut(false)}>
           {scene ? <SceneNotes key={scene.id} sceneId={scene.id} canManage={isAdmin} bare />
@@ -625,8 +646,7 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
 
 function Breakdown({ title, items, empty }: { title: string; items: { id: string; text: string; hint?: string; color: string; to: string }[]; empty: string }) {
   return (
-    <div>
-      <h4 className="m-0 text-sm font-semibold">{title}</h4>
+    <Section id={`project.script.scene.${title.toLowerCase()}`} level="h4" title={title} summary={items.length || 'None'}>
       {items.length
         ? <ul className="m-0 flex list-none flex-col p-0 text-sm">{items.map((i) => (
           <li key={i.id} className="flex items-center">
@@ -636,7 +656,6 @@ function Breakdown({ title, items, empty }: { title: string; items: { id: string
           </li>
         ))}</ul>
         : <p className="hint m-0">{empty}</p>}
-    </div>
+    </Section>
   );
 }
-
