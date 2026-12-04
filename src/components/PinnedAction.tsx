@@ -21,7 +21,8 @@ import { gridForForm, neighbours, selectRow, unselectRow } from '../lib/gridRegi
  * Refresh beside its Add a note) are pinned with it, to its left, and work the same way.
  *
  * While a button is pinned, a spacer of the bar's height sits in the page above `main`,
- * so the bar never covers the top of the page. When the bar appears or goes away while
+ * so the bar never covers the top of the page. Its height is also kept in the CSS variable
+ * --pin-h, for sticky things to sit below it. When the bar appears or goes away while
  * scrolled down, the page scrolls by the same amount, so what's on screen stays put.
  *
  * A page reached by an item link has "‹ Back to …" at its top (BackLink); once that
@@ -67,6 +68,10 @@ export function PinnedAction() {
     setSpace(h);
     if (window.scrollY > 0) window.scrollBy(0, delta);
   }, [pin, showBar]);
+  // Sticky things on a page (the Script's scene list) sit below the bar while it shows.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--pin-h', `${spaceH}px`);
+  }, [spaceH]);
 
   useEffect(() => {
     let frame = 0;

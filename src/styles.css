@@ -908,27 +908,28 @@ a.mention:hover { text-decoration: underline; }
 /* ---- Script reader: the script set out like a printed screenplay ---------------------- */
 .script-reader { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 768px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr); } .script-breakdown { grid-column: 1 / -1; } }
-@media (min-width: 1180px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr) 15rem; } .script-breakdown { grid-column: 3; grid-row: 1; } }
-/* Under 1180px the scene's breakdown is a bar pinned to the bottom of the screen; tap it to open. */
-.script-breakdown-card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); padding: 0 1rem 0.75rem; }
+/* 1180px and up: the scene's details sit under its name in the scene list, so the list is wider. */
+@media (min-width: 1180px) { .script-reader { grid-template-columns: 17rem minmax(0, 1fr); } }
+/* Under 1180px the scene's details are a bar pinned to the bottom of the screen; tap it to open. */
+.script-breakdown-card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); padding: 0 1rem 0.75rem;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.12); max-height: 60vh; overflow-y: auto; }
 .script-breakdown-summary { display: flex; min-height: 44px; align-items: center; gap: 0.25rem; cursor: pointer; font-size: 0.9375rem; list-style-position: inside; }
-@media (max-width: 1179px) {
-  .script-breakdown { position: sticky; bottom: 0.5rem; z-index: 5; }
-  .script-breakdown-card { box-shadow: 0 -2px 12px rgb(0 0 0 / 0.12); max-height: 60vh; overflow-y: auto; }
-}
-@media (min-width: 1180px) { .script-breakdown-summary { pointer-events: none; list-style: none; } .script-breakdown-summary::-webkit-details-marker { display: none; } }
+.script-breakdown { position: sticky; bottom: 0.5rem; z-index: 5; }
 .script-scenes, .script-breakdown { min-width: 0; }
+/* The scene list stays in view below the header, and below the pinned bar while it shows (--pin-h, set by PinnedAction). */
 @media (min-width: 768px) {
-  .script-scenes ol { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
+  .script-scenes ol { position: sticky; top: calc(4.25rem + var(--pin-h, 0px)); max-height: calc(100dvh - 5.25rem - var(--pin-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 }
-@media (min-width: 1180px) {
-  .script-breakdown > * { position: sticky; top: 5rem; }
-}
+.script-scene-details { margin: 0.25rem 0 0.75rem; padding: 0 0.5rem 0.5rem; border-left: 3px solid var(--color-accent); border-radius: 0 0 0.375rem 0; background: var(--color-surface); }
+.script-scene-details .section-toggle-sm { font-size: 0.9375rem; }
+/* The column is narrow: each heading's count stays on its line. */
+.script-scene-details .section-toggle { flex-wrap: nowrap; }
+.script-scene-details .section-toggle > .section-summary { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .script-text { font-family: "Courier Prime", "Courier New", Courier, monospace; font-size: 0.8125rem; line-height: 1.35; color: var(--color-fg);
   background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 0.75rem; padding: 1rem 0.75rem; max-width: 46rem; }
 @media (min-width: 640px) { .script-text { font-size: 0.9375rem; padding: 1.5rem 1.5rem 1.5rem 3rem; } }
 .script-text-compact { font-size: 0.8125rem; border: 0; padding: 0; max-width: none; }
-.script-line { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-top: 6rem; }
+.script-line { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-top: calc(5.5rem + var(--pin-h, 0px)); }
 .script-words { min-width: 0; flex: 1; }
 .script-action { flex-shrink: 0; }
 .script-heading { margin-top: 1.6em; font-weight: 700; text-transform: uppercase; }

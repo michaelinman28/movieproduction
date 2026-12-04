@@ -191,7 +191,7 @@ export function ProjectScript() {
             title="Add a note to the scene you're reading, in a window you can move and resize">Add a note</button>}>
           <div className="flex flex-wrap items-center gap-2">
             <p className="hint m-0 flex-1">
-              Read the script with each scene's breakdown beside it. Tap a scene heading or a name to open it.
+              Read the script with each scene's breakdown alongside it. Tap a scene heading or a name to open it.
             </p>
             <button type="button" data-pin-also className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
           </div>

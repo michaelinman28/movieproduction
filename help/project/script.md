@@ -43,7 +43,7 @@ The scenes and characters are added to the Scenes and Characters pages, and each
 
 The script is set out like a printed screenplay, with page numbers between pages.
 
-- On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it; a ✓ marks a scene that's broken down) and the breakdown of the scene you're reading sits on the right: its breakdown status, location, characters and elements.
+- On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it; a ✓ marks a scene that's broken down). The scene you're reading stays at the top of the list, with its **Scene details** under its name: its breakdown status, location, characters, elements and notes. Tap **Scene details**, **Location**, **Characters**, **Elements** or **Notes** to fold or open each one; this device remembers which you folded.
 - On an iPad in portrait or a phone, pick a scene from **Go to scene**, and tap the bar at the bottom of the screen to open the scene's breakdown.
 - Tap a scene heading or anything in the breakdown to open it on its own page. Tap a name above dialogue to see how that character looks in the scene, with a link to open them.
 
@@ -128,7 +128,7 @@ The form of a character, element or location has an **In the script** section: e
 
 ## Breakdown status
 
-Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's breakdown card. The same status is on the [Scenes](/help/project/scenes) page.
+Each scene has a breakdown status: **Not started**, **In progress** or **Broken down**. The first highlight in a scene makes it In progress. When you've been through a scene, pick **Broken down** under **Breakdown** in the scene's details. The same status is on the [Scenes](/help/project/scenes) page.
 
 ## Scene notes
 
