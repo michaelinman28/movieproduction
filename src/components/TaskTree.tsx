@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
@@ -243,6 +244,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const gantt = calendar && calMode === 'gantt';
   // Full screen is for the table; the calendar and Gantt chart show as usual.
   const full = fullAsked && !calendar;
+  // Whatever was selected stays selected across full screen (see useKeepSelection).
+  useKeepSelection(full, tableBoxRef, { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } });
   useEffect(() => { if (fullAsked && calendar) setFull(false); }, [fullAsked, calendar]); // eslint-disable-line react-hooks/exhaustive-deps
   function setCalMode(m: 'month' | 'gantt') {
     setCalModeState(m);

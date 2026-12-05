@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
 import { SceneNotes } from '../Notes';
@@ -19,6 +19,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
 const HIDDEN_KEY = 'mp-script-hidden';
 const PASS_KEY = 'mp-script-pass';
+const DETAILS_KEY = 'mp-collapsed:project.script.scene-details';
 const NOTES_OUT_KEY = 'mp-script-notes-out';
 /** Sent by the Script heading's Add a note link: open the notes window, ready to type. */
 export const ADD_SCENE_NOTE = 'mp:script-add-note';
@@ -93,6 +94,9 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     return () => { w.removeEventListener('change', on); b.removeEventListener('change', on); };
   }, []);
   const tagging = canTag && big;
+  // Wide screens: whether the scene's details are folded up into its green header, kept per device.
+  const [detailsOpen, setDetailsOpen] = useState(() => { try { return localStorage.getItem(DETAILS_KEY) !== '1'; } catch { return true; } });
+  const toggleDetails = () => setDetailsOpen((o) => { try { if (o) localStorage.setItem(DETAILS_KEY, '1'); else localStorage.removeItem(DETAILS_KEY); } catch { /* private mode */ } return !o; });
   // The scene's notes in a window floating over the script (iPads and computers), kept per device.
   const [notesOut, setNotesOutState] = useState(() => { try { return localStorage.getItem(NOTES_OUT_KEY) === '1'; } catch { return false; } });
   const setNotesOut = (v: boolean) => { setNotesOutState(v); try { if (v) localStorage.setItem(NOTES_OUT_KEY, '1'); else localStorage.removeItem(NOTES_OUT_KEY); } catch { /* private mode */ } };
@@ -157,6 +161,21 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     onScroll();
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, [heads]);
+  // Coming back (‹ Back to Script, or the browser's Back) returns to the scene you were reading:
+  // the page loads its lines after the browser has already tried to put the scroll back.
+  const navType = useNavigationType();
+  const readKey = `mp-script-at:${versionId}`;
+  // Read before this visit's scrolling overwrites it.
+  const [savedAt] = useState(() => { try { return sessionStorage.getItem(readKey); } catch { return null; } });
+  const restored = useRef(false);
+  useEffect(() => { if (at && restored.current) try { sessionStorage.setItem(readKey, at); } catch { /* private mode */ } }, [at, readKey]);
+  useEffect(() => {
+    if (restored.current || !heads.length) return;
+    restored.current = true;
+    const saved = savedAt;
+    if (navType !== 'POP' || !saved || saved === heads[0].id || !heads.some((h) => h.id === saved)) return;
+    window.setTimeout(() => document.getElementById(`line-${saved}`)?.scrollIntoView({ block: 'start' }), 50);
+  }, [heads, navType, savedAt]);
   // A link to a line (?line=<id>, from an item's "In the script"): scroll there and flash it, once.
   const [params] = useSearchParams();
   const wantLine = params.get('line');
@@ -437,11 +456,14 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     <div className={`flex flex-col gap-2 ${wide ? '' : 'pt-2'}`}>
       <div className="flex items-start gap-2">
       <p className="m-0 min-w-0 flex-1 text-sm text-muted">
-        {scene ? <Link to={itemPath.scene(projectId, scene.id)}>Open scene {scene.number}</Link> : null}
-        {scene ? ' · ' : ''}
         {[lab(SCENE_INT_EXT, scene?.int_ext ?? null), scene?.set_name ?? readHeading(head.text).set_name, lab(SCENE_TIMES, scene?.time_of_day ?? null),
           scene?.pages_eighths != null ? `${eighthsText(scene.pages_eighths)} pg` : ''].filter(Boolean).join(' · ')}
       </p>
+      {scene && (
+        <Link to={itemPath.scene(projectId, scene.id)} className="script-open -mt-2" title={`Open scene ${scene.number} on the Scenes page`} aria-label={`Open scene ${scene.number} on the Scenes page`}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </Link>
+      )}
       {scene && (
         <BreakdownPrintButton project={project} sceneIds={[scene.id]} label={<PrintIcon />} ariaLabel={`Print scene ${scene.number}`}
           title={`Print scene ${scene.number}'s breakdown sheet, or save it as a PDF`}
@@ -496,41 +518,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
 
   return (
     <div className="script-reader">
-      <nav className="script-scenes" aria-label="Scenes in the script">
-        <label className="label md:hidden">Go to scene
-          <select className="field" value={at ?? ''} onChange={(e) => jump(e.target.value)}>
-            {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}{dept && h.scene_id && checked.has(h.scene_id) ? ' ✓' : ''}</option>)}
-          </select>
-        </label>
-        <ol ref={list} className="hidden md:flex md:flex-col md:gap-0.5">
-          {heads.map((h) => {
-            const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
-            return (
-              <Fragment key={h.id}>
-              {omittedBefore.get(h.id)?.map(omittedRow)}
-              <li>
-                <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}
-                  className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
-                  <span className="w-8 shrink-0 text-muted">{number(h)}</span>
-                  <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
-                  {revisedScenes.has(h.id) && <span className="shrink-0 font-bold" title="Has lines new or changed in this draft">*</span>}
-                  {dept ? (s && checked.has(s.id) ? <span className="shrink-0 text-xs text-accent-strong" title={`${dept.label} checked`}>✓</span> : null)
-                    : s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
-                    : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
-                </button>
-                {wide && h.id === at && (
-                  <div className="script-scene-details">
-                    <Section id="project.script.scene-details" level="h4" title="Scene details" summary={s ? lab(SCENE_BREAKDOWNS, s.breakdown ?? 'not_started') : 'Not linked'}>{details}</Section>
-                  </div>
-                )}
-              </li>
-              </Fragment>
-            );
-          })}
-          {omittedBefore.get('')?.map(omittedRow)}
-        </ol>
-      </nav>
-      <div className="script-page-wrap relative min-w-0" ref={wrap}>
+      {/* The pass, highlight key and tips sit above both the scene list and the script, so the two start level. */}
+      <div className="script-tools min-w-0">
         <div className="script-pass-bar">
           <label className="label">Department pass
             <select className="field" value={dept?.key ?? ''} onChange={(e) => choosePass(e.target.value)}>
@@ -583,6 +572,53 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           </dl>
         )}
         {error && <p className="error">{error}</p>}
+      </div>
+      {/* Not a <nav>: links in a nav skip "‹ Back to …", and the scene's details here link out to its items. */}
+      <div role="navigation" className="script-scenes" aria-label="Scenes in the script">
+        <label className="label md:hidden">Go to scene
+          <select className="field" value={at ?? ''} onChange={(e) => jump(e.target.value)}>
+            {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}{dept && h.scene_id && checked.has(h.scene_id) ? ' ✓' : ''}</option>)}
+          </select>
+        </label>
+        <ol ref={list} className="hidden md:flex md:flex-col md:gap-0.5">
+          {heads.map((h) => {
+            const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
+            return (
+              <Fragment key={h.id}>
+              {omittedBefore.get(h.id)?.map(omittedRow)}
+              {/* Wide screens: the scene you're reading is one card, its green name on top and its details under it. */}
+              <li className={wide && h.id === at ? 'script-scene-card' : undefined}>
+                <div className={wide && h.id === at ? `script-scene-card-head flex bg-accent-soft ${detailsOpen ? 'script-scene-card-open' : ''}` : 'flex'}>
+                <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}
+                  className={`flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-left text-sm ${wide && h.id === at ? '' : 'rounded-md'} ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
+                  <span className="w-8 shrink-0 text-muted">{number(h)}</span>
+                  <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
+                  {revisedScenes.has(h.id) && <span className="shrink-0 font-bold" title="Has lines new or changed in this draft">*</span>}
+                  {dept ? (s && checked.has(s.id) ? <span className="shrink-0 text-xs text-accent-strong" title={`${dept.label} checked`}>✓</span> : null)
+                    : s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
+                    : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
+                </button>
+                {wide && h.id === at && (
+                  // The green header folds the scene's details up into it.
+                  <button type="button" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-accent-strong hover:bg-accent-soft"
+                    aria-expanded={detailsOpen} aria-controls="script-scene-details" onClick={() => toggleDetails()}
+                    title={detailsOpen ? `Fold scene ${number(h) ?? ''}'s details` : `Show scene ${number(h) ?? ''}'s details`}>
+                    <span className={`section-chevron ${detailsOpen ? 'section-chevron-open' : ''}`} style={{ color: 'inherit' }} aria-hidden="true">▸</span>
+                    <span className="sr-only">Scene details</span>
+                  </button>
+                )}
+                </div>
+                {wide && h.id === at && detailsOpen && (
+                  <div className="script-scene-details" id="script-scene-details">{details}</div>
+                )}
+              </li>
+              </Fragment>
+            );
+          })}
+          {omittedBefore.get('')?.map(omittedRow)}
+        </ol>
+      </div>
+      <div className="script-page-wrap relative min-w-0" ref={wrap}>
         <div onClick={onScriptClick}>
           <ScriptText cueCards revisions omittedBefore={omittedBefore} lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
             colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
@@ -649,10 +685,14 @@ function Breakdown({ title, items, empty }: { title: string; items: { id: string
     <Section id={`project.script.scene.${title.toLowerCase()}`} level="h4" title={title} summary={items.length || 'None'}>
       {items.length
         ? <ul className="m-0 flex list-none flex-col p-0 text-sm">{items.map((i) => (
-          <li key={i.id} className="flex items-center">
+          <li key={i.id} className="flex min-h-9 items-center">
             <span className="color-chip" style={{ background: i.color }} aria-hidden="true" />
-            <Link to={i.to} className="inline-flex min-h-9 min-w-0 items-center">{i.text}</Link>
-            {i.hint && <span className="ml-auto pl-2 text-xs text-muted">{i.hint}</span>}
+            <span className="min-w-0 flex-1 truncate">{i.text}</span>
+            {i.hint && <span className="pl-2 text-xs text-muted">{i.hint}</span>}
+            {/* The green arrow, as on every link out to an item's own page. */}
+            <Link to={i.to} className="script-open" title={`Open ${i.text} on the ${title === 'Location' ? 'Locations' : title} page`} aria-label={`Open ${i.text} on the ${title === 'Location' ? 'Locations' : title} page`}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </Link>
           </li>
         ))}</ul>
         : <p className="hint m-0">{empty}</p>}

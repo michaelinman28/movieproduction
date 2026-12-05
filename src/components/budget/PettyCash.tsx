@@ -83,8 +83,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     add: isManager && holders.length ? {
       label: 'Give float',
       onAdd: () => { const b = document.querySelector('.budget-full .fs-add'); setPickAt(b ? b.getBoundingClientRect() : null); },
-    } : undefined,
-  });
+    } : undefined, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   async function addInTable(holderId: string) {
     let id = '';
     if (await run(async () => { id = (await api.createFloat(projectId, { holder_id: holderId, purpose: 'New float' })).id; },

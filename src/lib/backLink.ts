@@ -53,6 +53,7 @@ export function wantsBack(to: string, from: Element | null): boolean {
 const PAGE_NAMES: [RegExp, string][] = [
   [/^\/projects\/[^/]+\/tasks/, 'Tasks'],
   [/^\/projects\/[^/]+\/scenes/, 'Scenes'],
+  [/^\/projects\/[^/]+\/script/, 'Script'],
   [/^\/projects\/[^/]+\/characters/, 'Characters'],
   [/^\/projects\/[^/]+\/elements/, 'Elements'],
   [/^\/projects\/[^/]+\/shoot-days\/[^/]+/, 'Call sheet'],

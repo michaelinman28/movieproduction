@@ -17,7 +17,7 @@ import { FULL_ICON, PLUS_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullSc
  * forms; Esc or the icon leaves it. It's kept for the browser tab, so a reload or Back keeps it,
  * but a link that opens one item's form (`?open=`) starts out of it.
  */
-export function useTableFullScreen(key: string, { what, section, refresh, enter, add, back }: {
+export function useTableFullScreen(key: string, { what, section, refresh, enter, add, back, keep }: {
   /** What the table lists, for Refresh's tooltip, e.g. 'scenes'. */
   what: string;
   /** The id of the Section the table is in: full screen opens it if it's folded (or the page would lock with nothing shown). */
@@ -38,6 +38,12 @@ export function useTableFullScreen(key: string, { what, section, refresh, enter,
    * puts the parent table back in full screen. See `openSubFull`.
    */
   back?: { label: string; onBack: () => void };
+  /**
+   * Keep the selection across full screen: the row selected before going full screen, or the
+   * last row tapped in it, is selected again (with its form open) on leaving it. `selected`
+   * is the page's selected row id, `select` selects one (and opens its form).
+   */
+  keep?: { selected: string | null; select: (id: string) => void };
 }) {
   const { full, setFull, screenH } = useFullScreen(key, 'full', section);
   const refreshRef = useRef(refresh);
@@ -52,6 +58,9 @@ export function useTableFullScreen(key: string, { what, section, refresh, enter,
   const busy = useRef(false);
   const backRef = useRef(back?.onBack);
   backRef.current = back?.onBack;
+  // The table's box (FullScreenTable sets it).
+  const box = useRef<HTMLElement | null>(null);
+  useKeepSelection(full, box, keep);
   const wasFull = useRef(full);
   useEffect(() => {
     if (wasFull.current && !full) backRef.current?.();
@@ -88,10 +97,39 @@ export function useTableFullScreen(key: string, { what, section, refresh, enter,
       },
     },
   ], [what, addLabel]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { full, setFull, screenH, toolbarButtons, backLabel: back?.label };
+  return { full, setFull, screenH, toolbarButtons, backLabel: back?.label, box };
 }
 
 export type TableFullScreen = ReturnType<typeof useTableFullScreen>;
+
+/**
+ * Whatever was selected stays selected across full screen: on leaving it, the row last tapped
+ * in full screen (its focused cell; LatticeGrid marks it data-focused-id), or else the row that
+ * was selected before going full screen, is selected again through `keep.select` (which opens
+ * its form). `box` holds the table. Used by useTableFullScreen; hand-built full screens
+ * (Tasks, Budget, Spending, Purchase orders) call it themselves.
+ */
+export function useKeepSelection(full: boolean, box: { current: HTMLElement | null }, keep?: { selected: string | null; select: (id: string) => void }) {
+  const keepRef = useRef(keep);
+  keepRef.current = keep;
+  // The last row selected outside full screen (going full screen clears the selection).
+  const before = useRef<string | null>(null);
+  if (!full) before.current = keep?.selected ?? null;
+  const picked = useRef<string | null>(null);
+  const wasFull = useRef(full);
+  const focusedRow = () => box.current?.querySelector<HTMLElement>('[data-lattice][data-focused-id]');
+  useEffect(() => {
+    if (!wasFull.current && full) {
+      picked.current = before.current;
+      focusedRow()?.removeAttribute('data-focused-id');
+    } else if (wasFull.current && !full) {
+      const id = focusedRow()?.dataset.focusedId ?? picked.current;
+      picked.current = null;
+      if (id && keepRef.current && keepRef.current.selected == null) keepRef.current.select(id);
+    }
+    wasFull.current = full;
+  }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** What the table inside gets: where its Columns button goes, and its height in full screen. */
 export interface FullScreenSlot { columnsTarget: HTMLElement | null; height: number | undefined }
@@ -149,7 +187,7 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
           {messages}
         </div>
       )}
-      <div ref={boxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'contents'}>
+      <div ref={(el) => { boxRef.current = el; fs.box.current = el; }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'contents'}>
         {children(full ? { columnsTarget: columnsSlot, height: Math.max(240, screenH - barH - gridTop - below - 12) } : { columnsTarget: null, height: undefined })}
       </div>
     </div>

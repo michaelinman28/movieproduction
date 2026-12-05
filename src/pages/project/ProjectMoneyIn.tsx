@@ -215,8 +215,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       setSourcesBack(null);
       (gridRef.current as { setFilterModel?: (m: object) => void } | null)?.setFilterModel?.({});
       onBackToAll(p);
-    } } : undefined,
-  });
+    } } : undefined, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   async function addInTable() {
     let id = '';
     if (await run(async () => { id = (await api.createFundingSource(projectId, { name: 'New source' })).id; }, 'Added a funding source. Type its name.')) {

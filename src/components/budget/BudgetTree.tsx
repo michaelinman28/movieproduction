@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useKeepSelection } from '../FullScreenTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList, gridOpenHtml } from '../LatticeGrid';
 import { SearchSelect } from '../SearchSelect';
@@ -156,6 +157,8 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   mentionRef.current = mentionables;
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
+  // Whatever was selected stays selected across full screen (see useKeepSelection).
+  useKeepSelection(full, tableRef, { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } });
   // Budget alert levels: an account's Actual turns amber at the warning level and red at the over
   // level (actual + committed against this version's estimate), as on the cost report.
   const alertLevels = useRef(data.alerts ?? DEFAULT_BUDGET_ALERTS);

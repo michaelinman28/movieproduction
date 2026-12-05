@@ -52,6 +52,7 @@ export function PinnedAction() {
   const { pathname } = location;
   const back = (location.state as LinkState)?.back;
   const [backHidden, setBackHidden] = useState(false);
+  const [workCenter, setWorkCenter] = useState<number | null>(null);
   const showBar = !!pin || (!!back && backHidden);
   const bar = useRef<HTMLDivElement | null>(null);
   const [spaceH, setSpace] = useState(0);
@@ -84,6 +85,9 @@ export function PinnedAction() {
       const bottom = view.bottom;
       const backLink = document.querySelector('main [data-back-link]');
       setBackHidden(!!backLink && backLink.getBoundingClientRect().bottom < top + space.current);
+      // The middle of the working area (beside the project's left menu), for the open form's ‹ name ›.
+      const work = (document.querySelector('main [data-work-area]') ?? document.querySelector('main'))?.getBoundingClientRect();
+      if (work) setWorkCenter(Math.round(work.left + work.width / 2));
       let best: { el: HTMLButtonElement; prio: number; dist: number } | null = null;
       for (const el of document.querySelectorAll<HTMLButtonElement>('main button[data-pin]')) {
         // Hidden buttons (a form that isn't open) never pin.
@@ -193,18 +197,19 @@ export function PinnedAction() {
       {showBar && (
     <div ref={bar} className="pinned-action" style={{ top: pin?.top ?? barTop(visibleArea().top) }}>
       <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-end gap-1 px-3 sm:gap-3 sm:px-4">
-        {back && backHidden && <BackTo back={back} className="mr-auto" />}
-        {pin?.save && (pin.prev || pin.next) && (
-          <span className="flex shrink-0">
-            <button type="button" className="pinned-icon" disabled={!pin.prev} onClick={() => step(-1)} aria-label="Previous row" title="Previous row">‹</button>
-            <button type="button" className="pinned-icon" disabled={!pin.next} onClick={() => step(1)} aria-label="Next row" title="Next row">›</button>
+        {back && backHidden && <BackTo back={back} className={pin?.save ? "shrink-0 sm:mr-auto" : "mr-auto"} />}
+        {/* Previous ‹ the form's name › Next, centered over the working area (iPad and up). The name has a fixed width, so the arrows stay put as you step through rows with names of different lengths. */}
+        {pin?.save && (pin.prev || pin.next || pin.goTo || pin.title) ? (
+          <span className="pinned-center mr-auto flex min-w-0 items-center" style={workCenter != null ? { left: workCenter } : undefined}>
+            {(pin.prev || pin.next) && <button type="button" className="pinned-icon shrink-0" disabled={!pin.prev} onClick={() => step(-1)} aria-label="Previous row" title="Previous row">‹</button>}
+            {(pin.goTo || pin.title) && (
+              <button type="button" className={`pinned-name btn-link min-w-0 text-sm font-medium ${back && backHidden ? 'hidden sm:inline-flex' : 'inline-flex'} ${pin.prev || pin.next ? 'justify-center' : ''}`}
+                title={`Go to ${pin.goTo ?? pin.title}`} onClick={() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                <span className="truncate">{pin.goTo ?? pin.title}</span>{pin.goTo && <span aria-hidden="true" className="ml-1 shrink-0">↓</span>}
+              </button>
+            )}
+            {(pin.prev || pin.next) && <button type="button" className="pinned-icon shrink-0" disabled={!pin.next} onClick={() => step(1)} aria-label="Next row" title="Next row">›</button>}
           </span>
-        )}
-        {pin?.save && (pin.goTo || pin.title) ? (
-          <button type="button" className={`btn-link mr-auto min-w-0 truncate text-sm font-medium ${back && backHidden ? 'hidden sm:inline-flex' : ''}`}
-            title={`Go to ${pin.goTo ?? pin.title}`} onClick={() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-            <span className="truncate">{pin.goTo ?? pin.title}</span>{pin.goTo && <span aria-hidden="true" className="ml-1">↓</span>}
-          </button>
         ) : pin?.save && <span className="mr-auto" />}
         {pin && also.map((a, i) => (
           <button key={i} type="button" className={`${a.className} w-auto shrink-0`} disabled={a.disabled} onClick={() => alsoEls.current[i]?.click()}>{a.label}</button>
