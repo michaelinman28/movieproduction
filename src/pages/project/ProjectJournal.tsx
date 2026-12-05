@@ -65,6 +65,9 @@ export function ProjectJournal() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [newTitle, setNewTitle] = useState('');
+  const [newBody, setNewBody] = useState('');
+  const [newWho, setNewWho] = useState<'project' | 'me' | 'some'>('project');
+  const [composeKey, setComposeKey] = useState(0);
   const [show, setShow] = useState<Show>('all');
   // The feed (the Material design's default: each entry as a post) or the table; kept on this device.
   const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-journal-view') === 'table' ? 'table' : 'feed'; } catch { return 'feed'; } });
@@ -241,6 +244,24 @@ export function ProjectJournal() {
     return false;
   }
 
+  /** Posts the composer's entry; Share with… opens it so its people can be picked. */
+  async function post(e: FormEvent) {
+    e.preventDefault();
+    const title = newTitle.trim();
+    const empty = !newBody.replace(/<[^>]*>/g, '').trim();
+    if (!title && empty) return add();
+    if (newWho === 'some' && !confirmDiscard()) return;
+    let id = '';
+    const who = newWho;
+    if (await run(async () => {
+      id = (await api.createJournalEntry(projectId, { title: title || null, entry_date: today(), visibility: who === 'project' ? 'public' : 'private', body: newBody })).id;
+    }, who === 'project' ? 'Posted. Everyone on the project can read it.' : who === 'me' ? 'Posted. Only you can see it.' : 'Posted. Pick who else sees it under Who sees it.')) {
+      setNewTitle(''); setNewBody(''); setComposeKey((k) => k + 1);
+      setShow('all');
+      if (who === 'some') open(id); else setReveal({ id, n: Date.now() });
+    }
+  }
+
   function open(id: string) {
     fs.setFull(false);
     setSelectedId(id);
@@ -270,10 +291,20 @@ export function ProjectJournal() {
   return (
     <div className="flex flex-col gap-4">
       <Section id="project.journal" title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined}>
-        <form className="form-row mb-2" onSubmit={add}>
+        {/* Write an entry straight into the feed: who sees it is picked here; Share with… opens it to pick the people. */}
+        <form className="card journal-compose" onSubmit={post}>
+          <span className="label">New entry</span>
           <input className="field" placeholder="Title (optional), e.g. Day 2 wrap" aria-label="New entry's title" value={newTitle} maxLength={200}
             onChange={(e) => setNewTitle(e.target.value)} />
-          <button type="submit" className="btn" data-pin data-fab="New entry">Add entry</button>
+          <Suspense fallback={<textarea className="field" readOnly rows={3} aria-label="New entry's text" />}>
+            <JournalEditor key={composeKey} value={newBody} onChange={setNewBody} mentionables={mentionables} label="New entry's text: what happened today? Type @ to mention someone." />
+          </Suspense>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented label="Who sees the new entry" value={newWho} onChange={setNewWho}
+              options={[{ value: 'project', label: 'Everyone', icon: 'public' }, { value: 'me', label: 'Only me', icon: 'lock' }, { value: 'some', label: 'Share with…', icon: 'person_add' }]} />
+            <span className="flex-1" />
+            <button type="submit" className="btn !w-auto" data-pin data-fab="New entry"><Icon name="send" size={18} />Post</button>
+          </div>
         </form>
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}
@@ -293,7 +324,7 @@ export function ProjectJournal() {
         ) : !fs.full && (
           <EmptyStart title="No journal entries yet" help="project/journal" helpLabel="How the journal works">
             <p>A log of how the production is going: what happened on a day, decisions, things to remember. Entries start private: only you see them until you choose who else does.</p>
-            <p>Tap Add entry to write the first one. A title is optional.</p>
+            <p>Write the first one in New entry above, pick who sees it, and tap Post.</p>
           </EmptyStart>
         )}
         {view === 'feed' && !fs.full && entries.length > 0 && (

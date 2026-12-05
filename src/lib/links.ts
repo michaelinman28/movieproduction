@@ -12,6 +12,8 @@ export const itemPath = {
   character: (projectId: string, id: string) => `/projects/${projectId}/characters${open(id)}`,
   element: (projectId: string, id: string) => `/projects/${projectId}/elements${open(id)}`,
   shootDay: (projectId: string, id: string) => `/projects/${projectId}/shoot-days${open(id)}`,
+  /** A shoot day's own page: its details, schedule and calls (Edit day). */
+  shootDayPage: (projectId: string, id: string) => `/projects/${projectId}/shoot-day/${id}`,
   callSheet: (projectId: string, dayId: string) => `/projects/${projectId}/shoot-days/${dayId}`,
   location: (projectId: string, id: string) => `/projects/${projectId}/locations${open(id)}`,
   /** A line of the project's script (the current draft), scrolled to and flashed. */

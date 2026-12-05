@@ -136,12 +136,9 @@ export function TaskSettingsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted">
-        <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Task categories and tags
-      </p>
       <header>
-        <h1>Task categories and tags</h1>
-        <p className="mt-1 text-muted">
+        <h1>Task settings</h1>
+        <p className="page-sub mt-1">
           These are shared by every project in {company.name}. Each task can have one category from the list, and any number of tags.
         </p>
       </header>

@@ -103,7 +103,7 @@ export function DayRow({ day, scenes, places, projectId, next }: { day: ShootDay
         <Confirmations day={day} />
         <div className="flex flex-wrap gap-1">
           <Link to={`${base}/shoot-days/${day.id}`} className="btn btn-tonal !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
-          <Link to={itemPath.shootDay(projectId, day.id)} className="btn-link gap-1.5 px-3 no-underline"><Icon name="edit" size={18} />Edit day</Link>
+          <Link to={itemPath.shootDayPage(projectId, day.id)} className="btn-link gap-1.5 px-3 no-underline"><Icon name="edit" size={18} />Edit day</Link>
         </div>
       </div>
     </article>

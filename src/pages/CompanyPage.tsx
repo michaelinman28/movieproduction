@@ -286,7 +286,6 @@ export function CompanyPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted"><Link to="/">Your projects</Link> / {company.name}</p>
 
       {editing ? (
         <form className="card w-full max-w-2xl" onSubmit={saveCompany}>
@@ -323,21 +322,11 @@ export function CompanyPage() {
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1>{company.name}</h1>
-            {company.description && <p className="mt-1 text-muted">{company.description}</p>}
+            <p className="page-sub mt-1">{[company.description, `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`, `${members.length} people`, isAdmin ? 'you are an admin' : ''].filter(Boolean).join(' · ')}</p>
           </div>
           {isAdmin && <button className="btn btn-secondary shrink-0 sm:w-auto" onClick={startEdit}>Edit company</button>}
         </header>
       )}
-      {/* The company's other pages: a row of links (they wrap on phones) rather than a stack of buttons above the projects. */}
-      {!editing && (
-        <nav aria-label="Company pages" data-no-back className="-mt-3 flex flex-wrap gap-x-5 text-sm">
-          <Link to={`/companies/${companyId}/roles`} className="inline-flex min-h-11 items-center">{isAdmin ? 'Manage roles' : 'Roles'} ›</Link>
-          <Link to={`/companies/${companyId}/task-settings`} className="inline-flex min-h-11 items-center">Task categories and tags ›</Link>
-          {company.budget_level && <Link to={`/companies/${companyId}/vendors`} className="inline-flex min-h-11 items-center">Vendors ›</Link>}
-          {isAdmin && <Link to={`/companies/${companyId}/activity`} className="inline-flex min-h-11 items-center">Activity ›</Link>}
-        </nav>
-      )}
-
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 

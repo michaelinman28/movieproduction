@@ -20,15 +20,15 @@ export function PrintIcon() {
 /** Safari's engine (iPad, iPhone, Mac Safari) keeps its own page margins when printing (see PrintButtons). */
 const isWebKit = () => /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Firefox|Edg\//.test(navigator.userAgent);
 
-interface Data {
+export interface BreakdownData {
   scenes: Scene[]; characters: Character[]; elements: Element[]; categories: ElementCategory[]; locations: Location[]; days: ShootDay[];
   /** The scenes' notes (from the scene's Notes, on the Scenes page or the Script page). */
   notes: ProjectNote[];
 }
 
 // One read of the project's data shared by every print button on the page, read again after any change.
-const shared = new Map<string, Promise<Data>>();
-function readData(project: ProjectDetail): Promise<Data> {
+const shared = new Map<string, Promise<BreakdownData>>();
+export function readBreakdownData(project: ProjectDetail): Promise<BreakdownData> {
   let p = shared.get(project.id);
   if (!p) {
     p = Promise.all([
@@ -75,11 +75,11 @@ export function BreakdownPrintButton({ project, sceneIds, label, ariaLabel, clas
   /** The words, or an icon with `ariaLabel`. */
   label: ReactNode; className?: string; title?: string; ariaLabel?: string;
 }) {
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<BreakdownData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [printing, setPrinting] = useState<Scene[] | null>(null);
   const load = useCallback(async () => {
-    try { setData(await readData(project)); setError(null); } catch (e) { setError(errorText(e)); }
+    try { setData(await readBreakdownData(project)); setError(null); } catch (e) { setError(errorText(e)); }
   }, [project]);
   useEffect(() => {
     void load();
@@ -114,7 +114,7 @@ export function BreakdownPrintButton({ project, sceneIds, label, ariaLabel, clas
 }
 
 /** Breakdown sheets for print, off screen until printed (like a purchase order). */
-function BreakdownSheets({ project, scenes, data }: { project: ProjectDetail; scenes: Scene[]; data: Data }) {
+function BreakdownSheets({ project, scenes, data }: { project: ProjectDetail; scenes: Scene[]; data: BreakdownData }) {
   const colors = !!project.company.script_enabled && !!project.script_enabled;
   const today = new Date();
   const printed = longDate(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`);
@@ -126,7 +126,7 @@ function BreakdownSheets({ project, scenes, data }: { project: ProjectDetail; sc
   );
 }
 
-function Sheet({ project, scene, data, colors, printed }: { project: ProjectDetail; scene: Scene; data: Data; colors: boolean; printed: string }) {
+function Sheet({ project, scene, data, colors, printed }: { project: ProjectDetail; scene: Scene; data: BreakdownData; colors: boolean; printed: string }) {
   const location = data.locations.find((l) => l.id === scene.location_id) ?? null;
   const days = data.days.filter((d) => d.scene_ids.includes(scene.id)).sort((a, b) => a.shoot_date.localeCompare(b.shoot_date));
   const cast = scene.character_ids.map((id) => data.characters.find((c) => c.id === id)).filter((c): c is Character => !!c)

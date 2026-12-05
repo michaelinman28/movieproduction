@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Vendors } from '../components/budget/Vendors';
 import { api, type Company, type Vendor } from '../lib/api';
 import { errorText } from '../lib/format';
@@ -27,12 +27,9 @@ export function VendorsPage() {
   const level = company.budget_level ?? null;
   return (
     <section className="flex flex-col gap-6" data-page-label="Vendors">
-      <p className="text-sm text-muted">
-        <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Vendors
-      </p>
       <header>
         <h1>Vendors</h1>
-        <p className="mt-1 text-muted">
+        <p className="page-sub mt-1">
           Who gets paid: rental houses, stores, caterers. The list is shared by every project in {company.name}, for expenses and purchase orders. People on a project's team are picked as themselves, not as vendors.
         </p>
       </header>

@@ -5,7 +5,7 @@ import { api, DATA_CHANGED, type CompanyMember, type Location, type Project, typ
 import { errorText, statusLabel } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
 import type { IconName } from '../../lib/iconPaths';
-import { findHere, setShellNav, type NavHub, type NavPage } from '../../lib/shellNav';
+import { subPageTitle, findHere, setShellNav, type NavHub, type NavPage } from '../../lib/shellNav';
 import { rememberProject } from '../../lib/recent';
 
 /** What every project page gets from the layout: the project and what's shared between pages. */
@@ -38,14 +38,14 @@ const HUBS: { id: string; label: string; icon: IconName; pages: PageDef[] }[] = 
   ] },
   { id: 'story', label: 'Story', icon: 'auto_stories', pages: [
     // Only while script import is on, for company admins and crew.
-    { to: 'script', label: 'Script', icon: 'description', script: true },
-    { to: 'scenes', label: 'Scenes', icon: 'movie' },
+    { to: 'script', label: 'Script', icon: 'description', script: true, also: ['breakdown'] },
+    { to: 'scenes', label: 'Scenes', icon: 'movie', also: ['breakdown'] },
     { to: 'characters', label: 'Characters', icon: 'theater_comedy' },
     { to: 'elements', label: 'Elements', icon: 'category' },
   ] },
   { id: 'shoot', label: 'Shoot', icon: 'videocam', pages: [
     { to: 'stripboard', label: 'Stripboard', icon: 'view_timeline' },
-    { to: 'shoot-days', label: 'Shoot days', icon: 'calendar_month' },
+    { to: 'shoot-days', label: 'Shoot days', icon: 'calendar_month', also: ['shoot-day/'] },
     { to: 'call-sheet', label: 'Call sheet', icon: 'assignment', also: ['shoot-days/'] },
     { to: 'locations', label: 'Locations', icon: 'location_on' },
   ] },
@@ -86,6 +86,8 @@ export const showSpending = (p: ProjectDetail) => !!p.company.budgeting_enabled 
 export function ProjectLayout() {
   const { projectId = '' } = useParams();
   const [headSlot, setHeadSlot] = useState<HTMLParagraphElement | null>(null);
+  // A page named after its item (a shoot day) sets its own heading.
+  const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [companyMembers, setCompanyMembers] = useState<CompanyMember[]>([]);
@@ -164,7 +166,7 @@ export function ProjectLayout() {
   const here = findHere(hubs, pathname);
   const onOverview = !here || here.page.to === base;
 
-  const pageTitle = onOverview ? project.name : pathname.replace(/\/$/, '').endsWith('/elements/setup') ? 'Element setup' : pathname.replace(/\/$/, '').endsWith('/budget/setup') ? 'Budget setup' : pathname.replace(/\/$/, '').endsWith('/budget/top-sheet') ? 'Top sheet' : here.page.label;
+  const pageTitle = onOverview ? project.name : titleOverride ?? subPageTitle(pathname) ?? here.page.label;
 
   return (
     <div className="flex min-w-0 flex-col gap-5" data-work-area>
@@ -180,7 +182,7 @@ export function ProjectLayout() {
         <div ref={setActionsSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
       </div>
       {error && <p className="error">{error}</p>}
-      <PageHead.Provider value={{ title: onOverview ? '' : pageTitle, slot: headSlot, actionsSlot }}>
+      <PageHead.Provider value={{ title: onOverview ? '' : pageTitle, slot: headSlot, actionsSlot, setTitle: setTitleOverride }}>
         <Outlet context={ctx} />
       </PageHead.Provider>
     </div>

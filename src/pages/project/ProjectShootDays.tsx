@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from 'react-dom';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
+import { usePageTitle } from '../../lib/pageHead';
 import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { TagPicker } from '../../components/TagPicker';
@@ -1144,5 +1146,68 @@ function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
       </form>
       <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Remove from this day</button>
     </div>
+  );
+}
+
+/**
+ * A shoot day's own page (Edit day on the day rows and the Overview): its details, schedule,
+ * calls, mentions, journal and history, with its call sheet and Send at the top.
+ */
+export function ShootDayPage() {
+  const { projectId, isAdmin, project, locations, reloadLocations } = useProject();
+  const { dayId } = useParams();
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const navigate = useNavigate();
+  const [days, setDays] = useState<ShootDay[]>([]);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const [d, s] = await Promise.all([api.shootDays(projectId), api.scenes(projectId)]);
+      setDays(d); setScenes(s);
+    } catch (e) { setError(errorText(e)); }
+    setLoaded(true);
+  }, [projectId]);
+  useEffect(() => { load(); reloadLocations(); }, [load, reloadLocations]);
+  const run: Run = async (fn, ok) => {
+    setError(null); setNotice(null);
+    try { await fn(); } catch (e) { setError(errorText(e)); await load(); return false; }
+    if (ok) setNotice(ok);
+    await load();
+    return true;
+  };
+  const day = days.find((d) => d.id === dayId) ?? null;
+  const title = day ? `Shoot day ${day.day_number} · ${shortDate(day.shoot_date)}` : 'Shoot day';
+  usePageTitle(title);
+  if (!loaded) return <p className="text-muted">Loading…</p>;
+  if (!day) return <p>{error ?? 'That shoot day was deleted.'} <Link to={`/projects/${projectId}/shoot-days`}>Back to Shoot days</Link></p>;
+  const where = day.location_ids.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', ');
+  const summary = [day.title || where, day.version ? `call sheet v${day.version} sent` : 'call sheet not sent yet', day.called ? `${day.confirmed} of ${day.called} confirmed` : ''].filter(Boolean).join(' · ');
+  const canDelete = isAdmin || day.created_by === me;
+  async function remove() {
+    if (window.confirm(`Delete day ${day!.day_number} (${shortDate(day!.shoot_date)}) with its schedule and calls?`)
+      && await run(() => api.deleteShootDay(day!.id), `Deleted day ${day!.day_number}.`)) navigate(`/projects/${projectId}/shoot-days`);
+  }
+  return (
+    <Section id="project.shootDay" title={title} summary={summary} bodyClassName="flex flex-col gap-4"
+      actions={<>
+        <Link to={itemPath.callSheet(projectId, day.id)} className="btn !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
+        <Link to={`${itemPath.callSheet(projectId, day.id)}?send=1`} className="btn btn-tonal !w-auto no-underline" title="Send the call sheet or share its link"><Icon name="send" size={20} />Send</Link>
+      </>}>
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+      <div data-form-for={day.id} data-form-label={`Day ${day.day_number}, ${shortDate(day.shoot_date)}`} className="flex flex-col gap-4">
+        <DayDetails day={day} locations={locations} run={run} />
+        <DaySchedule day={day} scenes={scenes} onChanged={load} />
+        <DayCalls day={day} onChanged={load} />
+        <ItemMentions projectId={day.project_id} kind="shoot_day" id={day.id} />
+        <ItemJournal projectId={day.project_id} kind="shoot_day" id={day.id} />
+        {isAdmin && <ItemHistory companyId={project.company_id} kind="shoot_days" id={day.id} refresh={day.updated_at} />}
+        {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete shoot day</button>}
+      </div>
+    </Section>
   );
 }

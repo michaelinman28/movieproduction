@@ -43,8 +43,17 @@ export function findHere(hubs: NavHub[], pathname: string) {
     const on = page.end ? pathname === page.to || pathname === page.to + '/' : pathname === page.to || pathname.startsWith(page.to + '/');
     if (on && (!best || page.to.length > bestLen)) { best = { hub, page }; bestLen = page.to.length; }
     for (const prefix of page.also ?? []) {
-      if (pathname.startsWith(prefix) && pathname.length > prefix.length && (!best || prefix.length > bestLen)) { best = { hub, page }; bestLen = prefix.length; }
+      const hit = prefix.endsWith('/') ? pathname.startsWith(prefix) && pathname.length > prefix.length : pathname === prefix || pathname.startsWith(prefix + '/');
+      if (hit && (!best || prefix.length > bestLen)) { best = { hub, page }; bestLen = prefix.length; }
     }
   }
   return best;
+}
+
+/** Pages inside a page (a setup page, the Breakdown sheets): their own title, shown in the top bar and as the page heading. */
+const SUB_TITLES: [string, string][] = [['/elements/setup', 'Element setup'], ['/budget/setup', 'Budget setup'], ['/budget/top-sheet', 'Top sheet'], ['/breakdown', 'Breakdown sheets']];
+export function subPageTitle(pathname: string) {
+  const p = pathname.replace(/\/$/, '');
+  if (/\/shoot-day\/[^/]+$/.test(p)) return 'Shoot day';
+  return SUB_TITLES.find(([end]) => p.endsWith(end))?.[1] ?? null;
 }

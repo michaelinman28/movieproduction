@@ -976,20 +976,68 @@ a.mention:hover { text-decoration: underline; }
 }
 
 /* ---- Script reader: the script set out like a printed screenplay ---------------------- */
-.script-reader { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 768px) { .script-reader { grid-template-columns: 11rem minmax(0, 1fr); row-gap: 0; } .script-breakdown, .script-tools { grid-column: 1 / -1; } }
-/* 1180px and up: the scene's details sit under its name in the scene list, so the list is wider. */
-@media (min-width: 1180px) { .script-reader { grid-template-columns: 17rem minmax(0, 1fr); } }
-/* Under 1180px the scene's details are a bar pinned to the bottom of the screen; tap it to open. */
+/* A bar of chips on top (the draft, compare, pass, notes, what shows), then the scene list, the script and the
+   scene's breakdown side by side: three columns when there's room, two (script + breakdown), or one on phones. */
+.script-reader { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.script-reader > .script-bar { grid-column: 1 / -1; }
+.script-cols-2 { grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); }
+.script-cols-2 > .script-scenes { grid-column: 1 / -1; max-width: 32rem; }
+.script-cols-3 { grid-template-columns: 13.5rem minmax(0, 1fr) minmax(16rem, 19rem); }
+.script-bar { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; }
+.sb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.script-bar .chip { white-space: nowrap; }
+.chip.chip-on { background: var(--color-secondary-c); color: var(--color-on-secondary-c); border-color: transparent; }
+.sb-keys { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px; border-radius: 8px; font-size: 13px; color: var(--color-muted); }
+.sb-keys:hover { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+.rev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); vertical-align: middle; }
+.rev-chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(0,0,0,.18); color: #1b1c18; font: 600 12px var(--font-sans, inherit); }
+.script-scenes, .script-breakdown, .script-side { min-width: 0; }
+.scene-nav { list-style: none; margin: 0; padding: 8px; border-radius: 16px; display: flex; flex-direction: column; gap: 2px;
+  position: sticky; top: calc(4.75rem + var(--pin-h, 0px)); max-height: calc(100dvh - 6rem - var(--pin-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+.scene-nav button, .scene-nav-omit { display: flex; width: 100%; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 12px; text-align: left; font-size: 14px; line-height: 1.35; cursor: pointer; }
+.scene-nav button b, .scene-nav-omit b { width: 24px; flex: none; font-weight: 600; }
+.scene-nav button small { font-size: 12px; }
+.scene-nav button:hover { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+.scene-nav button[aria-current='location'] { background: var(--color-secondary-c); color: var(--color-on-secondary-c); }
+.scene-nav-omit { color: var(--color-muted); cursor: default; }
+.script-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: calc(4.75rem + var(--pin-h, 0px)); max-height: calc(100dvh - 6rem - var(--pin-h, 0px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.script-card { padding: 4px 16px 12px; border-radius: 16px; }
+.script-side > .mp-sec-h4 > h4 .section-toggle-sm { font-size: 1.125rem; }
+.sugg li { display: flex; align-items: center; gap: 8px; min-height: 56px; border-top: 1px solid var(--color-line); }
+.sugg li:first-child { border-top: 0; }
+.sugg li small { font-size: 12px; }
+/* Phones: the scene's details are a bar pinned to the bottom of the screen; tap it to open. */
 .script-breakdown-card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); padding: 0 1rem 0.75rem;
   box-shadow: 0 -2px 12px rgb(0 0 0 / 0.12); max-height: 60vh; overflow-y: auto; }
 .script-breakdown-summary { display: flex; min-height: 44px; align-items: center; gap: 0.25rem; cursor: pointer; font-size: 0.9375rem; list-style-position: inside; }
-.script-breakdown { position: sticky; bottom: 0.5rem; z-index: 5; }
-.script-scenes, .script-breakdown { min-width: 0; }
-/* The scene list stays in view below the header, and below the pinned bar while it shows (--pin-h, set by PinnedAction). */
-@media (min-width: 768px) {
-  .script-scenes ol { position: sticky; top: calc(4.25rem + var(--pin-h, 0px)); max-height: calc(100dvh - 5.25rem - var(--pin-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
-}
+.script-breakdown { position: sticky; bottom: calc(0.5rem + var(--bottom-bar-h, 0px)); z-index: 5; }
+@media (max-width: 37.49rem) { .script-breakdown { bottom: 5.5rem; } }
+.journal-compose { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; margin-bottom: 12px; }
+.journal-compose .rich-text { min-height: 5rem; }
+/* Breakdown sheets on screen: a band in the scene's strip colour, then a box per department. */
+.bdv { border: 1px solid var(--color-line); border-radius: 16px; overflow: hidden; background: var(--color-surface); }
+.bdv-top { display: flex; flex-wrap: wrap; gap: 12px 28px; padding: 14px 20px; color: #1b1c18; }
+.bdv-top small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.bdv-top b { display: block; font-size: 18px; font-weight: 700; }
+.bdv-top b a { color: inherit; }
+.bdv-top span { display: block; font-size: 14px; }
+.bdv-set { min-width: 0; flex: 1 1 100%; order: -1; }
+@media (min-width: 40rem) { .bdv-set { flex: 1 1 0; order: 0; } }
+.bdv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); border-top: 1px solid var(--color-line); }
+.bdv-box { min-width: 0; border-right: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+.bdv-h { padding: 8px 12px; border-top: 4px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--color-surface)); font-size: 14px; font-weight: 600; }
+.bdv-box ul { margin: 0; padding: 8px 12px 12px 28px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.bdv-box li a { color: inherit; }
+.bdv-foot { display: flex; justify-content: flex-end; padding: 4px 12px; }
+/* Comparing drafts: words cut struck through in red, words added underlined in green. */
+.script-compare del { color: var(--color-danger); text-decoration: line-through; background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+.script-compare ins { text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+.cmp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; font-family: var(--font-sans, inherit); }
+.script-paper-rev { position: relative; }
+.script-paper-rev > .script-text { padding-top: 2.5rem; border-top: 6px solid color-mix(in srgb, var(--rev) 100%, #000 12%); }
+.rev-tag { position: absolute; left: 1.5rem; top: 0.9rem; z-index: 1; font: 500 12px var(--font-sans, system-ui); color: #1d4ed8; }
+@media (max-width: 39.99rem) { .rev-tag { left: 0.75rem; top: 0.6rem; } }
+.cmp-scene { padding-bottom: 0.75rem; margin-bottom: 0.75rem; border-bottom: 1px dashed var(--color-line); }
 .script-scene-card { flex-shrink: 0; margin: 0.25rem 0 0.75rem; border: 1px solid var(--color-accent); border-radius: 0.5rem; background: var(--color-surface); }
 .script-scene-card-head { border-radius: calc(0.5rem - 1px); overflow: hidden; }
 .script-scene-card-head.script-scene-card-open { border-bottom: 1px solid var(--color-accent); border-radius: calc(0.5rem - 1px) calc(0.5rem - 1px) 0 0; }

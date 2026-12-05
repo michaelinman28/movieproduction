@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Icon } from '../Icon';
-import { findHere, lastShellNav, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
+import { findHere, subPageTitle, lastShellNav, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
 import { AlertBell } from '../AlertBell';
 import { HeaderAccount } from '../HeaderAccount';
 import { useTheme } from '../../lib/theme';
@@ -59,14 +59,19 @@ export function AppShell({ email, children }: { email: string | undefined; child
           </aside>
         </div>
       )}
-      <TopBar email={email} nav={nav} here={here} account={account} onMenu={() => setSheet(true)} />
+      <TopBar email={email} nav={nav} here={here} account={account} drawer={hasNav && !mini} onMenu={() => setSheet(true)} />
       {children}
       {inProject && <BottomBar hubs={nav.hubs} here={here?.hub} />}
     </div>
   );
 }
 
-function TopBar({ email, nav, here, account, onMenu }: { email: string | undefined; nav: ShellNav | null; here: ReturnType<typeof findHere>; account: string | null; onMenu: () => void }) {
+function TopBar({ email, nav, here, account, drawer, onMenu }: { email: string | undefined; nav: ShellNav | null; here: ReturnType<typeof findHere>; account: string | null;
+  /** The full drawer shows from 1100px, listing every page, so the tabs are left out there. */
+  drawer: boolean; onMenu: () => void }) {
+  const { pathname } = useLocation();
+  // On a company page: the company's name over the page's name, like a project page.
+  const companyPage = nav && !here ? [...(nav.company ?? [])].sort((a, b) => b.to.length - a.to.length).find((p) => (p.end ? pathname.replace(/\/$/, '') === p.to : pathname.startsWith(p.to))) ?? null : null;
   const { theme, setChoice } = useTheme();
   const dark = theme === 'dark';
   const tabs = here && here.hub.pages.length > 1 ? here.hub.pages : null;
@@ -100,12 +105,17 @@ function TopBar({ email, nav, here, account, onMenu }: { email: string | undefin
           {nav && here ? (
             <>
               <span className="truncate text-xs text-muted">{nav.title}{here.hub.pages.length > 1 ? ` · ${here.hub.label}` : ''}</span>
-              <span className="truncate text-[19px] font-medium">{here.page.label}</span>
+              <span className="truncate text-[19px] font-medium">{subPageTitle(pathname) ?? here.page.label}</span>
             </>
           ) : nav && account ? (
             <>
               <span className="truncate text-xs text-muted">{nav.title}</span>
               <span className="truncate text-[19px] font-medium">{account}</span>
+            </>
+          ) : nav && companyPage ? (
+            <>
+              <span className="truncate text-xs text-muted">{nav.title}</span>
+              <span className="truncate text-[19px] font-medium">{companyPage.label}</span>
             </>
           ) : nav ? (
             <span className="truncate text-[19px] font-medium">{nav.title}</span>
@@ -121,7 +131,7 @@ function TopBar({ email, nav, here, account, onMenu }: { email: string | undefin
         <HeaderAccount email={email} />
       </div>
       {tabs && (
-        <nav ref={tabsRef} aria-label={here!.hub.label} className="tabs-row">
+        <nav ref={tabsRef} aria-label={here!.hub.label} className={`tabs-row ${drawer ? 'nav:hidden' : ''}`}>
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `tab ${t === here!.page || (isActive && !here) ? 'on' : ''}`}>
               <Icon name={t.icon} size={20} />{t.label}

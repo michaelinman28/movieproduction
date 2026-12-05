@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CallSheetDocument, type SheetData, type SheetLinks } from '../../components/CallSheetDocument';
 import { SheetViewSwitch, ownSheet, useSheetMode } from '../../components/SheetViewSwitch';
 import { itemPath } from '../../lib/links';
-import { Section } from '../../components/Section';
+import { openSection, Section } from '../../components/Section';
 import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { PrintButtons } from '../../components/PrintButtons';
 import { api, type CallSheet } from '../../lib/api';
@@ -132,6 +132,16 @@ export function CallSheetPage() {
 
   const shown = data && mode === 'mine' ? ownSheet(data, me) : data;
 
+  // Send on a shoot day's page (?send=1): open Send and share and bring it into view, once the sheet shows.
+  const [sendParams] = useSearchParams();
+  const wantSend = sendParams.get('send') === '1';
+  const sheetShown = !!sheet;
+  useEffect(() => {
+    if (!wantSend || !sheetShown) return;
+    openSection('callSheet.sendShare');
+    const t = window.setTimeout(() => document.querySelector('[aria-label="Send and share"], #callSheet-send')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    return () => window.clearTimeout(t);
+  }, [wantSend, sheetShown]);
   if (error && !sheet) return <p className="error">{error} <Link to={`/projects/${projectId}/shoot-days`}>Back to shoot days</Link></p>;
   if (!sheet) return <p className="text-muted">Loading…</p>;
   const { day } = sheet;
@@ -164,7 +174,7 @@ export function CallSheetPage() {
       {mode === 'full' && (
         // Sending and sharing in one compact panel. Once a version is sent it starts folded (its
         // summary says how many confirmed), so the sheet itself comes first.
-        <div className="no-print">
+        <div className="no-print" id="callSheet-send">
           <Section id="callSheet.sendShare" title="Send and share" defaultCollapsed={day.version > 0}
             summary={day.version ? `Version ${day.version} sent, ${day.confirmed} of ${day.called} confirmed` : 'Not sent yet'}
             bodyClassName="flex flex-col gap-4">

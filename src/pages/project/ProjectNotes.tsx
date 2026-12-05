@@ -139,7 +139,7 @@ export function ProjectNotes() {
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   return (
-    <Section id="project.notes" title="Project notes" summary={summary}>
+    <Section id="project.notes" title="Notes" summary={summary}>
       {error && <p className="error">{error}</p>}
       {!all && !fs.full && (
         <EmptyStart title="No notes yet" help="project/project-notes-and-journal" helpLabel="How notes work">
@@ -150,7 +150,7 @@ export function ProjectNotes() {
       <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
         Every note on the project, newest first. Tap where a note was taken to open it there and edit it.
       </TableHint>
-      <FullScreenTable fs={fs} title="Project notes" summary={summary} messages={error && <p className="error">{error}</p>}>
+      <FullScreenTable fs={fs} title="Notes" summary={summary} messages={error && <p className="error">{error}</p>}>
         {(t) => (
           <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
             height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />

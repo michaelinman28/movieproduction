@@ -146,12 +146,9 @@ export function RolesPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted">
-        <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Roles
-      </p>
       <header>
         <h1>Roles</h1>
-        <p className="mt-1 text-muted">
+        <p className="page-sub mt-1">
           Every company gets the {standard.length} standard film roles. {isAdmin ? 'Add your own roles for anything else your productions need.' : 'Admins can add custom roles for this company.'}
         </p>
       </header>

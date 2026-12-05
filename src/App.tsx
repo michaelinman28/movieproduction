@@ -15,11 +15,12 @@ import { ProjectTeam } from './pages/project/ProjectTeam';
 import { ProjectScenes } from './pages/project/ProjectScenes';
 import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
+import { ProjectBreakdown } from './pages/project/ProjectBreakdown';
 import { ProjectScript } from './pages/project/ProjectScript';
 import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectSpending } from './pages/project/ProjectSpending';
 import { ProjectMoneyIn } from './pages/project/ProjectMoneyIn';
-import { ProjectShootDays } from './pages/project/ProjectShootDays';
+import { ProjectShootDays, ShootDayPage } from './pages/project/ProjectShootDays';
 import { ProjectStripboard } from './pages/project/ProjectStripboard';
 import { CallSheetLatest } from './pages/project/CallSheetLatest';
 import { CallSheetPage } from './pages/project/CallSheetPage';
@@ -108,12 +109,14 @@ export function App() {
             <Route path="scenes" element={<ProjectScenes />} />
             <Route path="characters" element={<ProjectCharacters />} />
             <Route path="script" element={<ProjectScript />} />
+            <Route path="breakdown" element={<ProjectBreakdown />} />
             <Route path="elements" element={<ProjectElements />} />
             <Route path="elements/setup" element={<ProjectElements setup />} />
             <Route path="stripboard" element={<ProjectStripboard />} />
             <Route path="call-sheet" element={<CallSheetLatest />} />
             <Route path="shoot-days" element={<ProjectShootDays />} />
             <Route path="shoot-days/:dayId" element={<CallSheetPage />} />
+            <Route path="shoot-day/:dayId" element={<ShootDayPage />} />
             <Route path="locations" element={<ProjectLocationsPage />} />
             <Route path="team" element={<ProjectTeam />} />
             <Route path="notes" element={<ProjectNotes />} />

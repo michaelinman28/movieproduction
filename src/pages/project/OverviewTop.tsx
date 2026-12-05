@@ -43,7 +43,7 @@ export function UpNext({ day, scenes, places, projectId }: { day: ShootDay; scen
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={itemPath.callSheet(projectId, day.id)} className="btn !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
-          <Link to={itemPath.shootDay(projectId, day.id)} className="btn btn-tonal !w-auto no-underline"><Icon name="edit_calendar" size={20} />Edit day</Link>
+          <Link to={itemPath.shootDayPage(projectId, day.id)} className="btn btn-tonal !w-auto no-underline"><Icon name="edit_calendar" size={20} />Edit day</Link>
           {waiting > 0 && <button type="button" className="btn-link gap-1.5 px-3" disabled={busy} onClick={remind}><Icon name="notifications_active" size={20} />Remind the {waiting}</button>}
         </div>
         {note && <p className="notice" role="status">{note}</p>}
