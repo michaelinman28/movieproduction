@@ -27,6 +27,8 @@ const NO_TYPE = 'No type';
 export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
 import { ProjectCard } from '../components/ProjectCard';
+import { Icon } from '../components/Icon';
+import { FullScreenTable, useTableFullScreen } from '../components/FullScreenTable';
 
 export function CompanyPage() {
   const { companyId = '' } = useParams();
@@ -108,6 +110,7 @@ export function CompanyPage() {
 
   // ---- Projects ------------------------------------------------------------
   const [projectName, setProjectName] = useState('');
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
   async function createProject(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -181,6 +184,7 @@ export function CompanyPage() {
   }
 
   // ---- People --------------------------------------------------------------
+  const [addOpen, setAddOpen] = useState(false);
   const [newPerson, setNewPerson] = useState({ email: '', name: '', phone: '', title: '', admin: false });
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   // A link such as ?open=<id> (from a project's team) opens that person's form;
@@ -224,10 +228,17 @@ export function CompanyPage() {
     }))
     .sort((a, b) => a.name.localeCompare(b.name)), [members, roles]);
 
+  const peopleFs = useTableFullScreen('mp-company-people-full', {
+    what: 'people', section: 'company.people', refresh: load,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    ...(isAdmin ? { add: { label: 'Add person', onAdd: () => { peopleFs.setFull(false); setAddOpen(true); } } } : {}),
+    keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } },
+  });
   const peopleOptions = useMemo(() => ({
     rowId: (r: PersonRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true, readOnly: !isAdmin,
+    toolbar: {}, groupPanel: false, statusBar: false,
+    toolbarButtons: peopleFs.toolbarButtons,
+    selection: peopleFs.full ? null : 'single', rowClickSelection: true, readOnly: !isAdmin,
     // Admins change a person's name and phone; the email is their sign-in, which only
     // they change (on their profile). Someone without an account yet has no sign-in,
     // so an admin can correct their email.
@@ -246,7 +257,7 @@ export function CompanyPage() {
       { field: 'phone', header: 'Phone', width: 140, editable: true },
       { field: 'admin', header: 'Admin', type: 'boolean', width: 90, editable: true },
     ],
-  }), [isAdmin]);
+  }), [isAdmin, peopleFs.full]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function savePersonCell(e: { data: PersonRow; column: string; newValue: unknown }) {
     const userId = e.data.id;
@@ -324,35 +335,37 @@ export function CompanyPage() {
             <h1>{company.name}</h1>
             <p className="page-sub mt-1">{[company.description, `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`, `${members.length} people`, isAdmin ? 'you are an admin' : ''].filter(Boolean).join(' · ')}</p>
           </div>
-          {isAdmin && <button className="btn btn-secondary shrink-0 sm:w-auto" onClick={startEdit}>Edit company</button>}
+          {isAdmin && (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button className="btn btn-tonal gap-2 !w-auto" onClick={startEdit}><Icon name="edit" size={18} />Edit company</button>
+              <button className="btn gap-2 !w-auto" onClick={() => { setNewProjectOpen(true); window.setTimeout(() => document.getElementById('new-project-name')?.focus(), 30); }}><Icon name="add" size={18} />New project</button>
+            </div>
+          )}
         </header>
       )}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <Section id="company.projects" title="Projects" summary={projectRows.length}>
-        {projects.length > 0 && (
-          <div className="project-cards mb-4">
-            {projects.map((p) => <ProjectCard key={p.id} project={p} typeName={types.find((t) => t.id === p.project_type_id)?.name} />)}
-          </div>
-        )}
-        {isAdmin && (
-          <form className="form-row mb-2" onSubmit={createProject}>
-            <input className="field" placeholder="New project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} required />
-            <button type="submit" className="btn" data-pin>Create project</button>
-          </form>
-        )}
-        {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a type or status to pick one.</TableHint>}
-        <LatticeGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
-          on={{ cellValueChanged: saveProjectCell }} />
-        {!isAdmin && <p className="hint mt-2">You see the projects you're assigned to. Company admins see all of them.</p>}
-      </Section>
+      {/* The company's projects as cards, then its people (Material design: no section headings). */}
+      {projects.length > 0 && (
+        <div className="project-cards">
+          {projects.map((p) => <ProjectCard key={p.id} project={p} typeName={types.find((t) => t.id === p.project_type_id)?.name} />)}
+        </div>
+      )}
+      {isAdmin && (newProjectOpen || !projects.length) && (
+        <form className="card flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={createProject}>
+          <label className="label min-w-0 flex-1">New project
+            <input id="new-project-name" className="field" placeholder="Project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} required />
+          </label>
+          <button type="submit" className="btn sm:w-auto">Create project</button>
+          {projects.length > 0 && <button type="button" className="btn btn-secondary sm:w-auto" onClick={() => { setNewProjectOpen(false); setProjectName(''); }}>Cancel</button>}
+        </form>
+      )}
+      {!isAdmin && <p className="hint">You see the projects you're assigned to. Company admins see all of them.</p>}
 
-      {isAdmin && <ProjectTypes companyId={companyId} types={types} reload={load} />}
-
-      <Section id="company.people" title="People" summary={peopleRows.length}>
-        {isAdmin && (
-          <form className="form-row mb-2" onSubmit={addPerson}>
+      <div className="flex flex-col gap-2" data-pin-scope aria-label="People">
+        {isAdmin && addOpen && (
+          <form className="card form-row" onSubmit={addPerson}>
             <label className="label">Email
               <input className="field" type="email" value={newPerson.email}
                 onChange={(e) => setNewPerson({ ...newPerson, email: e.target.value })} required />
@@ -374,26 +387,35 @@ export function CompanyPage() {
                 onChange={(e) => setNewPerson({ ...newPerson, admin: e.target.checked })} />
               Make admin
             </label>
-            <button type="submit" className="btn" data-pin data-fab="Add person">Add person</button>
+            <button type="submit" className="btn" data-pin>Add person</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setAddOpen(false)}>Cancel</button>
           </form>
         )}
-        {isAdmin && <p className="hint mt-2">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}
-        {peopleRows.length > 0 && (
-          <TableHint className="mt-2 mb-2" more={isAdmin ? 'Double-tap (or double-click) a title or roles cell to type a change.' : undefined}>
-            Select a person to see their details{isAdmin ? ' and change their roles' : ''}.
-          </TableHint>
-        )}
+        {isAdmin && addOpen && <p className="hint">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {peopleRows.length > 0 && (
+            <TableHint className="m-0" more={isAdmin ? 'Double-tap (or double-click) a title or roles cell to type a change.' : undefined}>
+              Select a person to see their details{isAdmin ? ' and change their roles' : ''}.
+            </TableHint>
+          )}
+          {isAdmin && !addOpen && <button type="button" className="btn btn-tonal gap-2 sm:w-auto sm:shrink-0" data-pin data-fab="Add person" onClick={() => setAddOpen(true)}><Icon name="person_add" size={18} />Add person</button>}
+        </div>
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid
-            stateId="company.people"
-            options={peopleOptions}
-            rows={peopleRows}
-            reveal={reveal}
-            height={gridHeight(80, peopleRows.length, 420)}
-            on={{ selectionChanged: (rows: PersonRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: savePersonCell }}
-          />
-          {selected && (
+          <FullScreenTable fs={peopleFs} title="People" summary={`${peopleRows.length} people`} messages={error && <p className="error">{error}</p>}>
+            {(t) => (
+              <LatticeGrid
+                stateId="company.people"
+                options={peopleOptions}
+                rows={peopleRows}
+                reveal={reveal}
+                columnsTarget={t.columnsTarget}
+                height={t.height ?? gridHeight(130, peopleRows.length, 560)}
+                on={{ selectionChanged: (rows: PersonRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: savePersonCell }}
+              />
+            )}
+          </FullScreenTable>
+          {selected && !peopleFs.full && (
             <MemberPanel
               key={selected.user_id}
               companyId={companyId}
@@ -407,6 +429,15 @@ export function CompanyPage() {
             />
           )}
         </div>
+      </div>
+
+      {isAdmin && <ProjectTypes companyId={companyId} types={types} reload={load} />}
+
+      {/* Every project's details in a table, to change them in place. */}
+      <Section id="company.projects" title="All projects" summary={projectRows.length} defaultCollapsed>
+        {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a type or status to pick one.</TableHint>}
+        <LatticeGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
+          on={{ cellValueChanged: saveProjectCell }} />
       </Section>
     </section>
   );

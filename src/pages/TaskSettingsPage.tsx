@@ -146,7 +146,7 @@ export function TaskSettingsPage() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="flex flex-col gap-6">
         <Section id="settings.categories" title="Categories" summary={categories.length} bodyClassName="flex flex-col gap-2">
           {isAdmin
             ? <TableHint className="" more="Drag the handle on the left to change the order people see.">Double-tap (or double-click) a name to rename it, or select it to edit it below.</TableHint>
