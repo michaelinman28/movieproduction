@@ -579,7 +579,7 @@ export function ProjectSpending() {
             <label className="label">Amount
               <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </label>
-            <button type="submit" className="btn" data-pin>Add expense</button>
+            <button type="submit" className="btn" data-pin data-fab="New expense">Add expense</button>
           </form>
         )}
         {!full && error && <p className="error">{error}</p>}

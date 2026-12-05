@@ -456,7 +456,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
         <label className="label">Pledged
           <input className="field" placeholder="0.00" inputMode="text" value={pledged} onChange={(e) => setPledged(e.target.value)} />
         </label>
-        <button type="submit" className="btn whitespace-nowrap" data-pin>Add source</button>
+        <button type="submit" className="btn whitespace-nowrap" data-pin data-fab="New source">Add source</button>
       </form>
       <p className="hint">Only company admins and budget managers see this list. Budget viewers see the cash position, never who put in what.</p>
       {!rows.length && !fs.full && (

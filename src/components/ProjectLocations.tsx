@@ -162,7 +162,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       <form className="form-row mb-2" onSubmit={add}>
         <input className="field" placeholder="New location, e.g. Old Mill" aria-label="New location name" value={newName} maxLength={120}
           onChange={(e) => setNewName(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add location</button>
+        <button type="submit" className="btn" data-pin data-fab="New location">Add location</button>
       </form>
       {unused > 0 && (
         <label className="check mb-2">

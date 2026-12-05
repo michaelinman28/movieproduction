@@ -229,7 +229,7 @@ export function ProjectCharacters() {
       <form className="form-row mb-2" onSubmit={add}>
         <input className="field" placeholder="New character's name, e.g. Ellie" aria-label="New character's name" value={newName} maxLength={100}
           onChange={(e) => setNewName(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add character</button>
+        <button type="submit" className="btn" data-pin data-fab="New character">Add character</button>
       </form>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}

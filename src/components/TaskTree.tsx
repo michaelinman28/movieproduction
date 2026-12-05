@@ -621,7 +621,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       <form className="form-row my-2" onSubmit={addTask}>
         <input className="field" placeholder={calendar ? `New task on ${dayName(day)}` : 'New task, e.g. Scout locations'} aria-label="New task name" value={newTitle} maxLength={200}
           onChange={(e) => setNewTitle(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add task</button>
+        <button type="submit" className="btn" data-pin data-fab="New task">Add task</button>
       </form>
       {!full && error && <p className="error">{error}</p>}
       {!full && notice && <p className="notice">{notice}</p>}

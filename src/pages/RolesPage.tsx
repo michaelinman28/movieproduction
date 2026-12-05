@@ -185,7 +185,7 @@ export function RolesPage() {
                 <option value={NEW_DEPT}>New department…</option>
               </select>
             )}
-            <button type="submit" className="btn" data-pin>Add role</button>
+            <button type="submit" className="btn" data-pin data-fab="New role">Add role</button>
           </form>
         )}
         {isAdmin && custom.length > 0 && (

@@ -90,7 +90,7 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
       {isManager && (
         <form className="form-row" onSubmit={add}>
           <input className="field" placeholder="New vendor, e.g. Camera House Rentals" aria-label="New vendor's name" value={newName} maxLength={120} required onChange={(e) => setNewName(e.target.value)} />
-          <button type="submit" className="btn" data-pin>Add vendor</button>
+          <button type="submit" className="btn" data-pin data-fab="New vendor">Add vendor</button>
         </form>
       )}
       {error && <p className="error">{error}</p>}

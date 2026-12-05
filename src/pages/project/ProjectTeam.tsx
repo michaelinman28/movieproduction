@@ -226,7 +226,7 @@ export function ProjectTeam() {
             <form className="form-row mb-2" onSubmit={assign}>
               <SearchSelect value={addUser} choices={available} onChange={setAddUser}
                 placeholder="Choose someone from the company…" label="Person to add" />
-              <button type="submit" className="btn" data-pin disabled={!addUser}>Assign to project</button>
+              <button type="submit" className="btn" data-pin data-fab="Add to team" disabled={!addUser}>Assign to project</button>
             </form>
           ) : (
             <p className="hint mt-2">Everyone in the company is on this project.</p>

@@ -233,7 +233,7 @@ export function ProjectElements() {
         <form className="form-row mb-2" onSubmit={add}>
           <input className="field" placeholder="New element, e.g. Hero drone" aria-label="New element's name" value={newName} maxLength={100}
             onChange={(e) => setNewName(e.target.value)} required />
-          <button type="submit" className="btn" data-pin>Add element</button>
+          <button type="submit" className="btn" data-pin data-fab="New element">Add element</button>
         </form>
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}

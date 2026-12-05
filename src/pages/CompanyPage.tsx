@@ -378,7 +378,7 @@ export function CompanyPage() {
                 onChange={(e) => setNewPerson({ ...newPerson, admin: e.target.checked })} />
               Make admin
             </label>
-            <button type="submit" className="btn" data-pin>Add person</button>
+            <button type="submit" className="btn" data-pin data-fab="Add person">Add person</button>
           </form>
         )}
         {isAdmin && <p className="hint mt-2">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}

@@ -260,7 +260,7 @@ export function ProjectScenes() {
       <form className="form-row mb-2" onSubmit={add}>
         <input className="field" placeholder="New scene number, e.g. 12A" aria-label="New scene number" value={newNumber} maxLength={20}
           onChange={(e) => setNewNumber(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add scene</button>
+        <button type="submit" className="btn" data-pin data-fab="New scene">Add scene</button>
       </form>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}

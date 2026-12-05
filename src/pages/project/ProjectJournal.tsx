@@ -268,7 +268,7 @@ export function ProjectJournal() {
         <form className="form-row mb-2" onSubmit={add}>
           <input className="field" placeholder="Title (optional), e.g. Day 2 wrap" aria-label="New entry's title" value={newTitle} maxLength={200}
             onChange={(e) => setNewTitle(e.target.value)} />
-          <button type="submit" className="btn" data-pin>Add entry</button>
+          <button type="submit" className="btn" data-pin data-fab="New entry">Add entry</button>
         </form>
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}

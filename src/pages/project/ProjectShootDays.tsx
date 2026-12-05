@@ -316,7 +316,7 @@ export function ProjectShootDays() {
     <Section id="project.shootDays" title="Shoot days" summary={summary}>
       {!readOnly && <form className="form-row mb-2" onSubmit={add}>
         <input className="field" type="date" aria-label="New shoot day's date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add shoot day</button>
+        <button type="submit" className="btn" data-pin data-fab="New shoot day">Add shoot day</button>
       </form>}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
