@@ -1255,6 +1255,13 @@ a.mention:hover { text-decoration: underline; }
   .journal-post .journal-body { font-size: 15px; }
   .journal-post .journal-body > :first-child { margin-top: 0; }
   .avatar-sm { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--color-primary-c); color: var(--color-on-primary-c); font-weight: 700; font-size: 14px; }
+  .kpis { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 56.25rem) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 16px; background: var(--color-surface); border: 1px solid var(--color-line); min-width: 0; }
+  .kpi .lbl { font-size: 13px; color: var(--color-muted); font-weight: 500; }
+  .kpi .val { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .note { font-size: 12px; color: var(--color-muted); }
+  .kpi.bad .val { color: var(--color-danger); }
   /* Segmented buttons and filter chips (Material). */
   .seg { display: inline-flex; max-width: 100%; border: 1px solid var(--color-field-line); border-radius: 999px; overflow: hidden; }
   .seg > button { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; }

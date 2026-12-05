@@ -24,7 +24,7 @@ const statusLabel = (s: BudgetStatus) => BUDGET_STATUSES.find((x) => x.value ===
  * version, then the top sheet, the budget itself as a tree, its globals and markups,
  * the top sheet's sections, and who can see it.
  */
-export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' | 'cost' } = {}) {
+export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' | 'cost' | 'top' } = {}) {
   const { project, projectId, isAdmin, team, companyMembers, roles } = useProject();
   const navigate = useNavigate();
   const [data, setData] = useState<Budget | null>(null);
@@ -40,7 +40,7 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openRequest, setOpenRequest] = useState<{ id: string; n: number } | null>(null);
+  const [openRequest] = useState<{ id: string; n: number } | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
 
   const on = !!project.company.budgeting_enabled && !!project.budgeting_enabled;
@@ -117,11 +117,11 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
   };
   const admins = new Set(companyMembers.filter((m) => m.is_admin).map((m) => m.user_id));
 
-  const openLine = (id: string) => setOpenRequest({ id, n: Date.now() });
   const base = `/projects/${projectId}`;
   const links = (
     <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Budget pages">
       {mode !== 'budget' && <Link to={`${base}/budget`}>Budget ›</Link>}
+      {mode !== 'top' && <Link to={`${base}/budget/top-sheet`}>Top sheet ›</Link>}
       {mode !== 'setup' && <Link to={`${base}/budget/setup`}>Budget setup ›</Link>}
       {mode !== 'cost' && <Link to={`${base}/cost-report`}>Cost report ›</Link>}
       <Link to={`${base}/spending`}>Spending ›</Link>
@@ -139,9 +139,11 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {mode === 'budget' && <>
-        <BudgetTopSheet ctx={ctx} onOpen={openLine} />
+        {links}
+        <BudgetKpis ctx={ctx} />
         <BudgetTree {...ctx} openRequest={openRequest} />
       </>}
+      {mode === 'top' && <BudgetTopSheet ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
       {mode === 'cost' && <CostReport ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
       {mode === 'setup' && <>
         <BudgetCategories {...ctx} onAdded={(id) => navigate(itemPath.budget(projectId, id))} />
@@ -151,7 +153,30 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
         <BudgetAlerts {...ctx} />
         {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
       </>}
-      {links}
+      {mode !== 'budget' && links}
+    </div>
+  );
+}
+
+/** The budget at a glance (Material: four tiles above the budget). */
+function BudgetKpis({ ctx }: { ctx: BudgetCtx }) {
+  const { totals, data, fmt } = ctx;
+  const leaves = data.accounts.filter((a) => !data.accounts.some((c) => c.parent_id === a.id));
+  const committed = leaves.reduce((n, a) => n + (Number(a.committed) || 0), 0);
+  const budget = totals.grandTotal, actual = totals.actualTotal;
+  const left = budget - actual - committed;
+  const pct = (n: number) => (budget ? `${Math.round((n / budget) * 100)}% of budget` : '');
+  const tiles: [string, number, string, string?][] = [
+    ['Budget', budget, `${ctx.detail.version.name}${ctx.detail.version.locked ? ', locked' : ''}`],
+    ['Spent', actual, pct(actual)],
+    ['Committed', committed, 'Open on approved purchase orders'],
+    ['Left', left, left < 0 ? 'Over budget' : pct(left), left < 0 ? 'bad' : undefined],
+  ];
+  return (
+    <div className="kpis">
+      {tiles.map(([label, value, note, tone]) => (
+        <div key={label} className={`kpi ${tone ?? ''}`}><span className="lbl">{label}</span><span className="val">{fmt(value)}</span><span className="note">{note}</span></div>
+      ))}
     </div>
   );
 }

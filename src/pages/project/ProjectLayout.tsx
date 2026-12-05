@@ -164,7 +164,7 @@ export function ProjectLayout() {
   const here = findHere(hubs, pathname);
   const onOverview = !here || here.page.to === base;
 
-  const pageTitle = onOverview ? project.name : pathname.replace(/\/$/, '').endsWith('/elements/setup') ? 'Element setup' : pathname.replace(/\/$/, '').endsWith('/budget/setup') ? 'Budget setup' : here.page.label;
+  const pageTitle = onOverview ? project.name : pathname.replace(/\/$/, '').endsWith('/elements/setup') ? 'Element setup' : pathname.replace(/\/$/, '').endsWith('/budget/setup') ? 'Budget setup' : pathname.replace(/\/$/, '').endsWith('/budget/top-sheet') ? 'Top sheet' : here.page.label;
 
   return (
     <div className="flex min-w-0 flex-col gap-5" data-work-area>

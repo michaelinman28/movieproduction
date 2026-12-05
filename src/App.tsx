@@ -120,6 +120,7 @@ export function App() {
             <Route path="journal" element={<ProjectJournal />} />
             <Route path="budget" element={<ProjectBudget />} />
             <Route path="budget/setup" element={<ProjectBudget mode="setup" />} />
+            <Route path="budget/top-sheet" element={<ProjectBudget mode="top" />} />
             <Route path="cost-report" element={<ProjectBudget mode="cost" />} />
             <Route path="spending" element={<ProjectSpending />} />
             <Route path="money-in" element={<ProjectMoneyIn />} />
