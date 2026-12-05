@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { authRedirect, supabase } from '../lib/supabase';
 import { emailProblem, formatPhone, phoneOrThrow } from '../lib/contact';
 import { ThemeSwitch } from '../components/ThemeSwitch';
+import { Icon } from '../components/Icon';
 import { helpUrl } from '../components/HelpLink';
 import { PasswordField } from '../components/PasswordField';
 import { readInvite } from '../lib/invite';
@@ -74,7 +75,9 @@ export function SignIn() {
 
   if (sentTo) {
     return (
-      <main className="relative grid flex-1 place-items-center p-4">
+      <main className="signin relative flex-1">
+        <SignInArt />
+        <div className="signin-side relative grid place-items-center p-4">
         <div className="absolute top-2 right-2"><ThemeSwitch /></div>
         <section className="card w-full max-w-sm" aria-live="polite">
           <h1>Check your email</h1>
@@ -94,18 +97,20 @@ export function SignIn() {
             Wrong email? Go back
           </button>
         </section>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="relative grid flex-1 place-items-center p-4">
+    <main className="signin relative flex-1">
+      <SignInArt />
+      <div className="signin-side relative grid place-items-center p-4">
       <div className="absolute top-2 right-2"><ThemeSwitch /></div>
       <form className="card w-full max-w-sm" onSubmit={submit}>
-        <h1>Movie Production</h1>
-        <p className="text-muted">
-          {mode === 'sign-in' ? 'Sign in to your account' : mode === 'forgot' ? 'Reset your password' : 'Create an account'}
-        </p>
+        <p className="m-0 flex items-center gap-3 text-lg font-semibold"><span className="brand-tile"><Icon name="movie" fill size={24} /></span>Movie Production</p>
+        <h1>{mode === 'sign-in' ? 'Sign in' : mode === 'forgot' ? 'Reset your password' : 'Create an account'}</h1>
+        <p className="text-muted">Run your production in one place.</p>
         {invite && mode === 'sign-up' && (
           <p className="notice">You've been invited{invite.company ? ` to ${invite.company}` : ''}. Create your account with {invite.email || 'the email the invite was sent to'} and you'll be in as soon as you confirm it. Already have an account with that email? Sign in instead.</p>
         )}
@@ -158,6 +163,23 @@ export function SignIn() {
           {invite ? 'How joining a production works' : 'See how Movie Production works'}
         </a>
       </form>
+      </div>
     </main>
+  );
+}
+
+/** The sign-in page's picture (laptops and iPads in landscape): scene strips on a stripboard. */
+function SignInArt() {
+  const strips: [string, string, string][] = [
+    ['1', 'EXT. BACKYARD', 'var(--color-strip-ext-day)'], ['2', 'EXT. HOLLOW CREEK TRAILHEAD', 'var(--color-strip-ext-day)'],
+    ['3', "INT. MARK'S TRUCK", 'var(--color-strip-int-day)'], ['4', 'EXT. PINE RIDGE TRAIL', 'var(--color-strip-ext-day)'],
+    ['5', 'EXT. CREEK CROSSING', 'var(--color-strip-ext-day)'], ['6', 'EXT. RANGER STATION', 'var(--color-strip-dusk)'],
+  ];
+  return (
+    <div className="signin-art" aria-hidden="true">
+      <div className="strips">
+        {strips.map(([n, t, c]) => <div key={n} style={{ background: c }}><b>{n}</b>{t}</div>)}
+      </div>
+    </div>
   );
 }

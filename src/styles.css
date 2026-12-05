@@ -1262,6 +1262,15 @@ a.mention:hover { text-decoration: underline; }
   .kpi .val { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
   .kpi .note { font-size: 12px; color: var(--color-muted); }
   .kpi.bad .val { color: var(--color-danger); }
+  /* Sign in: a picture of scene strips beside the form on wide screens. */
+  .signin { display: grid; min-height: 100dvh; }
+  @media (min-width: 64rem) { .signin { grid-template-columns: minmax(0, 1fr) 480px; } }
+  .signin-art { display: none; position: relative; overflow: hidden; background: linear-gradient(160deg, #2e9e5b 0%, #1b6d3c 35%, #0b3a22 100%); }
+  @media (min-width: 64rem) { .signin-art { display: block; } }
+  .signin-art .strips { position: absolute; left: 8%; right: -10%; top: 12%; display: flex; flex-direction: column; gap: 8px; transform: rotate(-7deg); transform-origin: left top; }
+  .signin-art .strips div { display: flex; align-items: center; gap: 28px; height: 52px; padding: 0 20px; border-radius: 8px; color: #1b1c18; font-weight: 600; letter-spacing: .02em; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .signin-art .strips b { font-size: 20px; font-weight: 800; }
+  .brand-tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--color-accent); color: var(--color-accent-fg); }
   /* Segmented buttons and filter chips (Material). */
   .seg { display: inline-flex; max-width: 100%; border: 1px solid var(--color-field-line); border-radius: 999px; overflow: hidden; }
   .seg > button { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; }
