@@ -193,18 +193,19 @@ export function PinnedAction() {
       {showBar && (
     <div ref={bar} className="pinned-action" style={{ top: pin?.top ?? barTop(visibleArea().top) }}>
       <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-end gap-1 px-3 sm:gap-3 sm:px-4">
-        {back && backHidden && <BackTo back={back} className="mr-auto" />}
-        {pin?.save && (pin.prev || pin.next) && (
-          <span className="flex shrink-0">
-            <button type="button" className="pinned-icon" disabled={!pin.prev} onClick={() => step(-1)} aria-label="Previous row" title="Previous row">‹</button>
-            <button type="button" className="pinned-icon" disabled={!pin.next} onClick={() => step(1)} aria-label="Next row" title="Next row">›</button>
+        {back && backHidden && <BackTo back={back} className={pin?.save ? "shrink-0" : "mr-auto"} />}
+        {/* Previous ‹ the form's name › Next. The name has a fixed width, so the arrows stay put as you step through rows with names of different lengths. */}
+        {pin?.save && (pin.prev || pin.next || pin.goTo || pin.title) ? (
+          <span className="mr-auto flex min-w-0 items-center">
+            {(pin.prev || pin.next) && <button type="button" className="pinned-icon shrink-0" disabled={!pin.prev} onClick={() => step(-1)} aria-label="Previous row" title="Previous row">‹</button>}
+            {(pin.goTo || pin.title) && (
+              <button type="button" className={`pinned-name btn-link min-w-0 text-sm font-medium ${back && backHidden ? 'hidden sm:inline-flex' : 'inline-flex'} ${pin.prev || pin.next ? 'justify-center' : ''}`}
+                title={`Go to ${pin.goTo ?? pin.title}`} onClick={() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                <span className="truncate">{pin.goTo ?? pin.title}</span>{pin.goTo && <span aria-hidden="true" className="ml-1 shrink-0">↓</span>}
+              </button>
+            )}
+            {(pin.prev || pin.next) && <button type="button" className="pinned-icon shrink-0" disabled={!pin.next} onClick={() => step(1)} aria-label="Next row" title="Next row">›</button>}
           </span>
-        )}
-        {pin?.save && (pin.goTo || pin.title) ? (
-          <button type="button" className={`btn-link mr-auto min-w-0 truncate text-sm font-medium ${back && backHidden ? 'hidden sm:inline-flex' : ''}`}
-            title={`Go to ${pin.goTo ?? pin.title}`} onClick={() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-            <span className="truncate">{pin.goTo ?? pin.title}</span>{pin.goTo && <span aria-hidden="true" className="ml-1">↓</span>}
-          </button>
         ) : pin?.save && <span className="mr-auto" />}
         {pin && also.map((a, i) => (
           <button key={i} type="button" className={`${a.className} w-auto shrink-0`} disabled={a.disabled} onClick={() => alsoEls.current[i]?.click()}>{a.label}</button>
