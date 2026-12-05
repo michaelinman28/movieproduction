@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type Company, type Project } from '../lib/api';
-import { dateRange, errorText, statusLabel } from '../lib/format';
+import { errorText } from '../lib/format';
 import { recentProjects } from '../lib/recent';
 import { helpUrl } from '../components/HelpLink';
 
@@ -16,6 +16,8 @@ interface CompanyProjects { company: Company; projects: Project[] }
  * link to each company's page. Someone in no company yet gets a short welcome with the
  * two ways in. Starting a new company is at the bottom: most people join one, few start one.
  */
+import { ProjectCard } from '../components/ProjectCard';
+
 export function Home() {
   const navigate = useNavigate();
   const [data, setData] = useState<CompanyProjects[] | null>(null);
@@ -23,6 +25,7 @@ export function Home() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [typeNames, setTypeNames] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     let live = true;
@@ -31,6 +34,8 @@ export function Home() {
         const companies = await api.companies();
         const lists = await Promise.all(companies.map((c) => api.projects(c.id).catch(() => [] as Project[])));
         if (live) setData(companies.map((company, i) => ({ company, projects: lists[i] })));
+        const types = await Promise.all(companies.map((c) => api.projectTypes(c.id).catch(() => [])));
+        if (live) setTypeNames(new Map(types.flat().map((t) => [t.id, t.name])));
       } catch (e) { if (live) setError(errorText(e)); }
     })();
     return () => { live = false; };
@@ -112,24 +117,11 @@ export function Home() {
             </Link>
           </div>
           {projects.length ? (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="project-cards">
               {[...projects].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).map((p) => (
-                <li key={p.id}>
-                  <Link to={`/projects/${p.id}`}
-                    className={`card h-full flex-row items-center gap-3 no-underline hover:bg-accent-soft ${RESTING.has(p.status) ? 'opacity-75' : ''}`}>
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="font-semibold text-fg">{p.name}</span>
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                        <span className="rounded-full bg-line px-2 py-0.5 text-xs text-fg">{statusLabel(p.status)}</span>
-                        {p.start_date && <span>{dateRange(p.start_date, p.end_date)}</span>}
-                      </span>
-                      {p.logline && <span className="line-clamp-2 text-sm text-muted">{p.logline}</span>}
-                    </span>
-                    <span aria-hidden="true" className="text-xl text-muted">›</span>
-                  </Link>
-                </li>
+                <ProjectCard key={p.id} project={p} typeName={typeNames.get(p.project_type_id ?? '')} resting={RESTING.has(p.status)} />
               ))}
-            </ul>
+            </div>
           ) : (
             <p className="hint">
               {company.is_admin

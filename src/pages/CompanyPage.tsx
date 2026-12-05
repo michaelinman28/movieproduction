@@ -26,6 +26,8 @@ const NO_TYPE = 'No type';
 
 export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
+import { ProjectCard } from '../components/ProjectCard';
+
 export function CompanyPage() {
   const { companyId = '' } = useParams();
   const { session } = useAuth();
@@ -340,6 +342,11 @@ export function CompanyPage() {
       {notice && <p className="notice">{notice}</p>}
 
       <Section id="company.projects" title="Projects" summary={projectRows.length}>
+        {projects.length > 0 && (
+          <div className="project-cards mb-4">
+            {projects.map((p) => <ProjectCard key={p.id} project={p} typeName={types.find((t) => t.id === p.project_type_id)?.name} />)}
+          </div>
+        )}
         {isAdmin && (
           <form className="form-row mb-2" onSubmit={createProject}>
             <input className="field" placeholder="New project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} required />
