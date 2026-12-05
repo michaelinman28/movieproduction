@@ -4,6 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { FilterChips, Segmented } from '../../components/Segmented';
+import { useQuickFilters } from '../../lib/quickFilters';
 import { ItemHistory } from '../../components/ItemHistory';
 import { JournalText } from '../../components/JournalText';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/LatticeGrid';
@@ -68,10 +69,9 @@ export function ProjectJournal() {
   const [newBody, setNewBody] = useState('');
   const [newWho, setNewWho] = useState<'project' | 'me' | 'some'>('project');
   const [composeKey, setComposeKey] = useState(0);
-  const [show, setShow] = useState<Show>('all');
   // The feed (the Material design's default: each entry as a post) or the table; kept on this device.
   const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-journal-view') === 'table' ? 'table' : 'feed'; } catch { return 'feed'; } });
-  const setView = (v: 'feed' | 'table') => { setViewState(v); try { localStorage.setItem('mp-journal-view', v); } catch { /* storage unavailable */ } };
+  const setView = (v: 'feed' | 'table') => { if (v === 'feed') quick.detach(); setViewState(v); try { localStorage.setItem('mp-journal-view', v); } catch { /* storage unavailable */ } };
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const mentionables = useMentionables(projectId, team, locations);
@@ -100,6 +100,16 @@ export function ProjectJournal() {
     .sort((a, b) => a.name.localeCompare(b.name)), [team]);
   const nameOf = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
   const tagName = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
+  // The Show chips: in the table they set its column filters (Written by, Who sees it);
+  // the feed shows the same entries.
+  const quick = useQuickFilters({
+    all: {},
+    mine: { author: { type: 'set', values: [`${me ? nameOf.get(me) ?? '' : ''} (you)`] } },
+    shared: { audience: { type: 'set', values: ['Shared with you'] } },
+    project: { audience: { type: 'set', values: [audienceLabel('project')] } },
+  }, 'all');
+  const show = (quick.value ?? 'all') as Show;
+  const setShow = quick.pick;
 
   const shown = useMemo(() => entries.filter((e) => show === 'all'
     || (show === 'mine' && e.author_id === me)
@@ -115,7 +125,7 @@ export function ProjectJournal() {
   const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', section: 'project.journal', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
-  const rows = useMemo<EntryRow[]>(() => shown.map((e) => {
+  const rows = useMemo<EntryRow[]>(() => entries.map((e) => {
     const mentions = mentionsIn(e.body);
     const text = plainText(e.body);
     return {
@@ -128,7 +138,7 @@ export function ProjectJournal() {
       text,
       mine: e.author_id === me, sharedIds: e.shared_with, mentionKeys: mentions,
     };
-  }), [shown, nameOf, tagName, byKey, me]);
+  }), [entries, nameOf, tagName, byKey, me]);
 
   const options = useMemo(() => ({
     rowId: (r: EntryRow) => r.id,
@@ -309,7 +319,7 @@ export function ProjectJournal() {
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <FilterChips label="Show" value={show} onChange={setShow} options={SHOWS.map((x) => ({ ...x, count: counts[x.value] }))} />
+          <FilterChips label="Show" value={view === 'feed' && !fs.full ? show : quick.value ?? 'custom'} onChange={setShow} options={SHOWS.map((x) => ({ ...x, count: counts[x.value] }))} />
           {entries.length > 0 && !fs.full && (
             <Segmented label="Show entries as" value={view} onChange={(v) => { if (confirmDiscard()) { setSelectedId(null); setView(v); } }}
               options={[{ value: 'feed', label: 'Feed', icon: 'view_agenda' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
@@ -366,8 +376,9 @@ export function ProjectJournal() {
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
+            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; quick.onReady(g); }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
               on={{
+                filterChanged: quick.onFilterChanged,
                 cellValueChanged: saveCell,
                 selectionChanged: (r: EntryRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
               }} />

@@ -12,6 +12,7 @@ import { TaskSummaryBar } from './TaskSummaryBar';
 import { TaskCalendar, isoDate } from './TaskCalendar';
 import { TaskGantt, type GanttRow } from './TaskGantt';
 import { FilterChips, Segmented } from './Segmented';
+import { useQuickFilters, type FilterModel } from '../lib/quickFilters';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { itemPath } from '../lib/links';
@@ -56,17 +57,36 @@ const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number);
 const VIEWS = [
   { value: '', label: 'Sub-task tree' },
   { value: 'calendar', label: 'Calendar' },
-  { value: 'overdue', label: 'Overdue' },
   { value: 'assignee', label: 'Grouped by person' },
   { value: 'category', label: 'Grouped by category' },
   { value: 'location', label: 'Grouped by location' },
   { value: 'status', label: 'Grouped by status' },
   { value: 'priority', label: 'Grouped by priority' },
   { value: 'due', label: 'Grouped by due date' },
-  { value: 'mine', label: 'My tasks' },
-  { value: 'blocked', label: 'Blocked' },
 ] as const;
 const VIEW_KEY = 'mp-task-view';
+// The quick filters above the table. Each one only sets the table's own column filters
+// (Mine: Assigned to; Overdue: Due before today and Status not Done; Blocked: Status), so
+// the column headers show what's filtered and can change it.
+const QUICK = ['mine', 'overdue', 'blocked'] as const;
+type Quick = typeof QUICK[number];
+// A link may ask for a quick filter (?show=mine from the Overview's "All your tasks").
+const readQuick = (): Quick | '' => {
+  const asked = new URLSearchParams(window.location.search).get('show');
+  return asked && QUICK.includes(asked as Quick) ? asked as Quick : '';
+};
+function quickModel(q: Quick | '', myName: string | undefined): FilterModel {
+  const today = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  if (q === 'mine') return { assignee: { type: 'set', values: [myName ?? '(nobody)'] } };
+  if (q === 'blocked') return { status: { type: 'set', values: [labelOf(TASK_STATUSES, 'blocked')] } };
+  if (q === 'overdue') return {
+    due: { type: 'date', op: 'lt', value: iso },
+    status: { type: 'set', values: TASK_STATUSES.filter((x) => x.value !== 'done').map((x) => x.label) },
+  };
+  return {};
+}
 // The calendar shows a month, or a Gantt chart of every task over time.
 const CAL_MODE_KEY = 'mp-calendar-mode';
 const readCalMode = (): 'month' | 'gantt' => { try { return localStorage.getItem(CAL_MODE_KEY) === 'gantt' ? 'gantt' : 'month'; } catch { return 'month'; } };
@@ -75,6 +95,7 @@ const readCalMode = (): 'month' | 'gantt' => { try { return localStorage.getItem
 const readView = () => {
   const asked = new URLSearchParams(window.location.search).get('show');
   if (asked && VIEWS.some((x) => x.value === asked)) return asked;
+  if (asked && QUICK.includes(asked as Quick)) return '';
   try { const v = localStorage.getItem(VIEW_KEY) ?? ''; return VIEWS.some((x) => x.value === v) ? v : ''; } catch { return ''; }
 };
 
@@ -257,17 +278,16 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     setCalModeState(m);
     try { localStorage.setItem(CAL_MODE_KEY, m); } catch { /* storage unavailable */ }
   }
-  // Overdue: a flat list of only the tasks past their due time, oldest first.
-  const overdue = view === 'overdue';
-  // My tasks: a flat list of only the tasks assigned to you, soonest due first.
-  const mine = view === 'mine';
-  // Blocked: a flat list of only the tasks marked Blocked.
-  const blocked = view === 'blocked';
   const me = useAuth().session?.user.id;
+  const myName = me ? nameOf.get(me) : undefined;
+  // The quick filters set the table's column filters (a link may ask for one).
+  const quick = useQuickFilters(Object.fromEntries((['', ...QUICK] as const).map((q) => [q, quickModel(q, myName)])), readQuick());
+  const mine = quick.value === 'mine';
+  const overdue = quick.value === 'overdue';
   // The column the grid groups by ('' for none).
-  const groupBy = calendar || overdue || mine || blocked ? '' : view;
-  // A flat list (grouped, overdue or my tasks) rather than the sub-task tree.
-  const flat = !!groupBy || overdue || mine || blocked;
+  const groupBy = calendar ? '' : view;
+  // A flat list grouped by a column rather than the sub-task tree.
+  const flat = !!groupBy;
   // The calendar's chosen day; tasks added while the calendar shows are due on it.
   const [day, setDay] = useState(() => isoDate(new Date()));
   /** Switching views closes the open task form (asking first if it has unsaved changes). */
@@ -320,7 +340,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         editorOptions: [UNASSIGNED, ...people.map((p) => p.name)],
         render: ({ value, data }: { value: string; data: TaskRow }) => dropdown(value === UNASSIGNED ? `<span class="text-muted">${esc(value)}</span>` : personHtml(value), openTo(data, 'assignee_id', value)),
       },
-      { field: 'due', header: 'Due', type: 'date', width: 120, editable: true, render: overdueText, ...(overdue || mine ? { sort: 'asc' } : {}) },
+      { field: 'due', header: 'Due', type: 'date', width: 120, editable: true, render: overdueText },
       {
         field: 'category', header: 'Category', width: 150, editable: true, editor: 'select',
         editorOptions: [NO_CATEGORY, ...categories.map((c) => c.name)],
@@ -392,7 +412,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       // Tick boxes pick tasks to email or copy a summary of (ticking a parent ticks its
       // sub-tasks too). Opening a task's form still follows the focused cell.
       selection: 'multiple',
-      emptyMessage: overdue ? 'Nothing is overdue.' : blocked ? 'Nothing is blocked.' : mine ? 'Nothing is assigned to you.' : 'No tasks yet. Add one above.',
+      emptyMessage: 'No tasks match these filters. Tap All to clear them.',
       columns,
     };
     return flat
@@ -416,7 +436,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         groupColumnWidth: window.innerWidth < 640 ? 190 : 260,
         groupPanel: false,
       };
-  }, [people, categories, locationList, groupBy, flat, overdue, mine, blocked, projectId, companyId, nameOf, full]);
+  }, [people, categories, locationList, groupBy, flat, projectId, companyId, nameOf, full]);
 
   // The due-date renderer reads the latest tasks without rebuilding the grid.
   const byIdRef = useRef(byId);
@@ -487,7 +507,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }
   async function create(input: TaskInput & { title: string }) {
     let id = '';
-    const ok = await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${input.title}".${overdue ? " It isn't overdue, so it won't be in this list." : ''}`);
+    const ok = await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${input.title}".${overdue ? " It isn't overdue, so it won't show while the Overdue filter is on." : ''}`);
     if (ok) { setAdding(false); if (id) open(id); }
     return !!ok;
   }
@@ -498,7 +518,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     const meOnTeam = mine && !!me && people.some((p) => p.id === me);
     const input: TaskInput & { title: string } = { title: 'New task', ...(meOnTeam ? { assignee_id: me } : {}) };
     if (!await run(async () => { id = (await api.createTask(projectId, input)).id; },
-      `Added a new task. Type its name, then fill in the rest of its row.${overdue ? " It isn't overdue, so it won't stay in this list." : ''}`)) return;
+      `Added a new task. Type its name, then fill in the rest of its row.${overdue ? " It isn't overdue, so it won't stay in the list while the Overdue filter is on." : ''}`)) return;
     setReveal({ id, n: Date.now() });
     // Wait for the table to show the new row, then edit its name. `display`, `visible`
     // and `startEdit` are lattice-grid internals.
@@ -586,13 +606,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
 
   // The overdue list shows only tasks past their due time.
   const overdueCount = tasks.filter(isOverdue).length;
-  const myCount = tasks.filter((t) => t.assignee_id === me && t.status !== 'done').length;
-  const shown = useMemo(() => {
-    if (overdue) return rows.filter((r) => { const t = byId.get(r.id); return !!t && isOverdue(t); });
-    if (mine) return rows.filter((r) => byId.get(r.id)?.assignee_id === me);
-    if (blocked) return rows.filter((r) => byId.get(r.id)?.status === 'blocked');
-    return rows;
-  }, [overdue, mine, blocked, me, rows, byId]);
+  // Every task goes to the table; its column filters (set by the quick filters too) choose what shows.
+  const shown = rows;
 
   // Group header rows take space too when the list is grouped.
   const groupCount = groupBy ? new Set(shown.map((r) => r[groupBy as keyof TaskRow] as string)).size : 0;
@@ -637,9 +652,9 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       <div className="flex flex-col gap-3">
         {!calendar && (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <FilterChips label="Quick filters" value={(['', 'mine', 'overdue', 'blocked'] as string[]).includes(view) ? view : 'grouped'}
+            <FilterChips label="Quick filters" value={quick.value ?? 'custom'}
               options={[{ value: '', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'overdue', label: 'Overdue' }, { value: 'blocked', label: 'Blocked' }]}
-              onChange={changeView} />
+              onChange={quick.pick} />
             <label className="label sm:ml-auto sm:flex-row sm:items-center sm:gap-2">Group by
               <select className="field sm:w-auto" value={groupBy} onChange={(e) => changeView(e.target.value)} aria-label="Group tasks by">
                 <option value="">Sub-tasks (tree)</option>
@@ -649,8 +664,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           </div>
         )}
         {groupBy && <span className="hint">Drag more column headers into the bar above the grid to group further.</span>}
-        {mine && <span className="hint">Tasks assigned to you, soonest due first. Tasks you add here are assigned to you.</span>}
-        {overdue && <span className="hint">Tasks that aren't done and are past their due time, oldest first. Drag a column header into the bar above the grid to group them.</span>}
+        {mine && <span className="hint">Filtered on Assigned to. Tasks you add now are assigned to you.</span>}
+        {overdue && <span className="hint">Filtered on Due (before today) and Status (not Done).</span>}
       </div>
       {!full && error && <p className="error">{error}</p>}
       {!full && notice && <p className="notice">{notice}</p>}
@@ -684,7 +699,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
                 <p className="min-w-0 flex-1 truncate font-semibold">Tasks <span className="hidden font-normal text-muted sm:inline">{tasks.length ? `· ${done} of ${tasks.length} done` : ''}</span></p>
                 {/* On phones Show takes its own row under the title and Columns. */}
                 <select className="field order-last w-full sm:order-none sm:w-auto sm:max-w-[40%]" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
-                  {VIEWS.filter((v) => v.value !== 'calendar').map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
+                  {VIEWS.filter((v) => v.value !== 'calendar').map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
                 </select>
                 <span ref={setColumnsSlot} className="shrink-0" />
               </div>
@@ -701,10 +716,11 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             rows={shown}
             columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(160 + (flat ? 44 : 0), shown.length + groupCount, 640)}
-            on={{ cellValueChanged: onCellChanged, rangeChanged: onRange, selectionChanged: (r: TaskRow[]) => { pickedRef.current = r.map((x) => x.id); setPicked(pickedRef.current); } }}
+            on={{ filterChanged: quick.onFilterChanged, cellValueChanged: onCellChanged, rangeChanged: onRange, selectionChanged: (r: TaskRow[]) => { pickedRef.current = r.map((x) => x.id); setPicked(pickedRef.current); } }}
             reveal={reveal}
             onReady={(g) => {
               gridRef.current = g;
+              quick.onReady(g);
               // A rebuilt grid (e.g. after the team changes) keeps the ticks.
               // `selected` and `_render*` are lattice-grid internals.
               const gi = g as unknown as { selected?: Set<string>; _renderHeader?: () => void; _renderRows?: () => void };

@@ -43,7 +43,7 @@ An item's Journal section lists only the entries you're allowed to read, so a me
 
 The journal opens as a **Feed**: each entry is a post with who wrote it, the date, who sees it (**Everyone**, **Only me** or **Shared with** a number of people), its text and links to what it mentions. Tap **Open** (or **Open to edit** on your own) to read or change it right under the post. Tap **Table** for the same entries as a table; your choice is remembered on your device.
 
-The **All**, **Mine**, **Shared with me** and **Everyone on the project** chips narrow the list. To find entries by a word, tap **Table** and type it in **Search** at the top of the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
+The **All**, **Mine**, **Shared with me** and **Everyone on the project** chips narrow the list. In the table they set its own column filters (**Written by** for Mine, **Who sees it** for the others), so you can see and change them under the column headers. To find entries by a word, tap **Table** and type it in **Search** at the top of the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
 
 The project's **Overview** shows the latest entries you can see.
 

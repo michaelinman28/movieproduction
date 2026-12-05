@@ -1,3 +1,4 @@
+import { useQuickFilters } from '../lib/quickFilters';
 import { LocationMap } from './LocationMap';
 import { NewItemForm } from './NewItemForm';
 import { Icon } from './Icon';
@@ -60,7 +61,13 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showUnused, setShowUnused] = useState(readShow);
+  // Hiding the ones not in use is the table's own Status filter (everything but Not using).
+  const unusedFilter = useQuickFilters({
+    all: {},
+    hide: { status: { type: 'set', values: LOCATION_STATUSES.filter((x) => x.value !== 'not_using').map((x) => x.label) } },
+  }, readShow() ? 'all' : 'hide');
+  const showUnused = unusedFilter.value !== 'hide';
+  const setShowUnused = (on: boolean) => unusedFilter.pick(on ? 'all' : 'hide');
   function toggleUnused(on: boolean) {
     setShowUnused(on);
     try { if (on) localStorage.setItem(SHOW_KEY, '1'); else localStorage.removeItem(SHOW_KEY); } catch { /* storage unavailable */ }
@@ -80,7 +87,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
   const fs = useTableFullScreen('mp-locations-full', { what: 'locations', section: 'project.locations', refresh: onChanged, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add location', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
-  const rows = useMemo(() => locations.filter((l) => showUnused || l.status !== 'not_using').map(toRow), [locations, showUnused]);
+  const rows = useMemo(() => locations.map(toRow), [locations]);
   const options = useMemo(() => ({
     rowId: (r: LocationRow) => r.id,
     toolbar: {}, groupPanel: false, statusBar: false,
@@ -197,8 +204,8 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
           onOpen={(id) => { if (id === selectedId) { scrollToForm(id); return; } if (confirmDiscard()) open(id); }} />}
         <FullScreenTable fs={fs} title="Locations" summary={locations.length ? `${locations.length - unused} in use${unused ? `, ${unused} not` : ''}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
-            on={{ cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
+          <LatticeGrid stateId="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; unusedFilter.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+            on={{ filterChanged: unusedFilter.onFilterChanged, cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
           )}
         </FullScreenTable>
         {adding && !selected && !fs.full && (

@@ -70,6 +70,6 @@ In its form, tap **Delete task**. Its sub-tasks are deleted with it.
 
 ## More
 
-- [Task views](/help/project/task-views): Overdue, grouped lists and My tasks.
+- [Task views](/help/project/task-views): grouped lists and the Mine, Overdue and Blocked filters.
 - [Calendar and Gantt chart](/help/project/calendar-and-gantt).
 - [Task categories and tags](/help/company/task-categories-and-tags).

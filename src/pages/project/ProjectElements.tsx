@@ -8,6 +8,7 @@ import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { FilterChips } from '../../components/Segmented';
+import { useQuickFilters } from '../../lib/quickFilters';
 import { NewItemForm } from '../../components/NewItemForm';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -117,15 +118,15 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
     characterId: e.character_id, ownerId: e.owner_id, locationId: e.location_id, sceneIds: e.scenes.map((l) => l.scene_id),
   })), [elements, catById, charById, sceneById, nameOf, locations]);
 
-  // Category chips above the table show one category at a time.
-  const [catFilter, setCatFilter] = useState('');
+  // Category chips above the table set its Category column's filter to one category.
   const usedCats = useMemo(() => {
     const n = new Map<string, number>();
     for (const r of rows) n.set(r.category, (n.get(r.category) ?? 0) + 1);
     const order = categories.map((c) => c.name);
     return [...n.entries()].sort((a, b) => (a[0] ? order.indexOf(a[0]) : 1e6) - (b[0] ? order.indexOf(b[0]) : 1e6));
   }, [rows, categories]);
-  const shownRows = useMemo(() => (catFilter && usedCats.some(([c]) => c === catFilter) ? rows.filter((r) => r.category === catFilter) : rows), [rows, catFilter, usedCats]);
+  const catChips = useQuickFilters(Object.fromEntries([['all', {}],
+    ...usedCats.map(([name]) => [`c:${name}`, { category: { type: 'set', values: [name || '(Blanks)'] } }])]), 'all');
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-elements-full', { what: 'elements', section: 'project.elements', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add element', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
@@ -286,13 +287,14 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
         )}
         <div className="flex flex-col gap-4">
           {usedCats.length > 1 && (
-            <FilterChips label="Show a category" value={catFilter} onChange={setCatFilter}
-              options={[{ value: '', label: 'All', count: rows.length }, ...usedCats.map(([name, n]) => ({ value: name, label: name || 'No category', count: n }))]} />
+            <FilterChips label="Show a category" value={catChips.value ?? 'custom'} onChange={catChips.pick}
+              options={[{ value: 'all', label: 'All', count: rows.length }, ...usedCats.map(([name, n]) => ({ value: `c:${name}`, label: name || 'No category', count: n }))]} />
           )}
           <FullScreenTable fs={fs} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.elements" options={options} rows={shownRows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            <LatticeGrid stateId="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; catChips.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
               on={{
+                filterChanged: catChips.onFilterChanged,
                 cellValueChanged: saveCell,
                 selectionChanged: (r: ElementRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
               }} />

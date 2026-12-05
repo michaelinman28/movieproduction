@@ -15,12 +15,12 @@ The project's pages are in five areas: **Overview**, **Plan**, **Story**, **Shoo
 
 ## Your tasks
 
-1. On the Overview, tap **Open your tasks** under **For you**. (Or open **Tasks** and tap **Mine**.) You see only what's assigned to you, soonest due first.
+1. On the Overview, tap **Open your tasks** under **For you**. (Or open **Tasks** and tap **Mine**.) You see only what's assigned to you.
 2. Your tasks are also listed under **For you**: tap one to open it.
 3. Tap a task to open its form under the table. Change its status, add a note, or tick its sub-tasks done.
 4. Tap **Save** to keep changes made in the form. Changes typed straight into the table are saved as soon as you finish.
 
-A task turns red once it's overdue. The **Overdue** view lists every late task on the project.
+A task turns red once it's overdue. The **Overdue** chip on Tasks filters the table to every late task on the project.
 
 ## Scenes, locations and elements
 

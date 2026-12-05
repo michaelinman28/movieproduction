@@ -37,7 +37,7 @@ While script import is on, the form also lists where the location is highlighted
 
 ## Not using
 
-Locations marked **Not using** are hidden from the list and aren't offered for tasks. Tick **Show the ones we're not using** to see them again.
+Locations marked **Not using** are hidden from the list and aren't offered for tasks. Hiding them is the table's **Status** filter (everything but Not using): tick **Show the ones we're not using**, or change the Status filter, to see them again.
 
 ## Where locations show up
 
