@@ -234,8 +234,12 @@
 .pinned-action .pinned-icon:hover:not(:disabled) { background: var(--color-accent-soft); }
 .pinned-action .pinned-icon:disabled { color: var(--color-line); cursor: default; }
 /* The open form's name between ‹ and ›: a fixed width (shrinking on narrow screens), so the arrows don't move. */
-.pinned-action .pinned-name { width: 16rem; flex-shrink: 1; }
-@media (max-width: 639px) { .pinned-action .pinned-name { width: 9rem; } }
+.pinned-action .pinned-name { width: 9rem; flex-shrink: 1; }
+@media (min-width: 640px) {
+  /* Centered over the working area (left set from it); narrower on small iPads so it clears Back and Save. */
+  .pinned-action .pinned-center { position: absolute; top: 50%; margin: 0; transform: translate(-50%, -50%); }
+  .pinned-action .pinned-name { width: clamp(6rem, calc(100vw - 40rem), 16rem); }
+}
 
 /* Pick-list column filters open a tick list; show a caret so they read as dropdowns. */
 .lg-ff-set { position: relative; padding-right: 1.25rem !important; text-align: left; }

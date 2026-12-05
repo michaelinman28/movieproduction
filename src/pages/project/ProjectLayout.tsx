@@ -217,7 +217,7 @@ export function ProjectLayout() {
             </ul>
           </div>
         </nav>
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-6" data-work-area>
           {error && <p className="error">{error}</p>}
           <Outlet context={ctx} />
         </div>
