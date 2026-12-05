@@ -23,7 +23,7 @@ import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { itemPath } from '../../lib/links';
 import { emailProblem, formatPhone, phoneOrThrow } from '../../lib/contact';
-import { InviteButtons } from '../../components/InviteButtons';
+import { InviteAllButton, InviteButtons } from '../../components/InviteButtons';
 import { useProject } from './ProjectLayout';
 import { ItemMentions } from '../../components/ItemMentions';
 
@@ -215,12 +215,18 @@ export function ProjectTeam() {
     scrollToForm(id);
   });
 
+  const notJoined = team.filter((t) => t.profile.has_account === false).map((t) => ({ name: displayName(t.profile), email: t.profile.email ?? '' }));
+
   return (
     <>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`}>
+      <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}${notJoined.length ? ` · ${notJoined.length} ${notJoined.length === 1 ? 'has' : 'have'} no login yet` : ''}`}
+        actions={<>
+          <Link to={`/companies/${project.company_id}/roles`} className="btn btn-tonal !w-auto no-underline">Roles</Link>
+          {isAdmin && <InviteAllButton people={notJoined} company={project.company?.name ?? ''} project={project.name} sentFor={{ project_id: projectId }} />}
+        </>}>
         {isAdmin && (
           available.length ? (
             <form className="form-row mb-2" onSubmit={assign}>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PageHead } from '../../lib/pageHead';
 import { Link, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
-import { api, type CompanyMember, type Location, type Project, type ProjectDetail, type ProjectMember, type ProjectType } from '../../lib/api';
+import { api, DATA_CHANGED, type CompanyMember, type Location, type Project, type ProjectDetail, type ProjectMember, type ProjectType } from '../../lib/api';
 import { errorText, statusLabel } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
 import type { IconName } from '../../lib/iconPaths';
@@ -86,6 +86,7 @@ export const showSpending = (p: ProjectDetail) => !!p.company.budgeting_enabled 
 export function ProjectLayout() {
   const { projectId = '' } = useParams();
   const [headSlot, setHeadSlot] = useState<HTMLParagraphElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [companyMembers, setCompanyMembers] = useState<CompanyMember[]>([]);
   const [team, setTeam] = useState<ProjectMember[]>([]);
@@ -124,10 +125,24 @@ export function ProjectLayout() {
     api.projectTypes(project.company_id).then(setTypes).catch(() => {});
   }, [project?.company_id]); // eslint-disable-line react-hooks/exhaustive-deps
   const typeName = (id?: string | null) => types.find((t) => t.id === id)?.name;
+  // The counts beside each page in the menu, refreshed after any change.
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    let live = true;
+    const get = () => api.projectCounts(projectId).then((c) => { if (live) setCounts(c); }).catch(() => {});
+    get();
+    let timer = 0;
+    const later = () => { window.clearTimeout(timer); timer = window.setTimeout(get, 1500); };
+    window.addEventListener(DATA_CHANGED, later);
+    return () => { live = false; window.clearTimeout(timer); window.removeEventListener(DATA_CHANGED, later); };
+  }, [projectId]);
 
   const base = `/projects/${projectId}`;
   const ctx: ProjectContext | null = project && { project, projectId, isAdmin: Boolean(project.can_manage), team, companyMembers, roles, locations, reload, reloadLocations };
-  const hubs = ctx ? navHubs(ctx, base) : [];
+  const hubs = ctx ? navHubs(ctx, base).map((h) => ({ ...h, pages: h.pages.map((pg) => {
+    const k = pg.to.slice(base.length + 1).replace(/-/g, '_') as keyof typeof counts;
+    return counts && counts[k] != null ? { ...pg, count: counts[k] } : pg;
+  }) })) : [];
   // The app shell (drawer, rail, bottom bar, tabs) shows this project's areas while it's open.
   useEffect(() => {
     if (!ctx) return;
@@ -140,7 +155,7 @@ export function ProjectLayout() {
       company: companyLinks(ctx, company),
       projects: projects.filter((p) => p.id !== projectId).map((p) => ({ to: `/projects/${p.id}`, name: p.name, sub: [typeName(p.project_type_id), statusLabel(p.status)].filter(Boolean).join(' · ') })),
     });
-  }, [project, projects, types, ctx?.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project, projects, types, ctx?.isAdmin, counts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setShellNav(null), []);
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
@@ -154,15 +169,18 @@ export function ProjectLayout() {
   return (
     <div className="flex min-w-0 flex-col gap-5" data-work-area>
       {/* The page's heading: the project on its Overview, else the page's name (the top bar names the project). */}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-col gap-1">
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {pageTitle}
           {onOverview && <span className="rounded-lg bg-secondary-c px-2.5 py-1 text-sm font-medium tracking-normal text-on-secondary-c" style={{ fontStretch: '100%' }}>{statusLabel(project.status)}</span>}
         </h1>
         <p ref={setHeadSlot} className="page-sub empty:hidden" />
       </div>
+        <div ref={setActionsSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
+      </div>
       {error && <p className="error">{error}</p>}
-      <PageHead.Provider value={{ title: onOverview ? '' : pageTitle, slot: headSlot }}>
+      <PageHead.Provider value={{ title: onOverview ? '' : pageTitle, slot: headSlot, actionsSlot }}>
         <Outlet context={ctx} />
       </PageHead.Provider>
     </div>

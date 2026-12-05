@@ -249,6 +249,26 @@ projects.openapi(createRoute({
   return c.body(null, 204);
 });
 
+// ---- How many of each thing (the menu's counts) ------------------------------------------------
+projects.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/counts', tags: ['Projects'], security: secured,
+  summary: 'How many tasks, people, scenes, characters, elements, shoot days and locations the project has',
+  description: 'For the counts beside each page in the menu. Open tasks only (not done); locations in use only.',
+  request: { params: IdParam },
+  responses: { 200: ok(z.object({ tasks: z.number(), team: z.number(), scenes: z.number(), characters: z.number(), elements: z.number(), shoot_days: z.number(), locations: z.number() }).openapi('ProjectCounts')), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { id } = c.req.valid('param');
+  // deno-lint-ignore no-explicit-any
+  const n = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; };
+  const head = (t: string) => db.from(t).select('*', { count: 'exact', head: true }).eq('project_id', id);
+  const [tasks, team, scenes, characters, elements, shoot_days, locations] = await Promise.all([
+    n(head('tasks').neq('status', 'done')), n(head('project_members')), n(head('scenes').neq('status', 'omitted')), n(head('characters')),
+    n(head('elements')), n(head('shoot_days')), n(head('project_locations').neq('status', 'not_using')),
+  ]);
+  return send(c, { tasks, team, scenes, characters, elements, shoot_days, locations }, 200);
+});
+
 // ---- Project phases (the Overview's timeline) ------------------------------------------------
 const phaseTags = ['Project phases'];
 

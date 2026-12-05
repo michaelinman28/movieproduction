@@ -49,3 +49,38 @@ export function InviteButtons({ info, sentFor }: { info: Omit<InviteInfo, 'from'
     </div>
   );
 }
+
+/**
+ * Team's "Invite all not joined": one invite each, from the app, to everyone on the project
+ * who hasn't signed up yet. Shown to admins while the app can send email.
+ */
+export function InviteAllButton({ people, company, project, sentFor }: {
+  people: { name: string; email: string }[]; company: string; project?: string; sentFor: { company_id?: string; project_id?: string };
+}) {
+  const emailOn = useEmailOn();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const to = people.filter((p) => p.email);
+  if (!emailOn || !to.length) return null;
+  async function send() {
+    if (!window.confirm(`Send an invite to ${to.length} ${to.length === 1 ? 'person' : 'people'} who haven't joined yet?`)) return;
+    setBusy(true); setNote(null);
+    try {
+      const from = await myName();
+      await sendFromApp(to.map((p) => {
+        const info: InviteInfo = { name: p.name, email: p.email, company, project, from: from || undefined };
+        return { to: [p.email], subject: inviteSubject(info), text: inviteBody(info) };
+      }), sentFor);
+      setNote({ ok: true, text: `Invites sent to ${to.length} ${to.length === 1 ? 'person' : 'people'}.` });
+    } catch (e) { setNote({ ok: false, text: errorText(e) }); }
+    setBusy(false);
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn btn-secondary !w-auto" onClick={send} disabled={busy} title="Email an invite to everyone on the project who hasn't signed up yet">
+        {busy ? 'Sending…' : `Invite all not joined (${to.length})`}
+      </button>
+      {note && <span className={note.ok ? 'notice' : 'error'}>{note.text}</span>}
+    </span>
+  );
+}

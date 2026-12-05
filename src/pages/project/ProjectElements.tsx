@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
@@ -241,12 +242,8 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
 
   return (
     <div className="flex flex-col gap-4">
-      {isAdmin && (
-        <div className="flex justify-end -mb-2">
-          <Link to={`/projects/${projectId}/elements/setup`} className="btn btn-tonal !w-auto no-underline" title="Element categories">Setup</Link>
-        </div>
-      )}
-      <Section id="project.elements" title="Elements" summary={summary}>
+      <Section id="project.elements" title="Elements" summary={summary}
+        actions={isAdmin ? <Link to={`/projects/${projectId}/elements/setup`} className="btn btn-secondary !w-auto no-underline" title="Element categories and their colours"><Icon name="tune" size={18} />Setup</Link> : undefined}>
         <form className="form-row mb-2" onSubmit={add}>
           <input className="field" placeholder="New element, e.g. Hero drone" aria-label="New element's name" value={newName} maxLength={100}
             onChange={(e) => setNewName(e.target.value)} required />

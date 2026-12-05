@@ -5,5 +5,5 @@ import { createContext, useContext } from 'react';
  * section with the same title as the page (Tasks on Tasks) shows no heading of its own:
  * its summary moves up under the page heading, as in the Material design.
  */
-export const PageHead = createContext<{ title: string; slot: HTMLElement | null } | null>(null);
+export const PageHead = createContext<{ title: string; slot: HTMLElement | null; actionsSlot?: HTMLElement | null } | null>(null);
 export const usePageHead = () => useContext(PageHead);

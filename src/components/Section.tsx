@@ -68,8 +68,9 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   if (head && level === 'h2' && head.title.trim().toLowerCase() === title.trim().toLowerCase()) {
     return (
       <section className={`mp-sec mp-sec-lead flex flex-col ${className}`} data-pin-scope aria-label={title}>
-        {head.slot && (summary != null || actions || titleAction) && createPortal(
-          <>{summary != null && <span>{summary}</span>}{titleAction}{actions && <span className="flex items-center gap-2">{actions}</span>}</>, head.slot)}
+        {head.slot && (summary != null || titleAction || (actions && !head.actionsSlot)) && createPortal(
+          <>{summary != null && <span>{summary}</span>}{titleAction}{actions && !head.actionsSlot && <span className="flex items-center gap-2">{actions}</span>}</>, head.slot)}
+        {head.actionsSlot && actions && createPortal(actions, head.actionsSlot)}
         <div className={bodyClassName}>{children}</div>
       </section>
     );

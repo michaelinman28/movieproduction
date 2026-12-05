@@ -1306,6 +1306,41 @@
           }
         }
       },
+      "ProjectCounts": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "number"
+          },
+          "team": {
+            "type": "number"
+          },
+          "scenes": {
+            "type": "number"
+          },
+          "characters": {
+            "type": "number"
+          },
+          "elements": {
+            "type": "number"
+          },
+          "shoot_days": {
+            "type": "number"
+          },
+          "locations": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tasks",
+          "team",
+          "scenes",
+          "characters",
+          "elements",
+          "shoot_days",
+          "locations"
+        ]
+      },
       "ProjectPhase": {
         "type": "object",
         "properties": {
@@ -11549,6 +11584,54 @@
           },
           "404": {
             "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/counts": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "How many tasks, people, scenes, characters, elements, shoot days and locations the project has",
+        "description": "For the counts beside each page in the menu. Open tasks only (not done); locations in use only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
             "content": {
               "application/json": {
                 "schema": {
