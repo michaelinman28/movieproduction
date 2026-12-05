@@ -152,6 +152,8 @@ export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'descripti
 export type { DayPart, TaskPriority, TaskStatus };
 export interface Task extends TaskRow { tag_ids: string[] }
 /** A kind of project (Short, Feature…), from the company's list that admins manage. */
+export interface ProjectPhase { id: string; project_id: string; name: string; start_date: string; end_date: string; sort_order: number; created_at: string }
+export type ProjectPhaseInput = { name: string; start_date: string; end_date: string; sort_order?: number };
 export interface ProjectType { id: string; company_id: string; name: string; sort_order: number; projects: number }
 export interface TaskCategory { id: string; company_id: string; name: string; sort_order: number; tasks: number }
 export interface TaskTag { id: string; company_id: string; name: string; tasks: number; /** How many journal entries use it. */ entries?: number }
@@ -175,7 +177,7 @@ export type BudgetAlertKind = 'budget_warning' | 'budget_over' | 'budget_project
 export interface BudgetAlertSettings { warn: number | null; over: number; projected: boolean }
 /** One of your alerts: a journal entry someone shared with you, or a task given to you. */
 export interface Alert {
-  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed' | BudgetAlertKind; project_id: string | null; project_name: string | null;
+  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed' | 'call_reminder' | BudgetAlertKind; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
   open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash' | 'funding'; id: string };
@@ -655,6 +657,10 @@ export const api = {
   updateVendor: (id: string, b: VendorInput) => call<Vendor>('PATCH', `/vendors/${enc(id)}`, b),
   deleteVendor: (id: string) => call<void>('DELETE', `/vendors/${enc(id)}`),
   importBudget: (budgetId: string, rows: BudgetImportRow[]) => call<{ categories: number; accounts: number; lines: number }>('POST', `/budgets/${enc(budgetId)}/import`, { rows }),
+  phases: (projectId: string) => call<ProjectPhase[]>('GET', `/projects/${enc(projectId)}/phases`),
+  addPhase: (projectId: string, p: ProjectPhaseInput) => call<ProjectPhase>('POST', `/projects/${enc(projectId)}/phases`, p),
+  updatePhase: (id: string, p: Partial<ProjectPhaseInput>) => call<ProjectPhase>('PATCH', `/phases/${enc(id)}`, p),
+  deletePhase: (id: string) => call<void>('DELETE', `/phases/${enc(id)}`),
   projectTypes: (companyId: string) => call<ProjectType[]>('GET', `/companies/${enc(companyId)}/project-types`),
   createProjectType: (companyId: string, name: string) => call<ProjectType>('POST', `/companies/${enc(companyId)}/project-types`, { name }),
   updateProjectType: (id: string, b: { name?: string; sort_order?: number }) => call<ProjectType>('PATCH', `/project-types/${enc(id)}`, b),
@@ -737,6 +743,7 @@ export const api = {
   deleteShot: (id: string) => call<void>('DELETE', `/shots/${enc(id)}`),
   orderShots: (sceneId: string, ids: string[]) => call<void>('PUT', `/scenes/${enc(sceneId)}/shot-order`, { ids }),
 
+  remindUnconfirmed: (dayId: string) => call<{ reminded: number }>('POST', `/shoot-days/${enc(dayId)}/remind`),
   shootDays: (projectId: string) => call<ShootDay[]>('GET', `/projects/${enc(projectId)}/shoot-days`),
   createShootDay: (projectId: string, b: ShootDayInput & { shoot_date: string }) => call<ShootDay>('POST', `/projects/${enc(projectId)}/shoot-days`, b),
   updateShootDay: (id: string, b: ShootDayInput) => call<ShootDay>('PATCH', `/shoot-days/${enc(id)}`, b),

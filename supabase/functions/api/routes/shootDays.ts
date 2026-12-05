@@ -318,6 +318,19 @@ shootDays.openapi(createRoute({
 });
 
 shootDays.openapi(createRoute({
+  method: 'post', path: '/shoot-days/{id}/remind', tags: sheetTags, security: secured,
+  summary: "Remind everyone called that day who hasn't confirmed the latest call sheet",
+  description: 'Each gets an alert (and an email, if they have alert emails on) that opens the day. Returns how many were reminded.',
+  request: { params: IdParam },
+  responses: { 200: ok(z.object({ reminded: z.number().int() })), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const r = await db.rpc('remind_unconfirmed', { day: c.req.valid('param').id });
+  if (r.error) fail(r.error);
+  return send(c, { reminded: Number(r.data ?? 0) }, 200);
+});
+
+shootDays.openapi(createRoute({
   method: 'post', path: '/shoot-days/{id}/viewed', tags: sheetTags, security: secured,
   summary: 'Record that you opened the sent call sheet',
   request: { params: IdParam },

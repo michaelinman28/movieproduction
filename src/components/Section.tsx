@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Icon } from './Icon';
 
 // '1' closed, '0' opened by hand; nothing stored means the section's default.
 const read = (key: string, byDefault: boolean) => {
@@ -60,10 +61,10 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   }, [id, key, defaultCollapsed, startClosed]);
 
   return (
-    <section className={`flex flex-col ${className}`} data-pin-scope>
+    <section className={`mp-sec mp-sec-${level} flex flex-col ${className}`} data-pin-scope>
       <Heading className={`m-0 ${actions || titleAction ? 'flex items-center gap-2' : ''}`}>
         <button type="button" className={`section-toggle ${level === 'h4' ? 'section-toggle-sm' : ''} ${titleAction ? 'shrink-0' : ''}`} style={titleAction ? { width: 'auto' } : undefined} aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
-          <span className={`section-chevron ${collapsed ? '' : 'section-chevron-open'}`} aria-hidden="true">▸</span>
+          <span className={`section-chevron ${collapsed ? '' : 'section-chevron-open'}`} aria-hidden="true"><Icon name="expand_more" size={level === 'h4' ? 20 : 24} /></span>
           <span>{title}</span>
           {!titleAction && summary != null && <span className="section-summary">{summary}</span>}
         </button>

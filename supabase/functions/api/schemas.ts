@@ -227,6 +227,23 @@ export const ProjectTypeInput = z.object({
 
 export const ProjectTypeUpdate = ProjectTypeInput.partial().openapi('ProjectTypeUpdate');
 
+export const ProjectPhase = z.object({
+  id: Uuid,
+  project_id: Uuid,
+  name: z.string().openapi({ example: 'Pre-production' }),
+  start_date: date,
+  end_date: date,
+  sort_order: z.number().int(),
+  created_at: z.string(),
+}).openapi('ProjectPhase');
+export const ProjectPhaseInput = z.object({
+  name: z.string().trim().min(1).max(60).openapi({ example: 'Pre-production' }),
+  start_date: date,
+  end_date: date,
+  sort_order: z.number().int().optional(),
+}).openapi('ProjectPhaseInput');
+export const ProjectPhaseUpdate = ProjectPhaseInput.partial().openapi('ProjectPhaseUpdate');
+
 export const ProjectMember = z.object({
   user_id: Uuid,
   joined_at: z.string(),
@@ -974,7 +991,7 @@ export const ExpenseStatus = z.enum(['submitted', 'approved', 'paid', 'rejected'
 });
 export const Alert = z.object({
   id: Uuid,
-  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed', 'budget_warning', 'budget_over', 'budget_projected']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account\'s actual + committed reached the project\'s warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget' }),
+  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed', 'budget_warning', 'budget_over', 'budget_projected', 'call_reminder']).openapi({ description: 'call_reminder: someone asked you to confirm your call for a shoot day; journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account\'s actual + committed reached the project\'s warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget' }),
   project_id: Uuid.nullable(),
   project_name: nullableText,
   item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),

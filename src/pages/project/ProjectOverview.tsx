@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { PhaseTimeline, UpNext } from './OverviewTop';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Section, openSection } from '../../components/Section';
 import { scrollToForm } from '../../lib/reveal';
@@ -155,6 +156,11 @@ export function ProjectOverview() {
           tasks={tasks} scenes={scenes} days={days} locations={locations}
           budget={seesBudget ? (budget === undefined ? true : !!budget) : undefined} />
       )}
+      {nextDay && (
+        <UpNext day={nextDay} scenes={scenes ?? []} projectId={projectId}
+          places={nextDay.location_ids.map((id) => locations.find((l) => l.id === id)).filter((l): l is Location => !!l)} />
+      )}
+      <PhaseTimeline project={project} isAdmin={isAdmin} />
       <ForYou me={me} projectId={projectId} tasks={tasks} daysAhead={daysAhead} locations={locations} />
 
       <Section id="project.glance" title="At a glance">

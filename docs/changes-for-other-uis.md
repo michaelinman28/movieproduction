@@ -1,0 +1,15 @@
+# Changes for other UIs (Material redesign)
+
+The Material redesign (one PR) needed some new data and API routes. They're **already live**
+(database migrations applied and the API deployed) and only add things, so any other UI,
+including today's, keeps working and can adopt them when it wants.
+
+| When | What | Database | API |
+|---|---|---|---|
+| 2026-12-05 | **Project phases**: the dated phases (Development, Pre-production, Shoot, Post, Delivery…) shown as the Overview's timeline. Everyone on the project sees them; company admins change them. Audited. | `project_phases` (migration `20261205000000_project_phases.sql`) | `GET/POST /projects/{id}/phases`, `PATCH/DELETE /phases/{id}` |
+| 2026-12-05 | **Call reminders**: "Remind the N" on the Up next card alerts everyone called that day who hasn't confirmed the latest call sheet (alert kind `call_reminder`, also in alert emails). | `remind_unconfirmed(day)`; alert kind `call_reminder` (migration `20261205010000_call_reminders.sql`) | `POST /shoot-days/{id}/remind` → `{ reminded }`; alerts now include `call_reminder` (opens the day) |
+
+UI-only pieces (no data change) that another UI may want to copy: the app shell
+(bottom bar, rail, drawer, tabs), global search, quick add, the page + button, the Up next
+card, shoot day rows, the Stripboard (built on the existing shoot day schedules), the
+Element setup and Cost report pages.

@@ -35,6 +35,7 @@ async function present(db: Db, rows: Row[]) {
     if (r.kind === 'task_assigned') return kind === 'task' ? [r.item_id] : [];
     if (r.kind === 'expense_submitted' || r.kind === 'expense_reviewed') return kind === 'expense' ? [r.item_id] : [];
     if (budgetKinds.has(r.kind)) return kind === 'budget' ? [r.item_id] : [];
+    if (r.kind === 'call_reminder') return kind === 'shoot_day' ? [r.item_id] : [];
     return r.source === kind && r.target_id ? [r.target_id] : [];
   }))];
   const pick = (table: string, kind: string, cols: string) => {
@@ -107,6 +108,10 @@ async function present(db: Db, rows: Row[]) {
     if (budgetKinds.has(r.kind)) {
       const a = named.budget.get(r.item_id);
       return a && figures.has(r.item_id) ? { kind: 'budget', id: r.item_id, label: nameOf('budget', a) } : null;
+    }
+    if (r.kind === 'call_reminder') {
+      const d = named.shoot_day.get(r.item_id);
+      return d ? { kind: 'shoot_day', id: r.item_id, label: nameOf('shoot_day', d) } : null;
     }
     if (r.kind === 'task_assigned') return named.task.has(r.item_id) ? { kind: 'task', id: r.item_id, label: named.task.get(r.item_id)!.title } : null;
     if (r.kind === 'expense_submitted' || r.kind === 'expense_reviewed') {
