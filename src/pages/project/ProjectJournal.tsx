@@ -1,7 +1,9 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
+import { FilterChips, Segmented } from '../../components/Segmented';
 import { ItemHistory } from '../../components/ItemHistory';
 import { JournalText } from '../../components/JournalText';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/LatticeGrid';
@@ -64,6 +66,9 @@ export function ProjectJournal() {
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [show, setShow] = useState<Show>('all');
+  // The feed (the Material design's default: each entry as a post) or the table; kept on this device.
+  const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-journal-view') === 'table' ? 'table' : 'feed'; } catch { return 'feed'; } });
+  const setView = (v: 'feed' | 'table') => { setViewState(v); try { localStorage.setItem('mp-journal-view', v); } catch { /* storage unavailable */ } };
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const mentionables = useMentionables(projectId, team, locations);
@@ -272,14 +277,16 @@ export function ProjectJournal() {
         </form>
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}
-        <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Show">
-          {SHOWS.map((s) => (
-            <button key={s.value} type="button" className={`rt-btn ${show === s.value ? 'rt-btn-on' : ''}`} aria-pressed={show === s.value} onClick={() => setShow(s.value)}>
-              {s.label} <span className="ml-1 text-muted">{counts[s.value]}</span>
-            </button>
-          ))}
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <FilterChips label="Show" value={show} onChange={setShow} options={SHOWS.map((x) => ({ ...x, count: counts[x.value] }))} />
+          {entries.length > 0 && !fs.full && (
+            <Segmented label="Show entries as" value={view} onChange={(v) => { if (confirmDiscard()) { setSelectedId(null); setView(v); } }}
+              options={[{ value: 'feed', label: 'Feed', icon: 'view_agenda' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+          )}
         </div>
-        {entries.length > 0 ? (
+        {entries.length > 0 && view === 'feed' && !fs.full ? (
+          <p className="hint mb-2">Tap an entry to read all of it, or to change it if it's yours.</p>
+        ) : entries.length > 0 ? (
           <TableHint more="Select an entry to read it, or to write and format it if it's yours. Tap Who sees it or Shared with to pick from its list. Double-tap (or double-click) a date, title or tags to type a change. You can only change your own entries. Filter Mentions to see every entry about one scene, day or person.">
             Type in Quick filter to find entries by any word, or select one to read it.
           </TableHint>
@@ -289,6 +296,42 @@ export function ProjectJournal() {
             <p>Tap Add entry to write the first one. A title is optional.</p>
           </EmptyStart>
         )}
+        {view === 'feed' && !fs.full && entries.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {!shown.length && <p className="text-muted">No entries to show.</p>}
+            {[...shown].sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at)).map((e) => (
+              <div key={e.id} className="flex flex-col gap-3">
+                <article className={`card journal-post ${selectedId === e.id ? 'on' : ''}`}>
+                  <header className="flex items-start gap-3">
+                    <span className="avatar-sm" aria-hidden="true">{initialsOf(displayName(e.author))}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <b>{displayName(e.author)}{e.author_id === me ? ' (you)' : ''}</b>
+                      <small className="text-muted">{longDate(e.entry_date)}</small>
+                    </span>
+                    <span className={`chip-status ${e.visibility === 'public' ? 'ok' : ''}`}>
+                      {e.visibility === 'public' ? 'Everyone' : e.shared_with.length ? `Shared with ${e.shared_with.length}` : e.author_id === me ? 'Only me' : 'Shared with you'}
+                    </span>
+                  </header>
+                  {e.title && <h3 className="m-0 text-lg font-semibold">{e.title}</h3>}
+                  <div className="journal-body"><JournalText html={e.body} projectId={projectId} mentionables={mentionables} /></div>
+                  {e.tag_ids.length > 0 && <p className="m-0 text-sm text-muted">{e.tag_ids.map((id) => tagName.get(id)).filter(Boolean).join(', ')}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <MentionChips html={e.body} projectId={projectId} mentionables={mentionables} />
+                    <button type="button" className="btn btn-secondary !w-auto" aria-expanded={selectedId === e.id}
+                      onClick={() => { if (selectedId === e.id) { if (confirmDiscard()) setSelectedId(null); } else if (confirmDiscard()) open(e.id); }}>
+                      {selectedId === e.id ? 'Close' : e.author_id === me ? 'Open to edit' : 'Open'}
+                    </button>
+                  </div>
+                </article>
+                {selected?.id === e.id && (
+                  <EntryPanel key={selected.id} entry={selected} me={me} isAdmin={isAdmin} companyId={project.company_id} projectId={projectId}
+                    people={people} tags={tags} mentionables={mentionables} run={run} onDeleted={() => setSelectedId(null)} />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {(view === 'table' || fs.full) && (
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
@@ -304,6 +347,7 @@ export function ProjectJournal() {
               people={people} tags={tags} mentionables={mentionables} run={run} onDeleted={() => setSelectedId(null)} />
           )}
         </div>
+        )}
       </Section>
     </div>
   );
@@ -332,6 +376,23 @@ function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags,
 }
 
 /** The items an entry mentions, each linking to its page. */
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+
+/** What an entry mentions, as small link chips under a post in the feed. */
+function MentionChips({ html, projectId, mentionables }: { html: string; projectId: string; mentionables: Mentionable[] | null }) {
+  const byKey = new Map((mentionables ?? []).map((m) => [m.key, m]));
+  const list = mentionsIn(html).filter((m) => m.kind !== 'person' && byKey.has(m.key));
+  if (!list.length) return <span />;
+  return (
+    <span className="flex flex-wrap gap-2">
+      {list.map((m) => {
+        const to = mentionPath(projectId, m.kind, m.id);
+        return to ? <Link key={m.key} to={to} className="chip no-underline"><Icon name="link" size={16} />{mentionName(m.kind, byKey.get(m.key)!.label)}</Link> : null;
+      })}
+    </span>
+  );
+}
+
 function MentionList({ html, projectId, mentionables }: { html: string; projectId: string; mentionables: Mentionable[] | null }) {
   const list = mentionsIn(html);
   const byKey = new Map((mentionables ?? []).map((m) => [m.key, m]));

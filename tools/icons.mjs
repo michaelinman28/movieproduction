@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const NAMES = `account_balance_wallet add add_a_photo add_business add_card add_location_alt add_task alarm alternate_email arrow_back arrow_drop_down
 arrow_forward arrow_outward assignment attach_file auto_awesome auto_stories badge bar_chart bedtime block business calendar_month call category check
 check_circle checklist chevron_left chevron_right child_care close compare compare_arrows content_copy dark_mode delete delete_sweep description done_all
-drag_indicator grid_view edit edit_calendar edit_note error event expand_less expand_more filter_alt flag forward_to_inbox fullscreen fullscreen_exit groups help history
+drag_indicator grid_view view_agenda edit edit_calendar edit_note error event expand_less expand_more filter_alt flag forward_to_inbox fullscreen fullscreen_exit groups help history
 history_edu how_to_reg info keyboard label left_panel_close left_panel_open light_mode link local_parking location_on lock lock_open login logout mail
 manage_history map menu menu_book more_vert movie note_add notifications notifications_active open_in_new partly_cloudy_day payments person person_add
 picture_as_pdf print priority_high public push_pin radio_button_checked receipt receipt_long refresh request_quote rocket_launch savings schedule

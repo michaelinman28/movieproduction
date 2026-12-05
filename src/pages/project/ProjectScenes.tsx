@@ -1,5 +1,7 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { Link } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
+import { StripLegend, stripColor } from '../../components/shoot/DayVisuals';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
@@ -43,14 +45,14 @@ const locationChoices = (locations: Location[], currentId?: string | null) =>
 // ---- Scenes -------------------------------------------------------------------
 
 interface SceneRow {
-  id: string; number: string; set_name: string; int_ext: string; time_of_day: string; pages: string;
+  id: string; number: string; set_name: string; strip: string; int_ext: string; time_of_day: string; pages: string;
   synopsis: string; characters: string; location: string; status: string; breakdown: string; needs: string; shots: string; est: string;
   locationId: string | null; elementIds: string[];
 }
 
 const sceneRow = (s: Scene, locations: Location[]): SceneRow => ({
   id: s.id, number: s.number, set_name: s.set_name ?? '',
-  int_ext: s.int_ext ? labelOf(SCENE_INT_EXT, s.int_ext) : '', time_of_day: s.time_of_day ? labelOf(SCENE_TIMES, s.time_of_day) : '',
+  strip: stripColor(s), int_ext: s.int_ext ? labelOf(SCENE_INT_EXT, s.int_ext) : '', time_of_day: s.time_of_day ? labelOf(SCENE_TIMES, s.time_of_day) : '',
   pages: pagesLabel(s.pages_eighths), synopsis: s.synopsis ?? '', characters: s.characters ?? '',
   location: locations.find((l) => l.id === s.location_id)?.name ?? '', locationId: s.location_id, status: labelOf(SCENE_STATUSES, s.status), breakdown: labelOf(SCENE_BREAKDOWNS, s.breakdown ?? 'not_started'), needs: s.needs ?? '',
   shots: s.shots ? `${s.shots_done} of ${s.shots}` : '', est: minutesLabel(s.est_minutes), elementIds: s.element_ids,
@@ -122,7 +124,8 @@ export function ProjectScenes() {
         field: 'shotList', header: 'Shot list', width: 130, filter: false, sortable: false,
         render: ({ data }: { data: SceneRow }) => (data ? subFullButton('open-shots', data.id, 'Shots', `Open scene ${data.number}'s shot list in full screen`) : ''),
       }] : []),
-      { field: 'set_name', header: 'Set', width: 200, editable: true },
+      { field: 'set_name', header: 'Set', width: 220, editable: true,
+        render: ({ value, data }: { value: string; data: SceneRow }) => (data ? `<span class="strip-cell"><i style="background:${data.strip}"></i>${gridEsc(value ?? '')}</span>` : gridEsc(value ?? '')) },
       { field: 'int_ext', header: 'I/E', width: 100, editable: true, editor: 'select', editorOptions: withNone(SCENE_INT_EXT.map((x) => x.label)), render: dd },
       { field: 'time_of_day', header: 'D/N', width: 100, editable: true, editor: 'select', editorOptions: withNone(SCENE_TIMES.map((x) => x.label)), render: dd },
       { field: 'pages', header: 'Pages', width: 90, editable: true },
@@ -256,7 +259,8 @@ export function ProjectScenes() {
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   return (
-    <Section id="project.scenes" title="Scenes" summary={summary}>
+    <Section id="project.scenes" title="Scenes" summary={summary}
+      actions={<Link to={`/projects/${projectId}/stripboard`} className="btn btn-tonal !w-auto no-underline"><Icon name="view_timeline" size={18} />Stripboard</Link>}>
       <form className="form-row mb-2" onSubmit={add}>
         <input className="field" placeholder="New scene number, e.g. 12A" aria-label="New scene number" value={newNumber} maxLength={20}
           onChange={(e) => setNewNumber(e.target.value)} required />
@@ -265,7 +269,8 @@ export function ProjectScenes() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {rows.length > 0 && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <StripLegend />
           <BreakdownPrintButton project={project} label="Print all scenes" title="Breakdown sheets for every scene, one page each, in one PDF" />
         </div>
       )}

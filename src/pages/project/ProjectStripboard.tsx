@@ -8,7 +8,7 @@ import { Icon } from '../../components/Icon';
 import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { TableHint } from '../../components/TableHint';
 import { EmptyStart } from '../../components/EmptyStart';
-import { stripColor } from '../../components/shoot/DayVisuals';
+import { StripLegend, stripColor } from '../../components/shoot/DayVisuals';
 
 const UNSCHEDULED = 'none';
 
@@ -136,7 +136,8 @@ export function ProjectStripboard() {
         </button>
         <button type="button" className="icon-btn" aria-label="Refresh" title="Refresh" onClick={() => refreshing(load)}><Icon name="refresh" /></button>
       </div>
-      {!readOnly && <TableHint more="Strip colours: white interior day, yellow exterior day, blue interior night, green exterior night, orange dawn or dusk. The numbers on the right are the cast numbers. Tap a scene number to open the scene.">
+      <StripLegend />
+      {!readOnly && <TableHint more="The numbers on the right are the cast numbers. Tap a scene number to open the scene.">
         Drag a strip to move it, or tap its ⋮ to move it to another day.
       </TableHint>}
       {error && <p className="error">{error}</p>}

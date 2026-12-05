@@ -109,3 +109,13 @@ export function DayRow({ day, scenes, places, projectId, next }: { day: ShootDay
     </article>
   );
 }
+
+/** The strip colours, as a small key (Scenes, Stripboard). */
+export function StripLegend() {
+  const items: [string, string][] = [['INT day', 'var(--color-strip-int-day)'], ['EXT day', 'var(--color-strip-ext-day)'], ['Dawn or dusk', 'var(--color-strip-dusk)'], ['INT night', 'var(--color-strip-int-night)'], ['EXT night', 'var(--color-strip-ext-night)']];
+  return (
+    <ul className="strip-legend" aria-label="Strip colours">
+      {items.map(([label, c]) => <li key={label}><i style={{ background: c }} />{label}</li>)}
+    </ul>
+  );
+}

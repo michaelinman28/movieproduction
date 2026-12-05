@@ -1245,6 +1245,16 @@ a.mention:hover { text-decoration: underline; }
   .switch-row input:checked + .sw::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--color-accent-fg); }
   .switch-row input:focus-visible + .sw { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .avatar-lg { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--color-primary-c); color: var(--color-on-primary-c); font-weight: 700; font-size: 20px; }
+  .strip-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .strip-cell i { flex: none; width: 6px; height: 18px; border-radius: 2px; border: 1px solid rgba(0,0,0,.25); }
+  .strip-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--color-muted); }
+  .strip-legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .strip-legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); }
+  .journal-post { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+  .journal-post.on { outline: 2px solid var(--color-accent); }
+  .journal-post .journal-body { font-size: 15px; }
+  .journal-post .journal-body > :first-child { margin-top: 0; }
+  .avatar-sm { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--color-primary-c); color: var(--color-on-primary-c); font-weight: 700; font-size: 14px; }
   /* Segmented buttons and filter chips (Material). */
   .seg { display: inline-flex; max-width: 100%; border: 1px solid var(--color-field-line); border-radius: 999px; overflow: hidden; }
   .seg > button { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; }
