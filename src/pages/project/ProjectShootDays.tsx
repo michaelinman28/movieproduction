@@ -51,6 +51,14 @@ export function departmentOf(roleIds: string[], roles: Role[]) {
 }
 
 const TIME_FIELDS = ['crew_call', 'shooting_call', 'lunch', 'wrap'] as const;
+/** Lunch defaults to 6 hours after the general crew call ('07:00' -> '13:00'). */
+const lunchAfter = (crew: string | null | undefined) => {
+  const m = crew?.match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${String((Number(m[1]) + 6) % 24).padStart(2, '0')}:${m[2]}` : '';
+};
+/** The lunch to set when the crew call changes: 6 hours later, unless someone has picked a different lunch. */
+const followLunch = (oldCrew: string | null | undefined, newCrew: string | null | undefined, lunch: string | null | undefined) =>
+  !clockValue(lunch) || clockValue(lunch) === lunchAfter(oldCrew) ? lunchAfter(newCrew) : null;
 
 // ---- Days ---------------------------------------------------------------------
 
@@ -264,6 +272,9 @@ export function ProjectShootDays() {
     else { await load(); return; }
     await run(async () => {
       if ((TIME_FIELDS as readonly string[]).includes(e.column)) patch[e.column as typeof TIME_FIELDS[number]] = parseTime(v);
+      // A new crew call moves a blank (or still default) lunch to 6 hours after it.
+      const was = days.find((d) => d.id === e.data.id);
+      if (e.column === 'crew_call' && was) { const l = followLunch(was.crew_call, patch.crew_call, was.lunch); if (l !== null) patch.lunch = l || null; }
       return api.updateShootDay(e.data.id, patch);
     });
   }
@@ -446,7 +457,10 @@ function DayDetails({ day, locations, run }: { day: ShootDay; locations: Locatio
 
   const timeInput = (k: 'crew_call' | 'shooting_call' | 'lunch' | 'wrap' | 'sunrise' | 'sunset', label: string) => (
     <label className="label">{label}
-      <input className="field" type="time" value={draft[k]} onChange={set(k)} />
+      <input className="field" type="time" value={draft[k]} onChange={k === 'crew_call'
+        // Lunch follows the crew call (6 hours later) until someone picks a different lunch.
+        ? (e) => { const crew = e.target.value; setDraft((d) => { const l = followLunch(d.crew_call, crew, d.lunch); return { ...d, crew_call: crew, ...(l != null ? { lunch: l } : {}) }; }); }
+        : set(k)} />
     </label>
   );
 
@@ -519,7 +533,8 @@ function DayLocations({ projectId, locations, ids, saved, onChange }: {
                   <span className="font-medium">{l.name}</span>
                   {i === 0 && list.length > 1 && <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-accent">Main</span>}
                   {l.address && <span className="block break-words text-sm text-muted">{l.address}</span>}
-                  <OpenLink to={itemPath.location(projectId, l.id)}>Open {l.name} on the Locations page</OpenLink>
+                  {/* A little space after the name when there is no address line between them. */}
+                  <span className={l.address ? undefined : "ml-3"}><OpenLink to={itemPath.location(projectId, l.id)}>Open {l.name} on the Locations page</OpenLink></span>
                 </span>
               </span>
               <span className="flex shrink-0 gap-1">
