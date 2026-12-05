@@ -14,8 +14,9 @@ Above the table, a map shows a pin for each location you're using, placed by its
 ## Add a location
 
 1. Open **Locations** in the project's menu.
-2. Type the name and tap **Add location**.
-3. Fill in the form and tap **Save**.
+2. Tap **New location** at the top of the page (the round **+** button on a phone). A blank **New location** form opens.
+3. Type the name, and its status, address, contact and description if you know them. Tap **Create location** (**Cancel** or **×** closes it without adding anything).
+4. Its full form opens for parking, the nearest hospital and more. Tap **Save** after any change.
 
 ## Full screen
 

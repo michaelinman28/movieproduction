@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { Icon } from '../../components/Icon';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Segmented } from '../../components/Segmented';
 
@@ -27,6 +28,7 @@ import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { ItemMentions } from '../../components/ItemMentions';
 import { ScriptAppearances } from '../../components/script/ScriptAppearances';
+import { NewItemForm } from '../../components/NewItemForm';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -85,7 +87,6 @@ export function ProjectCharacters() {
   // Cards (the Material design's default) or the table; kept on this device.
   const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-char-view') === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'table') => { setViewState(v); try { localStorage.setItem('mp-char-view', v); } catch { /* storage unavailable */ } };
-  const [newName, setNewName] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -207,15 +208,28 @@ export function ProjectCharacters() {
       editNewRow(() => fsGrid.current, id, 'name');
     }
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name || !confirmDiscard()) return;
+  // Add opens a blank form (no name box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const name = v.name.trim();
+    const num = v.cast_number.trim() ? Number(v.cast_number) : null;
     let id = '';
-    if (await run(async () => { id = (await api.createCharacter(projectId, { name })).id; }, `Added ${name}. Fill in their details in the form below the table.`)) {
-      setNewName('');
-      open(id);
-    }
+    const ok = await run(async () => {
+      if (num != null && (!Number.isInteger(num) || num < 1)) throw new Error('A cast number is a whole number, 1 or more.');
+      id = (await api.createCharacter(projectId, {
+        name, cast_number: num, kind: (v.kind || null) as CharacterInput['kind'], age_range: v.age_range.trim() || null,
+        casting_status: (v.casting || 'open') as CharacterInput['casting_status'], description: v.description.trim() || null,
+      })).id;
+    }, `Added ${name}. Pick who plays them and their scenes in their form.`);
+    if (ok) { setAdding(false); open(id); }
+    return ok;
   }
 
   function open(id: string) {
@@ -233,18 +247,14 @@ export function ProjectCharacters() {
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   return (
-    <Section id="project.characters" title="Characters" summary={summary}>
-      <form className="form-row mb-2" onSubmit={add}>
-        <input className="field" placeholder="New character's name, e.g. Ellie" aria-label="New character's name" value={newName} maxLength={100}
-          onChange={(e) => setNewName(e.target.value)} required />
-        <button type="submit" className="btn" data-pin data-fab="New character">Add character</button>
-      </form>
+    <Section id="project.characters" title="Characters" summary={summary}
+      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New character" onClick={startAdd}><Icon name="add" size={18} />New character</button>}>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {!rows.length && !fs.full && (
         <EmptyStart title="No characters yet" help="project/characters" helpLabel="How characters work">
           <p>Each part in the script, who plays them, and the scenes they're in. Cast members' calls on a shoot day come from here.</p>
-          <p>Type a name above and tap Add character. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
+          <p>Tap <strong>New character</strong> at the top to fill in the first one. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && !fs.full && (
@@ -289,6 +299,18 @@ export function ProjectCharacters() {
             }} />
           )}
         </FullScreenTable>
+        )}
+        {adding && !selected && !fs.full && (
+          <NewItemForm title="New character" createLabel="Create character" onClose={() => setAdding(false)} onCreate={create}
+            hint="You pick who plays them and their scenes in their form once they're created."
+            fields={[
+              { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Ellie', maxLength: 100 },
+              { key: 'cast_number', label: 'Cast number', type: 'number', initial: String((Math.max(0, ...chars.map((c) => c.cast_number ?? 0))) + 1) },
+              { key: 'kind', label: 'Kind', type: 'select', options: [['', '—'], ...CHARACTER_KINDS.map((x) => [x.value, x.label] as [string, string])] },
+              { key: 'casting', label: 'Casting', type: 'select', options: CASTING_STATUSES.map((x) => [x.value, x.label] as [string, string]) },
+              { key: 'age_range', label: 'Age', placeholder: 'e.g. 10-12', maxLength: 40 },
+              { key: 'description', label: 'Description', type: 'textarea', maxLength: 2000 },
+            ]} />
         )}
         {selected && !fs.full && (
           <CharacterPanel key={selected.id} character={selected} scenes={scenes} elements={elements.filter((e) => e.character_id === selected.id)} people={people} run={run}

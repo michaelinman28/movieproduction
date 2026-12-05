@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
+import { NewItemForm } from './NewItemForm';
+import { Icon } from './Icon';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
@@ -139,7 +141,6 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const pickedRef = useRef<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [newTitle, setNewTitle] = useState('');
   // A task just added (or opened from the panel) is highlighted in the grid.
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   /** Selects a task, highlights it in the grid and shows its form. */
@@ -469,20 +470,25 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     if (id && id !== selectedId && confirmDiscard()) setSelectedId(id);
   }
 
-  async function addTask(e: FormEvent) {
-    e.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
+  // Add opens a blank form (no name box above the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
     if (!confirmDiscard()) return;
+    setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const title = v.title.trim();
     let id = '';
-    // In My tasks a new task is yours (when you're on the team), so it shows in the list.
-    const meOnTeam = mine && !!me && people.some((p) => p.id === me);
-    const input: TaskInput & { title: string } = { title, ...(calendar ? { due_date: day } : {}), ...(meOnTeam ? { assignee_id: me } : {}) };
-    if (await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${title}"${calendar ? ` on ${dayName(day)}` : ''}. Fill in the rest of its details in the form.${overdue ? " It isn't overdue, so it won't be in this list." : ''}`)) {
-      setNewTitle('');
-      // Adding is usually the start: open the new task's form.
-      if (id) open(id);
-    }
+    const input: TaskInput & { title: string } = {
+      title, assignee_id: v.assignee || null, due_date: v.due_date || null, category_id: v.category || null,
+      status: (v.status || 'todo') as TaskStatus, priority: (v.priority || 'medium') as TaskPriority, description: v.description.trim() || null,
+    };
+    const ok = await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${title}". Add sub-tasks, tags and notes in its form.${overdue ? " It isn't overdue, so it won't be in this list." : ''}`);
+    if (ok) { setAdding(false); if (id) open(id); }
+    return !!ok;
   }
 
   // Full screen adds a row named "New task" and starts typing its name in the table.
@@ -609,7 +615,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }), [projectName, projectId, tasks, locations, team, categoryName, tagName]);
 
   return (
-    <Section id="project.tasks" title="Tasks" summary={tasks.length ? `${done} of ${tasks.length} done` : undefined}>
+    <Section id="project.tasks" title="Tasks" summary={tasks.length ? `${done} of ${tasks.length} done` : undefined}
+      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New task" onClick={startAdd}><Icon name="add" size={18} />New task</button>}>
       <TableHint className="" more={gantt
           ? 'A bar runs from its start date to its due date, and a diamond marks a task on one day. Tap a day to add new tasks on it. On a computer, drag a bar to move the task.'
           : calendar
@@ -641,11 +648,6 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         {mine && <span className="hint">Tasks assigned to you, soonest due first. Tasks you add here are assigned to you.</span>}
         {overdue && <span className="hint">Tasks that aren't done and are past their due time, oldest first. Drag a column header into the bar above the grid to group them.</span>}
       </div>
-      <form className="form-row my-2" onSubmit={addTask}>
-        <input className="field" placeholder={calendar ? `New task on ${dayName(day)}` : 'New task, e.g. Scout locations'} aria-label="New task name" value={newTitle} maxLength={200}
-          onChange={(e) => setNewTitle(e.target.value)} required />
-        <button type="submit" className="btn" data-pin data-fab="New task">Add task</button>
-      </form>
       {!full && error && <p className="error">{error}</p>}
       {!full && notice && <p className="notice">{notice}</p>}
       {!calendar && !full && loaded && (chosen.length ? (
@@ -654,7 +656,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       {loaded && !tasks.length && !full && (
         <EmptyStart title="No tasks yet" help="project/tasks" helpLabel="How tasks work">
           <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a Calendar or Gantt chart with the buttons above.</p>
-          <p>Type a task above and tap Add task. People see the tasks assigned to them on the Overview, under For you.</p>
+          <p>Tap <strong>New task</strong> at the top to fill in the first one. People see the tasks assigned to them on the Overview, under For you.</p>
         </EmptyStart>
       )}
       {/* The task's form opens under the table or calendar, which keeps the full width. */}
@@ -710,6 +712,19 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           />
           </div>
           </div>
+        )}
+        {adding && !selected && !full && (
+          <NewItemForm title="New task" createLabel="Create task" onClose={() => setAdding(false)} onCreate={create}
+            hint="You add sub-tasks, tags, a location and notes in its form once it's created."
+            fields={[
+              { key: 'title', label: 'Task', required: true, placeholder: 'e.g. Scout locations', maxLength: 200, wide: true },
+              { key: 'assignee', label: 'Assigned to', type: 'select', initial: mine && me && people.some((p) => p.id === me) ? me : '', options: [['', 'Nobody yet'], ...people.map((p) => [p.id, p.name] as [string, string])] },
+              { key: 'due_date', label: 'Due', type: 'date', initial: calendar ? day : '' },
+              { key: 'category', label: 'Category', type: 'select', options: [['', 'No category'], ...categories.map((c) => [c.id, c.name] as [string, string])] },
+              { key: 'status', label: 'Status', type: 'select', options: TASK_STATUSES.map((x) => [x.value, x.label] as [string, string]) },
+              { key: 'priority', label: 'Priority', type: 'select', initial: 'medium', options: TASK_PRIORITIES.map((x) => [x.value, x.label] as [string, string]) },
+              { key: 'description', label: 'Description', type: 'textarea', maxLength: 4000 },
+            ]} />
         )}
         {selected && !full && (
           <TaskPanel

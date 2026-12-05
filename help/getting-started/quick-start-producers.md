@@ -26,7 +26,7 @@ You're the company's first admin. Admins add people, create projects and manage 
 
 1. On the company page, under **Projects**, type the project's name and tap **Create project**.
 2. The project opens on its **Overview**. Fill in the logline, status and dates, and tap **Save**.
-3. Open **Team** in the project's menu, choose each person, and tap **Assign to project**.
+3. Open **Team** in the project's menu, tap **Add to team**, pick each person, and tap **Add to project**.
 
 ## 4. Break down the script
 
@@ -41,7 +41,7 @@ On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates a
 
 ## 6. Schedule a shoot day and send the call sheet
 
-1. On **Shoot days**, pick a date and tap **Add shoot day**.
+1. On **Shoot days**, tap **New shoot day**, pick the date and tap **Create shoot day**.
 2. In the day's form, fill in **Details** (times and locations), tap **Look up weather, sunrise and sunset**, and tap **Save day**.
 3. Under **Schedule**, add the day's scenes in order, plus meal breaks and company moves.
 4. Under **Who's called**, add people one by one, or tap **Call everyone**. Give each person a call time.

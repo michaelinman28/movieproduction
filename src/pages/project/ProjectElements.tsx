@@ -8,6 +8,7 @@ import { TableHint } from '../../components/TableHint';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { FilterChips } from '../../components/Segmented';
+import { NewItemForm } from '../../components/NewItemForm';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
 import { TagPicker } from '../../components/TagPicker';
@@ -70,7 +71,6 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newName, setNewName] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -218,15 +218,26 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
       editNewRow(() => fsGrid.current, id, 'name');
     }
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name || !confirmDiscard()) return;
+  // Add opens a blank form (no name box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const name = v.name.trim();
     let id = '';
-    if (await run(async () => { id = (await api.createElement(projectId, { name })).id; }, `Added ${name}. Pick its category and scenes in the form below the table.`)) {
-      setNewName('');
-      open(id);
-    }
+    const ok = await run(async () => {
+      id = (await api.createElement(projectId, {
+        name, category_id: v.category || null, status: (v.status || 'needed') as ElementStatus,
+        quantity: parseQuantity(v.quantity), description: v.description.trim() || null,
+      })).id;
+    }, `Added ${name}. Pick its scenes in its form.`);
+    if (ok) { setAdding(false); open(id); }
+    return ok;
   }
 
   function open(id: string) {
@@ -257,12 +268,10 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-4">
       <Section id="project.elements" title="Elements" summary={summary}
-        actions={isAdmin ? <Link to={`/projects/${projectId}/elements/setup`} className="btn btn-secondary !w-auto no-underline" title="Element categories and their colours"><Icon name="tune" size={18} />Setup</Link> : undefined}>
-        <form className="form-row mb-2" onSubmit={add}>
-          <input className="field" placeholder="New element, e.g. Hero drone" aria-label="New element's name" value={newName} maxLength={100}
-            onChange={(e) => setNewName(e.target.value)} required />
-          <button type="submit" className="btn" data-pin data-fab="New element">Add element</button>
-        </form>
+        actions={<>
+          {isAdmin && <Link to={`/projects/${projectId}/elements/setup`} className="btn btn-secondary !w-auto no-underline" title="Element categories and their colours"><Icon name="tune" size={18} />Setup</Link>}
+          <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New element" onClick={startAdd}><Icon name="add" size={18} />New element</button>
+        </>}>
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}
         {rows.length > 0 ? (
@@ -272,7 +281,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
         ) : !fs.full && (
           <EmptyStart title="No elements yet" help="project/elements" helpLabel="How elements work">
             <p>Elements are the things the shoot needs: props, wardrobe, vehicles, animals, effects. Each one lists its scenes, so the breakdown sheets and call sheets know what to bring.</p>
-            <p>Type a name above and tap Add element. You can also add them from a scene's form on the Scenes page, or by highlighting the script.</p>
+            <p>Tap <strong>New element</strong> at the top to fill in the first one. You can also add them from a scene's form on the Scenes page, or by highlighting the script.</p>
           </EmptyStart>
         )}
         <div className="flex flex-col gap-4">
@@ -289,6 +298,17 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
               }} />
             )}
           </FullScreenTable>
+          {adding && !selected && !fs.full && (
+            <NewItemForm title="New element" createLabel="Create element" onClose={() => setAdding(false)} onCreate={create}
+              hint="You pick its scenes, character, owner and location in its form once it's created."
+              fields={[
+                { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Hero drone', maxLength: 100 },
+                { key: 'category', label: 'Category', type: 'select', options: [['', 'No category'], ...categories.map((c) => [c.id, c.name] as [string, string])] },
+                { key: 'status', label: 'Status', type: 'select', options: ELEMENT_STATUSES.map((x) => [x.value, x.label] as [string, string]) },
+                { key: 'quantity', label: 'Quantity', type: 'number', placeholder: '1' },
+                { key: 'description', label: 'Description', type: 'textarea', maxLength: 2000 },
+              ]} />
+          )}
           {selected && !fs.full && (
             <ElementPanel key={selected.id} element={selected} categories={categories} scenes={scenes} characters={characters}
               locations={locations} people={people} run={run} isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me}

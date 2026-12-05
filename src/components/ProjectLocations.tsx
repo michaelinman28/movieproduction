@@ -1,4 +1,6 @@
 import { LocationMap } from './LocationMap';
+import { NewItemForm } from './NewItemForm';
+import { Icon } from './Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
 import { useMemo, useState, type FormEvent, useRef } from 'react';
@@ -55,7 +57,6 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
   const { session } = useAuth();
   const me = session?.user.id;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newName, setNewName] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -130,15 +131,27 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       editNewRow(() => fsGrid.current, id, 'name');
     }
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name || !confirmDiscard()) return;
+  // Add opens a blank form (no name box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const name = v.name.trim();
     let id = '';
-    if (await run(async () => { id = (await api.createLocation(projectId, { name })).id; }, `Added ${name}. Fill in its address and contact in the form below the table.`)) {
-      setNewName('');
-      open(id);
-    }
+    const ok = await run(async () => {
+      id = (await api.createLocation(projectId, {
+        name, status: (v.status || 'considering') as LocationStatus, address: v.address.trim() || null,
+        contact_name: v.contact_name.trim() || null, contact_phone: v.contact_phone.trim() ? phoneOrThrow(v.contact_phone) : null,
+        contact_email: v.contact_email.trim() ? emailOrThrow(v.contact_email) : null, description: v.description.trim() || null,
+      })).id;
+    }, `Added ${name}.`);
+    if (ok) { setAdding(false); open(id); }
+    return ok;
   }
 
   /** Selects a location, highlights it and opens its form. */
@@ -159,12 +172,8 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
 
   return (
     <Section id="project.locations" title="Locations"
-      summary={locations.length ? `${locations.length - unused} in use${unused ? `, ${unused} not` : ''}` : undefined}>
-      <form className="form-row mb-2" onSubmit={add}>
-        <input className="field" placeholder="New location, e.g. Old Mill" aria-label="New location name" value={newName} maxLength={120}
-          onChange={(e) => setNewName(e.target.value)} required />
-        <button type="submit" className="btn" data-pin data-fab="New location">Add location</button>
-      </form>
+      summary={locations.length ? `${locations.length - unused} in use${unused ? `, ${unused} not` : ''}` : undefined}
+      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New location" onClick={startAdd}><Icon name="add" size={18} />New location</button>}>
       {unused > 0 && (
         <label className="check mb-2">
           <input type="checkbox" checked={showUnused} onChange={(e) => toggleUnused(e.target.checked)} />
@@ -177,7 +186,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       {!locations.length && !fs.full && (
         <EmptyStart title="No locations yet" help="project/locations" helpLabel="How locations work">
           <p>Where you shoot, with the address and who to call there. Scenes, shoot days and call sheets pick from this list, and each address opens in maps.</p>
-          <p>Type a name above and tap Add location. Mark places you're still scouting as Considering.</p>
+          <p>Tap <strong>New location</strong> at the top to fill in the first one. Mark places you're still scouting as Considering.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && (
@@ -192,6 +201,18 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
             on={{ cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
           )}
         </FullScreenTable>
+        {adding && !selected && !fs.full && (
+          <NewItemForm title="New location" createLabel="Create location" onClose={() => setAdding(false)} onCreate={create}
+            fields={[
+              { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Old Mill', maxLength: 120 },
+              { key: 'status', label: 'Status', type: 'select', options: LOCATION_STATUSES.map((x) => [x.value, x.label] as [string, string]) },
+              { key: 'address', label: 'Address', wide: true, maxLength: 300 },
+              { key: 'contact_name', label: 'Contact name', maxLength: 120 },
+              { key: 'contact_phone', label: 'Contact phone', type: 'tel', maxLength: 40 },
+              { key: 'contact_email', label: 'Contact email', type: 'email', maxLength: 200 },
+              { key: 'description', label: 'Description', type: 'textarea', maxLength: 2000 },
+            ]} />
+        )}
         {selected && !fs.full && (
           <LocationPanel key={selected.id} location={selected} run={run}
             canDelete={canManage || selected.created_by === me} onDeleted={() => setSelectedId(null)} />

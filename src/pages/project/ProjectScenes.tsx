@@ -28,6 +28,7 @@ import { showScript, useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
+import { NewItemForm } from '../../components/NewItemForm';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -77,7 +78,6 @@ export function ProjectScenes() {
   const [elements, setElements] = useState<Element[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newNumber, setNewNumber] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -201,16 +201,29 @@ export function ProjectScenes() {
       editNewRow(() => fsGrid.current, id, 'set_name');
     }
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const number = newNumber.trim();
-    if (!number || !confirmDiscard()) return;
-    let id = '';
-    if (await run(async () => { id = (await api.createScene(projectId, { number })).id; }, `Added scene ${number}. Fill in its details and shots in the form below the table.`)) {
-      setNewNumber('');
-      open(id);
-    }
+  // Add opens a blank form (no number box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
   }
+  async function create(v: Record<string, string>) {
+    const number = v.number.trim();
+    let id = '';
+    const ok = await run(async () => {
+      id = (await api.createScene(projectId, {
+        number, set_name: v.set_name.trim() || null,
+        int_ext: (v.int_ext || null) as SceneInput['int_ext'], time_of_day: (v.time_of_day || null) as SceneInput['time_of_day'],
+        pages_eighths: parsePages(v.pages), synopsis: v.synopsis.trim() || null,
+      })).id;
+    }, `Added scene ${number}. Add its characters, elements and shots in its form.`);
+    if (ok) { setAdding(false); open(id); }
+    return ok;
+  }
+  const nextNumber = String((Math.max(0, ...scenes.map((x) => parseInt(x.number, 10)).filter((n) => !Number.isNaN(n))) || 0) + 1);
 
   // From Scenes' full screen, a row's Shots button opens its shot list in full screen; leaving
   // that comes back here, still in full screen.
@@ -260,12 +273,10 @@ export function ProjectScenes() {
 
   return (
     <Section id="project.scenes" title="Scenes" summary={summary}
-      actions={<Link to={`/projects/${projectId}/stripboard`} className="btn btn-tonal !w-auto no-underline"><Icon name="view_timeline" size={18} />Stripboard</Link>}>
-      <form className="form-row mb-2" onSubmit={add}>
-        <input className="field" placeholder="New scene number, e.g. 12A" aria-label="New scene number" value={newNumber} maxLength={20}
-          onChange={(e) => setNewNumber(e.target.value)} required />
-        <button type="submit" className="btn" data-pin data-fab="New scene">Add scene</button>
-      </form>
+      actions={<>
+        <Link to={`/projects/${projectId}/stripboard`} className="btn btn-tonal !w-auto no-underline"><Icon name="view_timeline" size={18} />Stripboard</Link>
+        <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New scene" onClick={startAdd}><Icon name="add" size={18} />New scene</button>
+      </>}>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {rows.length > 0 && (
@@ -278,7 +289,7 @@ export function ProjectScenes() {
         <EmptyStart title="No scenes yet" help="project/scenes" helpLabel="How scenes work"
           actions={showScript(project) ? <Link to={`/projects/${projectId}/script`} className="btn btn-secondary">Import the script</Link> : undefined}>
           <p>Scenes are the backbone of the project: shot lists, shoot days, call sheets, characters and elements all hang off them.</p>
-          <p>{showScript(project) ? 'Import the script to build them all at once, or type' : 'Type'} a scene number above and tap Add scene.</p>
+          <p>{showScript(project) ? 'Import the script to build them all at once, or tap' : 'Tap'} <strong>New scene</strong> at the top to fill in the first one.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && (
@@ -300,6 +311,18 @@ export function ProjectScenes() {
           </div>
           )}
         </FullScreenTable>
+        {adding && !selected && !fs.full && (
+          <NewItemForm title="New scene" createLabel="Create scene" onClose={() => setAdding(false)} onCreate={create}
+            hint="You add its characters, elements, location and shots in its form once it's created."
+            fields={[
+              { key: 'number', label: 'Scene number', required: true, initial: nextNumber, placeholder: 'e.g. 12A', maxLength: 20 },
+              { key: 'set_name', label: 'Set', placeholder: 'e.g. HOME - KITCHEN', maxLength: 200 },
+              { key: 'int_ext', label: 'Int / Ext', type: 'select', options: [['', '—'], ...SCENE_INT_EXT.map((x) => [x.value, x.label] as [string, string])] },
+              { key: 'time_of_day', label: 'Time of day', type: 'select', options: [['', '—'], ...SCENE_TIMES.map((x) => [x.value, x.label] as [string, string])] },
+              { key: 'pages', label: 'Pages', placeholder: 'e.g. 1 3/8' },
+              { key: 'synopsis', label: 'Synopsis', type: 'textarea', maxLength: 2000 },
+            ]} />
+        )}
         {selected && !fs.full && (
           <ScenePanel key={selected.id} scene={selected} locations={locations} characters={characters} elements={elements} run={run} reloadCharacters={load}
             isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)} onShotsChanged={load}

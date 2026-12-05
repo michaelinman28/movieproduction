@@ -10,8 +10,9 @@ Each shoot day is one date on the schedule. You set its times and locations, put
 ## Add a shoot day
 
 1. Open **Shoot days** in the project's menu.
-2. Pick the date and tap **Add shoot day**.
-3. The day's form opens under the table, with three parts: Details, Schedule and Who's called.
+2. Tap **New shoot day** at the top of the page (the round **+** button on a phone). A blank **New shoot day** form opens, its date set to the day after the last shoot day.
+3. Change the date if you need to, and add a title, the main location and the crew call if you know them. Tap **Create shoot day** (**Cancel** or **×** closes it without adding anything).
+4. The day's full form opens under the table, with three parts: Details, Schedule and Who's called.
 
 Days are numbered by date: "Day 1 of 3".
 

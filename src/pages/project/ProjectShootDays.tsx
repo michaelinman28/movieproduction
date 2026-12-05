@@ -8,6 +8,7 @@ import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
+import { NewItemForm } from '../../components/NewItemForm';
 import { usePageTitle } from '../../lib/pageHead';
 import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
@@ -89,7 +90,6 @@ export function ProjectShootDays() {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newDate, setNewDate] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -295,16 +295,33 @@ export function ProjectShootDays() {
       editNewRow(() => fsGrid.current, id, 'date');
     }
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    if (!newDate || !confirmDiscard()) return;
-    let id = '';
-    if (await run(async () => { id = (await api.createShootDay(projectId, { shoot_date: newDate })).id; },
-      `Added ${shortDate(newDate)}. Set its locations and times, add scenes and call people in the form below the table.`)) {
-      setNewDate('');
-      open(id);
-    }
+  // Add opens a blank form (no date box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
   }
+  async function create(v: Record<string, string>) {
+    let id = '';
+    const ok = await run(async () => {
+      id = (await api.createShootDay(projectId, {
+        shoot_date: v.shoot_date, title: v.title.trim() || null, crew_call: v.crew_call || null,
+        ...(v.location ? { location_ids: [v.location] } : {}),
+      })).id;
+    }, `Added ${shortDate(v.shoot_date)}. Add its scenes and call people in its form.`);
+    if (ok) { setAdding(false); open(id); }
+    return ok;
+  }
+  // A new day starts on the day after the last one (or today).
+  const nextDate = (() => {
+    const last = [...days].map((d) => d.shoot_date).sort().pop();
+    const d = last ? new Date(`${last}T12:00:00`) : new Date();
+    if (last) d.setDate(d.getDate() + 1);
+    return d.toLocaleDateString('en-CA');
+  })();
 
   // The table grows by its open row details (up to a cap, then it scrolls inside).
   const openDetailsHeight = !fs.full ? 0 : Math.min(900, days.filter((d) => openDays.has(d.id))
@@ -330,18 +347,15 @@ export function ProjectShootDays() {
         ))}
       </div>
     )}
-    <Section id="project.shootDays" title="Shoot days" summary={summary}>
-      {!readOnly && <form className="form-row mb-2" onSubmit={add}>
-        <input className="field" type="date" aria-label="New shoot day's date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
-        <button type="submit" className="btn" data-pin data-fab="New shoot day">Add shoot day</button>
-      </form>}
+    <Section id="project.shootDays" title="Shoot days" summary={summary}
+      actions={!readOnly && <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New shoot day" onClick={startAdd}><Icon name="add" size={18} />New shoot day</button>}>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {!rows.length && !fs.full && (
         <EmptyStart title="No shoot days yet" help="project/shoot-days" helpLabel="How shoot days work">
           {readOnly ? <p>The days of the shoot show here once the crew plans them. Your call for each day is on its call sheet.</p> : <>
             <p>Each day of the shoot: where you are, which scenes you shoot, and who's called when. Each day's call sheet is built from it, ready to send.</p>
-            <p>Pick a date above and tap Add shoot day.</p>
+            <p>Tap <strong>New shoot day</strong> at the top to fill in the first one.</p>
           </>}
         </EmptyStart>
       )}
@@ -370,6 +384,16 @@ export function ProjectShootDays() {
             box, `${id}:${box.dataset.n ?? ''}`,
           ) : null;
         })}
+        {adding && !selected && !fs.full && !readOnly && (
+          <NewItemForm title="New shoot day" createLabel="Create shoot day" onClose={() => setAdding(false)} onCreate={create}
+            hint="You add its scenes, schedule and calls in its form once it's created."
+            fields={[
+              { key: 'shoot_date', label: 'Date', type: 'date', required: true, initial: nextDate },
+              { key: 'title', label: 'Title', placeholder: 'e.g. Home: kitchen and backyard', maxLength: 120 },
+              { key: 'location', label: 'Main location', type: 'select', options: [['', '—'], ...locations.filter((l) => l.status !== 'not_using').map((l) => [l.id, l.name] as [string, string])] },
+              { key: 'crew_call', label: 'Crew call', type: 'time' },
+            ]} />
+        )}
         {selected && !fs.full && !readOnly && (
           <DayPanel key={selected.id} day={selected} scenes={scenes} run={run} onChanged={load}
             canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)}

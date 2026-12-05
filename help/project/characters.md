@@ -10,8 +10,9 @@ order: 9
 ## Add a character
 
 1. Open **Characters** in the project's menu.
-2. Type the name and tap **Add character**.
-3. Fill in the form and tap **Save character**.
+2. Tap **New character** at the top of the page (the round **+** button on a phone). A blank **New character** form opens, with the next cast number filled in.
+3. Type the name, and the kind, casting status, age and description if you know them. Tap **Create character** (**Cancel** or **×** closes it without adding anything).
+4. Their full form opens: pick who plays them and their scenes, and tap **Save character**.
 
 ## Cards or table
 

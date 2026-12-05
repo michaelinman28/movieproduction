@@ -12,8 +12,8 @@ The **Team** is everyone working on this project. Only people on the team can be
 Company admins:
 
 1. Open **Team** in the project's menu.
-2. Tap **Choose someone from the company…**, type part of their name to narrow the list, tap them, then tap **Assign to project**.
-3. For someone who isn't in the company yet, tap **Add someone who isn't in the company yet** to open its form, give their email and name, and tap **Add to project**. They're added to the company too.
+2. Tap **Add to team** at the top of the page. A blank form opens.
+3. Pick someone in **Someone from the company** and tap **Add to project**. For someone who isn't in the company yet, leave that empty, type their email, name and phone, and tap **Add to project**: they're added to the company too.
 
 Their company roles are copied to the project as their **Project roles**.
 

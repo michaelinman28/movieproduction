@@ -3,6 +3,8 @@ import { useKeepSelection } from '../FullScreenTable';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { FormTitle } from '../FormTitle';
+import { NewItemForm } from '../NewItemForm';
+import { Icon } from '../Icon';
 import { ItemHistory } from '../ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
 import { NoteBox } from '../NoteBox';
@@ -79,8 +81,6 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   roomRef.current = room;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
   const lineLabel = useMemo(() => new Map([...lineChoices.values()].flat().map((l) => [l.key, l.label])), [lineChoices]);
@@ -300,19 +300,24 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
     setParams((p) => { for (const k of ['committed', 'lines', 'name', 'pofull']) p.delete(k); return p; }, { replace: true, state: location.state });
   }, [params, grid, accounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const d = description.trim();
-    if (!d || !confirmDiscard()) return;
-    const n = amount.trim() ? parseMoney(amount) : 0;
-    if (n == null || Number.isNaN(n)) return void run(async () => { throw new Error('Type the amount as a number, like 2500.'); });
+  // Add opens a blank form (no boxes above the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const d = v.description.trim();
+    const n = v.amount.trim() ? parseMoney(v.amount) : 0;
     let id = '';
-    if (await run(async () => { id = (await api.createPurchaseOrder(projectId, { description: d, amount: n, issued_on: today() })).id; },
-      `Requested ${d}. Pick the vendor and account in the form below the table${isManager ? ', then approve it' : '; a budget manager approves it'}.`)) {
-      setDescription('');
-      setAmount('');
-      open(id);
-    }
+    const ok = await run(async () => {
+      if (n == null || Number.isNaN(n)) throw new Error('Type the amount as a number, like 2500.');
+      id = (await api.createPurchaseOrder(projectId, { description: d, amount: n, issued_on: v.issued_on || today(), vendor_id: v.vendor || null })).id;
+    }, `${isManager ? 'Added' : 'Requested'} ${d}. Pick its account in its form${isManager ? ', then approve it' : '; a budget manager approves it'}.`);
+    if (ok) { setAdding(false); open(id); }
+    return !!ok;
   }
 
   // Full screen adds a row and starts typing its description in the table.
@@ -401,15 +406,9 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
           </div>
         )}
         {canAdd && !full && (
-          <form className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
-            <label className="label">What's it for?
-              <input className="field" placeholder="e.g. Camera package, 3 weeks" value={description} maxLength={200} required onChange={(e) => setDescription(e.target.value)} />
-            </label>
-            <label className="label">Amount
-              <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
-            <button type="submit" className="btn whitespace-nowrap" data-pin>{isManager ? 'Add PO' : 'Request PO'}</button>
-          </form>
+          <div className="flex justify-end">
+            <button type="button" className="btn gap-2 sm:w-auto" data-pin onClick={startAdd}><Icon name="add" size={18} />{isManager ? 'New PO' : 'Request a PO'}</button>
+          </div>
         )}
         {!full && level === 'submitter' && <p className="hint">You see only the purchase orders you've requested. A budget manager approves them.</p>}
         {!full && rows.length > 0 && (
@@ -425,6 +424,15 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
             }} />
         </div>
       </div>
+      {adding && !selected && !full && (
+        <NewItemForm title={isManager ? 'New purchase order' : 'Request a purchase order'} createLabel={isManager ? 'Create PO' : 'Request PO'} onClose={() => setAdding(false)} onCreate={create}
+          fields={[
+            { key: 'description', label: "What's it for?", required: true, placeholder: 'e.g. Camera package, 3 weeks', maxLength: 200, wide: true },
+            { key: 'amount', label: 'Amount', placeholder: '0.00' },
+            { key: 'vendor', label: 'Vendor', type: 'select', options: [['', '—'], ...vendors.map((x) => [x.id, x.name] as [string, string])] },
+            { key: 'issued_on', label: 'Date', type: 'date', initial: today() },
+          ]} />
+      )}
       {selected && !full && (
         <div className="mt-2">
           <PoPanel key={selected.id} po={selected} companyId={companyId} companyName={companyName} projectName={projectName} vendors={vendors} accounts={accounts} lineChoices={lineChoices}

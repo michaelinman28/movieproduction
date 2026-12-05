@@ -10,8 +10,9 @@ order: 7
 ## Add a scene
 
 1. Open **Scenes** in the project's menu.
-2. Type the scene number, such as 12 or 12A, and tap **Add scene**.
-3. Its form opens under the table. Fill in the details and tap **Save scene**.
+2. Tap **New scene** at the top of the page (the round **+ New scene** button on a phone). A blank **New scene** form opens under the table (on a phone, over the whole screen).
+3. Fill in the scene number (the next one is filled in for you; change it to 12A or the like), the set, Int / Ext, time of day, pages and synopsis, and tap **Create scene**. **Cancel** or **×** closes it without adding anything.
+4. The scene's full form opens, highlighted in the table, for its characters, elements, location and shots. Tap **Save scene** after any change.
 
 New scenes go to the end. Drag the handle at the left of a row to change the order.
 

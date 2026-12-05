@@ -10,8 +10,9 @@ order: 2
 ## Add a task
 
 1. Open **Tasks** in the project's menu.
-2. Type the task in **New task** and tap **Add task**.
-3. The new task's form opens under the table. Fill in the rest and tap **Save**.
+2. Tap **New task** at the top of the page (the round **+ New task** button on a phone). A blank **New task** form opens under the table (on a phone, over the whole screen). From the calendar, its due date starts on the day you picked.
+3. Type the task, and pick who it's assigned to, its due date, category, status and priority if you know them. Tap **Create task** (**Cancel** or **×** closes it without adding anything).
+4. The task's full form opens for sub-tasks, tags, a location and notes. Tap **Save** after any change.
 
 To add a sub-task, open the parent task's form and add it under **Sub-tasks**, or pick its parent in **Sub-task of**.
 

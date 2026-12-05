@@ -1,5 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { ItemHistory } from '../ItemHistory';
+import { NewItemForm } from '../NewItemForm';
+import { Icon } from '../Icon';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridMapLink } from '../LatticeGrid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
@@ -18,7 +20,6 @@ interface VendorRow { id: string; name: string; supplies: string; contact: strin
 export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
   companyId: string; vendors: Vendor[]; isManager: boolean; isAdmin: boolean; reload: () => Promise<void>;
 }) {
-  const [newName, setNewName] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,28 +72,33 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
     await run(() => api.updateVendor(e.data.id, patch));
   }
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name || !confirmDiscard()) return;
+  // Add opens a blank form (no name box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const name = v.name.trim();
+    const bad = v.email.trim() ? emailProblem(v.email.trim()) : null;
     let id = '';
-    if (await run(async () => { id = (await api.createVendor(companyId, { name })).id; })) {
-      setNewName('');
-      setSelectedId(id);
-      setReveal({ id, n: Date.now() });
-      scrollToForm(id);
-    }
+    const ok = await run(async () => {
+      if (bad) throw new Error(bad);
+      id = (await api.createVendor(companyId, {
+        name, supplies: v.supplies.trim() || null, contact_name: v.contact_name.trim() || null,
+        phone: v.phone.trim() ? formatPhone(v.phone) : null, email: v.email.trim() || null, address: v.address.trim() || null,
+      })).id;
+    });
+    if (ok) { setAdding(false); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); }
+    return !!ok;
   }
 
   const selected = vendors.find((v) => v.id === selectedId) ?? null;
   return (
-    <Section id="company.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2">
-      {isManager && (
-        <form className="form-row" onSubmit={add}>
-          <input className="field" placeholder="New vendor, e.g. Camera House Rentals" aria-label="New vendor's name" value={newName} maxLength={120} required onChange={(e) => setNewName(e.target.value)} />
-          <button type="submit" className="btn" data-pin data-fab="New vendor">Add vendor</button>
-        </form>
-      )}
+    <Section id="company.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2"
+      actions={isManager && <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New vendor" onClick={startAdd}><Icon name="add" size={18} />New vendor</button>}>
       {error && <p className="error">{error}</p>}
       {rows.length > 0 && (
         <TableHint more="Tap W-9 on file to pick Yes or No. Tap an address's map link to open it in your maps app. A vendor that's on an expense or purchase order can't be deleted.">
@@ -104,6 +110,17 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
           cellValueChanged: saveCell,
           selectionChanged: (r: VendorRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
         }} />
+      {adding && !selected && (
+        <NewItemForm title="New vendor" createLabel="Create vendor" onClose={() => setAdding(false)} onCreate={create}
+          fields={[
+            { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Camera House Rentals', maxLength: 120 },
+            { key: 'supplies', label: 'Supplies', placeholder: 'e.g. Camera rental', maxLength: 120 },
+            { key: 'contact_name', label: 'Contact', maxLength: 120 },
+            { key: 'phone', label: 'Phone', type: 'tel', maxLength: 40 },
+            { key: 'email', label: 'Email', type: 'email', maxLength: 200 },
+            { key: 'address', label: 'Address', maxLength: 300 },
+          ]} />
+      )}
       {selected && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} />}
     </Section>
   );

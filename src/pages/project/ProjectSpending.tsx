@@ -1,3 +1,4 @@
+import { Icon } from '../../components/Icon';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
@@ -102,8 +103,6 @@ export function ProjectSpending() {
   const [data, setData] = useState<Spending | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const allowed = showSpending(project);
@@ -452,19 +451,13 @@ export function ProjectSpending() {
   }
   useOpenFromLink((id) => expenses.some((x) => x.id === id), open);
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const d = description.trim();
-    if (!d || !confirmDiscard()) return;
-    const n = amount.trim() ? parseMoney(amount) : 0;
-    if (n == null || Number.isNaN(n)) { setError('Type the amount as a number, like 42.50.'); return; }
-    let id = '';
-    if (await run(async () => { id = (await api.createExpense(projectId, { description: d, amount: n, spent_on: today() })).id; },
-      `Added ${d}. Add who was paid and the account in the form below the table.`)) {
-      setDescription('');
-      setAmount('');
-      open(id);
-    }
+  // Add expense opens the blank expense form (no boxes above the table); Save expense creates it.
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setStart({ account_id: '', line_key: '', description: '', paid_to: '', left: null, name: '', onLine: false, po_id: '', float_id: '' });
+    setStartN((n) => n + 1);
+    window.setTimeout(() => scrollToForm('new-expense'), 60);
   }
 
   // Full screen adds a row and starts typing its description in the table; one started
@@ -587,15 +580,9 @@ export function ProjectSpending() {
           </div>
         )}
         {canAdd && !full && (
-          <form className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
-            <label className="label">What was it for?
-              <input className="field" placeholder="e.g. Gas for the grip truck" value={description} maxLength={200} required onChange={(e) => setDescription(e.target.value)} />
-            </label>
-            <label className="label">Amount
-              <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
-            <button type="submit" className="btn" data-pin data-fab="New expense">Add expense</button>
-          </form>
+          <div className="mb-2 flex justify-end">
+            <button type="button" className="btn gap-2 sm:w-auto" data-pin data-fab="New expense" onClick={startAdd}><Icon name="add" size={18} />New expense</button>
+          </div>
         )}
         {!full && error && <p className="error">{error}</p>}
         {!full && notice && <p className="notice">{notice}</p>}
@@ -605,7 +592,7 @@ export function ProjectSpending() {
           <EmptyStart title={mineOnly ? "You haven't added any expenses" : 'No expenses yet'} help="project/spending" helpLabel="How spending works">
             {canAdd ? <>
               <p>Every receipt and bill for the project, each coded to a budget account so the budget's Actual keeps itself up to date.</p>
-              <p>Type what it was for and the amount above, then tap Add expense and fill in the rest in its form.</p>
+              <p>Tap <strong>New expense</strong> and fill in its form.</p>
             </> : <p>Every receipt and bill for the project shows here once someone adds one.</p>}
           </EmptyStart>
         )}
@@ -784,7 +771,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   return (
     <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
       <FormTitle onClose={() => (isNew ? (!changed || window.confirm('Drop this new expense? It hasn\'t been saved.')) && onDeleted() : onClose?.())}>{isNew ? 'New expense' : ex.description}</FormTitle>
-      {start && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
+      {start && start.name && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
       {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
         {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}

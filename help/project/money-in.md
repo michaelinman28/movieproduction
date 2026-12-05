@@ -39,8 +39,8 @@ Tap the **Full screen** icon to see the whole table, and **Refresh** to load the
 ### Add a funding source
 
 1. Open **Money in** in the project's menu.
-2. Under **Funding sources**, type the **Source** (for example "Aunt May" or "State film grant"), pick its **Kind** and type the amount **Pledged**.
-3. Tap **Add source**. Its details open under the table.
+2. Under **Funding sources**, tap **New source**. A blank form opens: type the **Source** (for example "Aunt May" or "State film grant"), pick its **Kind** and type the amount **Pledged**.
+3. Tap **Create source**. Its details open under the table.
 4. Fill in the rest and tap **Save source**:
    - **Status**: **In talks** (not counted yet), **Pledged**, **Signed**, or **Declined** (nothing more is expected from it). The **Pledged** total under the table counts only Pledged and Signed sources, and the heading shows how much of it is signed, for example "$17,000 signed of $28,900 pledged".
    - **Contact**, **Phone** and **Email**: who to talk to.
