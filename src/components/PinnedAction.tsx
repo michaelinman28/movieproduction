@@ -136,7 +136,7 @@ export function PinnedAction() {
         if (nb && nb.at !== undefined) { nav.current = { prev: nb.prev, next: nb.next, at: nb.at }; prev = nb.prev >= 0; nextRow = nb.next >= 0; }
         close = !!formEl.querySelector('[data-form-close]') || (!!nav.current && grid?.o?.selection === 'single');
       }
-      const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className, top, save, goTo, title, prev, next: nextRow, close } : null;
+      const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className.replace(/(^|\s)(flex-1|grow|w-full|sm:flex-none)(?=\s|$)/g, ' '), top, save, goTo, title, prev, next: nextRow, close } : null;
       setPin((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };

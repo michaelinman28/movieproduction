@@ -5,6 +5,8 @@ order: 12
 ---
 The **Stripboard** lays out the shooting schedule the way a 1st AD does on a board: a dark banner for each shoot day, and under it a coloured strip for each scene shot that day. Scenes not yet on a day wait at the bottom under **Not scheduled**.
 
+{{shots stripboard}}
+
 It's the same schedule as each day's **Schedule** on [Shoot days](/help/project/shoot-days#schedule) and on the [call sheet](/help/project/call-sheets): moving a strip here changes them, and the other way round.
 
 ## Open it
