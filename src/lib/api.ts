@@ -748,6 +748,8 @@ export const api = {
   createShootDay: (projectId: string, b: ShootDayInput & { shoot_date: string }) => call<ShootDay>('POST', `/projects/${enc(projectId)}/shoot-days`, b),
   updateShootDay: (id: string, b: ShootDayInput) => call<ShootDay>('PATCH', `/shoot-days/${enc(id)}`, b),
   deleteShootDay: (id: string) => call<void>('DELETE', `/shoot-days/${enc(id)}`),
+  /** Where each location is on a map (worked out from addresses; a few new ones per call). */
+  locationPlaces: (projectId: string) => call<{ location_id: string; latitude: number | null; longitude: number | null }[]>('GET', `/projects/${enc(projectId)}/location-places`),
   allShootDayItems: (projectId: string) => call<ShootDayItem[]>('GET', `/projects/${enc(projectId)}/shoot-day-items`),
   addShootDayItem: (dayId: string, b: { kind: ShootItemKind; scene_id?: string | null; label?: string | null; at_time?: string | null }) =>
     call<ShootDayItem>('POST', `/shoot-days/${enc(dayId)}/items`, b),

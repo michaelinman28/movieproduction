@@ -2283,6 +2283,32 @@
           }
         }
       },
+      "LocationPlace": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "location_id",
+          "latitude",
+          "longitude"
+        ]
+      },
       "PersonUpdate": {
         "type": "object",
         "properties": {
@@ -13081,6 +13107,57 @@
           },
           "404": {
             "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/location-places": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Where each of the project's locations is on a map",
+        "description": "Worked out from each location's address (OpenStreetMap Nominatim, else the town through Open-Meteo) and kept until the address changes. A few new addresses are looked up per call; call again for the rest. A location with no address, or one that couldn't be found, has no latitude or longitude.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationPlace"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
             "content": {
               "application/json": {
                 "schema": {

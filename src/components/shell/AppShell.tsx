@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Icon } from '../Icon';
 import { findHere, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
@@ -68,6 +68,13 @@ function TopBar({ email, nav, here, onMenu }: { email: string | undefined; nav: 
   const { theme, setChoice } = useTheme();
   const dark = theme === 'dark';
   const tabs = here && here.hub.pages.length > 1 ? here.hub.pages : null;
+  // On a phone the tab row scrolls sideways: keep the current tab in view.
+  const tabsRef = useRef<HTMLElement>(null);
+  const onTab = here?.page.to;
+  useEffect(() => {
+    const row = tabsRef.current, t = row?.querySelector<HTMLElement>('.tab.on');
+    if (row && t && (t.offsetLeft < row.scrollLeft || t.offsetLeft + t.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = t.offsetLeft - 16;
+  }, [onTab]);
   return (
     <header className="no-print sticky top-0 z-10 bg-bg">
       <div className="flex min-h-16 items-center gap-1 px-2 rail:gap-2 rail:px-4">
@@ -96,7 +103,7 @@ function TopBar({ email, nav, here, onMenu }: { email: string | undefined; nav: 
         <HeaderAccount email={email} />
       </div>
       {tabs && (
-        <nav aria-label={here!.hub.label} className="tabs-row">
+        <nav ref={tabsRef} aria-label={here!.hub.label} className="tabs-row">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `tab ${t === here!.page || (isActive && !here) ? 'on' : ''}`}>
               <Icon name={t.icon} size={20} />{t.label}

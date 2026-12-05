@@ -1194,6 +1194,33 @@ a.mention:hover { text-decoration: underline; }
   .tl-seg.now { background: var(--color-primary-c); color: var(--color-on-primary-c); }
   .tl-today { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--color-danger); }
   .page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; color: var(--color-muted); font-size: 16px; }
+  /* Character cards. */
+  .char-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+  .char-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; text-align: left; color: var(--color-fg); }
+  .char-card:hover { background: var(--color-surface-low); }
+  .char-card.on { outline: 2px solid var(--color-accent); }
+  .char-card .top { display: flex; gap: 12px; align-items: center; }
+  .char-card .badge { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 17px; }
+  .char-card b { display: block; font-size: 17px; }
+  .char-card small { display: block; color: var(--color-muted); font-size: 13px; }
+  .char-card .desc { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .char-card .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 13px; color: var(--color-muted); }
+  .char-card .stats b { color: var(--color-fg); font-size: 16px; margin-right: 4px; display: inline; }
+  /* The Locations page's drawn map. */
+  .loc-map { position: relative; height: 240px; margin: 0; overflow: hidden; background: var(--color-surface-low); }
+  @media (min-width: 37.5rem) { .loc-map { height: 280px; } }
+  .loc-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .loc-map .water { fill: color-mix(in srgb, var(--color-tertiary-c) 70%, transparent); }
+  .loc-map .river { fill: none; stroke: color-mix(in srgb, var(--color-tertiary-c) 100%, var(--color-fg) 10%); stroke-width: 10; }
+  .loc-map .park { fill: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+  .loc-map .road { fill: none; stroke: color-mix(in srgb, var(--color-fg) 16%, transparent); stroke-width: 6; stroke-linecap: round; }
+  .loc-map .street { fill: none; stroke: color-mix(in srgb, var(--color-fg) 9%, transparent); stroke-width: 2; }
+  .loc-map .pin { position: absolute; transform: translate(-50%, -88%); display: flex; flex-direction: column; align-items: center; min-width: 44px; min-height: 44px; color: var(--color-accent); }
+  .loc-map .pin.considering { color: #b26a00; }
+  .loc-map .pin span { margin-top: -2px; padding: 2px 8px; border-radius: 999px; background: var(--color-surface); color: var(--color-fg); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow-1); }
+  .loc-map .pin.on span { background: var(--color-accent); color: var(--color-accent-fg); }
+  .loc-map .pin svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+  .loc-map figcaption { position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: var(--color-muted); background: var(--color-surface); padding: 2px 8px; border-radius: 999px; }
   /* Segmented buttons and filter chips (Material). */
   .seg { display: inline-flex; max-width: 100%; border: 1px solid var(--color-field-line); border-radius: 999px; overflow: hidden; }
   .seg > button { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; }

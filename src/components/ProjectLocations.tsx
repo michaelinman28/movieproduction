@@ -1,3 +1,4 @@
+import { LocationMap } from './LocationMap';
 import { FullScreenTable, editNewRow, useTableFullScreen } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
 import { useMemo, useState, type FormEvent, useRef } from 'react';
@@ -183,6 +184,8 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
         <TableHint more="Assign tasks to a location on the Tasks page.">Double-tap (or double-click) a cell to change it, or select a location to edit it in a form.</TableHint>
       )}
       <div className="flex flex-col gap-4">
+        {!fs.full && <LocationMap projectId={projectId} locations={locations} selectedId={selectedId}
+          onOpen={(id) => { if (id === selectedId) { scrollToForm(id); return; } if (confirmDiscard()) open(id); }} />}
         <FullScreenTable fs={fs} title="Locations" summary={locations.length ? `${locations.length - unused} in use${unused ? `, ${unused} not` : ''}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}

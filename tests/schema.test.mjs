@@ -1572,5 +1572,15 @@ await expect('every function has a fixed search_path', () => db.query(`select co
   await expect('outsiders cannot see phases', () => as(U.c, `select * from project_phases where project_id=$1`, [lp.id]), len(0));
   await expect('adding a phase is in the activity log', () => as(U.a, `select item_label from audit_log where table_name='project_phases' and row_key=$1`, [ph.id]), (r) => r[0]?.item_label === 'Pre-production');
 }
+// ---- Where locations are on the map (a cache the API fills from addresses) ----
+{
+  const [ml] = await as(U.a, `insert into project_locations (project_id,name,address) values ($1,'Map Mill','1 Mill Rd, Cary, NC') returning id`, [lp.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2) on conflict do nothing`, [lp.id, U.b]);
+  await expect('a member stores where a location is', () => as(U.b, `insert into location_places (location_id,project_id,address,latitude,longitude) values ($1,$2,'1 Mill Rd, Cary, NC',35.79,-78.78) returning project_id`, [ml.id, pc.id]), (r) => r[0]?.project_id === lp.id);
+  await expect('people on the project read it', () => as(U.b, `select latitude from location_places where location_id=$1`, [ml.id]), (r) => r[0]?.latitude === 35.79);
+  await expect('outsiders cannot read it', () => as(U.c, `select * from location_places where location_id=$1`, [ml.id]), len(0));
+  await expect('a latitude past 90 is refused', () => as(U.b, `update location_places set latitude=91 where location_id=$1`, [ml.id]), isErr);
+  await expect('deleting the location deletes its place', async () => { await as(U.a, `delete from project_locations where id=$1`, [ml.id]); return as(U.a, `select * from location_places where location_id=$1`, [ml.id]); }, len(0));
+}
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

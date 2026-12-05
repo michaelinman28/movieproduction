@@ -1,5 +1,10 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
+import { Segmented } from '../../components/Segmented';
+
+/** A cast number's colour on a character card (repeats every eight). */
+const CAST_COLORS = ['#1b6d3c', '#7a4f9a', '#b04a2f', '#2f6aa6', '#8a6d00', '#00796b', '#a33a6b', '#5d6b2f'];
+const castColor = (n: number | null) => (n == null ? '#717970' : CAST_COLORS[(n - 1) % CAST_COLORS.length]);
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -77,6 +82,9 @@ export function ProjectCharacters() {
   const [elements, setElements] = useState<Element[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Cards (the Material design's default) or the table; kept on this device.
+  const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-char-view') === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } });
+  const setView = (v: 'cards' | 'table') => { setViewState(v); try { localStorage.setItem('mp-char-view', v); } catch { /* storage unavailable */ } };
   const [newName, setNewName] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -239,12 +247,39 @@ export function ProjectCharacters() {
           <p>Type a name above and tap Add character. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
         </EmptyStart>
       )}
-      {rows.length > 0 && (
+      {rows.length > 0 && !fs.full && (
+        <Segmented label="Show characters as" value={view} onChange={setView} className="mb-3 self-start"
+          options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+      )}
+      {rows.length > 0 && view === 'cards' && !fs.full && <p className="hint mb-2">Tap a character to edit everything about them, including how they look in each scene.</p>}
+      {rows.length > 0 && view === 'table' && (
         <TableHint more="Tap a type, casting status or person to pick from its list. Double-tap (or double-click) any other cell to type a change; type scenes as their numbers, like 1, 4, 12A.">
           Select a character to edit everything about them, including how they look in each scene.
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
+        {view === 'cards' && !fs.full && rows.length > 0 && (
+          <div className="char-cards">
+            {chars.map((c) => {
+              const r = rows.find((x) => x.id === c.id)!;
+              const els = elements.filter((e) => e.character_id === c.id).length;
+              return (
+                <button key={c.id} type="button" className={`card char-card ${selectedId === c.id ? 'on' : ''}`} aria-pressed={selectedId === c.id}
+                  onClick={() => { if (selectedId !== c.id && confirmDiscard()) open(c.id); }}>
+                  <span className="top">
+                    <span className="badge" style={{ background: castColor(c.cast_number) }}>{c.cast_number ?? '–'}</span>
+                    <span className="min-w-0"><b>{c.name}</b>
+                      <small>{[c.age_range && `Age ${c.age_range}`, r.actor ? `played by ${r.actor}` : labelOf(CASTING_STATUSES, c.casting_status)].filter(Boolean).join(' · ')}</small></span>
+                  </span>
+                  {c.description && <span className="desc">{c.description}</span>}
+                  <span className="stats"><span><b>{c.scenes.length}</b>{c.scenes.length === 1 ? 'scene' : 'scenes'}</span><span><b>{els}</b>{els === 1 ? 'element' : 'elements'}</span>
+                    {c.kind && <span className="chip-status">{labelOf(CHARACTER_KINDS, c.kind)}</span>}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
@@ -254,6 +289,7 @@ export function ProjectCharacters() {
             }} />
           )}
         </FullScreenTable>
+        )}
         {selected && !fs.full && (
           <CharacterPanel key={selected.id} character={selected} scenes={scenes} elements={elements.filter((e) => e.character_id === selected.id)} people={people} run={run}
             isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} companyId={project.company_id}

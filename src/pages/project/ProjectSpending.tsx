@@ -28,6 +28,7 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
 import { PettyCash } from '../../components/budget/PettyCash';
 import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
+import { Segmented } from '../../components/Segmented';
 import type { PickChoice } from '../../components/PickManyMenu';
 import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, roomLong, statusPill, today, useBudgetRoom, type BudgetRoom, type Room } from '../../lib/spending';
 
@@ -187,6 +188,15 @@ export function ProjectSpending() {
   // The purchase orders' own full screen: only one table is full screen at a time.
   const poFull = useFullScreen(PO_FULL_KEY, 'pofull', 'project.spending.pos');
   useEffect(() => { if (full && poFull.full) poFull.setFull(false); }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Expenses, POs or Petty cash (Material segmented buttons): one shows at a time; the others
+  // stay in the page (hidden) so a link can open one of their rows, which switches to it.
+  type Part = 'expenses' | 'pos' | 'petty';
+  const partFor = (q: URLSearchParams): Part | null => (q.has('po') || q.has('pofull') && q.get('pofull') === '1' || q.has('committed') ? 'pos' : q.has('float') ? 'petty' : q.has('open') || q.has('actual') || q.has('account') || q.has('forpo') || q.has('forfloat') || q.get('full') === '1' ? 'expenses' : null);
+  const [part, setPartState] = useState<Part>(() => partFor(params) ?? (() => { try { const v = sessionStorage.getItem('mp-spend-part'); return v === 'pos' || v === 'petty' ? v : 'expenses'; } catch { return 'expenses'; } })());
+  const setPart = (v: Part) => { setPartState(v); try { sessionStorage.setItem('mp-spend-part', v); } catch { /* storage unavailable */ } };
+  useEffect(() => { const p = partFor(params); if (p) setPart(p); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (poFull.full) setPart('pos'); }, [poFull.full]);
+  useEffect(() => { if (full) setPart('expenses'); }, [full]);
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
@@ -557,6 +567,11 @@ export function ProjectSpending() {
 
   return (
     <div className="flex flex-col gap-4">
+      {!mineOnly && (
+        <Segmented label="Show" value={part} onChange={setPart} className="self-start"
+          options={[{ value: 'expenses', label: 'Expenses' }, { value: 'pos', label: 'POs' }, { value: 'petty', label: 'Petty cash' }]} />
+      )}
+      <div hidden={!mineOnly && part !== 'expenses'} className="contents">
       <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary}>
         <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
           aria-modal={full || undefined} aria-label={full ? 'Expenses, full screen' : undefined}>
@@ -623,17 +638,22 @@ export function ProjectSpending() {
           </div>
         )}
       </Section>
+      </div>
       {/* Always there (behind the expenses' full screen too), so a PO link can open it. */}
+      <div hidden={!mineOnly && part !== 'pos'} className="contents">
       {(
         <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
           lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget} room={room}
           fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
       )}
+      </div>
+      <div hidden={!mineOnly && part !== 'petty'} className="contents">
       <PettyCash projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
         people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} reload={load}
         onEnterFull={() => { setFull(false); poFull.setFull(false); }}
         messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>} />
+      </div>
       {!mineOnly && (
         <p className="hint">
           Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.
