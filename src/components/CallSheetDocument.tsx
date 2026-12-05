@@ -69,12 +69,14 @@ function Card({ title, tone, children }: { title: string; tone?: 'alert'; childr
  * clean one- or two-page PDF (see the .cs rules in styles.css). Used by the project's
  * call sheet page and by each person's private link.
  */
-export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versionNote, youAction, links, roster, layout, printYou = true, phones, contacts }: {
+export function CallSheetDocument({ sheet, me, own, only, sectionPrefix, status, versionNote, youAction, links, roster, layout, printYou = true, phones, contacts }: {
   sheet: SheetData;
   /** The person reading it, on My call only: their call is shown at the top and their rows are marked. The full sheet passes none. */
   me?: string | null;
   /** Only the reader's own call sheet ("My call"): no key contacts, cast or crew lists. */
   own?: boolean;
+  /** The Cast or Crew view of the full sheet: only that list of people. */
+  only?: 'cast' | 'crew';
   /** Section ids, so each page remembers its own opened and closed sections. */
   sectionPrefix: string;
   /** Each person's call sheet status (on the project's page only; not printed). */
@@ -414,7 +416,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
           </Section>
         )}
 
-        {!own && <Section printOpen id={`${sectionPrefix}.cast`} title="Cast" summary={cast.length ? String(cast.length) : undefined}>
+        {!own && only !== 'crew' && <Section printOpen id={`${sectionPrefix}.cast`} title="Cast" summary={cast.length ? String(cast.length) : undefined}>
           {cast.length ? (
             <ul className="cs-people cs-people-cast">
               {cast.map((c) => person(c,
@@ -425,7 +427,7 @@ export function CallSheetDocument({ sheet, me, own, sectionPrefix, status, versi
           ) : <p className="cs-muted">No cast called</p>}
         </Section>}
 
-        {!own && <Section printOpen id={`${sectionPrefix}.crew`} title="Crew" summary={String(sheet.calls.length - cast.length)}>
+        {!own && only !== 'cast' && <Section printOpen id={`${sectionPrefix}.crew`} title="Crew" summary={String(sheet.calls.length - cast.length)}>
           {crew.length ? (
             <div className="cs-depts">
               {crew.map(([dept, list]) => (
