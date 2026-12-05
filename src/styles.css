@@ -1381,3 +1381,25 @@ a.mention:hover { text-decoration: underline; }
   }
   body:has(main aside[data-form-for]) { overflow: hidden; }
 }
+
+/* Cost report: budget vs projected bars by section. */
+.cost-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--color-muted); margin-bottom: 8px; }
+.cost-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cost-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.cost-legend i.cb-line { width: 2px; height: 14px; border-radius: 0; background: var(--color-fg); }
+.cost-bars { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.cost-bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.cost-bar { position: relative; display: flex; height: 14px; border-radius: 7px; background: var(--color-surface-high); overflow: visible; }
+.cost-bar > span:first-child { border-radius: 7px 0 0 7px; }
+.cb-spent { background: var(--color-accent); }
+.cb-committed { background: color-mix(in srgb, var(--color-accent) 45%, var(--color-surface)); }
+.cb-left { background: repeating-linear-gradient(135deg, #b08a3e 0 3px, transparent 3px 7px); }
+.cost-bar .cb-line { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--color-fg); }
+
+/* Top sheet as a document card. */
+.topsheet-doc { padding: 0; overflow: hidden; }
+.topsheet-doc-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; padding: 16px 20px; border-bottom: 1px solid var(--color-line); }
+.topsheet-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted); }
+.topsheet-title { font-size: 18px; font-weight: 600; }
+.topsheet-total { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.topsheet-doc .lg-root, .topsheet-doc .lattice-grid { border: 0; border-radius: 0; }

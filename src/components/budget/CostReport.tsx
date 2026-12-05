@@ -6,10 +6,10 @@ import { TableHint } from '../TableHint';
 import { FullScreenTable, useTableFullScreen } from '../FullScreenTable';
 import { api, type BudgetVersionDetail } from '../../lib/api';
 import { budgetTotals, parseCell, parseMoney } from '../../lib/budgetMath';
-import { costReport, DEFAULT_BUDGET_ALERTS, spendLevel, type CostReportRow } from '../../lib/costReport';
+import { costReport, DEFAULT_BUDGET_ALERTS, spendLevel, type CostFigures, type CostReportRow } from '../../lib/costReport';
 import { showTableFirst, useOpenFromLink } from '../../lib/reveal';
 import { openSection } from '../Section';
-import { errorText } from '../../lib/format';
+import { errorText, shortDate } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import type { BudgetCtx } from './context';
 import { CostReportDocument, printCostReport } from './CostReportDocument';
@@ -185,10 +185,22 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
 
   const near = rows.filter((r) => levelOf(r) === 'warn').length;
   const total = report?.total;
-  const summary = total ? `Projected ${fmt(total.projected)} · ${total.overUnder < 0 ? `${fmt(-total.overUnder)} over` : `${fmt(total.overUnder)} under`}` : undefined;
+  const pctOff = total && total.budget ? Math.abs(Math.round((total.overUnder / total.budget) * 1000) / 10) : 0;
+  const contingency = report ? report.rows.filter((r) => r.kind === 'markup' && /contingenc/i.test(r.name)).reduce((n, r) => n + (r.budget ?? 0), 0) : 0;
+  const sub = report?.rows.find((r) => r.id === 'sub');
+  const contingencyLeft = Math.max(0, contingency + Math.min(0, sub?.overUnder ?? 0));
+  const summary = total ? `As of ${shortDate(new Date().toISOString().slice(0, 10))} · projected final cost is ${total.overUnder < 0
+    ? `${pctOff}% over budget${contingency && contingency >= -(sub?.overUnder ?? 0) ? ', covered by contingency' : ''}`
+    : total.overUnder > 0 ? `${pctOff}% under budget` : 'on budget'}` : undefined;
 
   return (
-    <Section id="budget.costReport" title="Cost report" summary={summary} bodyClassName="flex flex-col gap-2">
+    <Section id="budget.costReport" title="Cost report" summary={summary} bodyClassName="flex flex-col gap-3"
+      actions={report && <button type="button" className="btn-link min-h-11 underline" onClick={printCostReport}
+        title="Print the whole cost report, or save it as a PDF to share">
+        <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
+      </button>}>
+      {report && total && <CostKpis report={report} total={total} fmt={fmt} contingency={contingency} contingencyLeft={contingencyLeft} />}
+      {report && <SectionBars rows={report.rows} fmt={fmt} />}
       <TableHint more={<>
         Projected is Actual + Committed + To complete; Over / under is Budget minus Projected, red when it's heading over. Actual includes petty cash receipts once they're approved.{' '}
         To complete starts out automatic (grey): what's left of the budget after actual and committed, never below zero. {canEdit ? 'Double-tap (or double-click) it to type your own when you know better, say three more days of a rental; clear it to go back to automatic.' : 'Budget managers can type their own.'}{' '}
@@ -207,10 +219,6 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
           <div className="flex flex-wrap items-center justify-end gap-3">
             {near > 0 && levels.warn != null && <span className="task-pill task-pill-warn" title={`Actual and committed at ${levels.warn}% or more of the budget`}>{near} at {levels.warn}%+</span>}
             {report.over > 0 && <span className="task-pill task-pill-blocked">{report.over} heading over</span>}
-            <button type="button" className="btn-link min-h-11 underline" onClick={printCostReport}
-              title="Print the whole cost report, or save it as a PDF to share">
-              <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
-            </button>
           </div>
           {/* The cost report in a printed layout, printed or saved as a PDF. */}
           <CostReportDocument rows={report.rows} fmt={fmt} companyName={project.company.name} projectName={project.name}
@@ -226,6 +234,60 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
           </div>
         </>
       )}
+    </Section>
+  );
+}
+
+/** The cost report at a glance: four tiles (Material design). */
+function CostKpis({ report, total, fmt, contingency, contingencyLeft }: {
+  report: { leaves: CostReportRow[]; over: number }; total: CostFigures; fmt: (n: number) => string; contingency: number; contingencyLeft: number;
+}) {
+  const overNames = report.leaves.filter((r) => r.kind !== 'markup' && (r.overUnder ?? 0) < 0).map((r) => r.name);
+  const tiles: [string, string, string, string?][] = [
+    ['Projected final', fmt(total.projected), 'Actual + committed + estimate to complete'],
+    ['Variance', total.overUnder < 0 ? `-${fmt(-total.overUnder)}` : fmt(total.overUnder), 'Budget minus projected', total.overUnder < 0 ? 'bad' : undefined],
+    ['Over their line', `${report.over} ${report.over === 1 ? 'line' : 'lines'}`, overNames.slice(0, 2).join(', ') + (overNames.length > 2 ? '…' : '') || 'Nothing heading over'],
+    ['Contingency left', fmt(contingencyLeft), !contingency ? 'No contingency markup' : contingencyLeft >= contingency ? 'Untouched so far' : `${fmt(contingency - contingencyLeft)} of it needed`],
+  ];
+  return (
+    <div className="kpis">
+      {tiles.map(([label, value, note, tone]) => (
+        <div key={label} className={`kpi ${tone ?? ''}`}><span className="lbl">{label}</span><span className="val">{value}</span><span className="note">{note}</span></div>
+      ))}
+    </div>
+  );
+}
+
+/** Budget against projected for each top sheet section, as bars on one scale. */
+function SectionBars({ rows, fmt }: { rows: CostReportRow[]; fmt: (n: number) => string }) {
+  const sections = rows.filter((r) => r.kind === 'subtotal' && r.id.startsWith('t:') && r.id !== 't:none' && (r.budget || r.projected));
+  if (!sections.length) return null;
+  const max = Math.max(...sections.map((r) => Math.max(r.budget ?? 0, r.projected ?? 0))) || 1;
+  const w = (n: number | undefined) => `${Math.max(0, ((n ?? 0) / max) * 100)}%`;
+  return (
+    <Section id="budget.costBars" level="h4" title="Budget vs. projected, by section" summary="Bars share one scale">
+      <div className="cost-legend" aria-hidden="true">
+        <span><i className="cb-spent" />Spent</span><span><i className="cb-committed" />Committed</span><span><i className="cb-left" />Estimate to complete</span><span><i className="cb-line" />budget line</span>
+      </div>
+      <ul className="cost-bars">
+        {sections.map((r) => {
+          const over = (r.overUnder ?? 0) < 0;
+          return (
+            <li key={r.id}>
+              <div className="cost-bar-head">
+                <span className="font-medium">{r.name.replace(/^Total /, '')}</span>
+                <span className="text-muted">{fmt(r.projected ?? 0)} projected · {fmt(r.budget ?? 0)} budget{over && <strong className="text-danger"> · {fmt(-(r.overUnder ?? 0))} over</strong>}</span>
+              </div>
+              <div className="cost-bar" role="img" aria-label={`${r.name}: spent ${fmt(r.actual ?? 0)}, committed ${fmt(r.committed ?? 0)}, to complete ${fmt(r.toComplete ?? 0)}, budget ${fmt(r.budget ?? 0)}`}>
+                <span className="cb-spent" style={{ width: w(r.actual) }} />
+                <span className="cb-committed" style={{ width: w(r.committed) }} />
+                <span className="cb-left" style={{ width: w(r.toComplete) }} />
+                <i className="cb-line" style={{ left: w(r.budget) }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </Section>
   );
 }
