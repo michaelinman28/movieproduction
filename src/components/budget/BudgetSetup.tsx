@@ -57,7 +57,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
   }
 
   return (
-    <Section id="budget.categories" title="Category" summary={categories} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.categories" title="Category" summary={categories} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="Every version of the budget shares its categories and accounts. Rename, renumber or move a category in Budget detail; add its accounts from the + by its name there.">
         A new category, such as Camera, under one of the top sheet's sections.
       </TableHint>
@@ -124,7 +124,7 @@ export function BudgetGlobals(ctx: BudgetCtx) {
 
   const selected = globals.find((g) => g.id === sel.id) ?? null;
   return (
-    <Section id="budget.globals" title="Globals" summary={globals.length} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.globals" title="Globals" summary={globals.length} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="A line that uses a global takes the global's value in place of its amount, so changing Shoot weeks here updates every line that uses it. Shoot days on the schedule counts the project's shoot days. Each version has its own globals.">
         Numbers many lines share, such as Shoot weeks. Double-tap (or double-click) a cell to change it.
       </TableHint>
@@ -264,7 +264,7 @@ export function BudgetMarkups(ctx: BudgetCtx) {
 
   const selected = markups.find((m) => m.id === sel.id) ?? null;
   return (
-    <Section id="budget.markups" title="Markups" summary={markups.length ? fmt(totals.markupTotal) : 0} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.markups" title="Markups" summary={markups.length ? fmt(totals.markupTotal) : 0} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="Each markup is a percent of the sections you pick (all sections when none are picked) and shows on the top sheet under the subtotal. Each version has its own markups.">
         Contingency, fees and insurance added on top. Tap Percent of to pick sections.
       </TableHint>
@@ -403,7 +403,7 @@ export function BudgetSections(ctx: BudgetCtx) {
   }
 
   return (
-    <Section id="budget.sections" title="Sections" summary={sections.length} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.sections" title="Sections" summary={sections.length} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="Every version of the budget shares its sections and categories. Pick each category's section in Budget detail. Drag the handle on the left to change the order on the top sheet.">
         The groups on the top sheet, such as Above the line and Post production.
       </TableHint>
@@ -483,7 +483,7 @@ export function BudgetAccess({ projectId, team, admins }: { projectId: string; t
   }
   const counted = rows.filter((r) => r.level !== NO_ACCESS).length;
   return (
-    <Section id="budget.access" title="Who can see the budget" summary={`${counted} of ${rows.length}`} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.access" title="Who can see the budget" summary={`${counted} of ${rows.length}`} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more={<ul className="list-disc pl-5">{BUDGET_LEVELS.map((l) => <li key={l.value}><strong>{l.label}</strong>: {l.hint}.</li>)}<li>Company admins always manage the budget.</li></ul>}>
         Only company admins and the people you pick here see any money. Tap a person's access to change it.
       </TableHint>
@@ -522,7 +522,7 @@ export function BudgetAlerts(ctx: BudgetCtx) {
 
   const summary = `${saved.warn != null ? `${saved.warn}% and ` : ''}${saved.over}%${saved.projected ? ', projected over' : ''}`;
   return (
-    <Section id="budget.alerts" title="Budget alerts" summary={summary} bodyClassName="flex flex-col gap-2" defaultCollapsed>
+    <Section id="budget.alerts" title="Budget alerts" summary={summary} bodyClassName="flex flex-col gap-2" startClosed>
       <p className="hint">
         Budget managers and company admins get an alert under the bell when an account's actual and committed reach these shares of its budget
         (in the baseline version), once for each level; it goes away if the account drops back below. In Budget and the cost report, accounts at the

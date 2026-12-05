@@ -119,7 +119,7 @@ Only budget managers change these; viewers can see them.
 The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
 
 1. In **Budget detail**, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row under **Expand** and **Collapse**). The page remembers your choice on this device.
-2. To add a category, open **Category** under the table (tap its heading if it's folded), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
+2. To add a category, open **Category** under the table (tap its heading: **Category**, **Sections**, **Globals**, **Markups**, **Who can see the budget** and **Budget alerts** are folded each time you open the Budget page), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
 3. Tap the **+** on a row to add below it:
    - On a category: **Account in this category**.
    - On an account: **Line**, **Group of lines** or **Note**.
