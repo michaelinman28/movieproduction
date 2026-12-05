@@ -86,6 +86,8 @@ export function ProjectShootDays() {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The day picked in full screen (its focused row), selected again with its form open on leaving full screen.
+  const fullPick = useRef<string | null>(null);
   const [newDate, setNewDate] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +155,7 @@ export function ProjectShootDays() {
     locationIds: d.location_ids, sceneIds: d.scene_ids,
   })), [days, locations, sceneNumber]);
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', section: 'project.shootDays', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add shoot day', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-shoot-days-full', { what: 'shoot days', section: 'project.shootDays', refresh: load, enter: () => { if (!confirmDiscard()) return false; fullPick.current = selectedId; setSelectedId(null); }, add: { label: 'Add shoot day', onAdd: () => void addInTable() } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
 
@@ -305,6 +307,17 @@ export function ProjectShootDays() {
   // The table grows by its open row details (up to a cap, then it scrolls inside).
   const openDetailsHeight = !fs.full ? 0 : Math.min(900, days.filter((d) => openDays.has(d.id))
     .reduce((h, d) => h + (detailHeights.current.get(d.id) ?? detailHeight(d.scene_ids.length + 1)), 0));
+  // Leaving full screen keeps the day you were on selected, with its form open.
+  const wasFull = useRef(fs.full);
+  useEffect(() => {
+    if (wasFull.current && !fs.full && fullPick.current && !selectedId && days.some((d) => d.id === fullPick.current)) {
+      const id = fullPick.current;
+      setSelectedId(id);
+      setReveal({ id, n: Date.now() });
+    }
+    if (!fs.full) fullPick.current = null;
+    wasFull.current = fs.full;
+  }, [fs.full, days, selectedId]);
   const selected = days.find((d) => d.id === selectedId) ?? null;
   const sent = days.filter((d) => d.version).length;
   const summary = days.length ? `${days.length} ${days.length === 1 ? 'day' : 'days'}${sent ? `, ${sent} sent` : ''}` : undefined;
@@ -341,6 +354,13 @@ export function ProjectShootDays() {
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+              rangeChanged: (r: { r1: number }) => {
+                if (!fs.full) return;
+                // `display` is a lattice-grid internal that isn't in its type declarations.
+                const g = fsGrid.current as { display?: { node?: { data?: DayRow } }[] } | null;
+                const id = g?.display?.[r.r1]?.node?.data?.id;
+                if (id) fullPick.current = id;
+              },
             }} />
           </div>
           )}
