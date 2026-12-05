@@ -1139,6 +1139,11 @@ a.mention:hover { text-decoration: underline; }
 .lg-toolbar > .lg-input, .lg-toolbar .lg-find > .lg-input, .lg-toolbar .lg-clearable > .lg-input { height: 40px; border: 0; border-radius: 999px; padding: 0 16px; background: var(--color-surface-high); }
 .lg-toolbar .lg-btn { height: 36px; border-radius: 999px; padding: 0 14px; background: transparent; border-color: var(--color-field-line); color: var(--color-fg); }
 .lg-toolbar .lg-btn:hover { background: var(--color-accent-soft); color: var(--color-fg); border-color: var(--color-field-line); }
+.lg-cols-slot { display: inline-flex; }
+.lg-toolbar .lg-btn.lg-icon-btn, .lg-toolbar .lg-btn.budget-fs:not(.fs-add) { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-color: transparent; color: var(--color-muted); }
+.lg-toolbar .lg-btn.lg-icon-btn.has-hidden { color: var(--color-accent); }
+@media (pointer: coarse) { .lg-toolbar .lg-btn.lg-icon-btn, .lg-toolbar .lg-btn.budget-fs:not(.fs-add) { width: 44px; min-width: 44px; height: 44px; } }
+@media (max-width: 639px) { .lg-toolbar .lg-cols-slot { margin-left: auto; } .lg-toolbar .lg-cols-slot + .lg-btn.budget-fs { margin-left: 0 !important; } }
 @media (pointer: coarse) { .lg-root .lg-toolbar .lg-btn { height: 40px; } }
 
 /* ---------- Shoot days: date tiles, strip bars, day rows, Up next ---------- */
@@ -1188,6 +1193,18 @@ a.mention:hover { text-decoration: underline; }
   .tl-seg.done { background: color-mix(in srgb, var(--color-secondary-c) 55%, var(--color-surface-high)); }
   .tl-seg.now { background: var(--color-primary-c); color: var(--color-on-primary-c); }
   .tl-today { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--color-danger); }
+  .page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; color: var(--color-muted); font-size: 16px; }
+  /* Segmented buttons and filter chips (Material). */
+  .seg { display: inline-flex; max-width: 100%; border: 1px solid var(--color-field-line); border-radius: 999px; overflow: hidden; }
+  .seg > button { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; }
+  .seg > button + button { border-left: 1px solid var(--color-field-line); }
+  .seg > button[aria-checked='true'] { background: var(--color-secondary-c); color: var(--color-on-secondary-c); }
+  .seg > button:hover:not([aria-checked='true']) { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--color-field-line); border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--color-fg); background: transparent; }
+  @media (pointer: coarse) { .chip { min-height: 44px; } }
+  .chip[aria-pressed='true'] { background: var(--color-secondary-c); color: var(--color-on-secondary-c); border-color: transparent; }
+  .chip:hover:not([aria-pressed='true']) { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
   /* Stripboard: a banner per shoot day, then one coloured strip per scene. */
   .board { display: flex; flex-direction: column; gap: 14px; }
   .board-day { display: flex; flex-direction: column; gap: 3px; }
@@ -1220,3 +1237,5 @@ a.mention:hover { text-decoration: underline; }
     .day-break { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 }
+.lg-toolbar .lg-quick-wrap { flex: 1 1 160px; min-width: 0; max-width: 320px; }
+.lg-toolbar .lg-quick-wrap .lg-input { width: 100%; }

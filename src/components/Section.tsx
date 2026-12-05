@@ -1,4 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { usePageHead } from '../lib/pageHead';
 import { Icon } from './Icon';
 
 // '1' closed, '0' opened by hand; nothing stored means the section's default.
@@ -59,6 +61,19 @@ export function Section({ id, title, summary, actions, titleAction, children, le
     window.addEventListener('mp:open-section', open);
     return () => window.removeEventListener('mp:open-section', open);
   }, [id, key, defaultCollapsed, startClosed]);
+
+  // The page's main section (same title as the page): no heading of its own, always open,
+  // its summary and actions under the page heading.
+  const head = usePageHead();
+  if (head && level === 'h2' && head.title.trim().toLowerCase() === title.trim().toLowerCase()) {
+    return (
+      <section className={`mp-sec mp-sec-lead flex flex-col ${className}`} data-pin-scope aria-label={title}>
+        {head.slot && (summary != null || actions || titleAction) && createPortal(
+          <>{summary != null && <span>{summary}</span>}{titleAction}{actions && <span className="flex items-center gap-2">{actions}</span>}</>, head.slot)}
+        <div className={bodyClassName}>{children}</div>
+      </section>
+    );
+  }
 
   return (
     <section className={`mp-sec mp-sec-${level} flex flex-col ${className}`} data-pin-scope>

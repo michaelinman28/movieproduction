@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { PageHead } from '../../lib/pageHead';
 import { Link, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { api, type CompanyMember, type Location, type Project, type ProjectDetail, type ProjectMember, type ProjectType } from '../../lib/api';
 import { errorText, statusLabel } from '../../lib/format';
@@ -84,6 +85,7 @@ export const showSpending = (p: ProjectDetail) => !!p.company.budgeting_enabled 
  */
 export function ProjectLayout() {
   const { projectId = '' } = useParams();
+  const [headSlot, setHeadSlot] = useState<HTMLParagraphElement | null>(null);
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [companyMembers, setCompanyMembers] = useState<CompanyMember[]>([]);
   const [team, setTeam] = useState<ProjectMember[]>([]);
@@ -147,15 +149,22 @@ export function ProjectLayout() {
   const here = findHere(hubs, pathname);
   const onOverview = !here || here.page.to === base;
 
+  const pageTitle = onOverview ? project.name : pathname.replace(/\/$/, '').endsWith('/elements/setup') ? 'Element setup' : pathname.replace(/\/$/, '').endsWith('/budget/setup') ? 'Budget setup' : here.page.label;
+
   return (
     <div className="flex min-w-0 flex-col gap-5" data-work-area>
       {/* The page's heading: the project on its Overview, else the page's name (the top bar names the project). */}
-      <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {onOverview ? project.name : pathname.replace(/\/$/, '').endsWith('/elements/setup') ? 'Element setup' : pathname.replace(/\/$/, '').endsWith('/budget/setup') ? 'Budget setup' : here.page.label}
-        {onOverview && <span className="rounded-lg bg-secondary-c px-2.5 py-1 text-sm font-medium tracking-normal text-on-secondary-c" style={{ fontStretch: '100%' }}>{statusLabel(project.status)}</span>}
-      </h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {pageTitle}
+          {onOverview && <span className="rounded-lg bg-secondary-c px-2.5 py-1 text-sm font-medium tracking-normal text-on-secondary-c" style={{ fontStretch: '100%' }}>{statusLabel(project.status)}</span>}
+        </h1>
+        <p ref={setHeadSlot} className="page-sub empty:hidden" />
+      </div>
       {error && <p className="error">{error}</p>}
-      <Outlet context={ctx} />
+      <PageHead.Provider value={{ title: onOverview ? '' : pageTitle, slot: headSlot }}>
+        <Outlet context={ctx} />
+      </PageHead.Provider>
     </div>
   );
 }

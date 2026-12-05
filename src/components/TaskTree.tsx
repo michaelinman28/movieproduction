@@ -11,6 +11,7 @@ import { TaskNotes } from './Notes';
 import { TaskSummaryBar } from './TaskSummaryBar';
 import { TaskCalendar, isoDate } from './TaskCalendar';
 import { TaskGantt, type GanttRow } from './TaskGantt';
+import { FilterChips, Segmented } from './Segmented';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { itemPath } from '../lib/links';
@@ -63,6 +64,7 @@ const VIEWS = [
   { value: 'priority', label: 'Grouped by priority' },
   { value: 'due', label: 'Grouped by due date' },
   { value: 'mine', label: 'My tasks' },
+  { value: 'blocked', label: 'Blocked' },
 ] as const;
 const VIEW_KEY = 'mp-task-view';
 // The calendar shows a month, or a Gantt chart of every task over time.
@@ -239,6 +241,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }, [kids, taskLabels, nameOf, categoryName, tagName, locationName]);
 
   const [view, setView] = useState<string>(readView);
+  // The table view to go back to from the calendar or Gantt chart.
+  const lastTableView = useRef(view === 'calendar' ? '' : view);
   const calendar = view === 'calendar';
   const [calMode, setCalModeState] = useState(readCalMode);
   const gantt = calendar && calMode === 'gantt';
@@ -255,11 +259,13 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const overdue = view === 'overdue';
   // My tasks: a flat list of only the tasks assigned to you, soonest due first.
   const mine = view === 'mine';
+  // Blocked: a flat list of only the tasks marked Blocked.
+  const blocked = view === 'blocked';
   const me = useAuth().session?.user.id;
   // The column the grid groups by ('' for none).
-  const groupBy = calendar || overdue || mine ? '' : view;
+  const groupBy = calendar || overdue || mine || blocked ? '' : view;
   // A flat list (grouped, overdue or my tasks) rather than the sub-task tree.
-  const flat = !!groupBy || overdue || mine;
+  const flat = !!groupBy || overdue || mine || blocked;
   // The calendar's chosen day; tasks added while the calendar shows are due on it.
   const [day, setDay] = useState(() => isoDate(new Date()));
   /** Switching views closes the open task form (asking first if it has unsaved changes). */
@@ -272,6 +278,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     setPicked([]);
     pickedRef.current = [];
     setView(v);
+    if (v !== 'calendar') lastTableView.current = v;
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage unavailable */ }
   }
 
@@ -378,7 +385,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       // Tick boxes pick tasks to email or copy a summary of (ticking a parent ticks its
       // sub-tasks too). Opening a task's form still follows the focused cell.
       selection: 'multiple',
-      emptyMessage: overdue ? 'Nothing is overdue.' : mine ? 'Nothing is assigned to you.' : 'No tasks yet. Add one above.',
+      emptyMessage: overdue ? 'Nothing is overdue.' : blocked ? 'Nothing is blocked.' : mine ? 'Nothing is assigned to you.' : 'No tasks yet. Add one above.',
       columns,
     };
     return flat
@@ -402,7 +409,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         groupColumnWidth: window.innerWidth < 640 ? 190 : 260,
         groupPanel: false,
       };
-  }, [people, categories, locationList, groupBy, flat, overdue, mine, projectId, companyId, nameOf, full]);
+  }, [people, categories, locationList, groupBy, flat, overdue, mine, blocked, projectId, companyId, nameOf, full]);
 
   // The due-date renderer reads the latest tasks without rebuilding the grid.
   const byIdRef = useRef(byId);
@@ -576,8 +583,10 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const shown = useMemo(() => {
     if (overdue) return rows.filter((r) => { const t = byId.get(r.id); return !!t && isOverdue(t); });
     if (mine) return rows.filter((r) => byId.get(r.id)?.assignee_id === me);
+    if (blocked) return rows.filter((r) => byId.get(r.id)?.status === 'blocked');
     return rows;
-  }, [overdue, mine, me, rows, byId]);
+  }, [overdue, mine, blocked, me, rows, byId]);
+  const blockedCount = tasks.filter((t) => t.status === 'blocked').length;
 
   // Group header rows take space too when the list is grouped.
   const groupCount = groupBy ? new Set(shown.map((r) => r[groupBy as keyof TaskRow] as string)).size : 0;
@@ -608,12 +617,26 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           : 'Tap a person, location, category, status, priority, time or parent task to pick from its list, or its arrow to open it on its own page. Double-tap (or double-click) a task name, due date, tags or description to type a change. Tick tasks to email or copy a summary of them.'}>
         {gantt ? 'Each task has a row on the chart; tap one to open its form.' : calendar ? 'Tasks show on their due date; tap one to open its form.' : 'Select a task to edit it, add notes and sub-tasks, or move it.'}
       </TableHint>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="label sm:flex-row sm:items-center sm:gap-2">Show
-          <select className="field sm:w-auto" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
-            {VIEWS.map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
-          </select>
-        </label>
+      <div className="mt-2 flex flex-col gap-3">
+        <Segmented label="How to show tasks" value={calendar ? (gantt ? 'gantt' : 'calendar') : 'table'}
+          options={[{ value: 'table', label: 'Table', icon: 'table_rows' }, { value: 'calendar', label: 'Calendar', icon: 'calendar_month' }, { value: 'gantt', label: 'Gantt', icon: 'view_timeline' }]}
+          onChange={(v) => {
+            if (v === 'table') changeView(lastTableView.current);
+            else { setCalMode(v === 'gantt' ? 'gantt' : 'month'); if (!calendar) changeView('calendar'); }
+          }} className="self-start" />
+        {!calendar && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <FilterChips label="Quick filters" value={(['', 'mine', 'overdue', 'blocked'] as string[]).includes(view) ? view : 'grouped'}
+              options={[{ value: '', label: 'All' }, { value: 'mine', label: 'Mine', count: myCount }, { value: 'overdue', label: 'Overdue', count: overdueCount }, { value: 'blocked', label: 'Blocked', count: blockedCount }]}
+              onChange={changeView} />
+            <label className="label sm:ml-auto sm:flex-row sm:items-center sm:gap-2">Group by
+              <select className="field sm:w-auto" value={groupBy} onChange={(e) => changeView(e.target.value)} aria-label="Group tasks by">
+                <option value="">Sub-tasks (tree)</option>
+                {VIEWS.filter((v) => v.label.startsWith('Grouped by')).map((v) => <option key={v.value} value={v.value}>{v.label.replace('Grouped by ', '')[0].toUpperCase() + v.label.replace('Grouped by ', '').slice(1)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
         {groupBy && <span className="hint">Drag more column headers into the bar above the grid to group further.</span>}
         {mine && <span className="hint">Tasks assigned to you, soonest due first. Tasks you add here are assigned to you.</span>}
         {overdue && <span className="hint">Tasks that aren't done and are past their due time, oldest first. Drag a column header into the bar above the grid to group them.</span>}
@@ -630,7 +653,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       ) : tasks.length > 0 && <p className="hint">Tick tasks to email or copy a summary of them.</p>)}
       {loaded && !tasks.length && !full && (
         <EmptyStart title="No tasks yet" help="project/tasks" helpLabel="How tasks work">
-          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a calendar or Gantt chart from Show.</p>
+          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a Calendar or Gantt chart with the buttons above.</p>
           <p>Type a task above and tap Add task. People see the tasks assigned to them on the Overview, under For you.</p>
         </EmptyStart>
       )}
@@ -638,13 +661,6 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       <div className="flex flex-col gap-4">
         {!loaded ? <p className="text-muted">Loading tasks…</p> : calendar ? (
           <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex rounded-md border border-line bg-surface p-0.5 sm:self-start" role="radiogroup" aria-label="Calendar layout">
-              {([['month', 'Month'], ['gantt', 'Gantt chart']] as const).map(([m, label]) => (
-                <button key={m} type="button" role="radio" aria-checked={calMode === m}
-                  className={`min-h-11 flex-1 rounded px-4 text-sm font-medium sm:flex-none ${calMode === m ? 'bg-accent text-accent-fg' : 'text-fg hover:bg-accent-soft'}`}
-                  onClick={() => setCalMode(m)}>{label}</button>
-              ))}
-            </div>
             {gantt ? (
               <TaskGantt rows={ganttRows} selectedId={selectedId} day={day} onDay={chooseDay} nameOf={nameOf}
                 onOpen={openOnCalendar} onMove={moveOnCalendar} />
