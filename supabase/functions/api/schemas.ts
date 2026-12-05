@@ -18,6 +18,7 @@ export const Profile = z.object({
   email: nullableText.openapi({ example: 'ava@example.com', description: 'Null unless it\'s you, you\'re their company admin, or you\'re on a project with them' }),
   phone: nullableText.openapi({ example: '404-555-0101', description: 'Null unless it\'s you, you\'re their company admin, or you\'re on a project with them' }),
   has_account: z.boolean().openapi({ description: 'False for someone added by an admin who hasn\'t signed up yet. They join when they sign up with this email.' }),
+  invited_at: z.string().nullable().optional().openapi({ description: 'When someone without an account was last sent an invite from the app' }),
 }).openapi('Profile');
 
 const ProfileFields = z.object({
@@ -43,6 +44,7 @@ export const MyProfile = Profile.extend({
 
 export const PersonUpdate = ProfileFields.extend({
   email: z.string().trim().max(254).optional().openapi({ description: 'Only for someone without an account yet (to correct the address they\'ll sign up with).' }),
+  invited: z.literal(true).optional().openapi({ description: 'Records that an invite was just sent to them (sets invited_at to now).' }),
 }).openapi('PersonUpdate');
 
 export const AddPersonResult = z.object({

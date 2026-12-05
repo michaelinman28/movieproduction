@@ -19,7 +19,7 @@ Someone who already has an account is added straight away. Someone without one i
 ## Send an invite
 
 1. Select the person in the People table. Their form opens under the table.
-2. Tap **Send invite**. The app emails it under your name, and replies come to you (see [Emails from the app](/help/working/email)).
+2. Tap **Invite** (**Send again** once one was sent; the form says when). The app emails it under your name, and replies come to you (see [Emails from the app](/help/working/email)). The Team page then shows them as **Invited**.
 
 Or tap **Copy invite** to paste it into a text or chat, or **Open in my email app** to send it from your own email.
 

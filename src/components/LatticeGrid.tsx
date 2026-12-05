@@ -95,6 +95,9 @@ export function gridHeight(chrome: number, rows: number, max: number) {
 const MIN_GRID_HEIGHT = 240;
 
 /** React wrapper around Michael's lattice-grid library. */
+/** A person in a table cell: their initials in a small circle, then their name. */
+export const gridPersonHtml = (name: string) => `<span class="cell-person"><i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>${gridEsc(name)}</span>`;
+
 export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget }: Props<Row>) {
   const pagingRef = useRef(paging);
   pagingRef.current = paging;
@@ -138,6 +141,9 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       // a mouse keeps the compact sizes. The matching CSS is in styles.css (pointer: coarse).
       ...(touchScreen() ? TOUCH_SIZES : {}),
       ...options,
+      // One-row-selection tables pick a row by tapping it, with no tick boxes (Material);
+      // tick boxes stay where several rows can be ticked (Tasks' summaries).
+      ...(options.selection === 'single' && (options as { selectionColumn?: boolean }).selectionColumn === undefined ? { selectionColumn: false } : {}),
       // Every table with a toolbar has a search box (Material), unless it says otherwise.
       ...(options.toolbar && typeof options.toolbar === 'object' && (options.toolbar as { quickFilter?: boolean }).quickFilter === undefined
         ? { toolbar: { ...(options.toolbar as object), quickFilter: true } } : {}),
@@ -156,7 +162,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     {
       const tb = containerRef.current.querySelector<HTMLElement>('.lg-toolbar');
       const q = tb?.querySelector<HTMLInputElement>('.lg-quick');
-      if (q) { q.placeholder = 'Search'; q.setAttribute('aria-label', 'Search the table'); }
+      if (q) { q.placeholder = (options as { searchPlaceholder?: string }).searchPlaceholder ?? 'Search'; q.setAttribute('aria-label', 'Search the table'); }
       if (tb) {
         const slot = document.createElement('span');
         slot.className = 'lg-cols-slot';

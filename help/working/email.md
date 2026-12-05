@@ -5,7 +5,7 @@ order: 4
 ---
 The app sends some emails itself, so you don't have to open your own email app:
 
-- **Send invite** for someone added without an account (see [People](/help/company/people#send-an-invite)).
+- **Invite** for someone added without an account (see [People](/help/company/people#send-an-invite)).
 - Each person's own call sheet link when you send a call sheet, and **Email everyone again** (see [Call sheets](/help/project/call-sheets#send-it)).
 - **Email it** for one person's call sheet link (see [Personal and shared links](/help/project/call-sheet-links#personal-links)).
 - **Email summary** for ticked tasks, to the people they're assigned to (see [Tasks](/help/project/tasks)).

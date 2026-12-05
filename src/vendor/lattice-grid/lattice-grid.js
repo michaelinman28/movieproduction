@@ -1,5 +1,5 @@
 /*!
- * Lattice Grid v1.7.0
+ * Lattice Grid v1.8.0
  * A dependency-free JavaScript data grid written from scratch.
  * MIT License.
  *
@@ -562,6 +562,7 @@
     detailHeight: 280,
     selection: null, // 'single' | 'multiple'
     rowClickSelection: false,
+    selectionColumn: true,
     groupBy: null,
     pivotBy: null,
     pivotMode: false,
@@ -722,7 +723,7 @@
     _computeVisibleCols() {
       const list = [];
       if (this.o.rowReorder) list.push(this._dragCol);
-      if (this.o.selection) list.push(this._selCol);
+      if (this.o.selection && this.o.selectionColumn !== false) list.push(this._selCol);
       const grouping = this.groupCols.length > 0 || this.o.treeData || this.pivotMode;
       if (grouping) list.push(this._groupCol);
       if (this.pivotMode) {
@@ -4210,6 +4211,6 @@
   LatticeGrid.aggregates = AGGS;
   LatticeGrid.sparkline = sparklineSvg;
   LatticeGrid.chartSvg = chartSvg;
-  LatticeGrid.version = '1.7.0';
+  LatticeGrid.version = '1.8.0';
   global.LatticeGrid = LatticeGrid;
 })(typeof window !== 'undefined' ? window : this);

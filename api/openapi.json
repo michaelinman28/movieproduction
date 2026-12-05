@@ -333,6 +333,13 @@
           "has_account": {
             "type": "boolean",
             "description": "False for someone added by an admin who hasn't signed up yet. They join when they sign up with this email."
+          },
+          "invited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When someone without an account was last sent an invite from the app"
           }
         },
         "required": [
@@ -2396,6 +2403,13 @@
             "type": "string",
             "maxLength": 254,
             "description": "Only for someone without an account yet (to correct the address they'll sign up with)."
+          },
+          "invited": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Records that an invite was just sent to them (sets invited_at to now)."
           }
         }
       },

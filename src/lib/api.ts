@@ -101,7 +101,7 @@ function announceChange(path: string) {
   window.dispatchEvent(new CustomEvent(DATA_CHANGED, { detail: path }));
 }
 
-export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean }
+export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean; /** When someone without an account was last sent an invite from the app. */ invited_at?: string | null }
 /** Your own profile, with your own settings. */
 export type AlertGroup = 'mentioned' | 'task_assigned' | 'journal_shared' | 'expenses' | 'budget' | 'call_reminder';
 export interface MyProfile extends Profile { /** Whether your alerts also come to you by email. */ email_alerts: boolean; /** The kinds of alert turned off. */ alert_mutes?: AlertGroup[] }
@@ -576,7 +576,7 @@ export const api = {
   /** Sends each message on its own from the app's mail account, with replies to you. */
   sendEmails: (messages: EmailMessage[], forWhat: { company_id?: string; project_id?: string } = {}) => call<EmailResult>('POST', '/emails', { messages, ...forWhat }),
   /** A company admin changes a member's name or phone (or you, your own). */
-  updatePerson: (userId: string, b: { full_name?: string; nickname?: string | null; phone?: string | null; email?: string }) => call<Profile>('PATCH', `/people/${enc(userId)}`, b),
+  updatePerson: (userId: string, b: { full_name?: string; nickname?: string | null; phone?: string | null; email?: string; invited?: true }) => call<Profile>('PATCH', `/people/${enc(userId)}`, b),
   contacts: (userId: string) => call<PersonContact[]>('GET', `/people/${enc(userId)}/contacts`),
   addContact: (userId: string, b: { kind: 'email' | 'phone'; value: string; label?: string | null }) =>
     call<PersonContact>('POST', `/people/${enc(userId)}/contacts`, b),

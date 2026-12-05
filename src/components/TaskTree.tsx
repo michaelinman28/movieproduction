@@ -3,7 +3,7 @@ import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
 import { Icon } from './Icon';
 import { ItemJournal } from './ItemJournal';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
+import { LatticeGrid, gridPersonHtml, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
 import { Section } from './Section';
 import { ItemHistory } from './ItemHistory';
 import { TagPicker } from './TagPicker';
@@ -142,7 +142,7 @@ function subtree(id: string, kids: Map<string, Task[]>): Set<string> {
 
 const chip = (text: string, tone: string) => `<span class="task-chip task-chip-${tone}">${text}</span>`;
 /** A person in a table cell: their initials in a circle, then their name. */
-const personHtml = (name: string) => `<span class="cell-person"><i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>${gridEsc(name)}</span>`;
+const personHtml = gridPersonHtml;
 
 export function TaskTree({ projectId, projectName = 'Project', companyId, team, locations, canManage, onTasksChanged }: {
   projectId: string; projectName?: string; companyId: string; team: ProjectMember[];

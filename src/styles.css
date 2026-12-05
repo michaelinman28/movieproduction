@@ -1499,3 +1499,16 @@ main [data-fab] { display: none !important; }
 .task-pri-urgent { color: var(--color-danger); font-weight: 600; }
 .lg-btn.tb-tonal { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-weight: 500; }
 .lg-btn.tb-tonal svg { width: 18px; height: 18px; }
+
+/* Someone without a login: the invite card on their form (Team, People). */
+.invite-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 16px; background: var(--color-surface-high); }
+.invite-card > div:first-child > svg { flex: none; margin-top: 1px; color: var(--color-accent); }
+
+/* Team: a person's form, in two columns on wide screens. */
+.team-form { display: grid; gap: 20px; padding: 16px; align-items: start; }
+@media (min-width: 64rem) { .team-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 32px; padding: 20px 24px; } }
+li.ov-row { cursor: default; }
+.contact-list { border: 1px solid var(--color-line); border-radius: 16px; overflow: hidden; }
+.item-form-head .avatar-lg { align-self: center; }
+.chip-status.info { background: #cde5ff; color: #001d36; }
+[data-theme="dark"] .chip-status.info { background: #004a77; color: #cde5ff; }

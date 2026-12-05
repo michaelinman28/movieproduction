@@ -227,6 +227,8 @@ await expect('deleting a location clears it from tasks', async () => { await as(
 await expect('admin edits a member name and phone', async () => { await as(U.a, `update profiles set full_name=' Bea B ', phone='(404) 555 0100' where id=$1 returning id`, [U.b]); return as(U.a, `select full_name, phone from people where id=$1`, [U.b]); }, r => r[0]?.full_name === 'Bea B' && r[0]?.phone === '404-555-0100');
 await expect('non-admin cannot edit another member', () => as(U.b, `update profiles set full_name='Hacked' where id=$1 returning id`, [U.d]), len(0));
 await expect('outsider cannot edit a member', () => as(E, `update profiles set full_name='Hacked' where id=$1 returning id`, [U.b]), len(0));
+await expect('admin marks a member invited, shown on people', async () => { await as(U.a, `update profiles set invited_at=now() where id=$1 returning id`, [U.b]); return as(U.a, `select invited_at from people where id=$1`, [U.b]); }, r => r[0]?.invited_at != null);
+await expect('non-admin cannot mark another member invited', () => as(U.b, `update profiles set invited_at=now() where id=$1 returning id`, [U.d]), len(0));
 await expect('admin cannot change a member email', () => as(U.a, `update profiles set email='new@x.com' where id=$1`, [U.b]), isErr);
 await expect('you cannot change your profile email directly', () => as(U.b, `update profiles set email='new@x.com' where id=$1`, [U.b]), isErr);
 await expect('you edit your own phone', async () => { await as(U.b, `update profiles set phone='+1 404.555.0199' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === '404-555-0199');
