@@ -9,13 +9,12 @@ The **Journal** is a free log for the production: what happened on a day, worrie
 
 ## Write an entry
 
-1. Open **Journal** in the project's menu.
-2. Type a title if you like, and tap **Add entry**. The entry opens under the table, dated today.
-3. Write in the **Text** box. Use the buttons above it for **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote** and **Link**.
-4. Choose **Who sees it** and add any **Tags**.
-5. Tap **Save entry**. Nothing is saved until you do; **Undo changes** puts it back as it was.
+1. Open **Journal** in the project's menu. **New entry** is at the top of the page.
+2. Type a title if you like, then write the entry. Use the buttons above the text for **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote**, **Link** and **@ Mention**.
+3. Pick who sees it: **Everyone**, **Only me**, or **Share with…**.
+4. Tap **Post**. It's dated today and shows at the top of the feed.
 
-A new entry is private until you choose otherwise.
+With **Share with…**, Post opens the entry's form so you can pick the people (and add **Tags**); tap **Save entry** there. To change an entry later, tap it. If you tap **Post** with nothing typed, an empty private entry opens in its form for you to fill in.
 
 ## Full screen
 

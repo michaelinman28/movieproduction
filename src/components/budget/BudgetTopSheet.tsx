@@ -117,7 +117,7 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
         <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
       </button>}>
       <TableHint more="Each category's estimate is the sum of its accounts. Markups (such as contingency) are a percent of the sections they're set on, in Markups below. Categories without a section aren't counted in the total.">
-        The budget at a glance. Tap a category to find it in Budget detail.
+        The budget at a glance. Tap a category to find it in the budget table.
       </TableHint>
       {/* The top sheet in a printed layout, printed or saved as a PDF. */}
       <TopSheetDocument rows={rows} fmt={fmt} companyName={project.company.name} projectName={project.name} version={detail.version} showCommitted={hasCommitted} />

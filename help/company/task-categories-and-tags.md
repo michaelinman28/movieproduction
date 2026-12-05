@@ -9,7 +9,7 @@ Categories and tags sort tasks so people can find their work. Each company has i
 
 ## Where to find it
 
-On the company page, tap **Task categories and tags**.
+Open the company's menu and tap **Task settings**. **Categories** come first, then **Tags** under them.
 
 ## Categories
 

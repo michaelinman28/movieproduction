@@ -29,7 +29,7 @@ function useSelect() {
 
 /**
  * Add a category to the budget (every version shares it). The new category shows
- * highlighted in Budget detail, where its accounts are added from its + menu.
+ * highlighted in the budget table, where its accounts are added from its + menu.
  */
 export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id: string) => void }) {
   const { projectId, data, canEdit, run } = ctx;
@@ -49,7 +49,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
     let id = '';
     if (await run(async () => {
       id = (await api.createBudgetAccount(projectId, { name: n, number: number.trim() || null, section_id: section || null, sort_order: order })).id;
-    }, `Added the ${n} category. It's highlighted in Budget detail; add its accounts from its + menu.`)) {
+    }, `Added the ${n} category. It's highlighted in the budget table; add its accounts from its + menu.`)) {
       setNumber('');
       setName('');
       onAdded(id);

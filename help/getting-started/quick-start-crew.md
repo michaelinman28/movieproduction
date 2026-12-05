@@ -38,7 +38,7 @@ When a day's call sheet is sent, you get it by email or text, or you find it und
 2. Tap **Confirm I got it** so the production knows you've seen it.
 3. If a new version is sent, you'll be asked to confirm again.
 
-Crew see the full sheet. Cast see their own call, with **My call** and **Full sheet** to switch if they're both.
+Crew see the full sheet. Cast see their own call, with **Full** and **My call** at the top to switch if they're both.
 
 ## Notes
 

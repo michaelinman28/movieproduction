@@ -11,6 +11,13 @@ The call sheet is built from the shoot day and everything it points to: its loca
 
 Tap **Call sheet** in the **Shoot** area: it opens the next shoot day's call sheet (or the last one once shooting is over). For any other day, tap **Call sheet** on its row on **Shoot days**, or select the day and tap **Open call sheet**. The Overview's **Up next** card links to it too.
 
+The page heading names the day (**Call sheet · Day 1**), with the date, who it was sent to and how many confirmed under it. At the top right:
+
+- **Full**, **Cast**, **Crew** and **My call** switch the view: the whole sheet, the sheet with only the cast list, the sheet with only the crew list, or just your own call. (Cast see only My call; crew don't get My call.)
+- **‹ Day 1** and **Day 3 ›** go to the days before and after.
+
+Under the heading: **Send update** (or **Send** before the first version) opens **Send and share**; **Copy share link** copies the shared link once it's on (**Share link** turns it on); **Print or PDF** prints it; **Edit day ›** opens the shoot day's page to change it.
+
 ## What's on it
 
 - The project, day number, date, title and title note, with the crew call.
@@ -50,7 +57,7 @@ People called confirm their own call at the top of the sheet.
 
 - **Crew** see the full sheet.
 - **Cast** see **My call**: their call, the schedule with their scenes highlighted, the location, weather and hospital (and key contacts, when the project shows phone numbers on all call sheets).
-- People who are both get a **My call / Full sheet** switch.
+- People who are both switch between **Full** and **My call** at the top of the page. Full sheet viewers can also pick **Cast** or **Crew** to see one list of people.
 
 Who counts as cast is explained in [Roles](/help/company/roles).
 

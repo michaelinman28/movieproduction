@@ -15,6 +15,8 @@ Elements are the things a scene needs: props, wardrobe, hair and makeup, set dre
 
 You can also add one by name from a scene's form.
 
+The table is grouped by category, each group with its count; tap a group's arrow to fold it. The chips above the table (**All**, **Props**, **Wardrobe**…) show one category at a time, with how many elements each has.
+
 ## Full screen
 
 Tap the **Full screen** icon at the right of the Elements table's toolbar to see just the table. There, **+ Add element** adds a row named New element and you type the name right in it. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).

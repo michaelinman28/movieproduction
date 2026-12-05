@@ -288,6 +288,13 @@ day to day.
   call and remembered on the device. Migration `20261126060000_call_sheet_cast_view.sql`.
   A column added to `shoot_days` later needs `select public.hide_share_token();` again.
 
+### Pages added with the Material design
+
+- **Breakdown sheets** (`/projects/:id/breakdown`, `ProjectBreakdown.tsx`): one scene's sheet on screen at a time (`?scene=`), from `readBreakdownData` in `BreakdownSheets.tsx`; it belongs to the Script page in the nav (`also`).
+- **Shoot day page** (`/projects/:id/shoot-day/:dayId`, `ShootDayPage` in `ProjectShootDays.tsx`, `itemPath.shootDayPage`): the day's form parts on their own page; Edit day links go there. The call sheet stays at `/shoot-days/:dayId`.
+- **Script reader** (`ScriptReader.tsx`): a chip bar (`barStart` from the page: drafts and compare), a scene list column, the paper and a sticky side column (`sideTop`, Suggestions, the scene's breakdown, `sideBottom`); columns follow the reader's own width (ResizeObserver). `ScriptCompare.tsx` draws the redline of two drafts (word-level LCS) in place of the paper.
+- **Budget pages**: the version chip and Version actions sit in the page heading (portal into `PageHead.actionsSlot`); the version's form opens only from the chip's menu. The cost report adds KPI tiles and per-section bars from `costReport()`'s subtotal rows.
+
 ### Stripboard, phases and the map
 
 - **Stripboard** (`ProjectStripboard.tsx`, Shoot area): every shoot day's scenes as coloured strips (INT/EXT and day/night colours, `StripLegend` in `DayVisuals.tsx`) under a banner per day, plus a Not scheduled pile (not omitted or shot). Drag a strip, or use its ⋮ menu (Move up/down, Move to Day N, Take off the schedule); it writes the same `shoot_day_items` as a day's Schedule (`GET /projects/{id}/shoot-day-items` loads them all at once). The Call sheet tab (`CallSheetLatest.tsx`) opens the next (or last) day's call sheet.

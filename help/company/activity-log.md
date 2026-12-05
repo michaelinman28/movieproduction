@@ -9,7 +9,7 @@ The Activity log records every add, change and delete across the company and its
 
 ## Where to find it
 
-- **Whole company**: on the company page, tap **Activity**.
+- **Whole company**: open the company's menu and tap **Company activity**.
 - **One project**: open **Activity** in the project's menu (admins only).
 - **One item**: open a task, scene, shoot day, location or person and open its **History** section.
 

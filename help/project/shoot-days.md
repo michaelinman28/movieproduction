@@ -31,6 +31,10 @@ In the Shoot days table's full screen, tap the arrow (**▸**) beside a day's nu
 - Tap a scene to open it on the Scenes page.
 - To add, reorder or delete, tap **Edit schedule** (or the day's **Schedule** button): it opens the day's schedule in full screen.
 
+## The shoot day page
+
+Tap **Edit day** on a day's row (or on the Overview's **Up next** card) to open that day on its own page, headed **Shoot day 1 · Mon, Dec 7** with its location, call sheet version and confirmations under it. At the top right, **Call sheet** opens the day's call sheet and **Send** opens it ready to send. The page has the day's **Details**, **Schedule**, **Who's called**, **Mentioned in**, **Journal**, **History** (admins) and **Delete day**. Selecting a day on **Shoot days** opens the same parts under the table.
+
 ## Details
 
 Changes here wait for **Save day**.

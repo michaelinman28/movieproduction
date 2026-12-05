@@ -109,7 +109,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
         { field: 'number', header: '#', width: 75 },
         {
           field: 'name', header: 'Account', width: window.innerWidth < 640 ? 170 : 210,
-          tooltip: (_v: unknown, d?: CostReportRow) => (leafish(d) ? 'Tap to find it in Budget detail' : ''),
+          tooltip: (_v: unknown, d?: CostReportRow) => (leafish(d) ? 'Tap to find it in the budget table' : ''),
         },
         money('budget', 'Budget', { headerTooltip: 'The estimate in the baseline version' }),
         money('actual', 'Actual', {
@@ -206,11 +206,11 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
         To complete starts out automatic (grey): what's left of the budget after actual and committed, never below zero. {canEdit ? 'Double-tap (or double-click) it to type your own when you know better, say three more days of a rental; clear it to go back to automatic.' : 'Budget managers can type their own.'}{' '}
         Accounts are grouped by section and category, each group adding up its accounts; drag a column header into the bar above the table to group by it, or a group out of the bar to stop. Type in the boxes under the headers to filter (e.g. {'<0'} under Over / under for what's heading over). The Total row adds up what's showing (categories without a section aren't counted).{' '}
         % used turns amber when an account reaches the warning level of the budget alerts ({levels.warn != null ? `${levels.warn}%` : 'off'}) and red at the over level ({levels.over}%); see Budget alerts below.{' '}
-        Markups (contingency, fees) are projected as the same percent of the projected cost. Tap a name to find it in Budget detail, or an amount's arrow to see its expenses or purchase orders.
+        Markups (contingency, fees) are projected as the same percent of the projected cost. Tap a name to find it in the budget table, or an amount's arrow to see its expenses or purchase orders.
       </>}>
         The baseline budget against what each account is now going to cost.
       </TableHint>
-      {!baseline && <p className="hint">No version is the baseline yet, so this compares with {detail.version.name}. Tap <strong>Make baseline</strong> under Version on the approved budget.</p>}
+      {!baseline && <p className="hint">No version is the baseline yet, so this compares with {detail.version.name}. Pick the approved budget in the version chip at the top, then tap <strong>Version actions</strong> and <strong>Make baseline</strong>.</p>}
       {needOther && <p className="hint">Budget is from the baseline, {baseline!.name} (you're looking at {detail.version.name}).</p>}
       {error && <p className="error">{error}</p>}
       {!report && !error && <p className="hint">Loading the baseline…</p>}
