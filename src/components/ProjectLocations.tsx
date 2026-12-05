@@ -75,7 +75,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
 
   const unused = locations.filter((l) => l.status === 'not_using').length;
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-locations-full', { what: 'locations', section: 'project.locations', refresh: onChanged, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add location', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-locations-full', { what: 'locations', section: 'project.locations', refresh: onChanged, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add location', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const rows = useMemo(() => locations.filter((l) => showUnused || l.status !== 'not_using').map(toRow), [locations, showUnused]);

@@ -120,7 +120,7 @@ export function ProjectCharacters() {
   })), [chars, who, sceneById, elements]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-characters-full', { what: 'characters', section: 'project.characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add character', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-characters-full', { what: 'characters', section: 'project.characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add character', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const options = useMemo(() => {

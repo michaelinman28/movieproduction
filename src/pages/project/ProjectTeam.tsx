@@ -126,7 +126,7 @@ export function ProjectTeam() {
     add: isAdmin && available.length ? { label: 'Add to project', onAdd: () => {
       const b = document.querySelector('.budget-full .fs-add');
       setPickAt(b ? b.getBoundingClientRect() : null);
-    } } : undefined });
+    } } : undefined, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   const [pickAt, setPickAt] = useState<DOMRect | null>(null);
   const teamRows = useMemo<TeamRow[]>(() => team.map((t) => ({
     id: t.user_id, name: displayName(t.profile), nickname: t.profile.nickname ?? '', email: t.profile.email ?? '', phone: t.profile.phone ?? '',
@@ -466,7 +466,7 @@ function NoteTypes({ companyId, types, reload }: { companyId: string; types: Tea
   }
 
   return (
-    <Section id="project.team.noteTypes" title="Team note types" summary={types.length} bodyClassName="flex flex-col gap-2">
+    <Section id="project.team.noteTypes" title="Team note types" summary={types.length} startClosed bodyClassName="flex flex-col gap-2">
       <p className="hint">The kinds of notes you can keep about people, shared by every project in the company. Double-tap (or double-click) a type to rename it, or select it to rename or delete it below.</p>
       <form className="form-row" onSubmit={add}>
         <input className="field" placeholder="New note type, e.g. Pets" aria-label="New note type" value={newName} maxLength={40} required onChange={(e) => setNewName(e.target.value)} />

@@ -156,6 +156,14 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       grid.on(name, forwarders[name]);
     }
 
+    // The row of the focused cell, for full screen to select it again on the way out
+    // (FullScreenTable reads data-focused-id). `display` is a lattice-grid internal.
+    grid.on('rangeChanged', (r: unknown) => {
+      const g = grid as unknown as { display?: { node?: { data?: { id?: unknown } } }[] };
+      const id = g.display?.[(r as { r1?: number })?.r1 ?? -1]?.node?.data?.id;
+      if (id != null) containerRef.current?.setAttribute('data-focused-id', String(id));
+    });
+
     // A pick-list editor saves as soon as something is picked, instead of waiting
     // for Enter or for focus to move away.
     const container = containerRef.current;

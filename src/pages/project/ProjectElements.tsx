@@ -115,7 +115,7 @@ export function ProjectElements() {
   })), [elements, catById, charById, sceneById, nameOf, locations]);
 
   // Full screen and Refresh, the standard for every major table.
-  const fs = useTableFullScreen('mp-elements-full', { what: 'elements', section: 'project.elements', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add element', onAdd: () => void addInTable() } });
+  const fs = useTableFullScreen('mp-elements-full', { what: 'elements', section: 'project.elements', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add element', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
   const options = useMemo(() => {
@@ -484,7 +484,7 @@ function ElementCategories({ companyId, categories, elements, reload, colors }: 
   }
 
   return (
-    <Section id="project.elements.categories" title="Element categories" summary={categories.length} bodyClassName="flex flex-col gap-2">
+    <Section id="project.elements.categories" title="Element categories" summary={categories.length} startClosed bodyClassName="flex flex-col gap-2">
       <p className="hint">{colors
         ? 'The kinds of elements, shared by every project in the company, each with its own highlight color on the Script page. Double-tap (or double-click) a category to rename it, tap its color to change it, or select it to change or delete it below.'
         : 'The kinds of elements, shared by every project in the company. Double-tap (or double-click) a category to rename it, or select it to change or delete it below.'}</p>

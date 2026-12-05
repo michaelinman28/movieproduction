@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useKeepSelection } from '../FullScreenTable';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
 import { FormTitle } from '../FormTitle';
@@ -103,6 +104,8 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
+  // Whatever was selected stays selected across full screen (see useKeepSelection).
+  useKeepSelection(full, tableBoxRef, { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } });
   const [barH, setBarH] = useState(0);
   const [gridTop, setGridTop] = useState(0);
   const [error, setError] = useState<string | null>(null);
