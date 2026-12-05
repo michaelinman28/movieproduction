@@ -161,10 +161,9 @@ export function ProjectOverview() {
           places={nextDay.location_ids.map((id) => locations.find((l) => l.id === id)).filter((l): l is Location => !!l)} />
       )}
       <PhaseTimeline project={project} isAdmin={isAdmin} />
-      <ForYou me={me} projectId={projectId} tasks={tasks} daysAhead={daysAhead} locations={locations} />
 
       <Section id="project.glance" title="At a glance">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="glance-grid">
           <Link to={`${base}/tasks`} className="card card-link gap-1 text-fg no-underline hover:border-accent">
             <span className="text-sm font-semibold text-muted">Tasks</span>
             {tasks === null ? <span className="text-muted">Loading…</span> : (
@@ -238,6 +237,27 @@ export function ProjectOverview() {
           </Link>
         </div>
       </Section>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="card"><ForYou me={me} projectId={projectId} tasks={tasks} daysAhead={daysAhead} locations={locations} /></div>
+        <div className="card">
+          <Section id="project.upcoming" title="This week and after" summary={upcoming.length ? `next ${upcoming.length}` : undefined}>
+            {upcoming.length ? (
+              <ul className="flex flex-col">
+                {upcoming.map((t) => (
+                  <li key={t.id} className="border-b border-line last:border-b-0">
+                    <Link to={itemPath.task(projectId, t.id)} className="flex min-h-11 items-center gap-3 text-fg no-underline hover:text-accent">
+                      <span className="w-32 shrink-0 text-sm text-muted">{shortDate(t.due_date!)}{dueWhen(t) ? `, ${dueWhen(t)}` : ''}</span>
+                      <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="hint">No tasks with a due date coming up.</p>}
+            <Link to={`${base}/tasks`} className="btn-link self-start">All tasks</Link>
+          </Section>
+        </div>
+      </div>
+
 
       <Section id="project.details" title="Details">
         {editing ? (
@@ -354,21 +374,6 @@ export function ProjectOverview() {
         <Link to={`${base}/shoot-days`} className="btn-link self-start">All shoot days</Link>
       </Section>
 
-      <Section id="project.upcoming" title="Coming up" summary={upcoming.length ? `next ${upcoming.length}` : undefined}>
-        {upcoming.length ? (
-          <ul className="flex flex-col">
-            {upcoming.map((t) => (
-              <li key={t.id} className="border-b border-line last:border-b-0">
-                <Link to={itemPath.task(projectId, t.id)} className="flex min-h-11 items-center gap-3 text-fg no-underline hover:text-accent">
-                  <span className="w-32 shrink-0 text-sm text-muted">{shortDate(t.due_date!)}{dueWhen(t) ? `, ${dueWhen(t)}` : ''}</span>
-                  <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="hint">No tasks with a due date coming up.</p>}
-        <Link to={`${base}/tasks`} className="btn-link self-start">All tasks</Link>
-      </Section>
 
       <Section id="project.journal-latest" title="Latest journal entries" summary={journal?.length ? `last ${journal.length}` : undefined}>
         {journal === null ? <p className="hint">Loading…</p> : journal.length ? (
