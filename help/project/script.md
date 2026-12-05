@@ -41,15 +41,29 @@ The scenes and characters are added to the Scenes and Characters pages, and each
 
 ## Read the script
 
-The script is set out like a printed screenplay, with page numbers between pages.
+{{shots script}}
 
-- On an iPad in landscape or a computer, the scenes are listed down the left (tap one to jump to it; a ✓ marks a scene that's broken down). The scene you're reading stays at the top of the list as a card: its name in green on top, and under it the scene's details (its breakdown status, location, characters, elements and notes). Tap the arrow at the right of the green name to fold the details up into it, and tap **Location**, **Characters**, **Elements** or **Notes** to fold each one; this device remembers which you folded.
-- On an iPad in portrait or a phone, pick a scene from **Go to scene**, and tap the bar at the bottom of the screen to open the scene's breakdown.
-- Tap a scene heading or anything in the breakdown to open it on its own page. Tap a name above dialogue to see how that character looks in the scene, with a link to open them.
+The script is set out like a printed screenplay, on paper the colour of its revision, with page numbers between pages. At the top of the page:
+
+- **Import new draft** (company admins), **Breakdown sheets** (see [Breakdown sheets](/help/project/scenes#breakdown-sheets)) and Refresh.
+- A bar of chips over the script: the draft you're reading (for example **Draft 4 · Blue ▾**, see [New drafts](#new-drafts)), **Compare with** the draft before (see [See what changed](#see-what-changed)), **Pass: Everything ▾** (see [Department passes](#department-passes)) and **Scene notes** (see [Scene notes](#scene-notes)). On a computer, the keyboard hint at the right lists the [shortcuts](#keyboard-shortcuts).
+- Under it, **Show:** with a chip for each kind of highlight (see [Colors and Show](#colors-and-show)).
+
+How the page is laid out depends on the screen:
+
+- **Computer or iPad in landscape**: three columns. The scenes are listed down the left (number, set, time of day and pages; tap one to jump to it). The script is in the middle. The right holds **Suggestions**, the **Scene N breakdown** card for the scene you're reading, and **Breakdown progress**; it stays in view as you scroll.
+- **iPad in portrait**: the script and the right-hand cards, with **Go to scene** above the script.
+- **Phone**: just the script, with **Go to scene** above it. Tap the bar at the bottom of the screen to open the scene's breakdown.
+
+In the **Scene N breakdown** card: the scene's breakdown status, location, characters, elements and notes. Tap **Location**, **Characters**, **Elements** or **Notes** to fold each one; this device remembers which you folded. Tap a scene heading or anything in the breakdown to open it on its own page. Tap a name above dialogue to see how that character looks in the scene, with a link to open them.
+
+### Suggestions
+
+**Suggestions** lists words in the scene you're reading that match a character, location or element already in the project but aren't highlighted there yet. Tap ✓ to highlight it and link it to the scene, or × to hide the suggestion (on this device).
 
 ## Breakdown progress
 
-**Breakdown progress** at the top of the Script page shows how far the breakdown has got: how many of the script's scenes are broken down, and what's still to tidy up:
+**Breakdown progress** (folded at the bottom of the right-hand column) shows how far the breakdown has got: how many of the script's scenes are broken down, and what's still to tidy up:
 
 - Scenes that aren't broken down yet
 - Scenes with no location, or no characters
@@ -104,7 +118,7 @@ On a computer, these keys speed up highlighting and reading (they don't work whi
 
 ## Colors and Show
 
-Characters are red, locations are teal, and each element category has its own color, which company admins can change (see [Element categories](/help/project/elements#element-categories)). When words are highlighted twice, they show both colors in stripes.
+Characters are red, locations are teal, and each element category has its own color, which company admins can change (see [Element categories](/help/project/elements#element-categories), under **Setup** on Elements). When words are highlighted twice, they show both colors in stripes.
 
 The **Show** buttons above the script are the key: each names a color and how many highlights have it. Tap one to hide those highlights (for example, to see only the props while the props department reads it), and tap it again to bring them back. Your choice is kept on your device.
 
@@ -134,14 +148,12 @@ Each scene has a breakdown status: **Not started**, **In progress** or **Broken 
 
 The scene's breakdown card has its **Notes**, the same notes as on the scene's form on the [Scenes](/help/project/scenes) page. Type in **Add a note** and tap **Add note** to jot down anything you find while reading, such as a question for the director or something to buy. Type @ to mention someone. The notes print on the scene's [breakdown sheet](/help/project/scenes#breakdown-sheets).
 
-To add a note to the scene you're reading, tap **Add a note** right beside the **Script** heading (on an iPad or computer): the notes window opens, ready to type. As you scroll down the script, **Add a note** and **Refresh** stay pinned at the top of the screen.
-
-To keep the notes in view while you read, tap **Pop out ↗** beside the **Notes** heading (on an iPad or computer). The notes open in a small window that floats over the script:
+To keep the notes in view while you read, tap the **Scene notes** chip above the script (or **Pop out ↗** beside the **Notes** heading, on an iPad or computer). The notes open in a small window that floats over the script:
 
 1. Drag the window's top bar to move it anywhere on the screen.
 2. Drag its bottom right corner to make it bigger or smaller.
 3. As you scroll, it shows the notes of the scene you're reading.
-4. Tap **×** to put the notes back in the breakdown card.
+4. Tap **×** (or the **Scene notes** chip again) to put the notes back in the breakdown card.
 
 The window keeps its place and size, and stays open next time, on this device.
 
@@ -149,23 +161,23 @@ The window keeps its place and size, and stays open next time, on this device.
 
 A department pass is one department going through the whole script for its own things: props looks for props, wardrobe for wardrobe, and so on. Each department ticks off the scenes it has checked.
 
-1. Above the script, pick a department in **Department pass**: **Cast**, **Locations**, or an element category such as **Props**.
-2. Only that department's highlights show, and you see how many scenes it has checked.
+1. Tap **Pass: Everything ▾** above the script and pick a department: **Cast**, **Locations**, or an element category such as **Props**.
+2. Only that department's highlights show, and the bar under the chips says how many scenes it has checked.
 3. Read the scene and highlight anything that's missing.
 4. In the scene's breakdown card, tap **Mark Props checked** (with your department's name).
 5. Tap **Next to check** to go to the next scene the department hasn't checked.
 
-A ✓ beside a scene in the scene list means your department has checked it. Tap **✓ Props checked** again to untick it. To see every highlight again, pick **None: show everything**.
+A ✓ beside a scene in the scene list means your department has checked it. Tap **✓ Props checked** again to untick it. To see every highlight again, pick **Everything**.
 
 Each department's pass is separate, and everyone sees the same ticks. On a phone you can follow a pass and see the ticks, but not tick scenes off. When a new draft changes a scene, its ticks are cleared, so every department checks it again.
 
 ## New drafts
 
-When the script changes, a company admin taps **Import a new draft** under **Drafts** and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
+When the script changes, a company admin taps **Import new draft** at the top of the page (or in the draft chip's list) and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
 
 ### Revision colors
 
-Each draft has a revision color, in the order productions use: **White** for the first draft, then **Blue**, **Pink**, **Yellow**, **Green**, **Goldenrod**, **Buff**, **Salmon** and **Cherry** (after Cherry it starts again at White, which you can name "Double White"). When you import a new draft, **Revision color** starts at the color after the draft that's showing, and the **Draft name** follows it ("Pink revision") until you type your own. Each draft under **Drafts** shows its color, and company admins can change it there.
+Each draft has a revision color, in the order productions use: **White** for the first draft, then **Blue**, **Pink**, **Yellow**, **Green**, **Goldenrod**, **Buff**, **Salmon** and **Cherry** (after Cherry it starts again at White, which you can name "Double White"). When you import a new draft, **Revision color** starts at the color after the draft that's showing, and the **Draft name** follows it ("Pink revision") until you type your own. The draft chip above the script shows the colour of the draft you're reading. **Drafts** (at the bottom of the page, folded; or **Drafts and revision colours** in the draft chip's list) lists every draft with its colour, and company admins can change it there.
 
 ### Changed lines
 
@@ -191,9 +203,9 @@ The message at the top of the page says how many carried over and lists any that
 
 ### See what changed
 
-Under **Drafts**, pick an earlier draft in **See what changed since** and tap **Compare**. You get the scenes the draft that's showing **Added**, **Changed** (any word, line or heading) and **Cut**. Tap a scene number to go to it in the script; a cut scene opens on the Scenes page, where it stays until you delete it.
+Tap **Compare with Draft 3** (the draft before) above the script, or tap the draft chip and pick **Compare with** any earlier draft (or tap **Compare** beside a draft under **Drafts**). The script turns into a marked-up copy of what changed: words cut are struck through in red, words added are underlined in green, and a cut scene shows as struck through and **OMITTED**. Only the scenes that changed are shown. The right-hand card lists the scenes **Changed**, **Added** and **Cut**; tap a scene number to go to it. Tap the **Compare** chip again to go back to the script with its highlights.
 
-- **Delete draft** removes an older draft.
+- **Delete draft** (under **Drafts**) removes an older draft.
 - **Delete script** removes every draft. The scenes and characters the import made stay.
 
 ## Who can do what

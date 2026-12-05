@@ -1,7 +1,7 @@
 ---
 title: Spending
 summary: Log expenses against the budget, approve them, commit money to vendors with purchase orders, and keep track of petty cash. Crew with Submitter access add their own from their phone.
-order: 16
+order: 17
 ---
 The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
 
@@ -9,11 +9,16 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
 
 **Spending** is in the project's menu while budgeting is on, for company admins and anyone given budget access. Managers see and change every expense, Viewers can only read them, and Submitters see just their own. See [Who can see the budget](/help/project/budget#who-can-see-the-budget).
 
+## Expenses, POs and Petty cash
+
+Three buttons at the top of Spending switch between **Expenses**, **POs** ([purchase orders](#purchase-orders)) and **Petty cash**. A link to a purchase order or a float switches to it for you.
+
 ## Add an expense
 
 1. Open **Spending** in the project's menu.
-2. Type **What was it for?** (for example "Gas for the grip truck") and the **Amount**, then tap **Add expense**.
-3. The expense's form opens under the table. Fill in the rest:
+2. Tap **New expense** above the table (the round **+** button on a phone). A blank **New expense** form opens under the table.
+3. Fill it in, then tap **Save expense** (**×** closes it without adding anything):
+   - **What was it for?**: for example "Gas for the grip truck".
    - **Date**: when it was spent (today to start with).
    - **Amount**: the whole amount, tax included. Type a refund as a negative amount, such as **-24**. Sums like **40 + 12.50** work too.
    - **Tax (part of the amount)**: how much of the amount was tax, if you want to keep it.
@@ -99,8 +104,8 @@ The person who submitted it gets an alert saying it was approved, rejected or ma
 Crew given **Submitter** access see **Spending** in the menu, titled **My expenses**. They can't see the budget or anyone else's expenses.
 
 1. On your phone, open the project and tap **Spending**.
-2. Type what it was for and the amount, and tap **Add expense**.
-3. Pick the date, who you paid and how, and the account if you know it, then tap **Save expense**.
+2. Tap the round **+** button.
+3. Type what it was for and the amount, pick the date, who you paid and how, and the account if you know it, then tap **Save expense**.
 
 You can change or delete your expense while it's **Submitted**. Once a budget manager has approved, rejected or marked it paid, only a manager can change it.
 
@@ -135,8 +140,8 @@ The **Purchase orders** section is under the expenses. Each PO gets a number in 
 
 ### Add a purchase order
 
-1. Under **Purchase orders**, type **What's it for?** and the **Amount**, then tap **Add PO** (Submitters see **Request PO**).
-2. Its form opens under the table. Pick the **Vendor** and the **Account** (and the **Budget line**, if it pays for one line), and add any **Notes**, such as the quote number.
+1. Under **Purchase orders**, tap **New PO** (Submitters see **Request a PO**). A blank form opens: type **What's it for?** and the **Amount**, pick the **Vendor** and the date, and tap **Create PO** (or **Request PO**).
+2. Its full form opens under the table. Pick the **Account** (and the **Budget line**, if it pays for one line), and add any **Notes**, such as the quote number.
 3. Tap **Save PO**.
 
 A new PO is **Requested**: it doesn't count anywhere yet. Submitters can change or delete their own while it's Requested, and see only the POs they requested.
@@ -208,9 +213,9 @@ The holder sees only their own floats, under **My petty cash**, with every recei
 
 ### Give someone a float (budget managers)
 
-1. Under **Petty cash**, pick who holds it in **Held by**. Only people with budget access are listed; **Submitter** is enough (see [Who can see the budget](/help/project/budget#who-can-see-the-budget)).
+1. Under **Petty cash**, tap **Give a float**. In the blank form, pick who holds it in **Held by**. Only people with budget access are listed; **Submitter** is enough (see [Who can see the budget](/help/project/budget#who-can-see-the-budget)).
 2. Type **What's it for?** (for example "Art department") and the **Cash given**.
-3. Tap **Give float**. Its form opens under the table.
+3. Tap **Give float**. Its full form opens under the table.
 
 ### Add a receipt
 

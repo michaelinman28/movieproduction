@@ -136,12 +136,9 @@ export function TaskSettingsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted">
-        <Link to="/">Your projects</Link> / <Link to={`/companies/${companyId}`}>{company.name}</Link> / Task categories and tags
-      </p>
       <header>
-        <h1>Task categories and tags</h1>
-        <p className="mt-1 text-muted">
+        <h1>Task settings</h1>
+        <p className="page-sub mt-1">
           These are shared by every project in {company.name}. Each task can have one category from the list, and any number of tags.
         </p>
       </header>
@@ -149,7 +146,7 @@ export function TaskSettingsPage() {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="flex flex-col gap-6">
         <Section id="settings.categories" title="Categories" summary={categories.length} bodyClassName="flex flex-col gap-2">
           {isAdmin
             ? <TableHint className="" more="Drag the handle on the left to change the order people see.">Double-tap (or double-click) a name to rename it, or select it to edit it below.</TableHint>

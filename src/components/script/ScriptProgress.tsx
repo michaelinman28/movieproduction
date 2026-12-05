@@ -12,7 +12,9 @@ import { itemPath } from '../../lib/links';
  * loose ends still to tidy (scenes with no location or characters, elements with no
  * category, sets with no location). Each scene number jumps to it in the script.
  */
-export function ScriptProgress({ projectId, lines, scenes, elements, categories, passes, setsWithout }: {
+export function ScriptProgress({ projectId, lines, scenes, elements, categories, passes, setsWithout, card = false }: {
+  /** In a card beside the script: a smaller heading, folded until opened. */
+  card?: boolean;
   projectId: string; lines: ScriptLine[]; scenes: Scene[]; elements: Element[]; categories: ElementCategory[];
   /** The scenes each department has checked. */
   passes: ScriptPass[];
@@ -73,7 +75,7 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
   ];
 
   return (
-    <Section id="project.script.progress" title="Breakdown progress" summary={total ? `${done} of ${total} scenes broken down` : undefined} bodyClassName="flex flex-col gap-3">
+    <Section id="project.script.progress" title="Breakdown progress" level={card ? 'h4' : 'h2'} defaultCollapsed={card} summary={total ? `${done} of ${total} scenes broken down` : undefined} bodyClassName="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <div className="script-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="Scenes broken down">
           <span style={{ width: `${pct}%` }} />
@@ -100,7 +102,7 @@ export function ScriptProgress({ projectId, lines, scenes, elements, categories,
       <div className="flex flex-col gap-1">
         <h4 className="m-0 text-sm font-semibold">Department passes</h4>
         {passing.length ? (
-          <ul className="m-0 grid list-none grid-cols-1 gap-x-4 gap-y-1 p-0 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className={`m-0 grid list-none grid-cols-1 gap-x-4 gap-y-1 p-0 ${card ? '' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
             {passing.map((d) => {
               const n = progress.get(d.key)!.size;
               return (

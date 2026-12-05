@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FormTitle } from '../FormTitle';
+import { NewItemForm } from '../NewItemForm';
+import { Icon } from '../Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTable';
 import { ItemHistory } from '../ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
@@ -60,9 +62,6 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   mentionRef.current = mentionables;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [holder, setHolder] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [amount, setAmount] = useState('');
   const tableBoxRef = useRef<HTMLDivElement>(null);
   const holders = useMemo(() => people.filter((p) => budgetPeople.has(p.id)), [people, budgetPeople]);
   const holderName = (id: string | null) => (id ? nameOf.get(id) ?? 'Someone who left the project' : '');
@@ -166,23 +165,26 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     scrollToForm(id);
   }, 'float');
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const p = purpose.trim();
-    if (!holder) return void run(async () => { throw new Error('Pick who holds the cash.'); });
-    if (!p || !confirmDiscard()) return;
-    const n = amount.trim() ? parseMoney(amount) : null;
-    if (n != null && (Number.isNaN(n) || n < 0)) return void run(async () => { throw new Error('Type the cash given as a number, like 500.'); });
+  // Give float opens a blank form (no boxes above the table); Give float there creates it.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    if (fs.full) fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const p = v.purpose.trim();
+    const n = v.amount.trim() ? parseMoney(v.amount) : null;
     let id = '';
-    if (await run(async () => { id = (await api.createFloat(projectId, { holder_id: holder, purpose: p, ...(n ? { amount: n, given_on: today() } : {}) })).id; },
-      `Gave ${holderName(holder)} a float for ${p}${n ? ` (${money(n)})` : ''}.`)) {
-      setHolder('');
-      setPurpose('');
-      setAmount('');
-      setSelectedId(id);
-      setReveal({ id, n: Date.now() });
-      scrollToForm(id);
-    }
+    const ok = await run(async () => {
+      if (!v.holder) throw new Error('Pick who holds the cash.');
+      if (n != null && (Number.isNaN(n) || n < 0)) throw new Error('Type the cash given as a number, like 500.');
+      id = (await api.createFloat(projectId, { holder_id: v.holder, purpose: p, ...(n ? { amount: n, given_on: today() } : {}) })).id;
+    }, `Gave ${holderName(v.holder)} a float for ${p}${n ? ` (${money(n)})` : ''}.`);
+    if (ok) { setAdding(false); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); }
+    return !!ok;
   }
 
   function openDetails(id: string) {
@@ -219,18 +221,9 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   return (
     <Section id="project.spending.pettycash" title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} bodyClassName="flex flex-col gap-2">
       {isManager && (
-        <form className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_auto] sm:items-end" onSubmit={add}>
-          <div className="label">Held by
-            <SearchSelect label="Held by" value={holder} choices={[{ id: '', name: NONE }, ...holders]} onChange={setHolder} />
-          </div>
-          <label className="label">What's it for?
-            <input className="field" placeholder="e.g. Art department" value={purpose} maxLength={200} required onChange={(e) => setPurpose(e.target.value)} />
-          </label>
-          <label className="label">Cash given
-            <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </label>
-          <button type="submit" className="btn whitespace-nowrap" data-pin>Give float</button>
-        </form>
+        <div className="flex justify-end">
+          <button type="button" className="btn gap-2 sm:w-auto" data-pin onClick={startAdd}><Icon name="add" size={18} />Give a float</button>
+        </div>
       )}
       {isManager && <p className="hint">Only people with budget access can hold a float (Submitter is enough), so they can add their receipts. Give it under Who can see the budget on the Budget page.</p>}
       {mine && <p className="hint">Cash you hold for the production. Add each receipt as an expense on your float; a budget manager approves them.</p>}
@@ -252,6 +245,14 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
       {pickAt && fs.full && (
         <PickManyMenu single rect={pickAt} choices={holders.map((p) => ({ id: p.id, name: p.name }))} selected={[]}
           done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
+      )}
+      {adding && !selected && !fs.full && (
+        <NewItemForm title="New float" createLabel="Give float" onClose={() => setAdding(false)} onCreate={create}
+          fields={[
+            { key: 'holder', label: 'Held by', type: 'select', required: true, options: [['', 'Pick someone'], ...holders.map((h) => [h.id, h.name] as [string, string])] },
+            { key: 'purpose', label: "What's it for?", required: true, placeholder: 'e.g. Art department', maxLength: 200 },
+            { key: 'amount', label: 'Cash given', placeholder: '0.00' },
+          ]} />
       )}
       {selected && !fs.full && (
         <div className="mt-2">

@@ -1,7 +1,7 @@
 ---
 title: Money in
 summary: Track where the money comes from (investors, loans, grants, sponsors, tax credits, pre-sales, crowdfunding, your own money), what's been pledged and received, and the cash you have against what you've spent.
-order: 17
+order: 18
 ---
 The **Money in** page shows where the production's money comes from and how much cash you have. It puts the money that's come in beside the money that's gone out on the [Spending](/help/project/spending) page, so you can see early if you'll run short.
 
@@ -39,8 +39,8 @@ Tap the **Full screen** icon to see the whole table, and **Refresh** to load the
 ### Add a funding source
 
 1. Open **Money in** in the project's menu.
-2. Under **Funding sources**, type the **Source** (for example "Aunt May" or "State film grant"), pick its **Kind** and type the amount **Pledged**.
-3. Tap **Add source**. Its details open under the table.
+2. Under **Funding sources**, tap **New source**. A blank form opens: type the **Source** (for example "Aunt May" or "State film grant"), pick its **Kind** and type the amount **Pledged**.
+3. Tap **Create source**. Its details open under the table.
 4. Fill in the rest and tap **Save source**:
    - **Status**: **In talks** (not counted yet), **Pledged**, **Signed**, or **Declined** (nothing more is expected from it). The **Pledged** total under the table counts only Pledged and Signed sources, and the heading shows how much of it is signed, for example "$17,000 signed of $28,900 pledged".
    - **Contact**, **Phone** and **Email**: who to talk to.

@@ -10,10 +10,13 @@ Elements are the things a scene needs: props, wardrobe, hair and makeup, set dre
 ## Add an element
 
 1. Open **Elements** in the project's menu.
-2. Type the name and tap **Add element**.
-3. Fill in the form and tap **Save element**.
+2. Tap **New element** at the top of the page (the round **+** button on a phone). A blank **New element** form opens.
+3. Type the name, and pick its category, status, quantity and description if you know them. Tap **Create element** (**Cancel** or **×** closes it without adding anything).
+4. Its full form opens: pick its scenes, character, owner and location, and tap **Save element**.
 
 You can also add one by name from a scene's form.
+
+The table is grouped by category, each group with its count; tap a group's arrow to fold it. The chips above the table (**All**, **Props**, **Wardrobe**…) show one category at a time, with how many elements each has.
 
 ## Full screen
 
@@ -44,7 +47,7 @@ The call sheet lists the elements of the day's scenes by category, and each scen
 
 ## Element categories
 
-The company has 12 starter categories. Company admins add, rename and delete them in the **Element categories** section at the bottom of the page. Deleting a category keeps its elements.
+The company has 12 starter categories. Company admins tap **Setup** at the top right of Elements to open **Element setup**, and add, rename and delete them there. Deleting a category keeps its elements.
 
 When script import is on for the company and the project, each category has a color, used for its highlights on the [Script](/help/project/script#highlight-the-script) page. With script import off, the colors are hidden. They start with the usual breakdown colors: Props violet, Wardrobe amber, Hair & makeup rose, Set dressing brown, Vehicles pink, Animals lime, SFX blue, VFX cyan, Stunts orange, Extras green, Sound/music mustard and Special equipment slate. To change one, tap its **Color** in the table and pick another, or select the category and pick a color under **Highlight color on the Script page**, then tap **Save category**.
 

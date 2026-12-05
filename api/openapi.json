@@ -264,13 +264,33 @@
               "email_alerts": {
                 "type": "boolean",
                 "description": "Whether your alerts also come to you by email (a few minutes after they happen, gathered into one email)"
+              },
+              "alert_mutes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AlertGroup"
+                },
+                "description": "The kinds of alert you have turned off"
               }
             },
             "required": [
-              "email_alerts"
+              "email_alerts",
+              "alert_mutes"
             ]
           }
         ]
+      },
+      "AlertGroup": {
+        "type": "string",
+        "enum": [
+          "mentioned",
+          "task_assigned",
+          "journal_shared",
+          "expenses",
+          "budget",
+          "call_reminder"
+        ],
+        "description": "mentioned: @ mentions; task_assigned: tasks given to you; journal_shared: journal entries shared with you; expenses: expenses to approve and yours reviewed; budget: budget levels and projections; call_reminder: reminders to confirm your call"
       },
       "Profile": {
         "type": "object",
@@ -348,6 +368,13 @@
           "email_alerts": {
             "type": "boolean",
             "description": "Whether your alerts also come to you by email"
+          },
+          "alert_mutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertGroup"
+            },
+            "description": "The kinds of alert you have turned off (they are not made at all)"
           }
         }
       },
@@ -1279,6 +1306,138 @@
           }
         }
       },
+      "ProjectCounts": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "number"
+          },
+          "team": {
+            "type": "number"
+          },
+          "scenes": {
+            "type": "number"
+          },
+          "characters": {
+            "type": "number"
+          },
+          "elements": {
+            "type": "number"
+          },
+          "shoot_days": {
+            "type": "number"
+          },
+          "locations": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tasks",
+          "team",
+          "scenes",
+          "characters",
+          "elements",
+          "shoot_days",
+          "locations"
+        ]
+      },
+      "ProjectPhase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+          },
+          "name": {
+            "type": "string",
+            "example": "Pre-production"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "sort_order": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "start_date",
+          "end_date",
+          "sort_order",
+          "created_at"
+        ]
+      },
+      "ProjectPhaseInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Pre-production"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "sort_order": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "start_date",
+          "end_date"
+        ]
+      },
+      "ProjectPhaseUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Pre-production"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-10"
+          },
+          "sort_order": {
+            "type": "integer"
+          }
+        }
+      },
       "Task": {
         "type": "object",
         "properties": {
@@ -2185,6 +2344,32 @@
             "maxLength": 500
           }
         }
+      },
+      "LocationPlace": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "location_id",
+          "latitude",
+          "longitude"
+        ]
       },
       "PersonUpdate": {
         "type": "object",
@@ -5753,9 +5938,10 @@
               "expense_reviewed",
               "budget_warning",
               "budget_over",
-              "budget_projected"
+              "budget_projected",
+              "call_reminder"
             ],
-            "description": "journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account's actual + committed reached the project's warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget"
+            "description": "call_reminder: someone asked you to confirm your call for a shoot day; journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account's actual + committed reached the project's warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget"
           },
           "project_id": {
             "type": [
@@ -11409,6 +11595,305 @@
         }
       }
     },
+    "/projects/{id}/counts": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "How many tasks, people, scenes, characters, elements, shoot days and locations the project has",
+        "description": "For the counts beside each page in the menu. Open tasks only (not done); locations in use only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/phases": {
+      "get": {
+        "tags": [
+          "Project phases"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The project's phases (Development, Pre-production, Shoot…), in order",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectPhase"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Project phases"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a phase (company admins)",
+        "description": "Without `sort_order` it goes at the end.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPhaseInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPhase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/phases/{id}": {
+      "patch": {
+        "tags": [
+          "Project phases"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change a phase: its name, dates or place (company admins)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPhaseUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPhase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Project phases"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a phase (company admins)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/tasks": {
       "get": {
         "tags": [
@@ -12732,6 +13217,57 @@
           },
           "404": {
             "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/location-places": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Where each of the project's locations is on a map",
+        "description": "Worked out from each location's address (OpenStreetMap Nominatim, else the town through Open-Meteo) and kept until the address changes. A few new addresses are looked up per call; call again for the rest. A location with no address, or one that couldn't be found, has no latitude or longitude.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationPlace"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -15957,6 +16493,57 @@
         }
       }
     },
+    "/projects/{id}/shoot-day-items": {
+      "get": {
+        "tags": [
+          "Shoot days"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Every shoot day's schedule in the project, in order (for the Stripboard)",
+        "description": "Scenes, meal breaks, company moves and notes on every day, by day and then by their order on the day.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShootDayItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/shoot-days/{id}/items": {
       "post": {
         "tags": [
@@ -16604,6 +17191,82 @@
           },
           "404": {
             "description": "Not found, or you do not have access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shoot-days/{id}/remind": {
+      "post": {
+        "tags": [
+          "Call sheets"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remind everyone called that day who hasn't confirmed the latest call sheet",
+        "description": "Each gets an alert (and an email, if they have alert emails on) that opens the day. Returns how many were reminded.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reminded": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "reminded"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or a rule in the database refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission",
             "content": {
               "application/json": {
                 "schema": {

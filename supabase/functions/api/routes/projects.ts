@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { authed, fail, found, must } from '../context.ts';
 import {
-  AddPersonResult, DietaryInput, IdParam, MemberParams, Project, ProjectCreate, ProjectDetail, ProjectMember, ProjectMemberAdd, ProjectPersonAdd, ProjectType, ProjectTypeInput, ProjectTypeUpdate, ProjectUpdate, RoleIds,
+  AddPersonResult, DietaryInput, IdParam, MemberParams, Project, ProjectCreate, ProjectDetail, ProjectMember, ProjectMemberAdd, ProjectPersonAdd, ProjectPhase, ProjectPhaseInput, ProjectPhaseUpdate, ProjectType, ProjectTypeInput, ProjectTypeUpdate, ProjectUpdate, RoleIds,
 } from '../schemas.ts';
 import { body, errors, ok, send, peopleById, rolesByUser, router, secured, setRoles } from './common.ts';
 
@@ -246,5 +246,77 @@ projects.openapi(createRoute({
 }), async (c) => {
   const { db } = await authed(c);
   found(must(await db.from('project_types').delete().eq('id', c.req.valid('param').id).select('id')));
+  return c.body(null, 204);
+});
+
+// ---- How many of each thing (the menu's counts) ------------------------------------------------
+projects.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/counts', tags: ['Projects'], security: secured,
+  summary: 'How many tasks, people, scenes, characters, elements, shoot days and locations the project has',
+  description: 'For the counts beside each page in the menu. Open tasks only (not done); locations in use only.',
+  request: { params: IdParam },
+  responses: { 200: ok(z.object({ tasks: z.number(), team: z.number(), scenes: z.number(), characters: z.number(), elements: z.number(), shoot_days: z.number(), locations: z.number() }).openapi('ProjectCounts')), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { id } = c.req.valid('param');
+  // deno-lint-ignore no-explicit-any
+  const n = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; };
+  const head = (t: string) => db.from(t).select('*', { count: 'exact', head: true }).eq('project_id', id);
+  const [tasks, team, scenes, characters, elements, shoot_days, locations] = await Promise.all([
+    n(head('tasks').neq('status', 'done')), n(head('project_members')), n(head('scenes').neq('status', 'omitted')), n(head('characters')),
+    n(head('elements')), n(head('shoot_days')), n(head('project_locations').neq('status', 'not_using')),
+  ]);
+  return send(c, { tasks, team, scenes, characters, elements, shoot_days, locations }, 200);
+});
+
+// ---- Project phases (the Overview's timeline) ------------------------------------------------
+const phaseTags = ['Project phases'];
+
+projects.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/phases', tags: phaseTags, security: secured,
+  summary: "The project's phases (Development, Pre-production, Shoot…), in order",
+  request: { params: IdParam },
+  responses: { 200: ok(z.array(ProjectPhase)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  return send(c, must<Row[]>(await db.from('project_phases').select('*').eq('project_id', c.req.valid('param').id).order('sort_order').order('start_date')), 200);
+});
+
+projects.openapi(createRoute({
+  method: 'post', path: '/projects/{id}/phases', tags: phaseTags, security: secured,
+  summary: 'Add a phase (company admins)',
+  description: 'Without `sort_order` it goes at the end.',
+  request: { params: IdParam, ...body(ProjectPhaseInput) },
+  responses: { 201: ok(ProjectPhase, 'Created'), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const { id } = c.req.valid('param');
+  const input = c.req.valid('json');
+  let sort = input.sort_order;
+  if (sort === undefined) {
+    const last = must<Row[]>(await db.from('project_phases').select('sort_order').eq('project_id', id).order('sort_order', { ascending: false }).limit(1));
+    sort = (last[0]?.sort_order ?? 0) + 1;
+  }
+  return send(c, must<Row>(await db.from('project_phases').insert({ ...input, project_id: id, sort_order: sort }).select('*').single()), 201);
+});
+
+projects.openapi(createRoute({
+  method: 'patch', path: '/phases/{id}', tags: phaseTags, security: secured,
+  summary: 'Change a phase: its name, dates or place (company admins)',
+  request: { params: IdParam, ...body(ProjectPhaseUpdate) },
+  responses: { 200: ok(ProjectPhase), 400: errors[400], 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  return send(c, found(must<Row[]>(await db.from('project_phases').update(c.req.valid('json')).eq('id', c.req.valid('param').id).select('*'))), 200);
+});
+
+projects.openapi(createRoute({
+  method: 'delete', path: '/phases/{id}', tags: phaseTags, security: secured,
+  summary: 'Delete a phase (company admins)',
+  request: { params: IdParam },
+  responses: { 204: { description: 'Deleted' }, 401: errors[401], 404: errors[404] },
+}), async (c) => {
+  const { db } = await authed(c);
+  found(must(await db.from('project_phases').delete().eq('id', c.req.valid('param').id).select('id')));
   return c.body(null, 204);
 });

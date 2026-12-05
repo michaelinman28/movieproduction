@@ -9,26 +9,27 @@ Roles say what people do: Director, Gaffer, Script Supervisor and so on. They gr
 
 ## Where to find it
 
-On the company page, tap **Manage roles** (or **Roles** if you're not an admin).
+Open the company's menu and tap **Roles**. Every role shows as a chip, in one card per department (tap a department's heading to fold it).
 
 ## Standard roles
 
-Every company gets the same 32 standard film roles, grouped by department: Producing, Directing, Writing, Camera, Lighting, Grip, Art, Wardrobe, Sound, Casting, Locations, Post, Cast and Accounts. They can't be changed or deleted, so every company speaks the same language.
+Every company gets the same 32 standard film roles, grouped by department: Producing, Directing, Writing, Camera, Lighting, Grip, Art, Wardrobe, Sound, Casting, Locations, Post, Cast and Accounts. They can't be changed or deleted, so every company speaks the same language. Hold the pointer on a chip (on a computer) to read its description, or open **Standard roles table** at the bottom of the page for every description.
 
 ## Add a custom role
 
 Company admins add roles their productions need that the standard list doesn't have, such as Drone Operator or Intimacy Coordinator.
 
-1. Under **Custom roles**, type the role's name, and a description if you like.
-2. Pick its department, or choose **New department…** to start one.
-3. Tap **Add role**.
+1. Tap **+ Custom role** in the department it belongs to (or **New role** at the top, then pick its department, or choose **New department…** to start one).
+2. Type the role's name, and a description if you like.
+3. Tap **Add role**. It shows as a green chip marked "custom" in its department.
 
 A custom role can't reuse a standard role's name.
 
 ## Change or delete a custom role
 
-- Double-tap (or double-click) a cell to rename the role, or to change its department or description.
-- Select a role to open its form, where you can also change it and tap **Save**, or tap **Delete role** to remove it. People who had it keep their other roles.
+- Tap the pencil on a custom role's chip to open its form: change its name, department or description and tap **Save**, or tap **Delete role**.
+- Tap the bin on its chip to delete it straight away. People who had it keep their other roles.
+- You can also change custom roles in place: open **Custom roles table** at the bottom of the page and double-tap (or double-click) a cell.
 
 ## Company roles and project roles
 
@@ -43,6 +44,6 @@ Roles also decide how someone sees call sheets:
 
 - **Cast**: plays a character, or has a role in the Cast department. Sees their own call.
 - **Crew**: any other role, and company admins. Sees the full sheet.
-- **Both**: gets a switch between My call and Full sheet.
+- **Both**: gets a switch between My call and the Full sheet.
 
 More in [Call sheets](/help/project/call-sheets).

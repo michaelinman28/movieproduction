@@ -1,3 +1,4 @@
+import { Icon } from '../../components/Icon';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
@@ -28,6 +29,7 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
 import { PettyCash } from '../../components/budget/PettyCash';
 import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
+import { Segmented } from '../../components/Segmented';
 import type { PickChoice } from '../../components/PickManyMenu';
 import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, roomLong, statusPill, today, useBudgetRoom, type BudgetRoom, type Room } from '../../lib/spending';
 
@@ -101,8 +103,6 @@ export function ProjectSpending() {
   const [data, setData] = useState<Spending | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const allowed = showSpending(project);
@@ -187,6 +187,15 @@ export function ProjectSpending() {
   // The purchase orders' own full screen: only one table is full screen at a time.
   const poFull = useFullScreen(PO_FULL_KEY, 'pofull', 'project.spending.pos');
   useEffect(() => { if (full && poFull.full) poFull.setFull(false); }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Expenses, POs or Petty cash (Material segmented buttons): one shows at a time; the others
+  // stay in the page (hidden) so a link can open one of their rows, which switches to it.
+  type Part = 'expenses' | 'pos' | 'petty';
+  const partFor = (q: URLSearchParams): Part | null => (q.has('po') || q.has('pofull') && q.get('pofull') === '1' || q.has('committed') ? 'pos' : q.has('float') ? 'petty' : q.has('open') || q.has('actual') || q.has('account') || q.has('forpo') || q.has('forfloat') || q.get('full') === '1' ? 'expenses' : null);
+  const [part, setPartState] = useState<Part>(() => partFor(params) ?? (() => { try { const v = sessionStorage.getItem('mp-spend-part'); return v === 'pos' || v === 'petty' ? v : 'expenses'; } catch { return 'expenses'; } })());
+  const setPart = (v: Part) => { setPartState(v); try { sessionStorage.setItem('mp-spend-part', v); } catch { /* storage unavailable */ } };
+  useEffect(() => { const p = partFor(params); if (p) setPart(p); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (poFull.full) setPart('pos'); }, [poFull.full]);
+  useEffect(() => { if (full) setPart('expenses'); }, [full]);
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
@@ -442,19 +451,13 @@ export function ProjectSpending() {
   }
   useOpenFromLink((id) => expenses.some((x) => x.id === id), open);
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const d = description.trim();
-    if (!d || !confirmDiscard()) return;
-    const n = amount.trim() ? parseMoney(amount) : 0;
-    if (n == null || Number.isNaN(n)) { setError('Type the amount as a number, like 42.50.'); return; }
-    let id = '';
-    if (await run(async () => { id = (await api.createExpense(projectId, { description: d, amount: n, spent_on: today() })).id; },
-      `Added ${d}. Add who was paid and the account in the form below the table.`)) {
-      setDescription('');
-      setAmount('');
-      open(id);
-    }
+  // Add expense opens the blank expense form (no boxes above the table); Save expense creates it.
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setStart({ account_id: '', line_key: '', description: '', paid_to: '', left: null, name: '', onLine: false, po_id: '', float_id: '' });
+    setStartN((n) => n + 1);
+    window.setTimeout(() => scrollToForm('new-expense'), 60);
   }
 
   // Full screen adds a row and starts typing its description in the table; one started
@@ -557,6 +560,11 @@ export function ProjectSpending() {
 
   return (
     <div className="flex flex-col gap-4">
+      {!mineOnly && (
+        <Segmented label="Show" value={part} onChange={setPart} className="self-start"
+          options={[{ value: 'expenses', label: 'Expenses' }, { value: 'pos', label: 'POs' }, { value: 'petty', label: 'Petty cash' }]} />
+      )}
+      <div hidden={!mineOnly && part !== 'expenses'} className="contents">
       <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary}>
         <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
           aria-modal={full || undefined} aria-label={full ? 'Expenses, full screen' : undefined}>
@@ -572,15 +580,9 @@ export function ProjectSpending() {
           </div>
         )}
         {canAdd && !full && (
-          <form className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
-            <label className="label">What was it for?
-              <input className="field" placeholder="e.g. Gas for the grip truck" value={description} maxLength={200} required onChange={(e) => setDescription(e.target.value)} />
-            </label>
-            <label className="label">Amount
-              <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
-            <button type="submit" className="btn" data-pin>Add expense</button>
-          </form>
+          <div className="mb-2 flex justify-end">
+            <button type="button" className="btn gap-2 sm:w-auto" data-pin data-fab="New expense" onClick={startAdd}><Icon name="add" size={18} />New expense</button>
+          </div>
         )}
         {!full && error && <p className="error">{error}</p>}
         {!full && notice && <p className="notice">{notice}</p>}
@@ -590,7 +592,7 @@ export function ProjectSpending() {
           <EmptyStart title={mineOnly ? "You haven't added any expenses" : 'No expenses yet'} help="project/spending" helpLabel="How spending works">
             {canAdd ? <>
               <p>Every receipt and bill for the project, each coded to a budget account so the budget's Actual keeps itself up to date.</p>
-              <p>Type what it was for and the amount above, then tap Add expense and fill in the rest in its form.</p>
+              <p>Tap <strong>New expense</strong> and fill in its form.</p>
             </> : <p>Every receipt and bill for the project shows here once someone adds one.</p>}
           </EmptyStart>
         )}
@@ -623,17 +625,22 @@ export function ProjectSpending() {
           </div>
         )}
       </Section>
+      </div>
       {/* Always there (behind the expenses' full screen too), so a PO link can open it. */}
+      <div hidden={!mineOnly && part !== 'pos'} className="contents">
       {(
         <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
           lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget} room={room}
           fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
       )}
+      </div>
+      <div hidden={!mineOnly && part !== 'petty'} className="contents">
       <PettyCash projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
         people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} reload={load}
         onEnterFull={() => { setFull(false); poFull.setFull(false); }}
         messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>} />
+      </div>
       {!mineOnly && (
         <p className="hint">
           Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.
@@ -764,7 +771,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   return (
     <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
       <FormTitle onClose={() => (isNew ? (!changed || window.confirm('Drop this new expense? It hasn\'t been saved.')) && onDeleted() : onClose?.())}>{isNew ? 'New expense' : ex.description}</FormTitle>
-      {start && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
+      {start && start.name && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
       {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
         {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}

@@ -1,7 +1,7 @@
 ---
 title: Shoot days and the schedule
 summary: Plan each day: times, locations, weather, the order of scenes and who's called.
-order: 12
+order: 13
 ---
 Each shoot day is one date on the schedule. You set its times and locations, put scenes in order and call people. Its call sheet is built from all of it.
 
@@ -10,10 +10,15 @@ Each shoot day is one date on the schedule. You set its times and locations, put
 ## Add a shoot day
 
 1. Open **Shoot days** in the project's menu.
-2. Pick the date and tap **Add shoot day**.
-3. The day's form opens under the table, with three parts: Details, Schedule and Who's called.
+2. Tap **New shoot day** at the top of the page (the round **+** button on a phone). A blank **New shoot day** form opens, its date set to the day after the last shoot day.
+3. Change the date if you need to, and add a title, the main location and the crew call if you know them. Tap **Create shoot day** (**Cancel** or **×** closes it without adding anything).
+4. The day's full form opens under the table, with three parts: Details, Schedule and Who's called.
 
 Days are numbered by date: "Day 1 of 3".
+
+## The days at a glance
+
+Above the table, each shoot day has a row: its date, location, crew call, wrap, pages and weather, its scenes as a bar of coloured strips (the [Stripboard](/help/project/stripboard) colours, each as wide as its pages), and how many people have confirmed the call sheet. The next day is highlighted. Tap **Call sheet** to open the day's call sheet, or **Edit day** to open its form.
 
 ## Full screen
 
@@ -26,6 +31,10 @@ In the Shoot days table's full screen, tap the arrow (**▸**) beside a day's nu
 - Double-tap (or double-click) a time, or a break's or move's words, to change it there. It saves as soon as you're done.
 - Tap a scene to open it on the Scenes page.
 - To add, reorder or delete, tap **Edit schedule** (or the day's **Schedule** button): it opens the day's schedule in full screen.
+
+## The shoot day page
+
+Tap **Edit day** on a day's row (or on the Overview's **Up next** card) to open that day on its own page, headed **Shoot day 1 · Mon, Dec 7** with its location, call sheet version and confirmations under it. At the top right, **Call sheet** opens the day's call sheet and **Send** opens it ready to send. The page has the day's **Details**, **Schedule**, **Who's called**, **Mentioned in**, **Journal**, **History** (admins) and **Delete day**. Selecting a day on **Shoot days** opens the same parts under the table.
 
 ## Details
 

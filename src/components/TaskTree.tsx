@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
+import { NewItemForm } from './NewItemForm';
+import { Icon } from './Icon';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
@@ -11,6 +13,7 @@ import { TaskNotes } from './Notes';
 import { TaskSummaryBar } from './TaskSummaryBar';
 import { TaskCalendar, isoDate } from './TaskCalendar';
 import { TaskGantt, type GanttRow } from './TaskGantt';
+import { FilterChips, Segmented } from './Segmented';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { itemPath } from '../lib/links';
@@ -63,6 +66,7 @@ const VIEWS = [
   { value: 'priority', label: 'Grouped by priority' },
   { value: 'due', label: 'Grouped by due date' },
   { value: 'mine', label: 'My tasks' },
+  { value: 'blocked', label: 'Blocked' },
 ] as const;
 const VIEW_KEY = 'mp-task-view';
 // The calendar shows a month, or a Gantt chart of every task over time.
@@ -137,7 +141,6 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const pickedRef = useRef<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [newTitle, setNewTitle] = useState('');
   // A task just added (or opened from the panel) is highlighted in the grid.
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   /** Selects a task, highlights it in the grid and shows its form. */
@@ -239,6 +242,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }, [kids, taskLabels, nameOf, categoryName, tagName, locationName]);
 
   const [view, setView] = useState<string>(readView);
+  // The table view to go back to from the calendar or Gantt chart.
+  const lastTableView = useRef(view === 'calendar' ? '' : view);
   const calendar = view === 'calendar';
   const [calMode, setCalModeState] = useState(readCalMode);
   const gantt = calendar && calMode === 'gantt';
@@ -255,11 +260,13 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const overdue = view === 'overdue';
   // My tasks: a flat list of only the tasks assigned to you, soonest due first.
   const mine = view === 'mine';
+  // Blocked: a flat list of only the tasks marked Blocked.
+  const blocked = view === 'blocked';
   const me = useAuth().session?.user.id;
   // The column the grid groups by ('' for none).
-  const groupBy = calendar || overdue || mine ? '' : view;
+  const groupBy = calendar || overdue || mine || blocked ? '' : view;
   // A flat list (grouped, overdue or my tasks) rather than the sub-task tree.
-  const flat = !!groupBy || overdue || mine;
+  const flat = !!groupBy || overdue || mine || blocked;
   // The calendar's chosen day; tasks added while the calendar shows are due on it.
   const [day, setDay] = useState(() => isoDate(new Date()));
   /** Switching views closes the open task form (asking first if it has unsaved changes). */
@@ -272,6 +279,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     setPicked([]);
     pickedRef.current = [];
     setView(v);
+    if (v !== 'calendar') lastTableView.current = v;
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage unavailable */ }
   }
 
@@ -378,7 +386,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       // Tick boxes pick tasks to email or copy a summary of (ticking a parent ticks its
       // sub-tasks too). Opening a task's form still follows the focused cell.
       selection: 'multiple',
-      emptyMessage: overdue ? 'Nothing is overdue.' : mine ? 'Nothing is assigned to you.' : 'No tasks yet. Add one above.',
+      emptyMessage: overdue ? 'Nothing is overdue.' : blocked ? 'Nothing is blocked.' : mine ? 'Nothing is assigned to you.' : 'No tasks yet. Add one above.',
       columns,
     };
     return flat
@@ -402,7 +410,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         groupColumnWidth: window.innerWidth < 640 ? 190 : 260,
         groupPanel: false,
       };
-  }, [people, categories, locationList, groupBy, flat, overdue, mine, projectId, companyId, nameOf, full]);
+  }, [people, categories, locationList, groupBy, flat, overdue, mine, blocked, projectId, companyId, nameOf, full]);
 
   // The due-date renderer reads the latest tasks without rebuilding the grid.
   const byIdRef = useRef(byId);
@@ -462,20 +470,25 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     if (id && id !== selectedId && confirmDiscard()) setSelectedId(id);
   }
 
-  async function addTask(e: FormEvent) {
-    e.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
+  // Add opens a blank form (no name box above the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
     if (!confirmDiscard()) return;
+    setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const title = v.title.trim();
     let id = '';
-    // In My tasks a new task is yours (when you're on the team), so it shows in the list.
-    const meOnTeam = mine && !!me && people.some((p) => p.id === me);
-    const input: TaskInput & { title: string } = { title, ...(calendar ? { due_date: day } : {}), ...(meOnTeam ? { assignee_id: me } : {}) };
-    if (await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${title}"${calendar ? ` on ${dayName(day)}` : ''}. Fill in the rest of its details in the form.${overdue ? " It isn't overdue, so it won't be in this list." : ''}`)) {
-      setNewTitle('');
-      // Adding is usually the start: open the new task's form.
-      if (id) open(id);
-    }
+    const input: TaskInput & { title: string } = {
+      title, assignee_id: v.assignee || null, due_date: v.due_date || null, category_id: v.category || null,
+      status: (v.status || 'todo') as TaskStatus, priority: (v.priority || 'medium') as TaskPriority, description: v.description.trim() || null,
+    };
+    const ok = await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${title}". Add sub-tasks, tags and notes in its form.${overdue ? " It isn't overdue, so it won't be in this list." : ''}`);
+    if (ok) { setAdding(false); if (id) open(id); }
+    return !!ok;
   }
 
   // Full screen adds a row named "New task" and starts typing its name in the table.
@@ -576,8 +589,10 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const shown = useMemo(() => {
     if (overdue) return rows.filter((r) => { const t = byId.get(r.id); return !!t && isOverdue(t); });
     if (mine) return rows.filter((r) => byId.get(r.id)?.assignee_id === me);
+    if (blocked) return rows.filter((r) => byId.get(r.id)?.status === 'blocked');
     return rows;
-  }, [overdue, mine, me, rows, byId]);
+  }, [overdue, mine, blocked, me, rows, byId]);
+  const blockedCount = tasks.filter((t) => t.status === 'blocked').length;
 
   // Group header rows take space too when the list is grouped.
   const groupCount = groupBy ? new Set(shown.map((r) => r[groupBy as keyof TaskRow] as string)).size : 0;
@@ -600,7 +615,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }), [projectName, projectId, tasks, locations, team, categoryName, tagName]);
 
   return (
-    <Section id="project.tasks" title="Tasks" summary={tasks.length ? `${done} of ${tasks.length} done` : undefined}>
+    <Section id="project.tasks" title="Tasks" summary={tasks.length ? `${done} of ${tasks.length} done` : undefined}
+      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New task" onClick={startAdd}><Icon name="add" size={18} />New task</button>}>
       <TableHint className="" more={gantt
           ? 'A bar runs from its start date to its due date, and a diamond marks a task on one day. Tap a day to add new tasks on it. On a computer, drag a bar to move the task.'
           : calendar
@@ -608,21 +624,30 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           : 'Tap a person, location, category, status, priority, time or parent task to pick from its list, or its arrow to open it on its own page. Double-tap (or double-click) a task name, due date, tags or description to type a change. Tick tasks to email or copy a summary of them.'}>
         {gantt ? 'Each task has a row on the chart; tap one to open its form.' : calendar ? 'Tasks show on their due date; tap one to open its form.' : 'Select a task to edit it, add notes and sub-tasks, or move it.'}
       </TableHint>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="label sm:flex-row sm:items-center sm:gap-2">Show
-          <select className="field sm:w-auto" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
-            {VIEWS.map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
-          </select>
-        </label>
+      <div className="mt-2 flex flex-col gap-3">
+        <Segmented label="How to show tasks" value={calendar ? (gantt ? 'gantt' : 'calendar') : 'table'}
+          options={[{ value: 'table', label: 'Table', icon: 'table_rows' }, { value: 'calendar', label: 'Calendar', icon: 'calendar_month' }, { value: 'gantt', label: 'Gantt', icon: 'view_timeline' }]}
+          onChange={(v) => {
+            if (v === 'table') changeView(lastTableView.current);
+            else { setCalMode(v === 'gantt' ? 'gantt' : 'month'); if (!calendar) changeView('calendar'); }
+          }} className="self-start" />
+        {!calendar && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <FilterChips label="Quick filters" value={(['', 'mine', 'overdue', 'blocked'] as string[]).includes(view) ? view : 'grouped'}
+              options={[{ value: '', label: 'All' }, { value: 'mine', label: 'Mine', count: myCount }, { value: 'overdue', label: 'Overdue', count: overdueCount }, { value: 'blocked', label: 'Blocked', count: blockedCount }]}
+              onChange={changeView} />
+            <label className="label sm:ml-auto sm:flex-row sm:items-center sm:gap-2">Group by
+              <select className="field sm:w-auto" value={groupBy} onChange={(e) => changeView(e.target.value)} aria-label="Group tasks by">
+                <option value="">Sub-tasks (tree)</option>
+                {VIEWS.filter((v) => v.label.startsWith('Grouped by')).map((v) => <option key={v.value} value={v.value}>{v.label.replace('Grouped by ', '')[0].toUpperCase() + v.label.replace('Grouped by ', '').slice(1)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
         {groupBy && <span className="hint">Drag more column headers into the bar above the grid to group further.</span>}
         {mine && <span className="hint">Tasks assigned to you, soonest due first. Tasks you add here are assigned to you.</span>}
         {overdue && <span className="hint">Tasks that aren't done and are past their due time, oldest first. Drag a column header into the bar above the grid to group them.</span>}
       </div>
-      <form className="form-row my-2" onSubmit={addTask}>
-        <input className="field" placeholder={calendar ? `New task on ${dayName(day)}` : 'New task, e.g. Scout locations'} aria-label="New task name" value={newTitle} maxLength={200}
-          onChange={(e) => setNewTitle(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add task</button>
-      </form>
       {!full && error && <p className="error">{error}</p>}
       {!full && notice && <p className="notice">{notice}</p>}
       {!calendar && !full && loaded && (chosen.length ? (
@@ -630,21 +655,14 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       ) : tasks.length > 0 && <p className="hint">Tick tasks to email or copy a summary of them.</p>)}
       {loaded && !tasks.length && !full && (
         <EmptyStart title="No tasks yet" help="project/tasks" helpLabel="How tasks work">
-          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a calendar or Gantt chart from Show.</p>
-          <p>Type a task above and tap Add task. People see the tasks assigned to them on the Overview, under For you.</p>
+          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a Calendar or Gantt chart with the buttons above.</p>
+          <p>Tap <strong>New task</strong> at the top to fill in the first one. People see the tasks assigned to them on the Overview, under For you.</p>
         </EmptyStart>
       )}
       {/* The task's form opens under the table or calendar, which keeps the full width. */}
       <div className="flex flex-col gap-4">
         {!loaded ? <p className="text-muted">Loading tasks…</p> : calendar ? (
           <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex rounded-md border border-line bg-surface p-0.5 sm:self-start" role="radiogroup" aria-label="Calendar layout">
-              {([['month', 'Month'], ['gantt', 'Gantt chart']] as const).map(([m, label]) => (
-                <button key={m} type="button" role="radio" aria-checked={calMode === m}
-                  className={`min-h-11 flex-1 rounded px-4 text-sm font-medium sm:flex-none ${calMode === m ? 'bg-accent text-accent-fg' : 'text-fg hover:bg-accent-soft'}`}
-                  onClick={() => setCalMode(m)}>{label}</button>
-              ))}
-            </div>
             {gantt ? (
               <TaskGantt rows={ganttRows} selectedId={selectedId} day={day} onDay={chooseDay} nameOf={nameOf}
                 onOpen={openOnCalendar} onMove={moveOnCalendar} />
@@ -694,6 +712,19 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           />
           </div>
           </div>
+        )}
+        {adding && !selected && !full && (
+          <NewItemForm title="New task" createLabel="Create task" onClose={() => setAdding(false)} onCreate={create}
+            hint="You add sub-tasks, tags, a location and notes in its form once it's created."
+            fields={[
+              { key: 'title', label: 'Task', required: true, placeholder: 'e.g. Scout locations', maxLength: 200, wide: true },
+              { key: 'assignee', label: 'Assigned to', type: 'select', initial: mine && me && people.some((p) => p.id === me) ? me : '', options: [['', 'Nobody yet'], ...people.map((p) => [p.id, p.name] as [string, string])] },
+              { key: 'due_date', label: 'Due', type: 'date', initial: calendar ? day : '' },
+              { key: 'category', label: 'Category', type: 'select', options: [['', 'No category'], ...categories.map((c) => [c.id, c.name] as [string, string])] },
+              { key: 'status', label: 'Status', type: 'select', options: TASK_STATUSES.map((x) => [x.value, x.label] as [string, string]) },
+              { key: 'priority', label: 'Priority', type: 'select', initial: 'medium', options: TASK_PRIORITIES.map((x) => [x.value, x.label] as [string, string]) },
+              { key: 'description', label: 'Description', type: 'textarea', maxLength: 4000 },
+            ]} />
         )}
         {selected && !full && (
           <TaskPanel

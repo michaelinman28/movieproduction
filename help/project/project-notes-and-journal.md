@@ -1,7 +1,7 @@
 ---
 title: Project notes and the Journal
 summary: Every note on the project in one list.
-order: 19
+order: 20
 ---
 Notes are written where they belong: on a task, a scene, a shot, a shoot day or a call. **Project notes** gathers them all in one list so nothing gets lost.
 
@@ -9,7 +9,7 @@ Notes are written where they belong: on a task, a scene, a shot, a shoot day or 
 
 ## Project notes
 
-Open **Project notes** in the project's menu. It lists every note on the project, newest first:
+Open **Notes** in the **Plan** area of the project's menu (the page is called Notes; this help calls it Project notes). It lists every note on the project, newest first:
 
 - Task notes and scene notes.
 - Character notes.

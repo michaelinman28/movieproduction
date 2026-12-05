@@ -7,7 +7,7 @@ This walk-through follows the sample project, **Movie #1**: Ellie gets a drone f
 
 ## 1. Break the script into scenes
 
-On **Scenes**, add each scene in script order with **Add scene**. For each one, fill in the set, INT or EXT, day or night, and the length in eighths of a page.
+On **Scenes**, add each scene in script order with **New scene**. For each one, fill in the set, INT or EXT, day or night, and the length in eighths of a page.
 
 > Scene 3, EXT. BOND PARK - BOATHOUSE, day, 2 2/8 pages: "Ellie flies out over the lake. A gust takes the drone toward the trees."
 

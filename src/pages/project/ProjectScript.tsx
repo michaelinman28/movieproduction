@@ -3,14 +3,18 @@ import { useSearchParams } from 'react-router-dom';
 import { openSection, Section } from '../../components/Section';
 import { helpUrl } from '../../components/HelpLink';
 import { ScriptImport } from '../../components/script/ScriptImport';
-import { ADD_SCENE_NOTE, ScriptReader } from '../../components/script/ScriptReader';
+import { ScriptReader } from '../../components/script/ScriptReader';
+import { ScriptRedline } from '../../components/script/ScriptCompare';
+import { Icon } from '../../components/Icon';
+import { Menu, MenuItem } from '../../components/Menu';
+import { Link } from 'react-router-dom';
+import { draftChanges } from '../../lib/script/carry';
 import { ScriptProgress } from '../../components/script/ScriptProgress';
 import { ScriptSets, setsOf } from '../../components/script/ScriptSets';
-import { ScriptChanges } from '../../components/script/ScriptChanges';
-import { carryHighlights, draftChanges } from '../../lib/script/carry';
+import { carryHighlights } from '../../lib/script/carry';
 import { api, refreshing, type Character, type Element, type ElementCategory, type Location, type Scene, type ScriptLine, type ScriptPass, type ScriptColor, type ScriptTag, type ScriptVersion } from '../../lib/api';
 import { REVISION_COLORS, revisionLabel, revisionPaper } from '../../lib/script/revisions';
-import { errorText, longDate } from '../../lib/format';
+import { errorText, longDate, shortDate } from '../../lib/format';
 import { showScript, useProject } from './ProjectLayout';
 
 const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', docx: 'Word', text: 'Plain text' } as const;
@@ -35,7 +39,6 @@ export function ProjectScript() {
   const [params] = useSearchParams();
   const lineLink = params.get('line');
   useEffect(() => { if (lineLink) openSection('project.script'); }, [lineLink]);
-  const addNote = () => { openSection('project.script'); window.setTimeout(() => window.dispatchEvent(new Event(ADD_SCENE_NOTE)), 0); };
   const [versions, setVersions] = useState<ScriptVersion[] | null>(null);
   const [lines, setLines] = useState<ScriptLine[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -46,6 +49,11 @@ export function ProjectScript() {
   const [tags, setTags] = useState<ScriptTag[]>([]);
   const [passes, setPasses] = useState<ScriptPass[]>([]);
   const [starting, setStarting] = useState(false);
+  // Comparing the draft that's showing with an earlier one: the earlier draft's lines, loaded when asked.
+  const [comparing, setComparing] = useState(false);
+  const [compareId, setCompareId] = useState<string | null>(null);
+  const [oldLines, setOldLines] = useState<ScriptLine[] | null>(null);
+  const [oldFor, setOldFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const on = showScript(project);
@@ -79,6 +87,15 @@ export function ProjectScript() {
     // A highlight or a set may have added a location: the project's other pages read the shared list.
     await reloadLocations();
   }, [currentId, projectId, reloadLocations]);
+
+  const wantOld = comparing ? (versions?.filter((v) => v.import_step === 'done' && !v.is_current).find((v) => v.id === compareId) ?? versions?.find((v) => v.import_step === 'done' && !v.is_current))?.id ?? null : null;
+  useEffect(() => {
+    if (!wantOld || wantOld === oldFor) return;
+    let live = true;
+    setOldLines(null);
+    api.scriptLines(wantOld).then((l) => { if (live) { setOldLines(l); setOldFor(wantOld); } }).catch((e) => { if (live) { setError(errorText(e)); setComparing(false); } });
+    return () => { live = false; };
+  }, [wantOld, oldFor]);
 
   if (!on) {
     return (
@@ -152,6 +169,8 @@ export function ProjectScript() {
   }
 
   const done = versions.filter((v) => v.import_step === 'done');
+  const earlier = done.filter((v) => !v.is_current);
+  const compareWith = earlier.find((v) => v.id === compareId) ?? earlier[0] ?? null;
   const revisedCount = lines.filter((l) => l.revised).length;
   // The scenes the script's headings are linked to.
   const scriptScenes = new Set(lines.filter((l) => l.kind === 'heading' && l.scene_id).map((l) => l.scene_id!));
@@ -177,30 +196,44 @@ export function ProjectScript() {
         </Section>
       )}
       {current && (
-        <ScriptProgress projectId={projectId} lines={lines} scenes={scenes} elements={elements} categories={categories} passes={passes}
-          setsWithout={setsOf(scenes.filter((s) => scriptScenes.has(s.id)), locations).filter((r) => !r.locationId && !r.mixed).length} />
+        <Section id="project.script" title="Script" summary={`${project.name} · ${current.page_count ?? '?'} pages${revisedCount ? ` · ${revisedCount} revised ${revisedCount === 1 ? 'line' : 'lines'}` : ''}${big ? ' · highlight words to tag them' : ''}`}
+          bodyClassName="flex flex-col gap-3"
+          actions={<>
+            {isAdmin && !importing && <button type="button" className="btn btn-tonal !w-auto" onClick={() => setStarting(true)}><Icon name="upload_file" size={20} />Import new draft</button>}
+            <Link to={`/projects/${projectId}/breakdown`} className="btn btn-secondary !w-auto no-underline"><Icon name="description" size={20} />Breakdown sheets</Link>
+            <button type="button" className="icon-btn" onClick={() => refreshing(load)} title="Refresh: load the latest script, highlights and notes" aria-label="Refresh"><Icon name="refresh" size={22} /></button>
+          </>}>
+          <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} passes={passes} canTag onChanged={afterTag}
+            items={{ characters, elements, categories, locations }}
+            paper={{ color: current.color && current.color !== 'white' ? revisionPaper(current.color) : null, label: current.color && current.color !== 'white' ? `${revisionLabel(current.color)} revision · ${shortDate(current.created_at.slice(0, 10))}` : '' }}
+            barStart={<>
+              <Menu label="Drafts" align="left" buttonClass="chip chip-on" title="The draft you're reading, its revision colour and the other drafts"
+                button={<><Icon name="history_edu" size={18} />{current.label}{current.color && <> · <span className="rev-dot" style={{ background: revisionPaper(current.color) ?? undefined }} />{revisionLabel(current.color)}</>}<Icon name="arrow_drop_down" size={18} /></>}>
+                {earlier.map((v) => <MenuItem key={v.id} onSelect={() => { setCompareId(v.id); setComparing(true); }} hint={`${FORMAT_NAMES[v.format]} · imported ${longDate(v.created_at.slice(0, 10))}`}>Compare with {v.label}</MenuItem>)}
+                <MenuItem onSelect={() => { openSection('project.script.drafts'); window.setTimeout(() => document.getElementById('script-drafts')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>Drafts and revision colours</MenuItem>
+                {isAdmin && !importing && <MenuItem onSelect={() => setStarting(true)}>Import a new draft</MenuItem>}
+              </Menu>
+              {compareWith && (
+                <button type="button" className="chip" aria-pressed={comparing} onClick={() => setComparing((c) => !c)}
+                  title={comparing ? 'Back to the script with its highlights' : `Mark up ${current.label} against ${compareWith.label}: words cut struck through, words added underlined`}>
+                  <Icon name="compare" size={18} />Compare with {compareWith.label}
+                </button>
+              )}
+            </>}
+            compare={comparing && compareWith && oldLines ? <ScriptRedline projectId={projectId} oldLines={oldLines} lines={lines} old={compareWith} current={current} /> : undefined}
+            sideTop={comparing && compareWith && oldLines ? <CompareCard oldLines={oldLines} lines={lines} old={compareWith} current={current} /> : undefined}
+            sideBottom={<ScriptProgress card projectId={projectId} lines={lines} scenes={scenes} elements={elements} categories={categories} passes={passes}
+                setsWithout={setsOf(scenes.filter((s) => scriptScenes.has(s.id)), locations).filter((r) => !r.locationId && !r.mixed).length} />} />
+        </Section>
       )}
       {current && (
         <div id="script-sets" className="scroll-mt-24">
           <ScriptSets projectId={projectId} scenes={scenes.filter((s) => scriptScenes.has(s.id))} locations={locations} onChanged={afterTag} />
         </div>
       )}
-      {current && (
-        <Section id="project.script" title="Script" summary={`${current.label} · ${current.page_count ?? '?'} pages${revisedCount ? ` · ${revisedCount} revised ${revisedCount === 1 ? 'line' : 'lines'}` : ''}`} bodyClassName="flex flex-col gap-3"
-          titleAction={big && <button type="button" data-pin className="btn-link min-h-11" onClick={addNote}
-            title="Add a note to the scene you're reading, in a window you can move and resize">Add a note</button>}>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="hint m-0 flex-1">
-              Read the script with each scene's breakdown alongside it. Tap a scene heading or a name to open it.
-            </p>
-            <button type="button" data-pin-also className="btn btn-secondary" onClick={() => refreshing(load)}>Refresh</button>
-          </div>
-          <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} passes={passes} canTag onChanged={afterTag}
-            items={{ characters, elements, categories, locations }} />
-        </Section>
-      )}
       {done.length > 0 && (
-        <Section id="project.script.drafts" title="Drafts" summary={done.length} bodyClassName="flex flex-col gap-3">
+        <div id="script-drafts" className="scroll-mt-24">
+        <Section id="project.script.drafts" title="Drafts" summary={done.length} defaultCollapsed bodyClassName="flex flex-col gap-3">
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {done.map((v) => (
               <li key={v.id} className="flex flex-col gap-1 rounded-lg border border-line p-3 sm:flex-row sm:items-center sm:gap-3">
@@ -209,6 +242,7 @@ export function ProjectScript() {
                   <span className="font-semibold">{v.label}</span>{v.is_current && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-strong">Showing</span>}
                   <span className="block text-sm text-muted">{FORMAT_NAMES[v.format]}{v.file_name ? ` · ${v.file_name}` : ''} · imported {longDate(v.created_at.slice(0, 10))}</span>
                 </span>
+                {!v.is_current && <button type="button" className="btn btn-secondary sm:self-end" onClick={() => { setCompareId(v.id); setComparing(true); document.getElementById('project.script')?.scrollIntoView({ behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Compare</button>}
                 {isAdmin && (
                   <label className="label sm:w-40">Revision color
                     <select className="field" value={v.color ?? ''} onChange={(e) => setColor(v, (e.target.value || null) as ScriptColor | null)}>
@@ -228,9 +262,31 @@ export function ProjectScript() {
             </div>
           )}
           {isAdmin && <p className="hint m-0">A new draft matches scenes by number and characters by name, so the links you've made stay, and the highlights carry over. The file you pick is read on your device and isn't kept.</p>}
-          {current && <ScriptChanges projectId={projectId} current={current} lines={lines} earlier={done.filter((v) => v.id !== current.id)} />}
         </Section>
+        </div>
       )}
     </div>
+  );
+}
+
+/** Beside the marked-up script: which scenes the newer draft added, changed and cut. */
+function CompareCard({ oldLines, lines, old, current }: { oldLines: ScriptLine[]; lines: ScriptLine[]; old: ScriptVersion; current: ScriptVersion }) {
+  const ch = draftChanges(oldLines, lines);
+  const row = (label: string, list: { sceneId: string; number: string }[], none: string) => (
+    <li className="flex flex-col gap-0.5 text-sm">
+      <span><b className="font-semibold">{label}</b>{list.length ? ` (${list.length})` : ''}</span>
+      <span className="text-muted">{list.length ? list.map((x) => `Scene ${x.number || '?'}`).join(', ') : none}</span>
+    </li>
+  );
+  return (
+    <Section id="project.script.side.compare" level="h4" title={`${old.label} → ${current.label}`}
+        summary={`${ch.changed.length + ch.added.length} ${ch.changed.length + ch.added.length === 1 ? 'scene' : 'scenes'} changed${ch.cut.length ? ` · ${ch.cut.length} cut` : ''}`}>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {row('Changed', ch.changed, 'No scene changed')}
+          {row('Added', ch.added, 'No new scenes')}
+          {row('Cut', ch.cut, 'No scene cut')}
+          <li className="hint">{ch.same} {ch.same === 1 ? 'scene is' : 'scenes are'} word for word the same. Scenes are matched by number.</li>
+        </ul>
+      </Section>
   );
 }

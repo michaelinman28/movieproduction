@@ -1,5 +1,6 @@
 import { PickManyMenu } from '../../components/PickManyMenu';
-import { SearchSelect } from '../../components/SearchSelect';
+import { Icon } from '../../components/Icon';
+import { NewItemForm } from '../../components/NewItemForm';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
@@ -22,8 +23,8 @@ import type { Run } from '../CompanyPage';
 import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { itemPath } from '../../lib/links';
-import { emailProblem, formatPhone, phoneOrThrow } from '../../lib/contact';
-import { InviteButtons } from '../../components/InviteButtons';
+import { emailProblem, phoneOrThrow } from '../../lib/contact';
+import { InviteAllButton, InviteButtons } from '../../components/InviteButtons';
 import { useProject } from './ProjectLayout';
 import { ItemMentions } from '../../components/ItemMentions';
 
@@ -66,7 +67,6 @@ export function ProjectTeam() {
   };
 
   // ---- Team ----------------------------------------------------------------
-  const [addUser, setAddUser] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const onTeam = new Set(team.map((t) => t.user_id));
   const available = companyMembers
@@ -74,20 +74,45 @@ export function ProjectTeam() {
     .map((m) => ({ id: m.user_id, name: displayName(m.profile) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  async function assign(e: FormEvent) {
-    e.preventDefault();
-    await assignPerson(addUser);
+  // Add to team opens a blank form: pick someone from the company, or type a new person's email.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    if (v.person) { await assignPerson(v.person, true); return true; }
+    const problem = emailProblem(v.email);
+    if (problem) { setError(v.email.trim() ? problem : 'Pick someone from the company, or type the email of someone new.'); return false; }
+    const who = v.name.trim() || v.email.trim();
+    let r: { user_id: string; result: string } | null = null;
+    const ok = await run(async () => {
+      r = await api.addProjectPerson(projectId, { email: v.email.trim(), name: v.name.trim() || null, phone: phoneOrThrow(v.phone) });
+    });
+    if (!ok || !r) return false;
+    const { user_id: id, result } = r;
+    setNotice(result === 'already_member' ? `${who} is already on this project.`
+      : result === 'invited' ? `Added ${who} to the company and this project. They don't have an account yet, so send them an invite from their form.`
+      : `Added ${who} to this project.`);
+    setAdding(false);
+    setSelectedId(id);
+    setReveal({ id, n: Date.now() });
+    scrollToForm(id);
+    return true;
   }
   /** Adds someone from the company (the form's Assign, or full screen's Add to project list). */
-  async function assignPerson(id: string) {
+  async function assignPerson(id: string, fromForm = false) {
     if (!id) return;
     const name = available.find((a) => a.id === id)?.name ?? 'them';
     const hasCompanyRoles = (companyMembers.find((m) => m.user_id === id)?.role_ids.length ?? 0) > 0;
-    if (!confirmDiscard()) return;
+    if (!fromForm && !confirmDiscard()) return;
     if (await run(() => api.assign(projectId, id), hasCompanyRoles
       ? `Added ${name} to the project with their company roles. Change their project roles in the form if needed.`
       : `Added ${name} to the project. Pick their project roles in the form.`)) {
-      setAddUser('');
+      setAdding(false);
       // Their project roles start as their company roles (copied by the database).
       // Open their form, to check or change them.
       setSelectedId(id);
@@ -96,29 +121,6 @@ export function ProjectTeam() {
     }
   }
 
-  // Someone not in the company yet: added to the company and the project at once,
-  // even without an account (they join when they sign up with that email).
-  const [newPerson, setNewPerson] = useState({ email: '', name: '', phone: '' });
-  async function addNew(e: FormEvent) {
-    e.preventDefault();
-    const problem = emailProblem(newPerson.email);
-    if (problem) { setError(problem); return; }
-    if (!confirmDiscard()) return;
-    const who = newPerson.name.trim() || newPerson.email.trim();
-    let r: { user_id: string; result: string } | null = null;
-    const ok = await run(async () => {
-      r = await api.addProjectPerson(projectId, { email: newPerson.email.trim(), name: newPerson.name.trim() || null, phone: phoneOrThrow(newPerson.phone) });
-    });
-    if (!ok || !r) return;
-    const { user_id: id, result } = r;
-    setNotice(result === 'already_member' ? `${who} is already on this project.`
-      : result === 'invited' ? `Added ${who} to the company and this project. They don't have an account yet, so send them an invite from their form.`
-      : `Added ${who} to this project.`);
-    setNewPerson({ email: '', name: '', phone: '' });
-    setSelectedId(id);
-    setReveal({ id, n: Date.now() });
-    scrollToForm(id);
-  }
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-team-full', { what: 'team', section: 'project.team', refresh: async () => { await Promise.all([reload(), loadCharacters()]); }, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
@@ -215,44 +217,19 @@ export function ProjectTeam() {
     scrollToForm(id);
   });
 
+  const notJoined = team.filter((t) => t.profile.has_account === false).map((t) => ({ name: displayName(t.profile), email: t.profile.email ?? '' }));
+
   return (
     <>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`}>
-        {isAdmin && (
-          available.length ? (
-            <form className="form-row mb-2" onSubmit={assign}>
-              <SearchSelect value={addUser} choices={available} onChange={setAddUser}
-                placeholder="Choose someone from the company…" label="Person to add" />
-              <button type="submit" className="btn" data-pin disabled={!addUser}>Assign to project</button>
-            </form>
-          ) : (
-            <p className="hint mt-2">Everyone in the company is on this project.</p>
-          )
-        )}
-        {isAdmin && (
-          <details className="mb-2">
-            <summary className="flex min-h-11 cursor-pointer items-center text-accent">Add someone who isn't in the company yet</summary>
-            <form className="form-row mt-1" onSubmit={addNew}>
-              <label className="label">Email
-                <input className="field" type="email" value={newPerson.email} maxLength={254} required
-                  onChange={(e) => setNewPerson({ ...newPerson, email: e.target.value })} />
-              </label>
-              <label className="label">Name
-                <input className="field" value={newPerson.name} maxLength={120}
-                  onChange={(e) => setNewPerson({ ...newPerson, name: e.target.value })} />
-              </label>
-              <label className="label">Phone (optional)
-                <input className="field" type="tel" value={newPerson.phone} maxLength={40}
-                  onChange={(e) => setNewPerson({ ...newPerson, phone: e.target.value })} onBlur={() => setNewPerson((n) => ({ ...n, phone: formatPhone(n.phone) }))} />
-              </label>
-              <button type="submit" className="btn btn-secondary">Add to project</button>
-            </form>
-            <p className="hint mt-1">They're added to {project.company?.name ?? 'the company'} and this project. They don't need an account yet: you can give them tasks now, and they join when they sign up with this email.</p>
-          </details>
-        )}
+      <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}${notJoined.length ? ` · ${notJoined.length} ${notJoined.length === 1 ? 'has' : 'have'} no login yet` : ''}`}
+        actions={<>
+          <Link to={`/companies/${project.company_id}/roles`} className="btn btn-tonal !w-auto no-underline">Roles</Link>
+          {isAdmin && <InviteAllButton people={notJoined} company={project.company?.name ?? ''} project={project.name} sentFor={{ project_id: projectId }} />}
+          {isAdmin && <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="Add to team" onClick={startAdd}><Icon name="person_add" size={18} />Add to team</button>}
+        </>}>
         {teamRows.length > 0 && (
           <TableHint>
             Select a person to see their details{isAdmin ? ', set their project roles and dietary needs, and keep notes about them' : ''}.
@@ -276,6 +253,16 @@ export function ProjectTeam() {
           {pickAt && fs.full && (
             <PickManyMenu single rect={pickAt} choices={available.map((a) => ({ id: a.id, name: a.name }))} selected={[]}
               done={(ids) => { setPickAt(null); if (ids?.[0]) void assignPerson(ids[0]); }} />
+          )}
+          {adding && !selected && !fs.full && (
+            <NewItemForm title="Add to team" createLabel="Add to project" onClose={() => setAdding(false)} onCreate={create}
+              hint={`Pick someone from ${project.company?.name ?? 'the company'}, or leave that empty and type the email of someone new: they're added to the company too, and join when they sign up with that email.`}
+              fields={[
+                { key: 'person', label: 'Someone from the company', type: 'select', wide: true, options: [['', available.length ? 'Someone new (type their email below)' : 'Everyone in the company is on the project'], ...available.map((a) => [a.id, a.name] as [string, string])] },
+                { key: 'email', label: 'Email (someone new)', type: 'email', maxLength: 254 },
+                { key: 'name', label: 'Name (someone new)', maxLength: 120 },
+                { key: 'phone', label: 'Phone (someone new)', type: 'tel', maxLength: 40 },
+              ]} />
           )}
           {selected && !fs.full && (
             <TeamPanel

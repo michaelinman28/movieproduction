@@ -7,11 +7,16 @@ order: 11
 
 {{shots locations}}
 
+## The map
+
+Above the table, a map shows a pin for each location you're using, placed by its address (amber pins are still being considered). Tap a pin to open the location's form. The map is a drawing, not a street map: it shows where your locations are compared with each other. To get directions, tap **Open in maps** in the location's form. A location only gets a pin once it has an address the app can find; the map says how many are missing.
+
 ## Add a location
 
 1. Open **Locations** in the project's menu.
-2. Type the name and tap **Add location**.
-3. Fill in the form and tap **Save**.
+2. Tap **New location** at the top of the page (the round **+** button on a phone). A blank **New location** form opens.
+3. Type the name, and its status, address, contact and description if you know them. Tap **Create location** (**Cancel** or **×** closes it without adding anything).
+4. Its full form opens for parking, the nearest hospital and more. Tap **Save** after any change.
 
 ## Full screen
 

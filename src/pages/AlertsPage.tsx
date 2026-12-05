@@ -19,6 +19,7 @@ const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 function pathOf(a: Alert): string {
   if (!a.project_id) return '/';
   if (a.kind === 'task_assigned') return itemPath.task(a.project_id, a.item_id);
+  if (a.kind === 'call_reminder') return itemPath.callSheet(a.project_id, a.item_id);
   if (isBudgetAlert(a)) return itemPath.costReport(a.project_id, a.item_id);
   if (a.kind === 'expense_submitted' || a.kind === 'expense_reviewed' || a.open?.kind === 'expense') return itemPath.expense(a.project_id, a.open?.id ?? a.item_id);
   if (a.open?.kind === 'purchase_order') return itemPath.purchaseOrder(a.project_id, a.open.id);
@@ -40,6 +41,7 @@ function sentence(a: Alert) {
   if (a.kind === 'budget_over') return a.budget && a.budget.budget <= 0 ? 'Spending with no budget' : `Budget at ${a.budget?.over ?? 100}% or more`;
   if (a.kind === 'budget_projected') return 'Projected to go over budget';
   if (a.kind === 'task_assigned') return `${who} assigned you a task`;
+  if (a.kind === 'call_reminder') return `${who} asked you to confirm your call`;
   if (a.kind === 'expense_submitted') return `${who} submitted an expense for approval`;
   if (a.kind === 'expense_reviewed') {
     const did = a.expense_status === 'rejected' ? 'rejected' : a.expense_status === 'paid' ? 'marked paid' : 'approved';

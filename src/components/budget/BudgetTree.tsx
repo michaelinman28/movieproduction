@@ -1004,9 +1004,9 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const counts = `${data.accounts.filter((a) => !a.parent_id).length} categories, ${data.accounts.filter((a) => a.parent_id).length} accounts`;
 
   return (
-    <Section id="budget.detail" title="Budget detail" summary={counts} bodyClassName="flex flex-col gap-2">
+    <Section id="budget.detail" title="Budget" summary={counts} bodyClassName="flex flex-col gap-2">
       <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
-        aria-modal={full || undefined} aria-label={full ? `Budget detail, full screen: ${detail.version.name}` : undefined}>
+        aria-modal={full || undefined} aria-label={full ? `Budget, full screen: ${detail.version.name}` : undefined}>
       <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
       {/* Full screen: one slim row (the version and total, and the Columns button); Simple/Detailed,
           Refresh and leaving full screen are in the table's own toolbar. */}

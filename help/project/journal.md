@@ -1,7 +1,7 @@
 ---
 title: Journal
 summary: A dated log of how the production is going, private or shared, with @ mentions of scenes, days and people.
-order: 18
+order: 19
 ---
 The **Journal** is a free log for the production: what happened on a day, worries, decisions, things to remember. Each entry has a date, an optional title and formatted text. You decide who sees each one.
 
@@ -9,13 +9,12 @@ The **Journal** is a free log for the production: what happened on a day, worrie
 
 ## Write an entry
 
-1. Open **Journal** in the project's menu.
-2. Type a title if you like, and tap **Add entry**. The entry opens under the table, dated today.
-3. Write in the **Text** box. Use the buttons above it for **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote** and **Link**.
-4. Choose **Who sees it** and add any **Tags**.
-5. Tap **Save entry**. Nothing is saved until you do; **Undo changes** puts it back as it was.
+1. Open **Journal** in the project's menu. **New entry** is at the top of the page.
+2. Type a title if you like, then write the entry. Use the buttons above the text for **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote**, **Link** and **@ Mention**.
+3. Pick who sees it: **Everyone**, **Only me**, or **Share with…**.
+4. Tap **Post**. It's dated today and shows at the top of the feed.
 
-A new entry is private until you choose otherwise.
+With **Share with…**, Post opens the entry's form so you can pick the people (and add **Tags**); tap **Save entry** there. To change an entry later, tap it. If you tap **Post** with nothing typed, an empty private entry opens in its form for you to fill in.
 
 ## Full screen
 
@@ -40,9 +39,11 @@ Mentioning someone doesn't share a private entry with them, so you can write pri
 
 An item's Journal section lists only the entries you're allowed to read, so a mention never shows a private entry to anyone else.
 
-## The table
+## The feed and the table
 
-The **All**, **Mine**, **Shared with me** and **Everyone on the project** buttons above the table narrow the list. To find entries by a word, type it in **Quick filter** above the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
+The journal opens as a **Feed**: each entry is a post with who wrote it, the date, who sees it (**Everyone**, **Only me** or **Shared with** a number of people), its text and links to what it mentions. Tap **Open** (or **Open to edit** on your own) to read or change it right under the post. Tap **Table** for the same entries as a table; your choice is remembered on your device.
+
+The **All**, **Mine**, **Shared with me** and **Everyone on the project** chips narrow the list. To find entries by a word, tap **Table** and type it in **Search** at the top of the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
 
 The project's **Overview** shows the latest entries you can see.
 

@@ -3,7 +3,7 @@ title: Calendar and Gantt chart
 summary: Tasks by date: a month to plan days, a Gantt chart to plan weeks.
 order: 4
 ---
-Choose **Calendar** in the Tasks page's **Show** menu, then switch between **Month** and **Gantt chart**. Your choice is remembered on your device.
+Tap **Calendar** at the top of Tasks for a month, or **Gantt** for a Gantt chart. Your choice is remembered on your device.
 
 {{shots calendar}}
 

@@ -119,6 +119,8 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   // Filters and quick search carry over when the table is rebuilt (its options change, e.g.
   // after a save reloads the page's lists), so editing a filtered table keeps it filtered.
   const keptFilters = useRef<{ model: Record<string, unknown>; quick: string } | null>(null);
+  // The Columns button's place in the table's own toolbar (Material: an icon beside Refresh).
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -136,6 +138,9 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       // a mouse keeps the compact sizes. The matching CSS is in styles.css (pointer: coarse).
       ...(touchScreen() ? TOUCH_SIZES : {}),
       ...options,
+      // Every table with a toolbar has a search box (Material), unless it says otherwise.
+      ...(options.toolbar && typeof options.toolbar === 'object' && (options.toolbar as { quickFilter?: boolean }).quickFilter === undefined
+        ? { toolbar: { ...(options.toolbar as object), quickFilter: true } } : {}),
       // A pick-list column (editor: 'select') filters by ticking values from a dropdown
       // list instead of typing, unless the column sets its own filter.
       // A pick-many column filters by each name in it.
@@ -148,6 +153,19 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     });
     gridRef.current = grid;
     registerGrid(containerRef.current, grid);
+    {
+      const tb = containerRef.current.querySelector<HTMLElement>('.lg-toolbar');
+      const q = tb?.querySelector<HTMLInputElement>('.lg-quick');
+      if (q) { q.placeholder = 'Search'; q.setAttribute('aria-label', 'Search the table'); }
+      if (tb) {
+        const slot = document.createElement('span');
+        slot.className = 'lg-cols-slot';
+        // Just before Refresh and Full screen, else at the end.
+        const first = tb.querySelector('.lg-btn.budget-fs:not(.fs-add)');
+        if (first) first.before(slot); else tb.append(slot);
+        setToolSlot(slot);
+      } else setToolSlot(null);
+    }
 
     // Forward events through a ref so handler changes don't rebuild the grid.
     const forwarders: Handlers = {};
@@ -465,6 +483,12 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
           <button type="button" className="btn-link text-sm" onClick={() => gridRef.current?.clearFilters()}>Clear filters</button>
         );
         if (columnsTarget) return createPortal(clear ? <div className="flex items-center gap-4">{clear}{cc}</div> : cc, columnsTarget);
+        if (toolSlot && toolSlot.isConnected) {
+          const icc = <ColumnChooser icon columns={chooser}
+            onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
+            onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />;
+          return <>{clear && <div className="flex items-center justify-end">{clear}</div>}{createPortal(icc, toolSlot)}</>;
+        }
         return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
       })()}
       <div ref={containerRef} data-lattice className={className}

@@ -28,7 +28,8 @@ Your alerts also come to you by email, so you see them away from the app:
 - They come a few minutes after they happen, gathered into one email (one per company), with a link to your Alerts.
 - Replying goes to your company's reply address, if it has one, or else to the person who caused the alert.
 - An alert you've already read, or one that went away by itself, isn't emailed.
-- To stop them, open **Your profile** from the account menu and untick **Email me my alerts** under **Alert emails**. Your alerts still show under the bell.
+- To stop them, open **Your profile** from the account menu and turn off **Email me too** under **Alerts**. Your alerts still show under the bell.
+- To stop a kind of alert altogether (for example budget alerts), turn its switch off under **Alerts** on [Your profile](/help/company/your-profile#choose-your-alerts).
 
 See [Emails from the app](/help/working/email) for who they come from.
 

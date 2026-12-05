@@ -12,6 +12,8 @@ export const itemPath = {
   character: (projectId: string, id: string) => `/projects/${projectId}/characters${open(id)}`,
   element: (projectId: string, id: string) => `/projects/${projectId}/elements${open(id)}`,
   shootDay: (projectId: string, id: string) => `/projects/${projectId}/shoot-days${open(id)}`,
+  /** A shoot day's own page: its details, schedule and calls (Edit day). */
+  shootDayPage: (projectId: string, id: string) => `/projects/${projectId}/shoot-day/${id}`,
   callSheet: (projectId: string, dayId: string) => `/projects/${projectId}/shoot-days/${dayId}`,
   location: (projectId: string, id: string) => `/projects/${projectId}/locations${open(id)}`,
   /** A line of the project's script (the current draft), scrolled to and flashed. */
@@ -23,7 +25,7 @@ export const itemPath = {
   budget: (projectId: string, id: string, versionId?: string) =>
     `/projects/${projectId}/budget${open(id)}${versionId ? `&version=${encodeURIComponent(versionId)}` : ''}`,
   /** An account's row in the Budget page's cost report (a budget alert opens it). */
-  costReport: (projectId: string, accountId: string) => `/projects/${projectId}/budget?report=${encodeURIComponent(accountId)}`,
+  costReport: (projectId: string, accountId: string) => `/projects/${projectId}/cost-report?report=${encodeURIComponent(accountId)}`,
   /**
    * The Budget detail table filtered to an account (its row and lines), with the account,
    * or a line in it (by its key, in whichever version is showing), selected. From an expense.

@@ -1,11 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { supabaseConfigured } from './lib/supabase';
 import { SignIn } from './pages/SignIn';
 import { SetPassword } from './pages/SetPassword';
 import { Home } from './pages/Home';
 import { CompanyPage } from './pages/CompanyPage';
+import { CompanyShell } from './pages/CompanyShell';
 import { ProjectLayout } from './pages/project/ProjectLayout';
 import { ProjectJournal } from './pages/project/ProjectJournal';
 import { ProjectNotes } from './pages/project/ProjectNotes';
@@ -14,11 +15,14 @@ import { ProjectTeam } from './pages/project/ProjectTeam';
 import { ProjectScenes } from './pages/project/ProjectScenes';
 import { ProjectCharacters } from './pages/project/ProjectCharacters';
 import { ProjectElements } from './pages/project/ProjectElements';
+import { ProjectBreakdown } from './pages/project/ProjectBreakdown';
 import { ProjectScript } from './pages/project/ProjectScript';
 import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectSpending } from './pages/project/ProjectSpending';
 import { ProjectMoneyIn } from './pages/project/ProjectMoneyIn';
-import { ProjectShootDays } from './pages/project/ProjectShootDays';
+import { ProjectShootDays, ShootDayPage } from './pages/project/ProjectShootDays';
+import { ProjectStripboard } from './pages/project/ProjectStripboard';
+import { CallSheetLatest } from './pages/project/CallSheetLatest';
 import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RolesPage } from './pages/RolesPage';
@@ -28,8 +32,8 @@ import { ActivityPage } from './pages/ActivityPage';
 import { ProjectActivity } from './pages/project/ProjectActivity';
 import { SheetLinkPage } from './pages/SheetLinkPage';
 import { SharedSheetPage } from './pages/SharedSheetPage';
-import { HeaderAccount } from './components/HeaderAccount';
-import { AlertBell } from './components/AlertBell';
+import { AppShell } from './components/shell/AppShell';
+import { PageFab } from './components/shell/PageFab';
 import { AlertsPage } from './pages/AlertsPage';
 import { PinnedAction } from './components/PinnedAction';
 import { FormScroller } from './components/FormScroller';
@@ -38,7 +42,6 @@ import { UnsavedGuard } from './components/UnsavedGuard';
 import { PreviewBanner } from './components/PreviewBanner';
 import { SaveStatus } from './components/SaveStatus';
 import { BackLink, LinkOutTracker } from './components/BackLink';
-import { HelpLink } from './components/HelpLink';
 
 // The Help pages load only when someone opens them.
 const HelpApp = lazy(() => import('./help/HelpApp'));
@@ -83,41 +86,45 @@ export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <PreviewBanner />
-      {/* Help, Alerts and the account menu (profile, light/dark, sign out) keep the header to one line on a phone. */}
-      <header className="no-print sticky top-0 z-10 flex items-center gap-0.5 border-b border-line bg-surface px-3 py-1 sm:gap-2 sm:px-4">
-        <Link to="/" className="mr-auto min-w-0 truncate font-bold leading-tight text-fg no-underline" title="Home: your projects">Movie Production</Link>
-        <HelpLink />
-        <AlertBell />
-        <HeaderAccount email={session.user.email} />
-      </header>
+      <AppShell email={session.user.email}>
       <PinnedAction />
       <FormScroller />
       <ScrollToTop />
       <UnsavedGuard />
       <SaveStatus />
       <LinkOutTracker />
-      <main className="mx-auto w-full max-w-screen-2xl px-4 py-6 md:py-8">
+      <main className="mx-auto w-full max-w-screen-2xl px-4 py-5 rail:px-6 nav:px-8 md:py-7">
         <BackLink />
         <Routes>
-          <Route path="/companies/:companyId" element={<CompanyPage />} />
-          <Route path="/companies/:companyId/roles" element={<RolesPage />} />
-          <Route path="/companies/:companyId/task-settings" element={<TaskSettingsPage />} />
-          <Route path="/companies/:companyId/vendors" element={<VendorsPage />} />
-          <Route path="/companies/:companyId/activity" element={<ActivityPage />} />
+          <Route path="/companies/:companyId" element={<CompanyShell />}>
+            <Route index element={<CompanyPage />} />
+            <Route path="roles" element={<RolesPage />} />
+            <Route path="task-settings" element={<TaskSettingsPage />} />
+            <Route path="vendors" element={<VendorsPage />} />
+            <Route path="activity" element={<ActivityPage />} />
+          </Route>
           <Route path="/projects/:projectId" element={<ProjectLayout />}>
             <Route index element={<ProjectOverview />} />
             <Route path="tasks" element={<ProjectTasks />} />
             <Route path="scenes" element={<ProjectScenes />} />
             <Route path="characters" element={<ProjectCharacters />} />
             <Route path="script" element={<ProjectScript />} />
+            <Route path="breakdown" element={<ProjectBreakdown />} />
             <Route path="elements" element={<ProjectElements />} />
+            <Route path="elements/setup" element={<ProjectElements setup />} />
+            <Route path="stripboard" element={<ProjectStripboard />} />
+            <Route path="call-sheet" element={<CallSheetLatest />} />
             <Route path="shoot-days" element={<ProjectShootDays />} />
             <Route path="shoot-days/:dayId" element={<CallSheetPage />} />
+            <Route path="shoot-day/:dayId" element={<ShootDayPage />} />
             <Route path="locations" element={<ProjectLocationsPage />} />
             <Route path="team" element={<ProjectTeam />} />
             <Route path="notes" element={<ProjectNotes />} />
             <Route path="journal" element={<ProjectJournal />} />
             <Route path="budget" element={<ProjectBudget />} />
+            <Route path="budget/setup" element={<ProjectBudget mode="setup" />} />
+            <Route path="budget/top-sheet" element={<ProjectBudget mode="top" />} />
+            <Route path="cost-report" element={<ProjectBudget mode="cost" />} />
             <Route path="spending" element={<ProjectSpending />} />
             <Route path="money-in" element={<ProjectMoneyIn />} />
             <Route path="activity" element={<ProjectActivity />} />
@@ -127,6 +134,8 @@ export function App() {
           <Route path="*" element={<Home />} />
         </Routes>
       </main>
+      <PageFab />
+      </AppShell>
     </BrowserRouter>
   );
 }

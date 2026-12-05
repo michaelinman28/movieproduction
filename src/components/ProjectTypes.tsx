@@ -77,7 +77,7 @@ export function ProjectTypes({ companyId, types, reload }: { companyId: string; 
   }
 
   return (
-    <Section id="company.projectTypes" title="Project types" summary={types.length} bodyClassName="flex flex-col gap-2">
+    <Section id="company.projectTypes" title="Project types" summary={types.length} defaultCollapsed bodyClassName="flex flex-col gap-2">
       <TableHint className="" more="Drag the handle on the left to change the order people see when they pick a type. Deleting a type leaves its projects with no type.">
         The types you pick from for each project. Double-tap (or double-click) a name to rename it, or select it to edit it below.
       </TableHint>

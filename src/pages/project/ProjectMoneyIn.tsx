@@ -17,6 +17,8 @@ import { errorText, labelOf, longDate, shortDate, tableDate, valueOf } from '../
 import { DETAILS_ICON, TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
+import { Icon } from '../../components/Icon';
+import { NewItemForm } from '../../components/NewItemForm';
 import { FUNDING_KINDS, FUNDING_STATUSES, cashSummary, cashWeeks, counts, fundingStatusPill, weekEnd, type CashWeek } from '../../lib/moneyIn';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { today } from '../../lib/spending';
@@ -190,9 +192,6 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   mentionRef.current = mentionables;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<FundingKind>('investor');
-  const [pledged, setPledged] = useState('');
   const gridRef = useRef<unknown>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
 
@@ -316,20 +315,25 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     scrollToForm(id);
   }, 'source');
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const n = name.trim();
-    if (!n || !confirmDiscard()) return;
-    const p = pledged.trim() ? parseMoney(pledged) : 0;
-    if (p == null || Number.isNaN(p) || p < 0) return void run(async () => { throw new Error('Type the amount pledged as a number, like 25000.'); });
+  // Add opens a blank form (no boxes beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    if (fs.full) fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const n = v.name.trim();
+    const p = v.pledged.trim() ? parseMoney(v.pledged) : 0;
     let id = '';
-    if (await run(async () => { id = (await api.createFundingSource(projectId, { name: n, kind, pledged: p })).id; }, `Added ${n}.`)) {
-      setName('');
-      setPledged('');
-      setSelectedId(id);
-      setReveal({ id, n: Date.now() });
-      scrollToForm(id);
-    }
+    const ok = await run(async () => {
+      if (p == null || Number.isNaN(p) || p < 0) throw new Error('Type the amount pledged as a number, like 25000.');
+      id = (await api.createFundingSource(projectId, { name: n, kind: v.kind as FundingKind, pledged: p })).id;
+    }, `Added ${n}. Add its payments in its form.`);
+    if (ok) { setAdding(false); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); }
+    return !!ok;
   }
 
   function openDetails(id: string) {
@@ -443,26 +447,13 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   const summary = sources.length ? `${money(signedTotal)} signed of ${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
 
   return (
-    <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2">
-      <form className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]" onSubmit={add}>
-        <label className="label">Source
-          <input className="field" placeholder="e.g. Aunt May, State film grant" value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="label">Kind
-          <select className="field" value={kind} onChange={(e) => setKind(e.target.value as FundingKind)}>
-            {FUNDING_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-          </select>
-        </label>
-        <label className="label">Pledged
-          <input className="field" placeholder="0.00" inputMode="text" value={pledged} onChange={(e) => setPledged(e.target.value)} />
-        </label>
-        <button type="submit" className="btn whitespace-nowrap" data-pin>Add source</button>
-      </form>
+    <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2"
+      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New source" onClick={startAdd}><Icon name="add" size={18} />New source</button>}>
       <p className="hint">Only company admins and budget managers see this list. Budget viewers see the cash position, never who put in what.</p>
       {!rows.length && !fs.full && (
         <EmptyStart title="No funding sources yet" help="project/money-in" helpLabel="How money in works">
           <p>Who's paying for the film: investors, grants, crowdfunding, tax credits, your own money. Each source has its payments, so the cash position above shows what's in the bank and what's still to come.</p>
-          <p>Fill in a source above and tap Add source, then add its payments in its form.</p>
+          <p>Tap <strong>New source</strong> to fill in the first one, then add its payments in its form.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && (
@@ -480,6 +471,14 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
           </div>
         )}
       </FullScreenTable>
+      {adding && !selected && !fs.full && (
+        <NewItemForm title="New funding source" createLabel="Create source" onClose={() => setAdding(false)} onCreate={create}
+          fields={[
+            { key: 'name', label: 'Source', required: true, placeholder: 'e.g. Aunt May, State film grant', maxLength: 200 },
+            { key: 'kind', label: 'Kind', type: 'select', options: FUNDING_KINDS.map((k) => [k.value, k.label] as [string, string]), initial: 'investor' },
+            { key: 'pledged', label: 'Pledged', placeholder: '0.00' },
+          ]} />
+      )}
       {selected && !fs.full && (
         <div className="mt-2">
           <SourcePanel key={selected.id} s={selected} companyId={companyId} isAdmin={isAdmin} run={run} reload={reload} messages={messages}
