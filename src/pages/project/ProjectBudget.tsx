@@ -134,7 +134,7 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
   return (
     <div className="flex flex-col gap-4">
       <VersionBar ctx={ctx} versions={data.versions} onChoose={chooseVersion}
-        extra={mode === 'budget' && canEdit && <Link to={`${base}/budget/setup`} className="btn btn-secondary gap-2 !w-auto no-underline" title="Categories, top sheet sections, globals, markups, alerts and who can see the budget"><Icon name="tune" size={18} />Setup</Link>} />
+        extra={mode === 'setup' ? <Link to={`${base}/budget`} className="btn gap-2 !w-auto no-underline" title="Back to the budget"><Icon name="check" size={18} />Done</Link> : mode === 'budget' && canEdit && <Link to={`${base}/budget/setup`} className="btn btn-secondary gap-2 !w-auto no-underline" title="Categories, top sheet sections, globals, markups, alerts and who can see the budget"><Icon name="tune" size={18} />Setup</Link>} />
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {mode === 'budget' && <>
