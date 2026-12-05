@@ -1381,6 +1381,11 @@ a.mention:hover { text-decoration: underline; }
     padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); background: var(--color-surface);
   }
   body:has(main aside[data-form-for]) { overflow: hidden; }
+  /* A titled item form fills the sheet edge to edge: its title sits right under the pinned bar
+     and its Save bar sits on the bottom of the screen. */
+  main aside.item-form[data-form-for]:not([data-form-for] [data-form-for]) { padding: 0; }
+  main aside.item-form[data-form-for] .item-form-head { padding-top: 12px; }
+  main aside.item-form[data-form-for] .item-form-foot { border-radius: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
 
 /* Cost report: budget vs projected bars by section. */
