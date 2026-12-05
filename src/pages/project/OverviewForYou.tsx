@@ -1,24 +1,52 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Section } from '../../components/Section';
-import { api, type Location, type Scene, type ShootDay, type Task } from '../../lib/api';
-import { clockLabel, dueWhen, isOverdue } from '../../lib/format';
+import { Icon, type IconName } from '../../components/Icon';
+import { ALERTS_CHANGED } from '../../components/AlertBell';
+import { api, type Alert, type AuditEntry, type JournalEntry, type Location, type ProjectMember, type Scene, type ShootDay, type Task } from '../../lib/api';
+import { clockLabel, displayName, dueWhen, isOverdue, roleNames } from '../../lib/format';
 import { itemPath } from '../../lib/links';
+import type { Role } from '../../lib/database.types';
+import { audienceFor, plainText } from '../../lib/journal';
+import { changesText, entryLink, friendlyTime, sentence as activitySentence } from '../../lib/activity';
+import { pathOf, sentence } from '../AlertsPage';
+import { initials } from './OverviewTop';
 
 /** 'YYYY-MM-DD' to e.g. 'Mon, Dec 7'. */
 const dayLabel = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
 
 interface MyCall { day: ShootDay; time: string | null; place: string | null }
 
-/**
- * The top of the Overview: what this person needs from the project right now. Their next
- * call (the first shoot day ahead they're called on, with its time and place) and their open
- * tasks, overdue and soonest due first. Each links to where it's worked on.
- */
-export function ForYou({ me, projectId, tasks, daysAhead, locations }: {
-  me: string | undefined; projectId: string; tasks: Task[] | null; daysAhead: ShootDay[]; locations: Location[];
+/** Today as 'YYYY-MM-DD' in the person's own time zone, and n days on. */
+const isoDay = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** One row of an Overview list: a round icon or avatar, a bold line and a small one, and a link. */
+export function OvRow({ to, lead, title, sub, bad = false, chevron = true, onClick }: {
+  to?: string; lead: ReactNode; title: ReactNode; sub?: ReactNode; bad?: boolean; chevron?: boolean; onClick?: () => void;
 }) {
-  const base = `/projects/${projectId}`;
+  const body = (
+    <>
+      {lead !== null && <span className={`ov-lead ${bad ? 'bad' : ''}`}>{lead}</span>}
+      <span className="t"><b>{title}</b>{sub && <small>{sub}</small>}</span>
+      {to && chevron && <Icon name="chevron_right" className="text-muted" />}
+    </>
+  );
+  return <li>{to ? <Link to={to} className="ov-row" onClick={onClick}>{body}</Link> : <div className="ov-row">{body}</div>}</li>;
+}
+
+const ALERT_ICON: Partial<Record<Alert['kind'], IconName>> = {
+  mentioned: 'alternate_email', journal_shared: 'menu_book', call_reminder: 'notifications_active',
+  expense_submitted: 'request_quote', expense_reviewed: 'receipt_long', budget_warning: 'warning', budget_over: 'warning', budget_projected: 'warning',
+};
+
+/**
+ * For you (Overview): this person's next call as a green banner, then what needs them: their
+ * open tasks (overdue first) and their unread alerts on this project (mentions, expenses to
+ * approve, budget lines going over). Each row opens where it's dealt with.
+ */
+export function ForYou({ me, projectId, tasks, daysAhead, locations, team, roles }: {
+  me: string | undefined; projectId: string; tasks: Task[] | null; daysAhead: ShootDay[]; locations: Location[]; team: ProjectMember[]; roles: Role[];
+}) {
   // The next call: look through the next few days ahead, in order, for one that calls them.
   const [call, setCall] = useState<MyCall | null | undefined>(undefined);
   const dayKey = daysAhead.slice(0, 6).map((d) => d.id).join(',');
@@ -40,51 +68,146 @@ export function ForYou({ me, projectId, tasks, daysAhead, locations }: {
     return () => { live = false; };
   }, [me, dayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Unread alerts about this project (tasks given to you show as tasks below instead).
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  useEffect(() => {
+    let live = true;
+    api.alerts({ unread: true, limit: 30 }).then((r) => { if (live) setAlerts(r.alerts.filter((a) => a.project_id === projectId && a.kind !== 'task_assigned')); }, () => {});
+    return () => { live = false; };
+  }, [projectId]);
+  const readAlert = (a: Alert) => { api.markAlert(a.id, true).then(() => window.dispatchEvent(new Event(ALERTS_CHANGED)), () => {}); };
+
+  const today = isoDay();
   const mine = (tasks ?? []).filter((t) => t.assignee_id === me && t.status !== 'done')
     .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'));
-  const late = mine.filter(isOverdue).length;
-  const summary = [call ? `Called ${dayLabel(call.day.shoot_date)}` : '', tasks ? `${mine.length} open ${mine.length === 1 ? 'task' : 'tasks'}` : ''].filter(Boolean).join(' · ');
+  const taskRows = mine.slice(0, alerts.length ? 4 : 6);
+  const alertRows = alerts.slice(0, 3);
+  const count = mine.length + alerts.length;
+  const myRoles = roleNames(team.find((m) => m.user_id === me)?.role_ids ?? [], roles);
+  const summary = [call ? 'Your next call' : '', count ? `${count} ${count === 1 ? 'thing needs' : 'things need'} you` : 'nothing needs you right now'].filter(Boolean).join(' and ');
 
   return (
-    <Section id="project.for-you" title="For you" summary={summary || undefined}>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="card gap-1">
-          <span className="text-sm font-semibold text-muted">Your next call</span>
-          {call === undefined ? <span className="text-muted">Loading…</span> : call ? (
-            <Link to={`${base}/shoot-days/${call.day.id}`} className="flex flex-col gap-0.5 text-fg no-underline hover:text-accent">
-              <span className="text-2xl font-bold">{dayLabel(call.day.shoot_date)}{call.time ? `, ${clockLabel(call.time)}` : ''}</span>
-              <span className="hint">
-                Day {call.day.day_number}{call.place ? ` at ${call.place}` : ''}{call.day.version ? '' : ' · call sheet not sent yet'}
-              </span>
-              <span className="text-sm text-accent">Open the call sheet ›</span>
-            </Link>
-          ) : <span className="hint">You aren't called on any shoot day ahead yet.</span>}
+    <Section id="project.for-you" title="For you" className="ov-sec" summary={summary.charAt(0).toUpperCase() + summary.slice(1)}>
+      {call && (
+        <div className="mycall">
+          <Icon name="badge" />
+          <span className="min-w-40 flex-1"><b>Your call: {dayLabel(call.day.shoot_date)}{call.time ? ` · ${clockLabel(call.time)}` : ''}</b>
+            <small>{[myRoles, call.place].filter(Boolean).join(' · ') || `Shoot day ${call.day.day_number}`}{call.day.version ? '' : ' · call sheet not sent yet'}</small>
+          </span>
+          <Link to={itemPath.callSheet(projectId, call.day.id)} className="btn-link min-h-11 px-3">Your call sheet</Link>
         </div>
-        <div className="card gap-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm font-semibold text-muted">Your tasks</span>
-            {late > 0 && <span className="task-overdue text-sm">{late} overdue</span>}
-          </div>
-          {tasks === null ? <span className="text-muted">Loading…</span> : mine.length ? (
-            <ul className="flex flex-col">
-              {mine.slice(0, 5).map((t) => (
-                <li key={t.id} className="border-b border-line last:border-b-0">
-                  <Link to={itemPath.task(projectId, t.id)} className="flex min-h-11 items-center gap-3 text-fg no-underline hover:text-accent">
-                    <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                    <span className={`shrink-0 text-sm ${isOverdue(t) ? 'task-overdue' : 'text-muted'}`}>
-                      {t.due_date ? `${dayLabel(t.due_date)}${dueWhen(t) ? `, ${dueWhen(t)}` : ''}` : 'No due date'}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : <span className="hint">Nothing assigned to you. You're all caught up.</span>}
-          {mine.length > 0 && <Link to={`${base}/tasks?show=mine`} className="btn-link self-start">{mine.length > 5 ? `All ${mine.length} of your tasks` : 'Open your tasks'}</Link>}
-        </div>
-      </div>
+      )}
+      {tasks === null ? <p className="hint px-4 pb-3">Loading…</p> : count ? (
+        <ul className="ov-list">
+          {taskRows.map((t) => {
+            const late = isOverdue(t);
+            const when = !t.due_date ? 'no due date' : late ? `overdue since ${dayLabel(t.due_date)}` : t.due_date === today ? `due today${dueWhen(t) ? `, ${dueWhen(t)}` : ''}` : `due ${dayLabel(t.due_date)}`;
+            return <OvRow key={t.id} to={itemPath.task(projectId, t.id)} bad={late} lead={<Icon name={late ? 'priority_high' : 'checklist'} />} title={t.title} sub={`Task · ${when}`} />;
+          })}
+          {alertRows.map((a) => (
+            <OvRow key={a.id} to={pathOf(a)} onClick={() => readAlert(a)} bad={a.kind === 'budget_over' || a.kind === 'budget_projected'}
+              lead={<Icon name={ALERT_ICON[a.kind] ?? 'notifications'} />} title={sentence(a)} sub={a.item_label} />
+          ))}
+          {mine.length > taskRows.length && <OvRow to={`/projects/${projectId}/tasks?show=mine`} lead={<Icon name="checklist" />} title={`All ${mine.length} of your tasks`} />}
+        </ul>
+      ) : <p className="hint px-4 pb-3">Nothing assigned to you and no new alerts. You're all caught up.</p>}
     </Section>
   );
 }
+
+/** Latest in the journal: the two newest entries you can see, with who wrote them and for whom. */
+export function JournalLatest({ projectId, journal, me }: { projectId: string; journal: JournalEntry[] | null; me: string | undefined }) {
+  const since = isoDay(-1);
+  const fresh = journal?.filter((e) => e.entry_date >= since).length ?? 0;
+  return (
+    <Section id="project.journal-latest" title="Latest in the journal" className="ov-sec"
+      summary={journal === null ? undefined : !journal.length ? 'No entries yet' : fresh ? `${fresh} new ${fresh === 1 ? 'entry' : 'entries'} since yesterday` : 'The newest entries'}
+      actions={<Link to={`/projects/${projectId}/journal`} className="btn-link min-h-11 px-3">All entries</Link>}>
+      {journal === null ? <p className="hint px-4 pb-3">Loading…</p> : journal.length ? (
+        <ul className="ov-list">
+          {journal.slice(0, 2).map((e) => (
+            <li key={e.id}>
+              <Link to={itemPath.journal(projectId, e.id)} className="ov-entry">
+                <span className="flex items-center gap-3">
+                  <span className="avatar">{initials(displayName(e.author))}</span>
+                  <span className="flex min-w-0 flex-col"><b className="font-medium">{displayName(e.author)}</b><small className="text-sm text-muted">{dayLabel(e.entry_date)} · {audienceFor(e, me)}</small></span>
+                </span>
+                {e.title && <b className="font-semibold">{e.title}</b>}
+                {plainText(e.body) && <p className="m-0 line-clamp-3">{plainText(e.body)}</p>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="hint px-4 pb-3">No journal entries yet, or none you can see.</p>}
+    </Section>
+  );
+}
+
+/** This week: every task due and every shoot day in the next seven days, by date. */
+export function ThisWeek({ projectId, tasks, days, locations, scenes, team }: {
+  projectId: string; tasks: Task[] | null; days: ShootDay[] | null; locations: Location[]; scenes: Scene[] | null; team: ProjectMember[];
+}) {
+  const from = isoDay(), to = isoDay(6);
+  const weekday = (d: string) => toDate(d).toLocaleDateString(undefined, { weekday: 'short' });
+  const sceneNo = new Map((scenes ?? []).map((s) => [s.id, s.number]));
+  const name = (id: string | null) => team.find((m) => m.user_id === id)?.profile.full_name ?? null;
+  const rows: { date: string; key: string; title: string; sub: string; to: string; bad: boolean }[] = [
+    ...(tasks ?? []).filter((t) => t.status !== 'done' && t.due_date && t.due_date >= from && t.due_date <= to).map((t) => ({
+      date: t.due_date!, key: t.id, title: t.title, to: itemPath.task(projectId, t.id), bad: isOverdue(t),
+      sub: [name(t.assignee_id) ?? 'Not assigned', dueWhen(t)].filter(Boolean).join(' · '),
+    })),
+    ...(days ?? []).filter((d) => d.shoot_date >= from && d.shoot_date <= to).map((d) => ({
+      date: d.shoot_date + ' ', key: d.id, title: `Shoot day ${d.day_number}${d.title ? `: ${d.title}` : ''}`, to: itemPath.shootDayPage(projectId, d.id), bad: false,
+      sub: [locations.find((l) => l.id === d.location_ids[0])?.name, d.scene_ids.length ? `Sc ${d.scene_ids.map((id) => sceneNo.get(id)).filter(Boolean).join(', ')}` : 'No scenes yet'].filter(Boolean).join(' · '),
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  const shootDays = (days ?? []).filter((d) => d.shoot_date >= from && d.shoot_date <= to).sort((a, b) => a.shoot_date.localeCompare(b.shoot_date));
+  const due = rows.length - shootDays.length;
+  const summary = [
+    due ? `${due} ${due === 1 ? 'task' : 'tasks'} due` : '',
+    shootDays.length ? `shoot ${weekday(shootDays[0].shoot_date)}${shootDays.length > 1 ? ` to ${weekday(shootDays[shootDays.length - 1].shoot_date)}` : ''}` : '',
+  ].filter(Boolean).join('; ');
+  return (
+    <Section id="project.this-week" title="This week" className="ov-sec" summary={summary ? summary.charAt(0).toUpperCase() + summary.slice(1) : 'The next seven days'}>
+      {tasks === null || days === null ? <p className="hint px-4 pb-3">Loading…</p> : rows.length ? (
+        <ul className="ov-list">
+          {rows.slice(0, 10).map((r) => (
+            <OvRow key={r.key} to={r.to} chevron={false} lead={<span className="ov-date">{dayLabel(r.date.trim())}</span>}
+              title={r.title} sub={r.bad ? <span className="task-overdue">{r.sub} · overdue</span> : r.sub} />
+          ))}
+        </ul>
+      ) : <p className="hint px-4 pb-3">Nothing due and no shoot days in the next seven days.</p>}
+    </Section>
+  );
+}
+
+/** Recent activity (admins): the last few changes on the project. Folded; loads when opened. */
+export function RecentActivity({ projectId, companyId }: { projectId: string; companyId: string }) {
+  return (
+    <Section id="project.recent-activity" title="Recent activity" className="ov-sec" summary="Changes by the team" startClosed
+      actions={<Link to={`/projects/${projectId}/activity`} className="btn-link min-h-11 px-3">All activity</Link>}>
+      <ActivityList projectId={projectId} companyId={companyId} />
+    </Section>
+  );
+}
+function ActivityList({ projectId, companyId }: { projectId: string; companyId: string }) {
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  useEffect(() => { api.projectActivity(projectId, { limit: 5 }).then((p) => setEntries(p.entries.slice(0, 5)), () => setEntries([])); }, [projectId]);
+  if (!entries) return <p className="hint px-4 pb-3">Loading…</p>;
+  if (!entries.length) return <p className="hint px-4 pb-3">No changes yet.</p>;
+  return (
+    <ul className="ov-list">
+      {entries.map((e) => {
+        const link = entryLink(e, companyId);
+        const detail = changesText(e);
+        return <OvRow key={e.id} to={link?.to} chevron={false} lead={<span className="avatar sm">{initials(e.actor.name)}</span>}
+          title={activitySentence(e, false)} sub={[friendlyTime(e.at), detail.length > 90 ? `${detail.slice(0, 90)}…` : detail].filter(Boolean).join(' · ')} />;
+      })}
+    </ul>
+  );
+}
+
+const toDate = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
 const HIDE_KEY = (projectId: string) => `mp-getting-started-hidden:${projectId}`;
 
@@ -103,7 +226,7 @@ export function GettingStarted({ projectId, hasDetails, teamSize, tasks, scenes,
   if (hidden || tasks === null || scenes === null || days === null) return null;
   const base = `/projects/${projectId}`;
   const steps: { done: boolean; label: string; to: string; hint?: string; onClick?: () => void }[] = [
-    { done: hasDetails, label: 'Add a logline and dates', to: base, hint: 'Opens Edit project, under Details', onClick: onEditDetails },
+    { done: hasDetails, label: 'Add a logline and dates', to: base, hint: 'Opens Edit project', onClick: onEditDetails },
     { done: teamSize > 1, label: 'Add your team', to: `${base}/team`, hint: 'People join from the company list' },
     { done: scenes.length > 0, label: 'Add your scenes', to: `${base}/scenes`, hint: 'Or import the script to build them for you' },
     { done: locations.length > 0, label: 'Add locations', to: `${base}/locations` },

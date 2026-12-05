@@ -173,10 +173,7 @@ export function ProjectLayout() {
       {/* The page's heading: the project on its Overview, else the page's name (the top bar names the project). */}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {pageTitle}
-          {onOverview && <span className="rounded-lg bg-secondary-c px-2.5 py-1 text-sm font-medium tracking-normal text-on-secondary-c" style={{ fontStretch: '100%' }}>{statusLabel(project.status)}</span>}
-        </h1>
+        <h1>{pageTitle}</h1>
         <p ref={setHeadSlot} className="page-sub empty:hidden" />
       </div>
         <div ref={setActionsSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />

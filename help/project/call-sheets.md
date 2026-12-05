@@ -80,7 +80,7 @@ The same choice applies to personal and shared links.
 A project admin can turn phone numbers on for every call sheet in the project:
 
 1. On the project's Overview, tap **Edit project**.
-2. Tick **Show phone numbers on all call sheets**, then tap **Save**. (Or set **Phones on call sheets** to **Yes** in the Projects table on the company page.)
+2. Turn on **Phone numbers on call sheets**, then tap **Save**. (Or set **Phones on call sheets** to **Yes** in the Projects table on the company page.)
 
 With it on:
 - **My call** (in the app and on personal links) adds **Key contacts** with their phone numbers.

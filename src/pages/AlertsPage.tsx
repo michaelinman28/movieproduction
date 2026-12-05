@@ -16,7 +16,7 @@ const PAGE = 5;
 const changed = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
 
 /** Where an alert takes you. */
-function pathOf(a: Alert): string {
+export function pathOf(a: Alert): string {
   if (!a.project_id) return '/';
   if (a.kind === 'task_assigned') return itemPath.task(a.project_id, a.item_id);
   if (a.kind === 'call_reminder') return itemPath.callSheet(a.project_id, a.item_id);
@@ -35,7 +35,7 @@ const noteOn: Record<string, string> = {
   shoot_day: 'a shoot day note', person: 'a team note', journal: 'a journal entry', budget: 'a budget note', expense: 'an expense note',
 };
 const isBudgetAlert = (a: Alert) => a.kind === 'budget_warning' || a.kind === 'budget_over' || a.kind === 'budget_projected';
-function sentence(a: Alert) {
+export function sentence(a: Alert) {
   const who = a.actor.name ?? 'Someone';
   if (a.kind === 'budget_warning') return `Budget at ${a.budget?.warn ?? 80}% or more`;
   if (a.kind === 'budget_over') return a.budget && a.budget.budget <= 0 ? 'Spending with no budget' : `Budget at ${a.budget?.over ?? 100}% or more`;

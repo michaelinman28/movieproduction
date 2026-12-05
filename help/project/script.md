@@ -9,8 +9,8 @@ Script import is an extra you turn on: first for the company, then for each proj
 
 ## Turn script import on
 
-1. On the company page, a company admin taps **Edit company**, ticks **Use script import** and taps **Save**.
-2. On the project's **Overview**, an admin taps **Edit project**, ticks **Use script import** and taps **Save**.
+1. On the company page, a company admin taps **Edit company**, turns on **Script import** and taps **Save**.
+2. On the project's **Overview**, an admin taps **Edit project**, turns on **Script import** and taps **Save**.
 3. **Script** now shows in the project's menu, above Scenes.
 
 Turning it off, for the company or the project, hides the Script page but keeps the script. Turn it back on and it's all still there.

@@ -11,8 +11,8 @@ The **Budget** page holds the project's budget: what each part of the production
 
 Budgeting is off until it's turned on twice: once for the company, then for each project that uses it.
 
-1. A company admin opens the company page, taps **Edit company**, ticks **Use budgeting** and taps **Save**.
-2. On the project's **Overview**, a company admin taps **Edit project**, ticks **Use budgeting** and taps **Save**.
+1. A company admin opens the company page, taps **Edit company**, turns on **Budget and spending** and taps **Save**.
+2. On the project's **Overview**, a company admin taps **Edit project**, turns on **Budget and spending** and taps **Save**.
 3. **Budget** appears in the project's menu for company admins and the people given access.
 
 Turning either switch off hides the budget but keeps it, so turning it back on brings everything back.

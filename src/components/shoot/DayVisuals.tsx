@@ -22,14 +22,14 @@ export function sceneHeading(s: Pick<Scene, 'int_ext' | 'set_name' | 'time_of_da
 }
 
 /** A date as a Material tile: DEC / 7 / MON. The next day is filled. */
-export function DateTile({ date, filled = false, size = 'md' }: { date: string; filled?: boolean; size?: 'md' | 'lg' }) {
+export function DateTile({ date, filled = false, size = 'md', weekdayFirst = false }: { date: string; filled?: boolean; size?: 'md' | 'lg'; /** MON / 7 / DEC (the Overview) instead of DEC / 7 / MON. */ weekdayFirst?: boolean }) {
   const [y, m, d] = date.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
   const mon = dt.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
   const wd = dt.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase();
   return (
     <span aria-hidden="true" className={`date-tile ${filled ? 'filled' : ''} ${size}`}>
-      <small>{mon}</small><b>{d}</b><small>{wd}</small>
+      <small>{weekdayFirst ? wd : mon}</small><b>{d}</b><small>{weekdayFirst ? mon : wd}</small>
     </span>
   );
 }

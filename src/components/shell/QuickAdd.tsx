@@ -16,10 +16,11 @@ const ADDS: { page: string; label: string; icon: IconName }[] = [
 ];
 
 /**
- * Quick add (the + at the top of the nav rail): one list of everything you can add to the
- * project. Each opens its page and starts its Add, the same as that page's own + button.
+ * Quick add (the + at the top of the nav rail, and the floating "Quick add" on the Overview):
+ * one list of everything you can add to the project. Each opens its page with its blank
+ * New form open, the same as that page's own New button.
  */
-export function QuickAdd({ variant }: { variant: 'rail' }) {
+export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
   const [open, setOpen] = useState(false);
   const nav = useShellNav();
   const navigate = useNavigate();
@@ -38,24 +39,29 @@ export function QuickAdd({ variant }: { variant: 'rail' }) {
   const adds = ADDS.filter((a) => reachable.has(`${base}/${a.page}`));
   return (
     <>
-      <button type="button" className={variant === 'rail' ? 'rail-fab' : 'fab'} onClick={() => setOpen(true)} aria-label="Quick add" title="Add to this project">
-        <Icon name="add" />
-      </button>
+      {variant === 'rail' ? (
+        <button type="button" className="rail-fab" onClick={() => setOpen(true)} aria-label="Quick add" title="Add to this project"><Icon name="add" /></button>
+      ) : (
+        <button type="button" className="fab no-print" onClick={() => setOpen(true)} title="Add to this project"><Icon name="add" />Quick add</button>
+      )}
       {open && (
         <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Quick add">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="relative flex w-full max-w-md flex-col gap-2 rounded-[28px] bg-surface-high p-6 shadow-[var(--shadow-3)]">
+          <div className="relative flex max-h-[90vh] w-full max-w-md flex-col gap-2 overflow-y-auto rounded-[28px] bg-surface-high p-6 shadow-[var(--shadow-3)]">
             <h2 className="mb-0 text-2xl font-normal">Add to {nav.title}</h2>
-            <p className="text-sm text-muted">Each opens its page, ready to type.</p>
-            <div className="grid grid-cols-2 gap-2 pt-2">
+            <p className="text-sm text-muted">Everything opens its form, ready to fill in.</p>
+            <ul className="ov-list quick-add-list">
               {adds.map((a) => (
-                <button key={a.page} type="button" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3 text-left text-fg hover:bg-accent-soft"
-                  onClick={() => { setOpen(false); navigate(`${base}/${a.page}?add=1`); }}>
-                  <Icon name={a.icon} className="text-accent" />{a.label}
-                </button>
+                <li key={a.page}>
+                  <button type="button" className="ov-row w-full" onClick={() => { setOpen(false); navigate(`${base}/${a.page}?add=1`); }}>
+                    <span className="ov-lead"><Icon name={a.icon} /></span>
+                    <span className="t"><b>{a.label}</b></span>
+                    <Icon name="chevron_right" className="text-muted" />
+                  </button>
+                </li>
               ))}
-            </div>
-            <div className="flex justify-end pt-2"><button type="button" className="btn-link" onClick={() => setOpen(false)}>Cancel</button></div>
+            </ul>
+            <div className="flex justify-end pt-2"><button type="button" className="btn-link min-h-11 px-3" onClick={() => setOpen(false)}>Cancel</button></div>
           </div>
         </div>
       )}
