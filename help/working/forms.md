@@ -3,7 +3,7 @@ title: Forms
 summary: Save, Undo changes, and never losing what you typed.
 order: 2
 ---
-Selecting a row opens its form under the table, with every field of that item. A form holds your changes until you save.
+Selecting a row opens its form under the table (over the whole screen on a phone), with every field of that item. A form holds your changes until you save.
 
 {{shots forms}}
 

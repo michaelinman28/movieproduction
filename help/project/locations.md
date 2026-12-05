@@ -7,6 +7,10 @@ order: 11
 
 {{shots locations}}
 
+## The map
+
+Above the table, a map shows a pin for each location you're using, placed by its address (amber pins are still being considered). Tap a pin to open the location's form. The map is a drawing, not a street map: it shows where your locations are compared with each other. To get directions, tap **Open in maps** in the location's form. A location only gets a pin once it has an address the app can find; the map says how many are missing.
+
 ## Add a location
 
 1. Open **Locations** in the project's menu.

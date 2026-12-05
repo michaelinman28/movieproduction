@@ -42,7 +42,7 @@ The table's toolbar has two icons at its right: **Refresh** (a circular arrow) a
 - **Refresh** loads the latest tasks, including changes other people made since you opened the page. **Refreshing…** shows at the bottom of the screen while it works.
 - **Full screen** shows just the table, filling the screen. It works like the full screen on the [Budget](/help/project/budget) and [Spending](/help/project/spending) pages:
 
-1. Tap the **Full screen** icon. The table fills the screen, with **Show** and **Columns** at the top.
+1. Tap the **Full screen** icon. The table fills the screen, with **Show** and **Columns** at the top (Show picks the same lists as the buttons and Group by on the page).
 2. Change tasks right in the table. Tap **+ Add task** in the toolbar, beside Refresh (just **+** on a phone), to add a row named New task, then type its name.
 3. To delete a task, tap the trash can on its row (it asks first). Its sub-tasks are deleted with it.
 4. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page or come back to it.

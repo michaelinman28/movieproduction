@@ -70,6 +70,17 @@ function TopBar({ email, nav, here, account, onMenu }: { email: string | undefin
   const { theme, setChoice } = useTheme();
   const dark = theme === 'dark';
   const tabs = here && here.hub.pages.length > 1 ? here.hub.pages : null;
+  // The header's height, for a form opened as a full-screen sheet on a phone to sit under it (--header-h).
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const h = headerRef.current;
+    if (!h) return;
+    const set = () => document.documentElement.style.setProperty('--header-h', `${h.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(h);
+    return () => ro.disconnect();
+  }, []);
   // On a phone the tab row scrolls sideways: keep the current tab in view.
   const tabsRef = useRef<HTMLElement>(null);
   const onTab = here?.page.to;
@@ -78,7 +89,7 @@ function TopBar({ email, nav, here, account, onMenu }: { email: string | undefin
     if (row && t && (t.offsetLeft < row.scrollLeft || t.offsetLeft + t.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = t.offsetLeft - 16;
   }, [onTab]);
   return (
-    <header className="no-print sticky top-0 z-10 bg-bg">
+    <header ref={headerRef} className="no-print sticky top-0 z-10 bg-bg">
       <div className="flex min-h-16 items-center gap-1 px-2 rail:gap-2 rail:px-4">
         {nav && (
           <button type="button" onClick={onMenu} aria-label="Open the menu" className="icon-btn rail:hidden">

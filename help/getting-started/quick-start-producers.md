@@ -37,7 +37,7 @@ You're the company's first admin. Admins add people, create projects and manage 
 
 ## 5. Plan tasks
 
-On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates and the person responsible. Use the **Show** menu to see them as a calendar, a Gantt chart, an overdue list or grouped by person.
+On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates and the person responsible. Use **Table**, **Calendar** and **Gantt** to see them as a list, a calendar or a Gantt chart, and **Group by** for an overdue list or grouped by person.
 
 ## 6. Schedule a shoot day and send the call sheet
 
@@ -55,7 +55,7 @@ Each person's line shows Waiting, Viewed or Confirmed, so you can see who still 
 If your company keeps its budgets here:
 
 1. A company admin ticks **Use budgeting** in the company's **Edit company** form, then in the project's **Edit project** form.
-2. Open **Budget** (under **Money** in the project's menu), pick a template and tap **Start budget**, then fill in its categories, accounts and lines. Choose who can see it under **Who can see the budget**.
+2. Open **Budget** (under **Money**), pick a template and tap **Start budget**, then fill in its categories, accounts and lines. Choose who can see it under **Who can see the budget**.
 3. Log expenses and purchase orders on **Spending**, and funding sources and their payments on **Money in**.
 4. Follow the **Cost report** on the Budget page. Budget managers get an alert when an account reaches 80% or 100% of its budget.
 

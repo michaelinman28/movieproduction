@@ -104,7 +104,7 @@ On a computer, these keys speed up highlighting and reading (they don't work whi
 
 ## Colors and Show
 
-Characters are red, locations are teal, and each element category has its own color, which company admins can change (see [Element categories](/help/project/elements#element-categories)). When words are highlighted twice, they show both colors in stripes.
+Characters are red, locations are teal, and each element category has its own color, which company admins can change (see [Element categories](/help/project/elements#element-categories), under **Setup** on Elements). When words are highlighted twice, they show both colors in stripes.
 
 The **Show** buttons above the script are the key: each names a color and how many highlights have it. Tap one to hide those highlights (for example, to see only the props while the props department reads it), and tap it again to bring them back. Your choice is kept on your device.
 

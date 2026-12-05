@@ -1,7 +1,7 @@
 ---
 title: Shoot days and the schedule
 summary: Plan each day: times, locations, weather, the order of scenes and who's called.
-order: 12
+order: 13
 ---
 Each shoot day is one date on the schedule. You set its times and locations, put scenes in order and call people. Its call sheet is built from all of it.
 
@@ -14,6 +14,10 @@ Each shoot day is one date on the schedule. You set its times and locations, put
 3. The day's form opens under the table, with three parts: Details, Schedule and Who's called.
 
 Days are numbered by date: "Day 1 of 3".
+
+## The days at a glance
+
+Above the table, each shoot day has a row: its date, location, crew call, wrap, pages and weather, its scenes as a bar of coloured strips (the [Stripboard](/help/project/stripboard) colours, each as wide as its pages), and how many people have confirmed the call sheet. The next day is highlighted. Tap **Call sheet** to open the day's call sheet, or **Edit day** to open its form.
 
 ## Full screen
 

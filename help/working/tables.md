@@ -22,7 +22,7 @@ Anything you can change in the table you can also change in the row's form. See 
 
 ## Select a row
 
-Tap a row to select it. Its form opens under the table, and the page scrolls down to it.
+Tap a row to select it. Its form opens under the table, and the page scrolls down to it (on a phone it opens over the whole screen; tap **×** to go back).
 
 On the [Budget](/help/project/budget) and [Spending](/help/project/spending) tables, tapping a row doesn't open its form, so you can work in the cells without the page moving. Tap the **Details** icon (a small panel) on the row instead, and **Close** at the top of the form to go back to the table.
 
@@ -32,13 +32,13 @@ On the [Budget](/help/project/budget) and [Spending](/help/project/spending) tab
 - Columns with fixed values, such as status, filter with a list of tick boxes and counts.
 - Lists of names, such as roles and tags, let you tick each name.
 - Text, dates and numbers filter by typing.
-- Tables with a **Quick filter** box above them show only the rows with what you type anywhere in them.
-- While any filter is on, **Clear filters** shows beside **Columns** above the table. Tap it to see every row again. Filters stay on while you edit the table.
+- The **Search** box at the top of a table shows only the rows with what you type anywhere in them.
+- While any filter is on, **Clear filters** shows above the table. Tap it to see every row again. Filters stay on while you edit the table.
 - Tap a column header to sort by it; tap again to reverse.
 
 ## Choose your columns
 
-Tap **Columns** above a table to show or hide columns, or **Show all columns**. Drag a header to move a column, or its edge to resize it. Your view of each table is kept until you close the browser tab.
+Tap the **Columns** icon (three bars) at the right of a table's toolbar, beside Refresh, to show or hide columns, or **Show all columns**. Drag a header to move a column, or its edge to resize it. Your view of each table is kept until you close the browser tab.
 
 ## Full screen and Refresh
 

@@ -17,6 +17,8 @@ Company admins:
 
 Their company roles are copied to the project as their **Project roles**.
 
+At the top right of Team, **Roles** opens the company's roles, and **Invite all not joined** (admins, when the app can send email) emails an invite to everyone on the project who hasn't signed up yet.
+
 ## Full screen
 
 Tap the **Full screen** icon at the right of the Team table's toolbar to see just the table. There, admins tap **+ Add to project** to open a list of company members who aren't on the project yet: type to search, then tap a name. The button is hidden when everyone is already on the project. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).

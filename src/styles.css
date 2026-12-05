@@ -290,6 +290,7 @@
 }
 /* A pinned Save with nothing to save yet: solid (not see-through) and muted. */
 .pinned-action .btn:disabled { opacity: 1; background: var(--color-bg); color: var(--color-muted); border: 1px dashed var(--color-line); }
+.pinned-action .btn { white-space: nowrap; }
 
 /* The pinned bar's Previous, Next and Close (×) for an open form: 44px square icons. */
 .pinned-action .pinned-icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.375rem; font-size: 1.6rem; line-height: 1; color: var(--color-fg); cursor: pointer; }
@@ -1321,3 +1322,14 @@ a.mention:hover { text-decoration: underline; }
 }
 .lg-toolbar .lg-quick-wrap { flex: 1 1 160px; min-width: 0; max-width: 320px; }
 .lg-toolbar .lg-quick-wrap .lg-input { width: 100%; }
+
+/* Phones: a row's form opens as a full-screen sheet under the header and its title bar (the
+   pinned bar: ‹ name ›, Save, ×), scrolling on its own; iPads and computers open it under the table. */
+@media (max-width: 599.98px) {
+  main aside[data-form-for]:not([data-form-for] [data-form-for]) {
+    position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--header-h, 112px) + var(--pin-h, 0px)); z-index: 21;
+    margin: 0; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 0; box-shadow: none;
+    padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); background: var(--color-surface);
+  }
+  body:has(main aside[data-form-for]) { overflow: hidden; }
+}

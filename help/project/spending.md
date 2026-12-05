@@ -1,13 +1,17 @@
 ---
 title: Spending
 summary: Log expenses against the budget, approve them, commit money to vendors with purchase orders, and keep track of petty cash. Crew with Submitter access add their own from their phone.
-order: 16
+order: 17
 ---
 The **Spending** page holds the project's expenses: what was bought, from whom, how it was paid and which budget account it comes out of. Approved and paid expenses add to that account's **Actual** on the [Budget](/help/project/budget) page.
 
 {{shots spending}}
 
 **Spending** is in the project's menu while budgeting is on, for company admins and anyone given budget access. Managers see and change every expense, Viewers can only read them, and Submitters see just their own. See [Who can see the budget](/help/project/budget#who-can-see-the-budget).
+
+## Expenses, POs and Petty cash
+
+Three buttons at the top of Spending switch between **Expenses**, **POs** ([purchase orders](#purchase-orders)) and **Petty cash**. A link to a purchase order or a float switches to it for you.
 
 ## Add an expense
 

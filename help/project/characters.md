@@ -13,6 +13,10 @@ order: 9
 2. Type the name and tap **Add character**.
 3. Fill in the form and tap **Save character**.
 
+## Cards or table
+
+Characters opens as **Cards**: one card for each character with their cast number, age, who plays them, a line of description and how many scenes and elements they have. Tap a card to open the character's form under the cards. Tap **Table** to see them as a table you can change in place (and for **Full screen**); your choice is remembered on your device.
+
 ## Full screen
 
 Tap the **Full screen** icon at the right of the Characters table's toolbar to see just the table. There, **+ Add character** adds a row named New character and you type the name right in it. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).

@@ -1,7 +1,7 @@
 ---
 title: Budget
 summary: Plan the project's money: a top sheet, categories and accounts, versions, globals and markups, with actuals beside the estimate and a cost report of where it's heading.
-order: 15
+order: 16
 ---
 The **Budget** page holds the project's budget: what each part of the production should cost, and what's been spent so far. Only company admins and the people they choose see it.
 
@@ -34,9 +34,17 @@ The template sets up the sections, categories, accounts and globals. You can cha
 
 Every version shares the same sections, categories and accounts. Each version has its own lines, globals and markups.
 
+## Budget pages
+
+**Budget** opens with four tiles: the budget's **Budget** (grand total), **Spent**, **Committed** (open on approved purchase orders) and **Left**, then the budget table. Links under the version take you to the budget's other pages:
+
+- **Top sheet**: the top sheet on its own page, to read or print.
+- **Cost report**: also in the **Money** area.
+- **Budget setup** (also the **Setup** button at the top right, for budget managers): categories, top sheet sections, globals, markups, budget alerts and who can see the budget.
+
 ## The top sheet
 
-The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Once the project has purchase orders it also shows **Committed** and **Remaining** (see **Committed and Remaining** under [Actuals](#actuals)). Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
+The **Top sheet** (its own page, from **Top sheet ›** on Budget) shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Once the project has purchase orders it also shows **Committed** and **Remaining** (see **Committed and Remaining** under [Actuals](#actuals)). Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
 
 ### Print or save the top sheet as a PDF
 
