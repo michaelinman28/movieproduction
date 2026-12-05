@@ -98,7 +98,7 @@ function TopBar({ email, nav, here, onMenu }: { email: string | undefined; nav: 
       {tabs && (
         <nav aria-label={here!.hub.label} className="tabs-row">
           {tabs.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `tab ${isActive || t === here!.page ? 'on' : ''}`}>
+            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `tab ${t === here!.page || (isActive && !here) ? 'on' : ''}`}>
               <Icon name={t.icon} size={20} />{t.label}
             </NavLink>
           ))}
@@ -198,7 +198,7 @@ function Drawer({ nav, onCollapse, onClose }: { nav: ShellNav; onCollapse?: () =
             {!single && open && (
               <div className="flex flex-col">
                 {h.pages.map((p) => (
-                  <NavLink key={p.to} to={p.to} end={p.end} className={({ isActive }) => `drawer-item sub ${isActive || here?.page === p ? 'on' : ''}`}>
+                  <NavLink key={p.to} to={p.to} end={p.end} className={({ isActive }) => `drawer-item sub ${(here ? here.page === p : isActive) ? 'on' : ''}`}>
                     <Icon name={p.icon} size={20} />
                     <span className="flex-1">{p.label}</span>
                     {p.count != null && <span className="text-xs text-muted">{p.count}</span>}

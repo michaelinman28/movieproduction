@@ -157,6 +157,18 @@ shootDays.openapi(createRoute({
 // ---- The day's schedule -----------------------------------------------------
 
 shootDays.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/shoot-day-items', tags, security: secured,
+  summary: "Every shoot day's schedule in the project, in order (for the Stripboard)",
+  description: 'Scenes, meal breaks, company moves and notes on every day, by day and then by their order on the day.',
+  request: { params: IdParam },
+  responses: { 200: ok(z.array(ShootDayItem)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const rows = must<Row[]>(await db.from('shoot_day_items').select('*').eq('project_id', c.req.valid('param').id).order('shoot_day_id').order('sort_order'));
+  return send(c, rows, 200);
+});
+
+shootDays.openapi(createRoute({
   method: 'post', path: '/shoot-days/{id}/items', tags, security: secured,
   summary: 'Add a scene, meal break, company move or note to the end of the day',
   request: { params: IdParam, ...body(ShootDayItemInput) },

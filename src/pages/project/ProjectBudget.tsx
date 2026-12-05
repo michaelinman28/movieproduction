@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { itemPath } from '../../lib/links';
 import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -23,8 +24,9 @@ const statusLabel = (s: BudgetStatus) => BUDGET_STATUSES.find((x) => x.value ===
  * version, then the top sheet, the budget itself as a tree, its globals and markups,
  * the top sheet's sections, and who can see it.
  */
-export function ProjectBudget() {
+export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' | 'cost' } = {}) {
   const { project, projectId, isAdmin, team, companyMembers, roles } = useProject();
+  const navigate = useNavigate();
   const [data, setData] = useState<Budget | null>(null);
   const [detail, setDetail] = useState<BudgetVersionDetail | null>(null);
   // A link to a budget line (a note that mentions it, an alert) names its version.
@@ -115,20 +117,41 @@ export function ProjectBudget() {
   };
   const admins = new Set(companyMembers.filter((m) => m.is_admin).map((m) => m.user_id));
 
+  const openLine = (id: string) => setOpenRequest({ id, n: Date.now() });
+  const base = `/projects/${projectId}`;
+  const links = (
+    <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Budget pages">
+      {mode !== 'budget' && <Link to={`${base}/budget`}>Budget ›</Link>}
+      {mode !== 'setup' && <Link to={`${base}/budget/setup`}>Budget setup ›</Link>}
+      {mode !== 'cost' && <Link to={`${base}/cost-report`}>Cost report ›</Link>}
+      <Link to={`${base}/spending`}>Spending ›</Link>
+    </nav>
+  );
+
   return (
     <div className="flex flex-col gap-4">
+      {mode === 'budget' && canEdit && (
+        <div className="flex justify-end -mb-2">
+          <Link to={`${base}/budget/setup`} className="btn btn-tonal !w-auto no-underline" title="Categories, top sheet sections, globals, markups, alerts and who can see the budget">Setup</Link>
+        </div>
+      )}
       <VersionBar ctx={ctx} versions={data.versions} onChoose={chooseVersion} />
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
-      <BudgetTopSheet ctx={ctx} onOpen={(id) => setOpenRequest({ id, n: Date.now() })} />
-      <CostReport ctx={ctx} onOpen={(id) => setOpenRequest({ id, n: Date.now() })} />
-      <BudgetTree {...ctx} openRequest={openRequest} />
-      <BudgetCategories {...ctx} onAdded={(id) => setOpenRequest({ id, n: Date.now() })} />
-      <BudgetSections {...ctx} />
-      <BudgetGlobals {...ctx} />
-      <BudgetMarkups {...ctx} />
-      <BudgetAlerts {...ctx} />
-      {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
+      {mode === 'budget' && <>
+        <BudgetTopSheet ctx={ctx} onOpen={openLine} />
+        <BudgetTree {...ctx} openRequest={openRequest} />
+      </>}
+      {mode === 'cost' && <CostReport ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
+      {mode === 'setup' && <>
+        <BudgetCategories {...ctx} onAdded={(id) => navigate(itemPath.budget(projectId, id))} />
+        <BudgetSections {...ctx} />
+        <BudgetGlobals {...ctx} />
+        <BudgetMarkups {...ctx} />
+        <BudgetAlerts {...ctx} />
+        {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
+      </>}
+      {links}
     </div>
   );
 }

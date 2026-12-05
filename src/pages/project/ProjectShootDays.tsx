@@ -1,5 +1,6 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
+import { DayRow as DayRowCard } from '../../components/shoot/DayVisuals';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -312,7 +313,21 @@ export function ProjectShootDays() {
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
+  // The days as rows (date tile, location, call/wrap, scenes as strips, confirmations); the next is highlighted.
+  const todayIso = new Date().toLocaleDateString('en-CA');
+  const nextId = [...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).find((d) => d.shoot_date >= todayIso)?.id;
+  const sceneById = new Map(scenes.map((sc) => [sc.id, sc]));
   return (
+    <>
+    {days.length > 0 && !fs.full && (
+      <div className="day-rows">
+        {[...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).map((d) => (
+          <DayRowCard key={d.id} day={d} projectId={projectId} next={d.id === nextId}
+            scenes={d.scene_ids.map((id) => sceneById.get(id)).filter((sc): sc is Scene => !!sc)}
+            places={d.location_ids.map((id) => locations.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l)} />
+        ))}
+      </div>
+    )}
     <Section id="project.shootDays" title="Shoot days" summary={summary}>
       {!readOnly && <form className="form-row mb-2" onSubmit={add}>
         <input className="field" type="date" aria-label="New shoot day's date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
@@ -360,6 +375,7 @@ export function ProjectShootDays() {
         )}
       </div>
     </Section>
+    </>
   );
 }
 

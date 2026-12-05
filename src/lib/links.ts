@@ -23,7 +23,7 @@ export const itemPath = {
   budget: (projectId: string, id: string, versionId?: string) =>
     `/projects/${projectId}/budget${open(id)}${versionId ? `&version=${encodeURIComponent(versionId)}` : ''}`,
   /** An account's row in the Budget page's cost report (a budget alert opens it). */
-  costReport: (projectId: string, accountId: string) => `/projects/${projectId}/budget?report=${encodeURIComponent(accountId)}`,
+  costReport: (projectId: string, accountId: string) => `/projects/${projectId}/cost-report?report=${encodeURIComponent(accountId)}`,
   /**
    * The Budget detail table filtered to an account (its row and lines), with the account,
    * or a line in it (by its key, in whichever version is showing), selected. From an expense.

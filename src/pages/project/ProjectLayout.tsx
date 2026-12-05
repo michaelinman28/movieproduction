@@ -25,7 +25,7 @@ export const useProject = () => useOutletContext<ProjectContext>();
 
 // The project's five areas (Material: bottom bar on phones, rail on iPads, drawer on laptops),
 // each with its pages as tabs. `admin`, `budget`, `spending`, `script`: who sees the page.
-type PageDef = { to: string; label: string; icon: IconName; end?: boolean; admin?: boolean; budget?: boolean; spending?: boolean; script?: boolean };
+type PageDef = { to: string; label: string; icon: IconName; end?: boolean; also?: string[]; admin?: boolean; budget?: boolean; spending?: boolean; script?: boolean };
 const HUBS: { id: string; label: string; icon: IconName; pages: PageDef[] }[] = [
   { id: 'overview', label: 'Overview', icon: 'space_dashboard', pages: [{ to: '', label: 'Overview', icon: 'space_dashboard', end: true }] },
   { id: 'plan', label: 'Plan', icon: 'task_alt', pages: [
@@ -45,7 +45,7 @@ const HUBS: { id: string; label: string; icon: IconName; pages: PageDef[] }[] = 
   { id: 'shoot', label: 'Shoot', icon: 'videocam', pages: [
     { to: 'stripboard', label: 'Stripboard', icon: 'view_timeline' },
     { to: 'shoot-days', label: 'Shoot days', icon: 'calendar_month' },
-    { to: 'call-sheet', label: 'Call sheet', icon: 'assignment' },
+    { to: 'call-sheet', label: 'Call sheet', icon: 'assignment', also: ['shoot-days/'] },
     { to: 'locations', label: 'Locations', icon: 'location_on' },
   ] },
   { id: 'money', label: 'Money', icon: 'payments', pages: [
@@ -62,7 +62,7 @@ const HUBS: { id: string; label: string; icon: IconName; pages: PageDef[] }[] = 
 /** The areas and pages this person sees, with full paths; an area with no pages is left out. */
 function navHubs(ctx: { isAdmin: boolean; project: ProjectDetail }, base: string): NavHub[] {
   const sees = (a: PageDef) => (!a.admin || ctx.isAdmin) && (!a.budget || showBudget(ctx.project)) && (!a.spending || showSpending(ctx.project)) && (!a.script || showScript(ctx.project));
-  return HUBS.map((h) => ({ ...h, pages: h.pages.filter(sees).map((p) => ({ to: p.to ? `${base}/${p.to}` : base, label: p.label, icon: p.icon, end: p.end })) }))
+  return HUBS.map((h) => ({ ...h, pages: h.pages.filter(sees).map((p) => ({ to: p.to ? `${base}/${p.to}` : base, label: p.label, icon: p.icon, end: p.end, also: p.also?.map((a) => `${base}/${a}`) })) }))
     .filter((h) => h.pages.length);
 }
 
@@ -151,7 +151,7 @@ export function ProjectLayout() {
     <div className="flex min-w-0 flex-col gap-5" data-work-area>
       {/* The page's heading: the project on its Overview, else the page's name (the top bar names the project). */}
       <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {onOverview ? project.name : here.page.label}
+        {onOverview ? project.name : pathname.replace(/\/$/, '').endsWith('/elements/setup') ? 'Element setup' : pathname.replace(/\/$/, '').endsWith('/budget/setup') ? 'Budget setup' : here.page.label}
         {onOverview && <span className="rounded-lg bg-secondary-c px-2.5 py-1 text-sm font-medium tracking-normal text-on-secondary-c" style={{ fontStretch: '100%' }}>{statusLabel(project.status)}</span>}
       </h1>
       {error && <p className="error">{error}</p>}

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
@@ -54,7 +55,7 @@ interface ElementRow {
  * character and stay at one location. Anyone on the project adds and edits them;
  * whoever added one, or an admin, deletes it. Admins manage the company's categories.
  */
-export function ProjectElements() {
+export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
   const { projectId, project, isAdmin, team, locations } = useProject();
   const { session } = useAuth();
   const { mentionables } = useNoteMentionables();
@@ -227,8 +228,24 @@ export function ProjectElements() {
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
+  const categoriesSection = <ElementCategories companyId={project.company_id} categories={categories} elements={elements} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} open={setup} />;
+  if (setup) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-muted">The categories every element is sorted into, shared by all the company's projects{project.company.script_enabled && project.script_enabled ? ', with the colour each one is highlighted in on the Script' : ''}.</p>
+        {isAdmin ? categoriesSection : <p className="hint">Only company admins can change the element categories.</p>}
+        <nav className="flex gap-5 text-sm"><Link to={`/projects/${projectId}/elements`}>Elements ›</Link></nav>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      {isAdmin && (
+        <div className="flex justify-end -mb-2">
+          <Link to={`/projects/${projectId}/elements/setup`} className="btn btn-tonal !w-auto no-underline" title="Element categories">Setup</Link>
+        </div>
+      )}
       <Section id="project.elements" title="Elements" summary={summary}>
         <form className="form-row mb-2" onSubmit={add}>
           <input className="field" placeholder="New element, e.g. Hero drone" aria-label="New element's name" value={newName} maxLength={100}
@@ -264,7 +281,6 @@ export function ProjectElements() {
           )}
         </div>
       </Section>
-      {isAdmin && <ElementCategories companyId={project.company_id} categories={categories} elements={elements} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} />}
     </div>
   );
 }
@@ -424,11 +440,11 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
 }
 
 /** The company's element categories (admins): add, rename, delete, and (with script import on) their highlight colors. */
-function ElementCategories({ companyId, categories, elements, reload, colors }: {
+function ElementCategories({ companyId, categories, elements, reload, colors, open = false }: {
   companyId: string; categories: ElementCategory[];
   /** This project's elements, to count each category's here. */
   elements: Element[];
-  reload: () => Promise<void>; colors: boolean;
+  reload: () => Promise<void>; colors: boolean; open?: boolean;
 }) {
   const here = useMemo(() => {
     const n = new Map<string, number>();
@@ -484,7 +500,7 @@ function ElementCategories({ companyId, categories, elements, reload, colors }: 
   }
 
   return (
-    <Section id="project.elements.categories" title="Element categories" summary={categories.length} startClosed bodyClassName="flex flex-col gap-2">
+    <Section id="project.elements.categories" title="Element categories" summary={categories.length} startClosed={!open} bodyClassName="flex flex-col gap-2">
       <p className="hint">{colors
         ? 'The kinds of elements, shared by every project in the company, each with its own highlight color on the Script page. Double-tap (or double-click) a category to rename it, tap its color to change it, or select it to change or delete it below.'
         : 'The kinds of elements, shared by every project in the company. Double-tap (or double-click) a category to rename it, or select it to change or delete it below.'}</p>

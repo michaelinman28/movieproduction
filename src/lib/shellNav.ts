@@ -5,7 +5,7 @@ import type { IconName } from './iconPaths';
  * What the app shell (top bar, drawer, nav rail, bottom bar, tabs) shows. A project's
  * layout publishes its areas here; the company pages publish the company's links.
  */
-export interface NavPage { to: string; label: string; icon: IconName; end?: boolean; count?: number }
+export interface NavPage { to: string; label: string; icon: IconName; end?: boolean; count?: number; /** Other addresses that are this page (a day's call sheet under Shoot days is the Call sheet tab). */ also?: string[] }
 export interface NavHub { id: string; label: string; icon: IconName; pages: NavPage[] }
 export interface ShellNav {
   /** "Signal Lost" (a project) or the company name. */
@@ -34,9 +34,13 @@ export function useShellNav() {
 /** The hub and page the address is on: the longest page path it starts with. */
 export function findHere(hubs: NavHub[], pathname: string) {
   let best: { hub: NavHub; page: NavPage } | null = null;
+  let bestLen = 0;
   for (const hub of hubs) for (const page of hub.pages) {
     const on = page.end ? pathname === page.to || pathname === page.to + '/' : pathname === page.to || pathname.startsWith(page.to + '/');
-    if (on && (!best || page.to.length > best.page.to.length)) best = { hub, page };
+    if (on && (!best || page.to.length > bestLen)) { best = { hub, page }; bestLen = page.to.length; }
+    for (const prefix of page.also ?? []) {
+      if (pathname.startsWith(prefix) && pathname.length > prefix.length && (!best || prefix.length > bestLen)) { best = { hub, page }; bestLen = prefix.length; }
+    }
   }
   return best;
 }

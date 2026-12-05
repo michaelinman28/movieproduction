@@ -20,6 +20,8 @@ import { ProjectBudget } from './pages/project/ProjectBudget';
 import { ProjectSpending } from './pages/project/ProjectSpending';
 import { ProjectMoneyIn } from './pages/project/ProjectMoneyIn';
 import { ProjectShootDays } from './pages/project/ProjectShootDays';
+import { ProjectStripboard } from './pages/project/ProjectStripboard';
+import { CallSheetLatest } from './pages/project/CallSheetLatest';
 import { CallSheetPage } from './pages/project/CallSheetPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RolesPage } from './pages/RolesPage';
@@ -107,6 +109,9 @@ export function App() {
             <Route path="characters" element={<ProjectCharacters />} />
             <Route path="script" element={<ProjectScript />} />
             <Route path="elements" element={<ProjectElements />} />
+            <Route path="elements/setup" element={<ProjectElements setup />} />
+            <Route path="stripboard" element={<ProjectStripboard />} />
+            <Route path="call-sheet" element={<CallSheetLatest />} />
             <Route path="shoot-days" element={<ProjectShootDays />} />
             <Route path="shoot-days/:dayId" element={<CallSheetPage />} />
             <Route path="locations" element={<ProjectLocationsPage />} />
@@ -114,6 +119,8 @@ export function App() {
             <Route path="notes" element={<ProjectNotes />} />
             <Route path="journal" element={<ProjectJournal />} />
             <Route path="budget" element={<ProjectBudget />} />
+            <Route path="budget/setup" element={<ProjectBudget mode="setup" />} />
+            <Route path="cost-report" element={<ProjectBudget mode="cost" />} />
             <Route path="spending" element={<ProjectSpending />} />
             <Route path="money-in" element={<ProjectMoneyIn />} />
             <Route path="activity" element={<ProjectActivity />} />

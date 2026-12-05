@@ -748,6 +748,7 @@ export const api = {
   createShootDay: (projectId: string, b: ShootDayInput & { shoot_date: string }) => call<ShootDay>('POST', `/projects/${enc(projectId)}/shoot-days`, b),
   updateShootDay: (id: string, b: ShootDayInput) => call<ShootDay>('PATCH', `/shoot-days/${enc(id)}`, b),
   deleteShootDay: (id: string) => call<void>('DELETE', `/shoot-days/${enc(id)}`),
+  allShootDayItems: (projectId: string) => call<ShootDayItem[]>('GET', `/projects/${enc(projectId)}/shoot-day-items`),
   addShootDayItem: (dayId: string, b: { kind: ShootItemKind; scene_id?: string | null; label?: string | null; at_time?: string | null }) =>
     call<ShootDayItem>('POST', `/shoot-days/${enc(dayId)}/items`, b),
   updateShootDayItem: (id: string, b: { label?: string | null; at_time?: string | null }) => call<ShootDayItem>('PATCH', `/shoot-day-items/${enc(id)}`, b),
