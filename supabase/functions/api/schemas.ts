@@ -26,13 +26,19 @@ const ProfileFields = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
 });
 
+export const AlertGroup = z.enum(['mentioned', 'task_assigned', 'journal_shared', 'expenses', 'budget', 'call_reminder']).openapi('AlertGroup', {
+  description: 'mentioned: @ mentions; task_assigned: tasks given to you; journal_shared: journal entries shared with you; expenses: expenses to approve and yours reviewed; budget: budget levels and projections; call_reminder: reminders to confirm your call',
+});
+
 export const ProfileUpdate = ProfileFields.extend({
   email_alerts: z.boolean().optional().openapi({ description: 'Whether your alerts also come to you by email' }),
+  alert_mutes: z.array(AlertGroup).optional().openapi({ description: 'The kinds of alert you have turned off (they are not made at all)' }),
 }).openapi('ProfileUpdate');
 
 /** Your own profile, with your own settings. */
 export const MyProfile = Profile.extend({
   email_alerts: z.boolean().openapi({ description: 'Whether your alerts also come to you by email (a few minutes after they happen, gathered into one email)' }),
+  alert_mutes: z.array(AlertGroup).openapi({ description: 'The kinds of alert you have turned off' }),
 }).openapi('MyProfile');
 
 export const PersonUpdate = ProfileFields.extend({

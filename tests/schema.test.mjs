@@ -488,6 +488,13 @@ await expect('admin not called cannot confirm', () => as(U.a, `select mark_call_
 await expect('new version needs a new confirm', async () => { await as(U.b, `select publish_call_sheet($1)`, [day.id]); return as(U.b, `select d.version, c.confirmed_version from shoot_days d join shoot_day_calls c on c.shoot_day_id=d.id where d.id=$1`, [day.id]); }, r => r[0]?.version === 2 && r[0]?.confirmed_version === 1);
 await expect('a reminder alerts whoever has not confirmed the latest version', async () => { await as(U.a, `select remind_unconfirmed($1)`, [day.id]); return as(U.b, `select kind, actor_id from alerts where item_id=$1 and kind='call_reminder'`, [day.id]); }, r => r.length === 1 && r[0].actor_id === U.a);
 await expect('outsiders cannot send reminders', () => as(U.c, `select remind_unconfirmed($1)`, [day.id]), isErr);
+await expect('a person can turn call reminders off', () => as(U.b, `update profiles set alert_mutes='{call_reminder}' where id=$1 returning alert_mutes`, [U.b]), r => r[0]?.alert_mutes?.[0] === 'call_reminder');
+await expect('then reminders don\'t reach them', async () => { await as(U.b, `delete from alerts where kind='call_reminder' and item_id=$1`, [day.id]).catch(() => {}); await db.query(`delete from alerts where kind='call_reminder' and user_id=$1`, [U.b]); await as(U.a, `select remind_unconfirmed($1)`, [day.id]); return as(U.b, `select * from alerts where item_id=$1 and kind='call_reminder'`, [day.id]); }, len(0));
+await expect('an unknown alert kind cannot be turned off', () => as(U.b, `update profiles set alert_mutes='{everything}' where id=$1`, [U.b]), isErr);
+await expect('nobody else chooses someone\'s alerts', () => as(U.a, `update profiles set alert_mutes='{}' where id=$1`, [U.b]), (r) => isErr(r) || r.length === 0);
+await as(U.b, `update profiles set alert_mutes='{}' where id=$1`, [U.b]);
+await db.query(`delete from alerts where kind='call_reminder' and user_id=$1`, [U.b]);
+await as(U.a, `select remind_unconfirmed($1)`, [day.id]);
 await expect('reminder emails say what it is', () => db.query(`select alert_email_text(a) as t from alerts a where kind='call_reminder' and item_id=$1`, [day.id]).then((x) => x.rows), r => /asked you to confirm your call/.test(r[0]?.t ?? ''));
 await expect('editing a day keeps its version', () => as(U.b, `update shoot_days set notes='Rain' where id=$1 returning version`, [day.id]), r => r[0]?.version === 2);
 // who wrote each note kept in a field

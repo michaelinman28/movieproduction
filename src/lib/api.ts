@@ -103,7 +103,8 @@ function announceChange(path: string) {
 
 export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean }
 /** Your own profile, with your own settings. */
-export interface MyProfile extends Profile { /** Whether your alerts also come to you by email. */ email_alerts: boolean }
+export type AlertGroup = 'mentioned' | 'task_assigned' | 'journal_shared' | 'expenses' | 'budget' | 'call_reminder';
+export interface MyProfile extends Profile { /** Whether your alerts also come to you by email. */ email_alerts: boolean; /** The kinds of alert turned off. */ alert_mutes?: AlertGroup[] }
 /** An email the app sends itself (plain text), to people on your projects. */
 export interface EmailMessage { to: string[]; subject: string; text: string }
 export interface EmailResult { sent: number; failed: { to: string[]; error: string }[] }
@@ -570,7 +571,7 @@ const query = (o: object) => {
 
 export const api = {
   me: () => call<MyProfile>('GET', '/me'),
-  updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null; email_alerts?: boolean }) => call<MyProfile>('PATCH', '/me', b),
+  updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null; email_alerts?: boolean; alert_mutes?: AlertGroup[] }) => call<MyProfile>('PATCH', '/me', b),
   emailStatus: () => call<{ enabled: boolean }>('GET', '/email/status'),
   /** Sends each message on its own from the app's mail account, with replies to you. */
   sendEmails: (messages: EmailMessage[], forWhat: { company_id?: string; project_id?: string } = {}) => call<EmailResult>('POST', '/emails', { messages, ...forWhat }),

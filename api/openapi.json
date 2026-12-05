@@ -264,13 +264,33 @@
               "email_alerts": {
                 "type": "boolean",
                 "description": "Whether your alerts also come to you by email (a few minutes after they happen, gathered into one email)"
+              },
+              "alert_mutes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AlertGroup"
+                },
+                "description": "The kinds of alert you have turned off"
               }
             },
             "required": [
-              "email_alerts"
+              "email_alerts",
+              "alert_mutes"
             ]
           }
         ]
+      },
+      "AlertGroup": {
+        "type": "string",
+        "enum": [
+          "mentioned",
+          "task_assigned",
+          "journal_shared",
+          "expenses",
+          "budget",
+          "call_reminder"
+        ],
+        "description": "mentioned: @ mentions; task_assigned: tasks given to you; journal_shared: journal entries shared with you; expenses: expenses to approve and yours reviewed; budget: budget levels and projections; call_reminder: reminders to confirm your call"
       },
       "Profile": {
         "type": "object",
@@ -348,6 +368,13 @@
           "email_alerts": {
             "type": "boolean",
             "description": "Whether your alerts also come to you by email"
+          },
+          "alert_mutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertGroup"
+            },
+            "description": "The kinds of alert you have turned off (they are not made at all)"
           }
         }
       },

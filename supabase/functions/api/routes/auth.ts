@@ -12,9 +12,9 @@ type Db = any;
 async function myProfile(db: Db, userId: string) {
   const [p, own] = await Promise.all([
     db.from(PEOPLE).select(profileFields).eq('id', userId).single(),
-    db.from('profiles').select('email_alerts').eq('id', userId).single(),
+    db.from('profiles').select('email_alerts, alert_mutes').eq('id', userId).single(),
   ]);
-  return { ...must(p), email_alerts: must(own).email_alerts };
+  return { ...must(p), email_alerts: must(own).email_alerts, alert_mutes: must(own).alert_mutes ?? [] };
 }
 
 export const auth = router();
@@ -91,6 +91,7 @@ auth.openapi(createRoute({
   if (b.nickname !== undefined) patch.nickname = b.nickname || null;
   if (b.phone !== undefined) patch.phone = b.phone || null;
   if (b.email_alerts !== undefined) patch.email_alerts = b.email_alerts;
+  if (b.alert_mutes !== undefined) patch.alert_mutes = [...new Set(b.alert_mutes)];
   found(must(await db.from('profiles').update(patch).eq('id', userId).select('id')));
   return send(c, await myProfile(db, userId), 200);
 });

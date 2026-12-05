@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Icon } from '../Icon';
-import { findHere, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
+import { findHere, lastShellNav, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
 import { AlertBell } from '../AlertBell';
 import { HeaderAccount } from '../HeaderAccount';
 import { useTheme } from '../../lib/theme';
@@ -22,8 +22,10 @@ const readFolded = (): string[] => { try { return JSON.parse(localStorage.getIte
  * Phones and the rail open the full drawer as a sheet from the menu button.
  */
 export function AppShell({ email, children }: { email: string | undefined; children: ReactNode }) {
-  const nav = useShellNav();
   const { pathname } = useLocation();
+  // Your profile and Alerts keep the last project's menu, so the drawer stays where it was.
+  const account = pathname === '/profile' ? 'Your profile' : pathname === '/alerts' ? 'Alerts' : null;
+  const nav = useShellNav() ?? (account ? lastShellNav() : null);
   const [mini, setMini] = useState(readMini);
   const [sheet, setSheet] = useState(false);
   useEffect(() => { setSheet(false); }, [pathname]);
@@ -57,14 +59,14 @@ export function AppShell({ email, children }: { email: string | undefined; child
           </aside>
         </div>
       )}
-      <TopBar email={email} nav={nav} here={here} onMenu={() => setSheet(true)} />
+      <TopBar email={email} nav={nav} here={here} account={account} onMenu={() => setSheet(true)} />
       {children}
       {inProject && <BottomBar hubs={nav.hubs} here={here?.hub} />}
     </div>
   );
 }
 
-function TopBar({ email, nav, here, onMenu }: { email: string | undefined; nav: ShellNav | null; here: ReturnType<typeof findHere>; onMenu: () => void }) {
+function TopBar({ email, nav, here, account, onMenu }: { email: string | undefined; nav: ShellNav | null; here: ReturnType<typeof findHere>; account: string | null; onMenu: () => void }) {
   const { theme, setChoice } = useTheme();
   const dark = theme === 'dark';
   const tabs = here && here.hub.pages.length > 1 ? here.hub.pages : null;
@@ -88,6 +90,11 @@ function TopBar({ email, nav, here, onMenu }: { email: string | undefined; nav: 
             <>
               <span className="truncate text-xs text-muted">{nav.title}{here.hub.pages.length > 1 ? ` · ${here.hub.label}` : ''}</span>
               <span className="truncate text-[19px] font-medium">{here.page.label}</span>
+            </>
+          ) : nav && account ? (
+            <>
+              <span className="truncate text-xs text-muted">{nav.title}</span>
+              <span className="truncate text-[19px] font-medium">{account}</span>
             </>
           ) : nav ? (
             <span className="truncate text-[19px] font-medium">{nav.title}</span>

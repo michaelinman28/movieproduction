@@ -22,8 +22,12 @@ export interface ShellNav {
 }
 
 let nav: ShellNav | null = null;
+// The last project's menu, kept for Your profile and Alerts (the drawer stays where it was).
+let last: ShellNav | null = null;
+export const lastShellNav = () => last;
 const subs = new Set<() => void>();
 export function setShellNav(next: ShellNav | null) {
+  if (next?.hubs.length) last = next;
   nav = next;
   subs.forEach((f) => f());
 }
