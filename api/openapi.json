@@ -16306,6 +16306,57 @@
         }
       }
     },
+    "/projects/{id}/shoot-day-items": {
+      "get": {
+        "tags": [
+          "Shoot days"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Every shoot day's schedule in the project, in order (for the Stripboard)",
+        "description": "Scenes, meal breaks, company moves and notes on every day, by day and then by their order on the day.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f1c2b8e-5a7d-4c1e-9b2a-6d8f0e4a1c3b"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShootDayItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/shoot-days/{id}/items": {
       "post": {
         "tags": [

@@ -8,8 +8,11 @@ including today's, keeps working and can adopt them when it wants.
 |---|---|---|---|
 | 2026-12-05 | **Project phases**: the dated phases (Development, Pre-production, Shoot, Post, Delivery…) shown as the Overview's timeline. Everyone on the project sees them; company admins change them. Audited. | `project_phases` (migration `20261205000000_project_phases.sql`) | `GET/POST /projects/{id}/phases`, `PATCH/DELETE /phases/{id}` |
 | 2026-12-05 | **Call reminders**: "Remind the N" on the Up next card alerts everyone called that day who hasn't confirmed the latest call sheet (alert kind `call_reminder`, also in alert emails). | `remind_unconfirmed(day)`; alert kind `call_reminder` (migration `20261205010000_call_reminders.sql`) | `POST /shoot-days/{id}/remind` → `{ reminded }`; alerts now include `call_reminder` (opens the day) |
+| 2026-12-05 | **Every day's schedule at once**, for the Stripboard (moves still use the existing add / delete / order routes). | none | `GET /projects/{id}/shoot-day-items` (all schedule rows of all the project's days) |
 
 UI-only pieces (no data change) that another UI may want to copy: the app shell
 (bottom bar, rail, drawer, tabs), global search, quick add, the page + button, the Up next
 card, shoot day rows, the Stripboard (built on the existing shoot day schedules), the
-Element setup and Cost report pages.
+Element setup, Budget setup and Cost report pages, and the Call sheet tab (opens the next day's call sheet).
+
+The cost report link in budget alerts now opens `/projects/{id}/cost-report?report=<account>` (was `/budget?report=`).
