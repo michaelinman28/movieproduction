@@ -16,7 +16,7 @@ Three buttons at the top of Spending switch between **Expenses**, **POs** ([purc
 ## Add an expense
 
 1. Open **Spending** in the project's menu.
-2. Tap **New expense** above the table (the round **+** button on a phone). A blank **New expense** form opens under the table.
+2. Tap the floating **New expense** button at the bottom right. A blank **New expense** form opens under the table.
 3. Fill it in, then tap **Save expense** (**×** closes it without adding anything):
    - **What was it for?**: for example "Gas for the grip truck".
    - **Date**: when it was spent (today to start with).

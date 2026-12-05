@@ -1466,3 +1466,31 @@ a.ov-row:hover, button.ov-row:hover { background: color-mix(in srgb, var(--color
 .dialog-box { position: relative; display: flex; width: 100%; max-width: 40rem; max-height: calc(100dvh - 32px); flex-direction: column; gap: 16px; padding: 24px; border-radius: 28px; background: var(--color-surface-high); box-shadow: var(--shadow-3); }
 @media (max-width: 37.49rem) { .dialog-wrap { padding: 0; } .dialog-box { max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding: 16px; } }
 .switches { display: flex; flex-direction: column; border: 1px solid var(--color-line); border-radius: 16px; padding: 0 16px; }
+
+/* A page's main Add is the floating button only (PageFab): its own button stays in the page,
+   hidden, for the floating one to press. Full screen tables keep their "+ Add" row button. */
+main [data-fab] { display: none !important; }
+.fab { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* A row's form (Material): a title bar with ×, the fields in a grid, Undo / Save at the foot. */
+.item-form { display: flex; flex-direction: column; border: 1px solid var(--color-line); border-radius: 24px; background: var(--color-surface); }
+.item-form-head { display: flex; align-items: flex-start; gap: 8px; padding: 16px 12px 12px 20px; border-bottom: 1px solid var(--color-line); }
+.item-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; padding: 16px; align-items: start; }
+@media (min-width: 48rem) { .item-form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 20px 24px; } }
+.item-form-grid > .col-span-2 { grid-column: span 2 / span 2; }
+.item-form-grid > .col-span-full { grid-column: 1 / -1; }
+.item-form-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--color-line); background: var(--color-surface); border-radius: 0 0 24px 24px; }
+@media (min-width: 40rem) { .item-form-foot { padding: 12px 24px; } }
+
+/* Tasks table (Material): filled status chips, people with their initials. */
+.task-chip { display: inline-block; border-radius: 6px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 22px; background: var(--color-surface-highest); color: var(--color-fg); }
+.task-chip-in_progress { background: #cde5ff; color: #001d36; }
+.task-chip-done { background: var(--color-primary-c); color: var(--color-on-primary-c); }
+.task-chip-blocked { background: var(--color-danger-c); color: #690005; }
+[data-theme="dark"] .task-chip-in_progress { background: #004a77; color: #cde5ff; }
+[data-theme="dark"] .task-chip-blocked { background: #93000a; color: #ffdad6; }
+.cell-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.cell-person i { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-style: normal; font-size: 10px; font-weight: 700; }
+.task-pri-urgent { color: var(--color-danger); font-weight: 600; }
+.lg-btn.tb-tonal { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-weight: 500; }
+.lg-btn.tb-tonal svg { width: 18px; height: 18px; }

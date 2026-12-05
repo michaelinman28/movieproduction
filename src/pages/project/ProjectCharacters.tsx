@@ -254,7 +254,7 @@ export function ProjectCharacters() {
       {!rows.length && !fs.full && (
         <EmptyStart title="No characters yet" help="project/characters" helpLabel="How characters work">
           <p>Each part in the script, who plays them, and the scenes they're in. Cast members' calls on a shoot day come from here.</p>
-          <p>Tap <strong>New character</strong> at the top to fill in the first one. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
+          <p>Tap <strong>New character</strong> (the floating button at the bottom right) to fill in the first one. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && !fs.full && (

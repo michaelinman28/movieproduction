@@ -289,7 +289,7 @@ export function ProjectScenes() {
         <EmptyStart title="No scenes yet" help="project/scenes" helpLabel="How scenes work"
           actions={showScript(project) ? <Link to={`/projects/${projectId}/script`} className="btn btn-secondary">Import the script</Link> : undefined}>
           <p>Scenes are the backbone of the project: shot lists, shoot days, call sheets, characters and elements all hang off them.</p>
-          <p>{showScript(project) ? 'Import the script to build them all at once, or tap' : 'Tap'} <strong>New scene</strong> at the top to fill in the first one.</p>
+          <p>{showScript(project) ? 'Import the script to build them all at once, or tap' : 'Tap'} <strong>New scene</strong> (the floating button at the bottom right) to fill in the first one.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && (

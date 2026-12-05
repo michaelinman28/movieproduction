@@ -10,7 +10,7 @@ Elements are the things a scene needs: props, wardrobe, hair and makeup, set dre
 ## Add an element
 
 1. Open **Elements** in the project's menu.
-2. Tap **New element** at the top of the page (the round **+** button on a phone). A blank **New element** form opens.
+2. Tap the floating **New element** button at the bottom right. A blank **New element** form opens.
 3. Type the name, and pick its category, status, quantity and description if you know them. Tap **Create element** (**Cancel** or **×** closes it without adding anything).
 4. Its full form opens: pick its scenes, character, owner and location, and tap **Save element**.
 

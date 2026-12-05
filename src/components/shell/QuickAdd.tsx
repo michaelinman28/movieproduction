@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '../Icon';
 import { useShellNav } from '../../lib/shellNav';
+import { useDraggableFab } from '../../lib/dragFab';
 
 const ADDS: { page: string; label: string; icon: IconName }[] = [
   { page: 'tasks', label: 'Task', icon: 'checklist' },
@@ -22,6 +23,7 @@ const ADDS: { page: string; label: string; icon: IconName }[] = [
  */
 export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
   const [open, setOpen] = useState(false);
+  const fab = useDraggableFab();
   const nav = useShellNav();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -42,7 +44,7 @@ export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
       {variant === 'rail' ? (
         <button type="button" className="rail-fab" onClick={() => setOpen(true)} aria-label="Quick add" title="Add to this project"><Icon name="add" /></button>
       ) : (
-        <button type="button" className="fab no-print" onClick={() => setOpen(true)} title="Add to this project"><Icon name="add" />Quick add</button>
+        <button type="button" className="fab no-print" onClick={() => setOpen(true)} {...fab}><Icon name="add" />Quick add</button>
       )}
       {open && (
         <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Quick add">

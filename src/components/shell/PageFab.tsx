@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Icon } from '../Icon';
+import { Icon, type IconName } from '../Icon';
+import { useDraggableFab } from '../../lib/dragFab';
 
 /**
  * The page's floating action button (Material's FAB): "+ New task", "+ New scene"… It stands for
  * the page's main Add (the button marked data-fab="<label>"), so it does exactly what that does:
- * it brings the Add box into view and puts the cursor in it (or presses it when there's nothing
- * to type). Hidden while a form is open, in full screen, and on pages with no main Add.
+ * the page's own button is hidden, so this is the only Add. Press and drag it to move it
+ * (useDraggableFab). Hidden while a form is open, in full screen, and on pages with no main Add.
  */
 export function PageFab() {
   const { pathname, search } = useLocation();
   const [label, setLabel] = useState<string | null>(null);
+  const [icon, setIcon] = useState<IconName>('add');
+  const fab = useDraggableFab();
   useEffect(() => {
     const find = () => {
       const b = document.querySelector<HTMLElement>('main [data-fab]');
       const formOpen = !!document.querySelector('main [data-form-for]');
       const full = !!document.querySelector('.budget-full');
       setLabel(b && !formOpen && !full ? b.dataset.fab || 'Add' : null);
+      setIcon((b?.dataset.fabIcon as IconName | undefined) ?? 'add');
     };
     find();
     const mo = new MutationObserver(find);
@@ -32,8 +36,8 @@ export function PageFab() {
   }, [pathname, search]);
   if (!label) return null;
   return (
-    <button type="button" className="fab no-print" onClick={startAdd}>
-      <Icon name="add" />{label}
+    <button type="button" className="fab no-print" onClick={startAdd} {...fab}>
+      <Icon name={icon} />{label}
     </button>
   );
 }

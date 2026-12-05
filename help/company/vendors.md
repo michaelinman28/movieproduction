@@ -16,7 +16,7 @@ It's there while budgeting is on, for company admins and anyone given budget acc
 
 ## Add a vendor
 
-1. Tap **New vendor**. A blank form opens: type the name, and what they supply, the contact, phone, email and address if you know them, then tap **Create vendor**.
+1. Tap the floating **New vendor** button at the bottom right. A blank form opens: type the name, and what they supply, the contact, phone, email and address if you know them, then tap **Create vendor**.
 2. Its full form opens under the table. Fill in or change what you know:
    - **Supplies**: what they supply, such as **Camera rental** or **Catering**. The Supplies column filters by it.
    - **Contact**, **Phone** and **Email**.

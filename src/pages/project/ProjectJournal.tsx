@@ -303,7 +303,7 @@ export function ProjectJournal() {
             <Segmented label="Who sees the new entry" value={newWho} onChange={setNewWho}
               options={[{ value: 'project', label: 'Everyone', icon: 'public' }, { value: 'me', label: 'Only me', icon: 'lock' }, { value: 'some', label: 'Share with…', icon: 'person_add' }]} />
             <span className="flex-1" />
-            <button type="submit" className="btn !w-auto" data-pin data-fab="New entry"><Icon name="send" size={18} />Post</button>
+            <button type="submit" className="btn !w-auto" data-pin><Icon name="send" size={18} />Post</button>
           </div>
         </form>
         {error && <p className="error">{error}</p>}

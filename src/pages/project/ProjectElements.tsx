@@ -281,7 +281,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
         ) : !fs.full && (
           <EmptyStart title="No elements yet" help="project/elements" helpLabel="How elements work">
             <p>Elements are the things the shoot needs: props, wardrobe, vehicles, animals, effects. Each one lists its scenes, so the breakdown sheets and call sheets know what to bring.</p>
-            <p>Tap <strong>New element</strong> at the top to fill in the first one. You can also add them from a scene's form on the Scenes page, or by highlighting the script.</p>
+            <p>Tap <strong>New element</strong> (the floating button at the bottom right) to fill in the first one. You can also add them from a scene's form on the Scenes page, or by highlighting the script.</p>
           </EmptyStart>
         )}
         <div className="flex flex-col gap-4">

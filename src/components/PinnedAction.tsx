@@ -89,7 +89,7 @@ export function PinnedAction() {
       const work = (document.querySelector('main [data-work-area]') ?? document.querySelector('main'))?.getBoundingClientRect();
       if (work) setWorkCenter(Math.round(work.left + work.width / 2));
       let best: { el: HTMLButtonElement; prio: number; dist: number } | null = null;
-      for (const el of document.querySelectorAll<HTMLButtonElement>('main button[data-pin]')) {
+      for (const el of document.querySelectorAll<HTMLButtonElement>('main button[data-pin]:not([data-fab])')) {
         // Hidden buttons (a form that isn't open) never pin.
         if (!el.offsetParent) continue;
         const prio = Number(el.dataset.pin) || 1;

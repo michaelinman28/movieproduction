@@ -26,7 +26,7 @@ You're the company's first admin. Admins add people, create projects and manage 
 
 1. On the company page, under **Projects**, type the project's name and tap **Create project**.
 2. The project opens on its **Overview**. Fill in the logline, status and dates, and tap **Save**.
-3. Open **Team** in the project's menu, tap **Add to team**, pick each person, and tap **Add to project**.
+3. Open **Team** in the project's menu, tap the floating **Add to team** button, pick each person, and tap **Add to project**.
 
 ## 4. Break down the script
 

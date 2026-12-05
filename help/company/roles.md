@@ -19,7 +19,7 @@ Every company gets the same 32 standard film roles, grouped by department: Produ
 
 Company admins add roles their productions need that the standard list doesn't have, such as Drone Operator or Intimacy Coordinator.
 
-1. Tap **+ Custom role** in the department it belongs to (or **New role** at the top, then pick its department, or choose **New department…** to start one).
+1. Tap **+ Custom role** in the department it belongs to (or the floating **New role** button at the bottom right, then pick its department, or choose **New department…** to start one).
 2. Type the role's name, and a description if you like.
 3. Tap **Add role**. It shows as a green chip marked "custom" in its department.
 

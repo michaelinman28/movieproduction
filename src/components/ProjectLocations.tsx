@@ -186,7 +186,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       {!locations.length && !fs.full && (
         <EmptyStart title="No locations yet" help="project/locations" helpLabel="How locations work">
           <p>Where you shoot, with the address and who to call there. Scenes, shoot days and call sheets pick from this list, and each address opens in maps.</p>
-          <p>Tap <strong>New location</strong> at the top to fill in the first one. Mark places you're still scouting as Considering.</p>
+          <p>Tap <strong>New location</strong> (the floating button at the bottom right) to fill in the first one. Mark places you're still scouting as Considering.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && (

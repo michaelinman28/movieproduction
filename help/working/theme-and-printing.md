@@ -21,7 +21,7 @@ In the print screen:
 
 ## Other pages
 
-Other pages print what's on screen. For a list to share, a task summary is often better: tick tasks and tap **Email summary** or **Copy summary**. See [Tasks](/help/project/tasks).
+Other pages print what's on screen. For a list to share, a task summary is often better: tick tasks and tap **Email summary** in the table's toolbar. See [Tasks](/help/project/tasks).
 
 ## The footer
 

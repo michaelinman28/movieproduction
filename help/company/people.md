@@ -9,7 +9,7 @@ Everyone who works with your company is on its **People** list, whether or not t
 
 ## Add someone
 
-1. On the company page, tap **Add person** above the people table.
+1. On the company page, tap the floating **Add person** button at the bottom right.
 2. Type their **Email**.
 3. If they haven't signed up yet, also type their **Name**. Add a **Phone** and **Title** if you like, and tick **Make admin** for anyone who should help run the company.
 4. Tap **Add person**.

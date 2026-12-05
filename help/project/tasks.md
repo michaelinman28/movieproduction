@@ -10,9 +10,11 @@ order: 2
 ## Add a task
 
 1. Open **Tasks** in the project's menu.
-2. Tap **New task** at the top of the page (the round **+ New task** button on a phone). A blank **New task** form opens under the table (on a phone, over the whole screen). From the calendar, its due date starts on the day you picked.
-3. Type the task, and pick who it's assigned to, its due date, category, status and priority if you know them. Tap **Create task** (**Cancel** or **×** closes it without adding anything).
-4. The task's full form opens for sub-tasks, tags, a location and notes. Tap **Save** after any change.
+2. Tap the floating **New task** button at the bottom right. A blank **New task** form opens under the table (on a phone, over the whole screen), with every field a task has. From the calendar, its due date starts on the day you picked.
+3. Type the task and fill in whatever else you know: status, priority, who it's assigned to, what it's a sub-task of, start and due dates, category, location, tags and description. Tap **Create task** (**Cancel** or **×** closes it without adding anything).
+4. The task's form stays open, now with **Sub-tasks** and **Notes**. Tap **Save** after any change.
+
+The floating button can be moved: press and drag it anywhere on the screen. It stays where you leave it, on every page, on this device. A quick tap still adds.
 
 To add a sub-task, open the parent task's form and add it under **Sub-tasks**, or pick its parent in **Sub-task of**.
 
@@ -34,7 +36,7 @@ To add a sub-task, open the parent task's form and add it under **Sub-tasks**, o
 ## Change a task
 
 - **In the table**: tap a dropdown cell (status, priority, person, category) to pick. Double-tap (or double-click) the name, dates, description or tags to type. Table changes save as soon as you finish.
-- **In the form**: select the task, make your changes and tap **Save**. **Undo changes** puts them back.
+- **In the form**: select the task. Its form opens under the table, with its name and **×** (close) at the top, the fields in a grid, and **Undo changes** and **Save** at the bottom, which stay in view as you scroll. Make your changes and tap **Save**; **Undo changes** puts them back. **Sub-tasks**, **Notes**, **Mentioned in**, **Journal** and **History** are under the fields, then **Delete task**.
 
 ## Full screen and Refresh
 
@@ -60,7 +62,7 @@ A task that isn't Done turns red once its due time passes: noon for Morning, 5 P
 
 ## Send a summary
 
-Tick the tasks you want, then tap **Email summary** to email them, listed, to the people they're assigned to (from the app, under your name; see [Emails from the app](/help/working/email)). To pick who it goes to, untick **Address the email to the people assigned** and the button opens your own email app. **Copy summary** copies them to paste anywhere. **Clear ticks** clears the ticks.
+Tick the tasks you want, then tap **Email summary** in the table's toolbar (with nothing ticked, it summarises every task in the list). Tap **Email summary** in the box that opens to email them, listed, to the people they're assigned to (from the app, under your name; see [Emails from the app](/help/working/email)). To pick who it goes to, untick **Address the email to the people assigned** and the button opens your own email app. **Copy summary** copies them to paste anywhere. **Clear ticks** clears the ticks.
 
 ## Delete a task
 

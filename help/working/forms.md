@@ -9,7 +9,7 @@ Selecting a row opens its form under the table (over the whole screen on a phone
 
 ## Adding something new
 
-Every page adds the same way: tap its **New** button at the top (**New scene**, **New element**, **New task**…; on a phone, the round **+** button at the bottom right). A blank form opens where the item's form would (over the whole screen on a phone). Fill in what you know and tap **Create** (**Create scene** and so on); **Cancel** or **×** closes it without adding anything. The new item is then highlighted in the table and its full form opens, for everything else, such as its scenes or notes.
+Every page adds the same way: tap its floating **New** button at the bottom right (**New scene**, **New element**, **New task**…). Press and drag it to move it out of the way; it stays where you leave it on every page. A blank form opens where the item's form would (over the whole screen on a phone). Fill in what you know and tap **Create** (**Create scene** and so on); **Cancel** or **×** closes it without adding anything. The new item is then highlighted in the table and its full form opens, for everything else, such as its scenes or notes.
 
 In [full screen](/help/working/tables#full-screen-and-refresh) there are no forms: **+ Add** adds a row to type in instead.
 

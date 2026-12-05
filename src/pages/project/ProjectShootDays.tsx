@@ -355,7 +355,7 @@ export function ProjectShootDays() {
         <EmptyStart title="No shoot days yet" help="project/shoot-days" helpLabel="How shoot days work">
           {readOnly ? <p>The days of the shoot show here once the crew plans them. Your call for each day is on its call sheet.</p> : <>
             <p>Each day of the shoot: where you are, which scenes you shoot, and who's called when. Each day's call sheet is built from it, ready to send.</p>
-            <p>Tap <strong>New shoot day</strong> at the top to fill in the first one.</p>
+            <p>Tap <strong>New shoot day</strong> (the floating button at the bottom right) to fill in the first one.</p>
           </>}
         </EmptyStart>
       )}
