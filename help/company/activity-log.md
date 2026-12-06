@@ -15,9 +15,13 @@ The Activity log records every add, change and delete across the company and its
 
 ## Reading it
 
-Each line says when, who, what they did and to which item, newest first, with what changed from what to what. Select a line to open that item, if it still exists.
+Each line shows **When**, **Who**, the **Action** (Added, Changed, Deleted…), the **Item** and the **Change**, from what to what, newest first; **What** says which kind of item it was. Tap the item to open it, if it still exists. Type in **Search activity** to find entries by any word.
 
 The log comes a page at a time, with the pager under the table. Filters and search cover the whole log, not just the page you're on: search looks in item names, who did it and the details.
+
+## Feed
+
+Tap **Feed** at the top right to read the log as posts instead: who, when, what they did to which item, and what changed. The feed shows 5 entries at a time and loads 5 more as you scroll to the bottom (or tap **Show more**). **Table** goes back to the table; your choice is remembered on your device.
 
 ## Full screen
 
@@ -38,4 +42,4 @@ Forever. A deleted project's history stays in the log. Nobody can change or dele
 
 ## Clean up the log
 
-While the platform is being set up, admins can remove old entries with **Clean up the log** at the bottom of the page. Pick the project, kind of item and dates, then tap **Remove entries…** and confirm. Each clean-up leaves its own entry saying who removed how many. This tool will be switched off once the log is in real use.
+While the platform is being set up, admins can remove old entries: tap **Setup** at the top of the Activity page, then use **Clean up the log**. Pick the project, kind of item and dates, then tap **Remove entries…** and confirm. Each clean-up leaves its own entry saying who removed how many. This tool will be switched off once the log is in real use.

@@ -102,6 +102,7 @@ export function App() {
             <Route path="task-settings" element={<TaskSettingsPage />} />
             <Route path="vendors" element={<VendorsPage />} />
             <Route path="activity" element={<ActivityPage />} />
+            <Route path="activity/setup" element={<ActivityPage setup />} />
           </Route>
           <Route path="/projects/:projectId" element={<ProjectLayout />}>
             <Route index element={<ProjectOverview />} />
@@ -129,6 +130,7 @@ export function App() {
             <Route path="spending" element={<ProjectSpending />} />
             <Route path="money-in" element={<ProjectMoneyIn />} />
             <Route path="activity" element={<ProjectActivity />} />
+            <Route path="activity/setup" element={<ProjectActivity setup />} />
           </Route>
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/alerts" element={<AlertsPage />} />

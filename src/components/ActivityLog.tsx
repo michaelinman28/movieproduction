@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LatticeGrid, gridEsc, gridLinkHtml } from './LatticeGrid';
+import { Link } from 'react-router-dom';
+import { LatticeGrid, gridEsc, gridLinkHtml, gridPersonHtml } from './LatticeGrid';
+import { Icon } from './Icon';
+import { Segmented } from './Segmented';
+import { TableHint } from './TableHint';
+import { FeedMore, useServerFeed } from '../lib/lazyFeed';
+import { postedWhen } from '../lib/format';
 import { Section } from './Section';
 import { FullScreenTable, useTableFullScreen } from './FullScreenTable';
 import { api, type AuditEntry, type CompanyMember } from '../lib/api';
@@ -14,8 +20,16 @@ interface Row { id: string; at: string; who: string; action: string; kind: strin
  * company admins. The log keeps growing, so the server pages it: the grid's dropdown
  * filters, sort by When and quick search go to the API and cover every entry.
  */
-export function ActivityLog({ companyId, projectId, projects }: {
+/** The tag colour for each action, as the design shows them. */
+const ACTION_TONE: Record<string, string> = { Added: 'ok', Changed: 'info', Deleted: 'bad', 'Cleaned up': 'warn' };
+const actionTag = (label: string) => `<span class="chip-status ${ACTION_TONE[label] ?? ''}">${gridEsc(label)}</span>`;
+
+export function ActivityLog({ companyId, projectId, projects, setup = false, setupPath }: {
   companyId: string;
+  /** The Setup page (Clean up the log) instead of the log. */
+  setup?: boolean;
+  /** Where the heading's Setup button goes. */
+  setupPath?: string;
   /** One project's log; leave out for the whole company. */
   projectId?: string;
   /** The company's projects, for the Project filter and the clean-up tool's project choice (company log only). */
@@ -59,54 +73,121 @@ export function ActivityLog({ companyId, projectId, projects }: {
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen(`mp-${stateId}-full`, { what: 'activity', section: stateId, refresh: reload });
+  // The feed (each entry as a post, loaded 5 at a time) or the table; kept on this device.
+  const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-activity-view') === 'feed' ? 'feed' : 'table'; } catch { return 'table'; } });
+  const setView = (v: 'feed' | 'table') => { setViewState(v); try { localStorage.setItem('mp-activity-view', v); } catch { /* storage unavailable */ } };
   const options = useMemo(() => ({
     rowId: (r: Row) => r.id,
-    toolbar: { quickFilter: true },
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search activity',
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
     groupPanel: false, statusBar: false,
     emptyMessage: 'Nothing logged',
     columns: [
+      // As the design: When, Who, Action, Item, Change (taking the spare width); then What kind of item.
       {
         field: 'at', header: 'When', width: 150, sort: 'desc', filter: false,
         render: ({ data }: { data: Row }) => { const e = byId.current.get(data.id); return e ? gridEsc(friendlyTime(e.at)) : ''; },
       },
-      { field: 'who', header: 'Who', width: 140, filter: 'set', sortable: false, setValues: () => choices.current.who },
-      { field: 'action', header: 'Did', width: 110, filter: 'set', sortable: false, setValues: () => Object.entries(ACTION_LABELS).map(([key, label]) => ({ key, label })) },
       {
-        field: 'kind', header: 'What', width: 140, filter: 'set', sortable: false,
-        setValues: () => Object.entries(KIND_LABELS).map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)),
+        field: 'who', header: 'Who', width: 170, filter: 'set', sortable: false, setValues: () => choices.current.who,
+        render: ({ value }: { value: string }) => (value === 'System' ? gridEsc(value) : gridPersonHtml(value)),
+      },
+      {
+        field: 'action', header: 'Action', width: 120, filter: 'set', sortable: false, setValues: () => Object.entries(ACTION_LABELS).map(([key, label]) => ({ key, label })),
+        render: ({ value }: { value: string }) => actionTag(value),
       },
       {
         field: 'item', header: 'Item', width: 220, wrap: true, filter: false, sortable: false,
         render: ({ data }: { data: Row }) => (data.to ? gridLinkHtml(data.item, data.to, data.title) : gridEsc(data.item)),
       },
-      { field: 'changes', header: 'Details', width: 360, wrap: true, filter: false, sortable: false },
+      { field: 'changes', header: 'Change', width: 360, flex: 1, minWidth: 220, wrap: true, filter: false, sortable: false },
+      {
+        field: 'kind', header: 'What', width: 140, filter: 'set', sortable: false,
+        setValues: () => Object.entries(KIND_LABELS).map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)),
+      },
       ...(projectId ? [] : [{ field: 'project', header: 'Project', width: 160, filter: 'set', sortable: false, setValues: () => choices.current.project }]),
     ],
   }), [projectId]);
 
+  if (setup) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ActivityCleanup companyId={companyId} projectId={projectId} projects={projects} onDone={reload} open />
+        {setupPath && <nav className="flex gap-5 text-sm"><Link to={setupPath.replace(/\/setup$/, '')}>Activity ›</Link></nav>}
+      </div>
+    );
+  }
   if (!loaded) return <p className="text-muted">Loading…</p>;
-  const summary = total ? `${total.toLocaleString()} ${total === 1 ? 'entry' : 'entries'}` : undefined;
+  const count = total ? ` · ${total.toLocaleString()} ${total === 1 ? 'entry' : 'entries'}` : '';
+  const summary = `Who changed what, and when. Only admins see this page.${count}`;
 
   return (
-    <>
-      <Section id={stateId} title="Activity" summary={summary} bodyClassName="flex flex-col gap-2">
-        {error && <p className="error">{error}</p>}
-        <p className="hint">
-          Every add, change and delete{projectId ? ' in this project' : ' in the company and its projects, plus sign-ins'}, and each time a call sheet is opened, newest first.
-          Only company admins can see this. Private journal entries show only that something happened, never what they say. Select an item to open it, if it still exists.
-          Filters and search cover the whole log; the search looks in item names, who did it and details.
-        </p>
-        <FullScreenTable fs={fs} title="Activity" summary={summary} messages={error && <p className="error">{error}</p>}>
+    <Section id={stateId} title="Activity" summary={summary} bodyClassName="flex flex-col gap-2"
+      actions={!fs.full ? <>
+        {total > 0 && (
+          <Segmented label="Show activity as" value={view} onChange={setView}
+            options={[{ value: 'feed', label: 'Feed', icon: 'view_agenda' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        {setupPath && <Link to={setupPath} className="btn btn-secondary !w-auto no-underline" title="Clean up the log"><Icon name="tune" size={18} />Setup</Link>}
+      </> : undefined}>
+      {error && <p className="error">{error}</p>}
+      {view === 'feed' && !fs.full ? (
+        <ActivityFeed fetchPage={fetchPage} companyId={companyId} showProject={!projectId} resetKey={`${companyId}:${projectId ?? ''}`} />
+      ) : <>
+        <TableHint more={<>Every add, change and delete{projectId ? ' in this project' : ' in the company and its projects, plus sign-ins'}, and each time a call sheet is opened. Private journal entries show only that something happened, never what they say. Filters and search cover the whole log; the search looks in item names, who did it and the changes.</>}>
+          Newest first. Tap an item to open it, if it still exists.
+        </TableHint>
+        <FullScreenTable fs={fs} title="Activity" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
           {(t) => (
             <LatticeGrid stateId={stateId} options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
               height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
           )}
         </FullScreenTable>
-      </Section>
-      <ActivityCleanup companyId={companyId} projectId={projectId} projects={projects} onDone={reload} />
-    </>
+      </>}
+    </Section>
+  );
+}
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+
+/** The log as posts, newest first, 5 at a time: more load as you scroll to the bottom. */
+function ActivityFeed({ fetchPage, companyId, showProject, resetKey }: {
+  fetchPage: (r: PageRequest) => Promise<{ items: AuditEntry[]; total: number }>; companyId: string; showProject: boolean; resetKey: string;
+}) {
+  const fetch = useCallback((offset: number, limit: number) => fetchPage({
+    offset, limit, query: { quick: '', sorts: [{ id: 'at', dir: 'desc' }], filters: {} },
+  }), [fetchPage]);
+  const feed = useServerFeed<AuditEntry>(fetch, resetKey);
+  if (!feed.loaded) return <p className="text-muted">Loading…</p>;
+  if (!feed.total) return <p className="text-muted">Nothing logged yet.</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {feed.error && <p className="error">{feed.error}</p>}
+      {feed.items.map((e) => {
+        const link = entryLink(e, companyId);
+        const who = e.actor.name ?? 'Someone';
+        const action = ACTION_LABELS[e.action];
+        const change = changesText(e);
+        return (
+          <article key={e.id} className="card journal-post">
+            <header className="flex items-center gap-3">
+              <span className="avatar-sm" aria-hidden="true">{initials(who)}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <b>{who}</b>
+                <small className="text-muted">{postedWhen(e.at)}{showProject && e.project_name ? ` · ${e.project_name}` : ''}</small>
+              </span>
+              <span className={`chip-status ${ACTION_TONE[action] ?? ''}`}>{action}</span>
+            </header>
+            <p className="m-0">
+              {kindLabel(e.kind).replace(/^./, (c) => c.toUpperCase())}: {link ? <Link to={link.to} title={link.title}>{itemText(e)}</Link> : itemText(e)}
+            </p>
+            {change && <p className="m-0 text-sm text-muted">{change}</p>}
+          </article>
+        );
+      })}
+      <FeedMore sentinel={feed.sentinel} hasMore={feed.hasMore} loading={feed.loading} onMore={feed.more} shown={feed.items.length} total={feed.total} />
+    </div>
   );
 }
 
@@ -116,8 +197,8 @@ type Choice = { key: string; label: string };
  * Temporary: lets admins remove log entries while the platform is being set up.
  * Each clean-up leaves its own entry, which is never removed.
  */
-function ActivityCleanup({ companyId, projectId, projects, onDone }: {
-  companyId: string; projectId?: string; projects?: { id: string; name: string }[]; onDone: () => void;
+function ActivityCleanup({ companyId, projectId, projects, onDone, open = false }: {
+  companyId: string; projectId?: string; projects?: { id: string; name: string }[]; onDone: () => void; open?: boolean;
 }) {
   const [project, setProject] = useState(projectId ?? '');
   const [kind, setKind] = useState('');
@@ -151,7 +232,7 @@ function ActivityCleanup({ companyId, projectId, projects, onDone }: {
   ].filter(Boolean).join(' ');
 
   return (
-    <Section id="activity.cleanup" title="Clean up the log" summary="Temporary" defaultCollapsed bodyClassName="flex flex-col gap-3">
+    <Section id="activity.cleanup" title="Clean up the log" summary="Temporary" defaultCollapsed={!open} bodyClassName="flex flex-col gap-3">
       <p className="hint">
         For tidying up while the platform is being set up. This tool will be switched off once the log is in real use, so entries can't be removed.
         Removing entries can't be undone. Each clean-up adds its own entry saying who removed how many, and those stay.
