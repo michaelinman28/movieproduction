@@ -24,7 +24,7 @@ const FORMAT_NAMES = { fdx: 'Final Draft', fountain: 'Fountain', pdf: 'PDF', doc
  * the import wizard (which builds the scenes and characters), and admins and crew read
  * it here with each scene's breakdown beside it.
  */
-export function ProjectScript() {
+export function ProjectScript({ setup = false }: { setup?: boolean } = {}) {
   const { project, projectId, isAdmin, reloadLocations } = useProject();
   // The Script heading's Add a note: open the section if folded, then the notes window.
   // Notes float over the script on iPads and computers; phones add them in the scene card.
@@ -174,6 +174,49 @@ export function ProjectScript() {
   const revisedCount = lines.filter((l) => l.revised).length;
   // The scenes the script's headings are linked to.
   const scriptScenes = new Set(lines.filter((l) => l.kind === 'heading' && l.scene_id).map((l) => l.scene_id!));
+  // Script setup (the heading's Setup button): every draft, its revision colour, and deleting drafts or the script.
+  if (setup) {
+    return (
+      <div className="flex flex-col gap-4">
+        {error && <p className="error">{error}</p>}
+        {notice && <p className="notice">{notice}</p>}
+        {done.length ? (
+        <div id="script-drafts" className="scroll-mt-24">
+        <Section id="project.script.drafts" title="Drafts and revision colours" summary={`${done.length} ${done.length === 1 ? 'draft' : 'drafts'}`} bodyClassName="flex flex-col gap-3">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {done.map((v) => (
+              <li key={v.id} className="flex flex-col gap-1 rounded-lg border border-line p-3 sm:flex-row sm:items-center sm:gap-3">
+                <span className="min-w-0 flex-1">
+                  {v.color && <span className="color-chip revision-chip" style={{ background: revisionPaper(v.color) ?? undefined }} title={`${revisionLabel(v.color)} pages`} aria-hidden="true" />}
+                  <span className="font-semibold">{v.label}</span>{v.is_current && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-strong">Showing</span>}
+                  <span className="block text-sm text-muted">{FORMAT_NAMES[v.format]}{v.file_name ? ` · ${v.file_name}` : ''} · imported {longDate(v.created_at.slice(0, 10))}</span>
+                </span>
+                {isAdmin && (
+                  <label className="label sm:w-40">Revision color
+                    <select className="field" value={v.color ?? ''} onChange={(e) => setColor(v, (e.target.value || null) as ScriptColor | null)}>
+                      <option value="">None</option>
+                      {REVISION_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                {isAdmin && !v.is_current && <button type="button" className="btn btn-danger sm:self-end" onClick={() => removeDraft(v)}>Delete draft</button>}
+              </li>
+            ))}
+          </ul>
+          {isAdmin && !importing && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button type="button" className="btn btn-danger sm:ml-auto" onClick={removeScript}>Delete script</button>
+            </div>
+          )}
+          {isAdmin && <p className="hint m-0">A new draft matches scenes by number and characters by name, so the links you've made stay, and the highlights carry over. The file you pick is read on your device and isn't kept.</p>}
+        </Section>
+        </div>
+        ) : <p className="text-muted">No script imported yet.</p>}
+        <nav className="flex gap-5 text-sm"><Link to={`/projects/${projectId}/script`}>Script ›</Link></nav>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="error">{error}</p>}
@@ -201,6 +244,7 @@ export function ProjectScript() {
           actions={<>
             {isAdmin && !importing && <button type="button" className="btn btn-tonal !w-auto" onClick={() => setStarting(true)}><Icon name="upload_file" size={20} />Import new draft</button>}
             <Link to={`/projects/${projectId}/breakdown`} className="btn btn-secondary !w-auto no-underline"><Icon name="description" size={20} />Breakdown sheets</Link>
+            {isAdmin && <Link to={`/projects/${projectId}/script/setup`} className="btn btn-secondary !w-auto no-underline" title="Drafts, revision colours and deleting the script"><Icon name="tune" size={20} />Setup</Link>}
             <button type="button" className="icon-btn" onClick={() => refreshing(load)} title="Refresh: load the latest script, highlights and notes" aria-label="Refresh"><Icon name="refresh" size={22} /></button>
           </>}>
           <ScriptReader lines={lines} versionId={current.id} projectId={projectId} scenes={scenes} tags={tags} passes={passes} canTag onChanged={afterTag}
@@ -210,7 +254,7 @@ export function ProjectScript() {
               <Menu label="Drafts" align="left" buttonClass="chip chip-on" title="The draft you're reading, its revision colour and the other drafts"
                 button={<><Icon name="history_edu" size={18} />{current.label}{current.color && <> · <span className="rev-dot" style={{ background: revisionPaper(current.color) ?? undefined }} />{revisionLabel(current.color)}</>}<Icon name="arrow_drop_down" size={18} /></>}>
                 {earlier.map((v) => <MenuItem key={v.id} onSelect={() => { setCompareId(v.id); setComparing(true); }} hint={`${FORMAT_NAMES[v.format]} · imported ${longDate(v.created_at.slice(0, 10))}`}>Compare with {v.label}</MenuItem>)}
-                <MenuItem onSelect={() => { openSection('project.script.drafts'); window.setTimeout(() => document.getElementById('script-drafts')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>Drafts and revision colours</MenuItem>
+                {isAdmin && <Link to={`/projects/${projectId}/script/setup`} role="menuitem" className="menu-item no-underline">Drafts and revision colours</Link>}
                 {isAdmin && !importing && <MenuItem onSelect={() => setStarting(true)}>Import a new draft</MenuItem>}
               </Menu>
               {compareWith && (
@@ -229,40 +273,6 @@ export function ProjectScript() {
       {current && (
         <div id="script-sets" className="scroll-mt-24">
           <ScriptSets projectId={projectId} scenes={scenes.filter((s) => scriptScenes.has(s.id))} locations={locations} onChanged={afterTag} />
-        </div>
-      )}
-      {done.length > 0 && (
-        <div id="script-drafts" className="scroll-mt-24">
-        <Section id="project.script.drafts" title="Drafts" summary={done.length} defaultCollapsed bodyClassName="flex flex-col gap-3">
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {done.map((v) => (
-              <li key={v.id} className="flex flex-col gap-1 rounded-lg border border-line p-3 sm:flex-row sm:items-center sm:gap-3">
-                <span className="min-w-0 flex-1">
-                  {v.color && <span className="color-chip revision-chip" style={{ background: revisionPaper(v.color) ?? undefined }} title={`${revisionLabel(v.color)} pages`} aria-hidden="true" />}
-                  <span className="font-semibold">{v.label}</span>{v.is_current && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-strong">Showing</span>}
-                  <span className="block text-sm text-muted">{FORMAT_NAMES[v.format]}{v.file_name ? ` · ${v.file_name}` : ''} · imported {longDate(v.created_at.slice(0, 10))}</span>
-                </span>
-                {!v.is_current && <button type="button" className="btn btn-secondary sm:self-end" onClick={() => { setCompareId(v.id); setComparing(true); document.getElementById('project.script')?.scrollIntoView({ behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Compare</button>}
-                {isAdmin && (
-                  <label className="label sm:w-40">Revision color
-                    <select className="field" value={v.color ?? ''} onChange={(e) => setColor(v, (e.target.value || null) as ScriptColor | null)}>
-                      <option value="">None</option>
-                      {REVISION_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                    </select>
-                  </label>
-                )}
-                {isAdmin && !v.is_current && <button type="button" className="btn btn-danger sm:self-end" onClick={() => removeDraft(v)}>Delete draft</button>}
-              </li>
-            ))}
-          </ul>
-          {isAdmin && !importing && (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <button type="button" className="btn btn-secondary" onClick={() => setStarting(true)}>Import a new draft</button>
-              <button type="button" className="btn btn-danger sm:ml-auto" onClick={removeScript}>Delete script</button>
-            </div>
-          )}
-          {isAdmin && <p className="hint m-0">A new draft matches scenes by number and characters by name, so the links you've made stay, and the highlights carry over. The file you pick is read on your device and isn't kept.</p>}
-        </Section>
         </div>
       )}
     </div>

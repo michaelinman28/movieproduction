@@ -177,7 +177,7 @@ When the script changes, a company admin taps **Import new draft** at the top of
 
 ### Revision colors
 
-Each draft has a revision color, in the order productions use: **White** for the first draft, then **Blue**, **Pink**, **Yellow**, **Green**, **Goldenrod**, **Buff**, **Salmon** and **Cherry** (after Cherry it starts again at White, which you can name "Double White"). When you import a new draft, **Revision color** starts at the color after the draft that's showing, and the **Draft name** follows it ("Pink revision") until you type your own. The draft chip above the script shows the colour of the draft you're reading. **Drafts** (at the bottom of the page, folded; or **Drafts and revision colours** in the draft chip's list) lists every draft with its colour, and company admins can change it there.
+Each draft has a revision color, in the order productions use: **White** for the first draft, then **Blue**, **Pink**, **Yellow**, **Green**, **Goldenrod**, **Buff**, **Salmon** and **Cherry** (after Cherry it starts again at White, which you can name "Double White"). When you import a new draft, **Revision color** starts at the color after the draft that's showing, and the **Draft name** follows it ("Pink revision") until you type your own. The draft chip above the script shows the colour of the draft you're reading. Company admins tap **Setup** at the top of the page (or **Drafts and revision colours** in the draft chip's list) to open **Script setup**, which lists every draft with its colour; change a draft's colour there.
 
 ### Changed lines
 
@@ -203,9 +203,11 @@ The message at the top of the page says how many carried over and lists any that
 
 ### See what changed
 
-Tap **Compare with Draft 3** (the draft before) above the script, or tap the draft chip and pick **Compare with** any earlier draft (or tap **Compare** beside a draft under **Drafts**). The script turns into a marked-up copy of what changed: words cut are struck through in red, words added are underlined in green, and a cut scene shows as struck through and **OMITTED**. Only the scenes that changed are shown. The right-hand card lists the scenes **Changed**, **Added** and **Cut**; tap a scene number to go to it. Tap the **Compare** chip again to go back to the script with its highlights.
+Tap **Compare with Draft 3** (the draft before) above the script, or tap the draft chip and pick **Compare with** any earlier draft. The script turns into a marked-up copy of what changed: words cut are struck through in red, words added are underlined in green, and a cut scene shows as struck through and **OMITTED**. Only the scenes that changed are shown. The right-hand card lists the scenes **Changed**, **Added** and **Cut**; tap a scene number to go to it. Tap the **Compare** chip again to go back to the script with its highlights.
 
-- **Delete draft** (under **Drafts**) removes an older draft.
+On **Script setup** (company admins):
+
+- **Delete draft** removes an older draft.
 - **Delete script** removes every draft. The scenes and characters the import made stay.
 
 ## Who can do what

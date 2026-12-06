@@ -51,7 +51,7 @@ export function findHere(hubs: NavHub[], pathname: string) {
 }
 
 /** Pages inside a page (a setup page, the Breakdown sheets): their own title, shown in the top bar and as the page heading. */
-const SUB_TITLES: [string, string][] = [['/elements/setup', 'Element setup'], ['/team/setup', 'Team setup'], ['/activity/setup', 'Activity setup'], ['/budget/setup', 'Budget setup'], ['/budget/top-sheet', 'Top sheet'], ['/breakdown', 'Breakdown sheets']];
+const SUB_TITLES: [string, string][] = [['/elements/setup', 'Element setup'], ['/team/setup', 'Team setup'], ['/activity/setup', 'Activity setup'], ['/script/setup', 'Script setup'], ['/budget/setup', 'Budget setup'], ['/budget/top-sheet', 'Top sheet'], ['/breakdown', 'Breakdown sheets']];
 export function subPageTitle(pathname: string) {
   const p = pathname.replace(/\/$/, '');
   if (/\/shoot-day\/[^/]+$/.test(p)) return 'Shoot day';

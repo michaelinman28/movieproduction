@@ -110,6 +110,7 @@ export function App() {
             <Route path="scenes" element={<ProjectScenes />} />
             <Route path="characters" element={<ProjectCharacters />} />
             <Route path="script" element={<ProjectScript />} />
+            <Route path="script/setup" element={<ProjectScript setup />} />
             <Route path="breakdown" element={<ProjectBreakdown />} />
             <Route path="elements" element={<ProjectElements />} />
             <Route path="elements/setup" element={<ProjectElements setup />} />
