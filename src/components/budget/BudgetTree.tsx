@@ -1,4 +1,4 @@
-import { tappedRowId } from '../../lib/gridRegistry';
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import type React from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -1062,7 +1062,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       {/* Import CSV's file picker (its button is in the table's toolbar). */}
       {linesEditable && <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />}
-      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown}
+      <div ref={(el) => { tableRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown}
         onPointerUp={(e) => { if (!full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }} onClick={(e) => {
           const t = e.target as HTMLElement;
           const m = t.closest<HTMLElement>('[data-budget-mode]')?.dataset.budgetMode as Mode | undefined;

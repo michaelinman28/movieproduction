@@ -1,4 +1,4 @@
-import { tappedRowId } from '../../lib/gridRegistry';
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { EmptyStart } from '../../components/EmptyStart';
 import { helpUrl } from '../../components/HelpLink';
@@ -498,7 +498,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       )}
       <FullScreenTable fs={fs} title="Funding sources" summary={summary} messages={messages}>
         {(t) => (
-          <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
+          <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} onMouseDownCapture={onTableDown}
             onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('[data-open-payments],[data-source-delete]')) { e.preventDefault(); return; }

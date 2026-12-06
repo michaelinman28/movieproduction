@@ -1,4 +1,4 @@
-import { tappedRowId } from '../../lib/gridRegistry';
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { Icon } from '../../components/Icon';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../../components/FullScreenTable';
@@ -596,7 +596,7 @@ export function ProjectSpending() {
             Tap an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
-        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
+        <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
           onPointerUp={(e) => { if (!full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('[data-expense-delete]')) { e.preventDefault(); return; }

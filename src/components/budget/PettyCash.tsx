@@ -1,4 +1,4 @@
-import { tappedRowId } from '../../lib/gridRegistry';
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FormTitle } from '../FormTitle';
@@ -258,7 +258,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
       )}
       {!cards && <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
         {(t) => (
-          <div ref={tableBoxRef}
+          <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }}
             onPointerUp={(e) => { if (fs.full) return; const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); }}>
             <LatticeGrid stateId="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}

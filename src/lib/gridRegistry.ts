@@ -15,7 +15,18 @@ interface GridInternals {
 }
 
 const grids = new WeakMap<Element, GridInternals>();
-export const registerGrid = (box: Element, grid: unknown) => grids.set(box, grid as GridInternals);
+const boxes = new WeakMap<GridInternals, Element>();
+export const registerGrid = (box: Element, grid: unknown) => { grids.set(box, grid as GridInternals); boxes.set(grid as GridInternals, box); };
+
+// Tables that open a row's form from a tap (tappedRowId) rather than from lattice's selection
+// (Budget, Spending, Money in) give the box around the table `ref={rowOpener(open)}`, so the
+// pinned bar's ‹ › can open the row before or after too.
+const openers = new WeakMap<Element, (id: string) => void>();
+export const rowOpener = (open: (id: string) => void) => (el: HTMLElement | null) => { if (el) openers.set(el, open); };
+function openerFor(grid: GridInternals) {
+  for (let at: Element | null = boxes.get(grid) ?? null; at; at = at.parentElement) { const o = openers.get(at); if (o) return o; }
+  return null;
+}
 export const unregisterGrid = (box: Element) => grids.delete(box);
 
 /** The table whose row a form (`[data-form-for]`) belongs to: the nearest one before it, outside it. */
@@ -48,6 +59,9 @@ export function selectRow(grid: GridInternals, r: number) {
   if (!e) return;
   const c = Math.max(0, grid.visible?.findIndex((col) => !col.special || col.special === 'group') ?? 0);
   grid.ensureVisible?.(r, c);
+  const open = openerFor(grid);
+  const id = e.node?.data?.id;
+  if (open && id != null) { grid._setRange?.({ r, c }, { r, c }); open(String(id)); return; }
   // A table with one selected row opens its form from the selection; others (Tasks) follow the focused cell.
   if (grid.o?.selection === 'single') grid._toggleSelectEntry?.(e, r, false, true);
   grid._setRange?.({ r, c }, { r, c });
@@ -101,7 +115,8 @@ if (typeof document !== 'undefined') {
     touch = e.pointerType === 'mouse' ? { el: null, at: 0 } : { el: e.target as Element | null, at: Date.now() };
   }, true);
   const ghost = (e: Event) => {
-    if (!touch.el || Date.now() - touch.at > 1000) return;
+    // Only the browser's own events: the pinned bar's buttons press the form's Save and × with click().
+    if (!e.isTrusted || !touch.el || Date.now() - touch.at > 1000) return;
     const t = e.target as Node | null;
     if (!t || touch.el === t || touch.el.contains(t) || (t instanceof Element && t.contains(touch.el))) return;
     const form = t instanceof Element ? t.closest('[data-form-for]') : null;

@@ -1,4 +1,4 @@
-import { tappedRowId } from '../../lib/gridRegistry';
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -409,7 +409,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
             Tap a purchase order to see it, {isManager ? 'approve it, ' : ''}print it or add an expense against it.
           </TableHint>
         )}
-        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}
+        <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}
           onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}>
           <LatticeGrid stateId="project.spending.pos" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, fs.screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 480)}
