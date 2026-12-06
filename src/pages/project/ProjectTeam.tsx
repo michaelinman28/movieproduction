@@ -1,6 +1,7 @@
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { Icon } from '../../components/Icon';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
+import { Segmented } from '../../components/Segmented';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { Link } from 'react-router-dom';
@@ -91,6 +92,9 @@ export function ProjectTeam() {
 
   // Add people (the floating button) opens a blank form with every field a person's form has.
   const [adding, setAdding] = useState(false);
+  // Cards or the table (the design's default), like the Characters page; kept on this device.
+  const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-team-view') === 'cards' ? 'cards' : 'table'; } catch { return 'table'; } });
+  const setView = (v: 'cards' | 'table') => { setViewState(v); try { localStorage.setItem('mp-team-view', v); } catch { /* storage unavailable */ } };
   function startAdd() {
     if (!confirmDiscard()) return;
     fs.setFull(false);
@@ -230,7 +234,31 @@ export function ProjectTeam() {
           {isAdmin && <button type="button" className="btn gap-2 !w-auto" data-fab="Add people" data-fab-icon="person_add" onClick={startAdd}><Icon name="person_add" size={18} />Add people</button>}
         </>}>
         {/* The form opens under the table, which keeps the full width. */}
+        {teamRows.length > 0 && !fs.full && (
+          <Segmented label="Show the team as" value={view} onChange={setView} className="mb-3 self-start"
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
         <div className="flex flex-col gap-4">
+          {view === 'cards' && !fs.full && teamRows.length > 0 && (
+            <div className="char-cards">
+              {teamRows.map((r) => (
+                <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
+                  onClick={() => { if (selectedId !== r.id && confirmDiscard()) opened(r.id); }}>
+                  <span className="top">
+                    <span className="avatar-lg" aria-hidden="true">{initialsOf(r.name)}</span>
+                    <span className="min-w-0"><b>{r.name}{r.id === me ? ' (you)' : ''}</b>
+                      <small>{r.roles || 'No project role yet'}</small></span>
+                  </span>
+                  {(r.dept || r.plays) && <span className="desc">{[r.dept, r.plays && `Plays ${r.plays}`].filter(Boolean).join(' · ')}</span>}
+                  <span className="stats">
+                    {r.phone && <span className="inline-flex items-center gap-1"><Icon name="call" size={16} />{r.phone}</span>}
+                    <span className={`chip-status ${SIGN_IN_CLASS[r.signin] ?? ''}`}>{r.signin}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(view === 'table' || fs.full) && (
           <FullScreenTable fs={fs} title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
             <LatticeGrid
@@ -243,6 +271,7 @@ export function ProjectTeam() {
             />
             )}
           </FullScreenTable>
+          )}
           {pickAt && fs.full && (
             <PickManyMenu single rect={pickAt} choices={available.map((a) => ({ id: a.id, name: a.name }))} selected={[]}
               done={(ids) => { setPickAt(null); if (ids?.[0]) void assignPerson(ids[0]); }} />

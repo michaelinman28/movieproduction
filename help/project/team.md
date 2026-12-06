@@ -23,6 +23,10 @@ At the top right of Team, **Roles** opens the company's roles, and **Invite all 
 
 Tap the **Full screen** icon at the right of the Team table's toolbar to see just the table. There, admins tap **+ Add to project** to open a list of company members who aren't on the project yet: type to search, then tap a name. The button is hidden when everyone is already on the project. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 
+## Cards or table
+
+Tap **Cards** or **Table** above the list to switch views; your choice is remembered on your device. Each card shows the person's roles, department, the characters they play, their phone and whether they've signed in. Tap a card to open their form.
+
 ## The table
 
 The table lists each person's **Name**, **Project roles**, **Department** (from their roles), the characters they play, **Phone**, **Email** and **Sign-in**: **Joined** once they've signed up, **Invited** once an invite was sent from the app, or **No login**. Nickname, dietary needs, allergy and the date they were assigned are under **Columns**. Type in **Search people** to find someone.
