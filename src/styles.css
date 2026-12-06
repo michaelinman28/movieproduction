@@ -1029,7 +1029,8 @@ a.mention:hover { text-decoration: underline; }
 .bdv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); border-top: 1px solid var(--color-line); }
 .bdv-box { min-width: 0; border-right: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
 .bdv-h { padding: 8px 12px; border-top: 4px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--color-surface)); font-size: 14px; font-weight: 600; }
-.bdv-box ul { margin: 0; padding: 8px 12px 12px 28px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.bdv-box ul { margin: 0; padding: 8px 12px 12px 28px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; list-style: disc; }
+@media (min-width: 64rem) { .bdv-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .bdv-box li a { color: inherit; }
 .bdv-foot { display: flex; justify-content: flex-end; padding: 4px 12px; }
 /* Comparing drafts: words cut struck through in red, words added underlined in green. */
