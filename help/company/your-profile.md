@@ -41,7 +41,7 @@ Under **Alerts**, a switch for each kind of alert: **Mentions**, **Tasks given t
 
 ## Light or dark
 
-Under **Appearance**, tap **Light**, **Dark** or **Device** (follow your iPad's or phone's own setting). The moon or sun at the top of every page switches too.
+Under **Appearance**, tap **Light**, **Dark** or **Device** (follow your iPad's or phone's own setting). The **Switch to dark mode** (or light mode) item in the account menu at the top right switches too.
 
 ## What admins can change
 

@@ -4,7 +4,6 @@ import { Icon } from '../Icon';
 import { findHere, subPageTitle, lastShellNav, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
 import { AlertBell } from '../AlertBell';
 import { HeaderAccount } from '../HeaderAccount';
-import { useTheme } from '../../lib/theme';
 import { GlobalSearch } from './GlobalSearch';
 import { QuickAdd } from './QuickAdd';
 
@@ -16,7 +15,7 @@ const FOLD_KEY = 'mp-nav-folded';
 const readFolded = (): string[] => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); } catch { return []; } };
 
 /**
- * The app's frame (Material 3): a top app bar (title, search, light/dark, Alerts, account) with the
+ * The app's frame (Material 3): a top app bar (title, search, Help, Alerts, account; light/dark is in the account menu) with the
  * area's tabs under it, and the project's five areas in a bottom bar on phones (under 600px), a nav
  * rail on iPads (600-1099px) and a full drawer from 1100px (which can be collapsed to the rail).
  * Phones and the rail open the full drawer as a sheet from the menu button.
@@ -72,8 +71,6 @@ function TopBar({ email, nav, here, account, drawer, onMenu }: { email: string |
   const { pathname } = useLocation();
   // On a company page: the company's name over the page's name, like a project page.
   const companyPage = nav && !here ? [...(nav.company ?? [])].sort((a, b) => b.to.length - a.to.length).find((p) => (p.end ? pathname.replace(/\/$/, '') === p.to : pathname.startsWith(p.to))) ?? null : null;
-  const { theme, setChoice } = useTheme();
-  const dark = theme === 'dark';
   const tabs = here && here.hub.pages.length > 1 ? here.hub.pages : null;
   // The header's height, for a form opened as a full-screen sheet on a phone to sit under it (--header-h).
   const headerRef = useRef<HTMLElement>(null);
@@ -131,9 +128,7 @@ function TopBar({ email, nav, here, account, drawer, onMenu }: { email: string |
           )}
         </Link>
         {nav && <GlobalSearch />}
-        <button type="button" className="icon-btn" onClick={() => setChoice(dark ? 'light' : 'dark')} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
-          <Icon name={dark ? 'light_mode' : 'dark_mode'} />
-        </button>
+        <Link to="/help" className="icon-btn" data-no-back aria-label="Help" title="Help"><Icon name="help" /></Link>
         <AlertBell />
         <HeaderAccount email={email} />
       </div>
