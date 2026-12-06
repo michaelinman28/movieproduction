@@ -1,3 +1,4 @@
+import { useDragOrder } from '../../lib/dragOrder';
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { FormClose } from '../../components/FormTitle';
 import { Link } from 'react-router-dom';
@@ -748,27 +749,8 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
       {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
         {view === 'cards' && !fs.full && rows.length > 0 && (
-          <div className="char-cards">
-            {shots.map((sh, i) => (
-              <div key={sh.id} role="button" tabIndex={0} className={`card char-card cursor-pointer ${selectedId === sh.id ? 'on' : ''} ${sh.done ? 'opacity-70' : ''}`} aria-pressed={selectedId === sh.id}
-                onClick={() => { if (selectedId !== sh.id && confirmDiscard()) { setSelectedId(sh.id); scrollToForm(sh.id); } }}
-                onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); if (selectedId !== sh.id && confirmDiscard()) { setSelectedId(sh.id); scrollToForm(sh.id); } } }}>
-                <span className="top">
-                  <span className="badge" style={{ background: sh.done ? 'var(--color-accent)' : '#5f6b62' }}>{i + 1}</span>
-                  <span className="min-w-0 flex-1"><b className={sh.done ? 'line-through' : ''}>{sh.description}</b>
-                    <small>{[sh.size, sh.angle, sh.movement, sh.lens].filter(Boolean).join(' · ') || 'No size or angle yet'}</small></span>
-                  <label className="check shrink-0 text-sm" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" checked={sh.done} aria-label={`Shot ${i + 1} done`} onChange={(e) => run(() => api.updateShot(sh.id, { done: e.target.checked }))} />Done
-                  </label>
-                </span>
-                {sh.notes && <span className="desc">{notePlain(sh.notes)}</span>}
-                <span className="stats">
-                  {sh.est_minutes != null && <span><b>{sh.est_minutes}</b>min</span>}
-                  {sh.equipment && <span>{sh.equipment}</span>}
-                </span>
-              </div>
-            ))}
-          </div>
+          <ShotCards shots={shots} selectedId={selectedId} run={run} onOrder={(ids) => run(() => api.orderShots(scene.id, ids))}
+            onOpen={(id) => { if (selectedId !== id && confirmDiscard()) { setSelectedId(id); scrollToForm(id); } }} />
         )}
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title={`Shot list, scene ${scene.number}`} summary={summary} messages={error && <p className="error">{error}</p>}>
@@ -786,8 +768,52 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
         )}
         {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
-      {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{view === 'table' ? ' Drag the handle at the left of a row to change the shooting order.' : ' Tap a shot to change it; reorder shots in the Table.'}</p>}
+      {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{` Drag the handle at the left of a ${view === 'table' ? 'row' : 'card'} to change the shooting order; the shot numbers follow.`}{view === 'cards' ? ' Tap a shot to change it.' : ''}</p>}
     </Section>
+  );
+}
+
+/**
+ * A scene's shots as cards, in shooting order. Drag a card by its handle (finger, pen or
+ * mouse) to move it; the new order saves when you let go and the numbers follow. On a
+ * keyboard, the handle's up and down arrow keys move it one place. Tap a card to open it.
+ */
+function ShotCards({ shots, selectedId, run, onOpen, onOrder }: {
+  shots: Shot[]; selectedId: string | null; run: Run; onOpen: (id: string) => void; onOrder: (ids: string[]) => Promise<unknown>;
+}) {
+  const { order, drag, listRef, handle } = useDragOrder(shots.map((s) => s.id), onOrder);
+  const byId = new Map(shots.map((s) => [s.id, s]));
+  return (
+    <ol ref={listRef} className="char-cards shot-cards" aria-label="Shots, in shooting order">
+      {order.map((id, i) => {
+        const sh = byId.get(id);
+        if (!sh) return null;
+        return (
+          <li key={id} className={`card char-card shot-card ${selectedId === id ? 'on' : ''} ${drag === id ? 'dragging' : ''} ${sh.done ? 'is-done' : ''}`}>
+            <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move shot ${i + 1} (drag, or use the up and down arrow keys)`} title="Drag to move">
+              <Icon name="drag_indicator" />
+            </button>
+            <div role="button" tabIndex={0} className="shot-body" aria-pressed={selectedId === id}
+              onClick={() => onOpen(id)}
+              onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(id); } }}>
+              <span className="top">
+                <span className="badge" style={{ background: sh.done ? 'var(--color-accent)' : '#5f6b62' }}>{i + 1}</span>
+                <span className="min-w-0 flex-1"><b className={sh.done ? 'line-through' : ''}>{sh.description}</b>
+                  <small>{[sh.size, sh.angle, sh.movement, sh.lens].filter(Boolean).join(' · ') || 'No size or angle yet'}</small></span>
+                <label className="check shrink-0 text-sm" onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" checked={sh.done} aria-label={`Shot ${i + 1} done`} onChange={(e) => run(() => api.updateShot(sh.id, { done: e.target.checked }))} />Done
+                </label>
+              </span>
+              {sh.notes && <span className="desc">{notePlain(sh.notes)}</span>}
+              {(sh.est_minutes != null || sh.equipment) && <span className="stats">
+                {sh.est_minutes != null && <span><b>{sh.est_minutes}</b>min</span>}
+                {sh.equipment && <span>{sh.equipment}</span>}
+              </span>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
