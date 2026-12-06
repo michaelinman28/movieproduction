@@ -619,6 +619,8 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
   const [shots, setShots] = useState<Shot[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newShot, setNewShot] = useState('');
+  // Cards or the table; opens on the cards every time (Michael, 2026-12-06).
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<LatticeGridInstance<ShotRow> | null>(null);
@@ -732,7 +734,11 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
   const summary = shots.length ? `${done} of ${shots.length} done${minutes ? `, about ${minutesLabel(minutes)}` : ''}` : undefined;
 
   return (
-    <Section id="project.scenes.shots" title="Shot list" level="h4" summary={summary}>
+    <Section id="project.scenes.shots" title="Shot list" level="h4" summary={summary}
+      actions={rows.length > 0 && !fs.full ? (
+        <Segmented label="Show shots as" value={view} onChange={setView}
+          options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+      ) : undefined}>
       <form className="form-row mb-2" onSubmit={add}>
         <input className="field" placeholder="New shot, e.g. Wide of diner, Maya enters" aria-label="New shot" value={newShot} maxLength={500}
           onChange={(e) => setNewShot(e.target.value)} required />
@@ -740,6 +746,30 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
       </form>
       {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
+        {view === 'cards' && !fs.full && rows.length > 0 && (
+          <div className="char-cards">
+            {shots.map((sh, i) => (
+              <div key={sh.id} role="button" tabIndex={0} className={`card char-card cursor-pointer ${selectedId === sh.id ? 'on' : ''} ${sh.done ? 'opacity-70' : ''}`} aria-pressed={selectedId === sh.id}
+                onClick={() => { if (selectedId !== sh.id && confirmDiscard()) { setSelectedId(sh.id); scrollToForm(sh.id); } }}
+                onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); if (selectedId !== sh.id && confirmDiscard()) { setSelectedId(sh.id); scrollToForm(sh.id); } } }}>
+                <span className="top">
+                  <span className="badge" style={{ background: sh.done ? 'var(--color-accent)' : '#5f6b62' }}>{i + 1}</span>
+                  <span className="min-w-0 flex-1"><b className={sh.done ? 'line-through' : ''}>{sh.description}</b>
+                    <small>{[sh.size, sh.angle, sh.movement, sh.lens].filter(Boolean).join(' · ') || 'No size or angle yet'}</small></span>
+                  <label className="check shrink-0 text-sm" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" checked={sh.done} aria-label={`Shot ${i + 1} done`} onChange={(e) => run(() => api.updateShot(sh.id, { done: e.target.checked }))} />Done
+                  </label>
+                </span>
+                {sh.notes && <span className="desc">{notePlain(sh.notes)}</span>}
+                <span className="stats">
+                  {sh.est_minutes != null && <span><b>{sh.est_minutes}</b>min</span>}
+                  {sh.equipment && <span>{sh.equipment}</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title={`Shot list, scene ${scene.number}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
             <LatticeGrid stateId="project.scenes.shots" options={options} rows={rows} columnsTarget={t.columnsTarget}
@@ -752,9 +782,10 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
               }} />
           )}
         </FullScreenTable>
+        )}
         {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} />}
       </div>
-      {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured. Drag the handle at the left of a row to change the shooting order.</p>}
+      {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{view === 'table' ? ' Drag the handle at the left of a row to change the shooting order.' : ' Tap a shot to change it; reorder shots in the Table.'}</p>}
     </Section>
   );
 }
