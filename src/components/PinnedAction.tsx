@@ -62,13 +62,23 @@ export function PinnedAction() {
 
   // Keep the spacer the bar's height, and keep the view still when it changes.
   useLayoutEffect(() => {
-    const h = showBar && bar.current ? bar.current.offsetHeight : 0;
-    const delta = h - shown.current;
-    if (!delta) return;
-    shown.current = h;
-    setSpace(h);
-    if (window.scrollY > 0) window.scrollBy(0, delta);
-  }, [pin, showBar]);
+    const measure = () => {
+      const h = showBar && bar.current ? bar.current.offsetHeight : 0;
+      const delta = h - shown.current;
+      if (!delta) return;
+      shown.current = h;
+      setSpace(h);
+      if (window.scrollY > 0) window.scrollBy(0, delta);
+    };
+    measure();
+    // The bar's height can change after it shows (fonts loading, Back appearing, wrapping),
+    // and a phone's form sheet sits right under it (--pin-h), so keep measuring.
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pin, showBar, back, backHidden]);
   // Sticky things on a page (the Script's scene list) sit below the bar while it shows.
   useEffect(() => {
     document.documentElement.style.setProperty('--pin-h', `${spaceH}px`);
@@ -215,7 +225,7 @@ export function PinnedAction() {
           <button key={i} type="button" className={`${a.className} w-auto shrink-0`} disabled={a.disabled} onClick={() => alsoEls.current[i]?.click()}>{a.label}</button>
         ))}
         {pin && (
-          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.save || also.length ? 'shrink-0' : 'w-full'} ${pin.save ? 'px-3 sm:px-4' : ''} sm:w-auto`} disabled={pin.disabled} onClick={click}>
+          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.save || also.length ? 'shrink-0' : 'w-full'} ${pin.save ? '!w-auto px-3 sm:px-4' : ''} sm:w-auto`} disabled={pin.disabled} onClick={click}>
             {pin.save && pin.disabled ? 'No changes' : pin.label}
           </button>
         )}
