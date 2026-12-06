@@ -40,10 +40,27 @@ function barTop(viewTop: number) {
   return Math.max(header ? header.getBoundingClientRect().bottom : 0, viewTop);
 }
 
+/** The cards (`.char-card`) of a Cards view on the page, before and after the open one (`.on`). */
+function cardsNear(form: HTMLElement) {
+  const main = form.closest('main') ?? document;
+  const cards = [...main.querySelectorAll<HTMLElement>('.char-card')].filter((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
+  const at = cards.findIndex((c) => c.classList.contains('on'));
+  if (at < 0) return null;
+  return { prev: cards[at - 1] ?? null, next: cards[at + 1] ?? null };
+}
+/** Open a card's form, as tapping it would. */
+function pressCard(card: HTMLElement) {
+  const el = card.matches('button, [role="button"]') ? card : card.querySelector<HTMLElement>('button');
+  el?.click();
+  card.scrollIntoView({ block: 'nearest' });
+}
+
 export function PinnedAction() {
   const [pin, setPin] = useState<{ label: string; disabled: boolean; className: string; top: number; save: boolean; goTo: string | null; title: string | null; prev: boolean; next: boolean; close: boolean } | null>(null);
   // The open form's table position, for Previous, Next and Close.
   const nav = useRef<{ prev: number; next: number; at: number } | null>(null);
+  // In a Cards view (no table), the cards before and after the open one.
+  const cardNav = useRef<{ prev: HTMLElement | null; next: HTMLElement | null } | null>(null);
   const target = useRef<HTMLButtonElement | null>(null);
   const [also, setAlso] = useState<{ label: string; disabled: boolean; className: string }[]>([]);
   const alsoEls = useRef<HTMLButtonElement[]>([]);
@@ -151,6 +168,11 @@ export function PinnedAction() {
         const grid = gridForForm(formEl);
         const nb = grid && formEl.dataset.formFor ? neighbours(grid, formEl.dataset.formFor) : null;
         if (nb && nb.at !== undefined) { nav.current = { prev: nb.prev, next: nb.next, at: nb.at }; prev = nb.prev >= 0; nextRow = nb.next >= 0; }
+        cardNav.current = null;
+        if (!nav.current) {
+          const cards = cardsNear(formEl);
+          if (cards) { cardNav.current = cards; prev = !!cards.prev; nextRow = !!cards.next; }
+        }
         close = !!formEl.querySelector('[data-form-close]') || (!!nav.current && grid?.o?.selection === 'single');
       }
       const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className.replace(/(^|\s)(flex-1|grow|w-full|sm:flex-none)(?=\s|$)/g, ' '), top, save, goTo, title, prev, next: nextRow, close } : null;
@@ -182,6 +204,8 @@ export function PinnedAction() {
   /** Step the form to the row before (-1) or after (1) in its table. */
   function step(dir: -1 | 1) {
     const f = form.current, n = nav.current;
+    const card = cardNav.current && (dir < 0 ? cardNav.current.prev : cardNav.current.next);
+    if (!n && card) { pressCard(card); return; }
     const grid = f ? gridForForm(f) : null;
     if (!grid || !n) return;
     const r = dir < 0 ? n.prev : n.next;
