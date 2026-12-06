@@ -53,7 +53,7 @@ How the page is laid out depends on the screen:
 
 - **Computer or iPad in landscape**: three columns. The scenes are listed down the left (number, set, time of day and pages; tap one to jump to it). The script is in the middle. The right holds **Suggestions**, the **Scene N breakdown** card for the scene you're reading, and **Breakdown progress**; it stays in view as you scroll.
 - **iPad in portrait**: the script and the right-hand cards, with **Go to scene** above the script.
-- **Phone**: just the script, with **Go to scene** above it. Tap the bar at the bottom of the screen to open the scene's breakdown.
+- **Phone**: the script, with **Go to scene** above it. Under the script come the same cards as beside it on an iPad: the breakdown of the scene you last read (with its notes), Breakdown progress, then Sets and locations.
 
 In the **Scene N breakdown** card: the scene's breakdown status, location, characters, elements and notes. Tap **Location**, **Characters**, **Elements** or **Notes** to fold each one; this device remembers which you folded. Tap a scene heading or anything in the breakdown to open it on its own page. Tap a name above dialogue to see how that character looks in the scene, with a link to open them.
 

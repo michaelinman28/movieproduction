@@ -5,6 +5,8 @@ import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, refreshing, type Location, type Scene } from '../../lib/api';
 import { NONE, errorText } from '../../lib/format';
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 import { itemPath } from '../../lib/links';
 import { titleCase } from '../../lib/script';
 
@@ -62,13 +64,13 @@ export function ScriptSets({ projectId, scenes, locations, onChanged }: {
       toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
       emptyMessage: 'No sets yet: they come from the scene headings',
       columns: [
-        { field: 'set', header: 'Set', width: 240 },
+        { field: 'set', header: 'Set (from the script)', width: 280, render: ({ value }: { value: string }) => value ? `<span class="grid-mono">${gridEsc(value)}</span>` : '' },
         {
-          field: 'sceneNumbers', header: 'Scenes', width: 150,
+          field: 'sceneNumbers', header: 'Scenes', width: 100,
           render: ({ data: r }: { data: SetRow }) => gridLinkList(r.scenes.map((s) => ({ text: s.number, to: itemPath.scene(projectId, s.id), title: `Open scene ${s.number} on the Scenes page` }))),
         },
         {
-          field: 'location', header: 'Location', width: 240,
+          field: 'location', header: 'Location', flex: 1, minWidth: 220,
           pickMany: {
             single: true,
             choices: (r: SetRow) => {
@@ -84,7 +86,7 @@ export function ScriptSets({ projectId, scenes, locations, onChanged }: {
             selected: (r: SetRow) => [r.locationId ?? ''],
           } satisfies PickMany<SetRow>,
           tooltip: () => 'Where the set is shot. Picking one gives it to every scene on the set.',
-          render: ({ value, data: r }: { value: string; data: SetRow }) => gridDropdown(gridEsc(value || NONE),
+          render: ({ value, data: r }: { value: string; data: SetRow }) => gridDropdown(value ? gridEsc(value) : r?.mixed ? NONE : '<span class="text-bad">Pick a location</span>',
             r?.locationId ? { to: itemPath.location(projectId, r.locationId), title: `Open ${value} on the Locations page` } : null),
         },
       ],
@@ -107,9 +109,9 @@ export function ScriptSets({ projectId, scenes, locations, onChanged }: {
     } catch (e) { setError(errorText(e)); await onChanged(); }
   }
 
-  const summary = rows.length ? (unmatched ? `${unmatched} of ${rows.length} without a location` : `${rows.length} sets, all with a location`) : undefined;
+  const summary = rows.length ? `${plural(rows.length, 'set')} · ${unmatched ? `${unmatched} not linked to a location` : 'all linked to a location'}` : undefined;
   return (
-    <Section id="project.script.sets" title="Sets and locations" summary={summary} bodyClassName="flex flex-col gap-2">
+    <Section id="project.script.sets" className="sec-card" title="Sets and locations" summary={summary} bodyClassName="flex flex-col gap-2">
       <TableHint more="A set is the place named in a scene heading, like CABIN - KITCHEN. Every scene on the set gets the location you pick, just as if you'd picked it on the Scenes page; a scene can still be changed on its own there. Mixed means the set's scenes are at different locations.">
         Tap a set's location to pick where it's shot, or add it as a new location.
       </TableHint>

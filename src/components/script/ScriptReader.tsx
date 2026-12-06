@@ -565,7 +565,6 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const side = cols > 1;
   const sceneName = scene ? `Scene ${scene.number}` : head ? `Scene ${number(head) ?? ''}`.trim() : 'Scene';
 
   return (
@@ -710,7 +709,8 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           </Popover>
         )}
       </div>
-      {side && (
+      {/* Beside the script from 700px; under it on phones, as cards. */}
+      {(
         <div className="script-side">
           {sideTop}
           {tagging && !compare && head && (
@@ -737,20 +737,6 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           )}
           {sideBottom}
         </div>
-      )}
-      {!side && (
-        <aside className="script-breakdown" aria-label="This scene's breakdown">
-          {head && (
-            // Phones: a bar pinned to the bottom of the screen that opens to show the scene's details.
-            <details className="script-breakdown-card">
-              <summary className="script-breakdown-summary">
-                <span className="font-semibold">{sceneName}{dept && scene && checked.has(scene.id) ? ' ✓' : ''}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{scene ? ` · ${detailsSummary}` : ' · not linked to a scene yet'}</span>
-              </summary>
-              {details}
-            </details>
-          )}
-        </aside>
       )}
       {floating && (
         <FloatingWindow title={scene ? `Scene ${scene.number} notes` : "Scene notes"} onClose={() => setNotesOut(false)}>

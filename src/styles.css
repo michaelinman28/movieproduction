@@ -992,7 +992,7 @@ a.mention:hover { text-decoration: underline; }
 .sb-keys:hover { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
 .rev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); vertical-align: middle; }
 .rev-chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(0,0,0,.18); color: #1b1c18; font: 600 12px var(--font-sans, inherit); }
-.script-scenes, .script-breakdown, .script-side { min-width: 0; }
+.script-scenes, .script-side { min-width: 0; }
 .scene-nav { list-style: none; margin: 0; padding: 8px; border-radius: 16px; display: flex; flex-direction: column; gap: 2px;
   position: sticky; top: calc(4.75rem + var(--pin-h, 0px)); max-height: calc(100dvh - 6rem - var(--pin-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 .scene-nav button, .scene-nav-omit { display: flex; width: 100%; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 12px; text-align: left; font-size: 14px; line-height: 1.35; cursor: pointer; }
@@ -1007,12 +1007,13 @@ a.mention:hover { text-decoration: underline; }
 .sugg li { display: flex; align-items: center; gap: 8px; min-height: 56px; border-top: 1px solid var(--color-line); }
 .sugg li:first-child { border-top: 0; }
 .sugg li small { font-size: 12px; }
-/* Phones: the scene's details are a bar pinned to the bottom of the screen; tap it to open. */
-.script-breakdown-card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); padding: 0 1rem 0.75rem;
-  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.12); max-height: 60vh; overflow-y: auto; }
-.script-breakdown-summary { display: flex; min-height: 44px; align-items: center; gap: 0.25rem; cursor: pointer; font-size: 0.9375rem; list-style-position: inside; }
-.script-breakdown { position: sticky; bottom: calc(0.5rem + var(--bottom-bar-h, 0px)); z-index: 5; }
-@media (max-width: 37.49rem) { .script-breakdown { bottom: 5.5rem; } }
+/* A page section drawn as a card (the Script page's Sets and locations, as in the design). */
+.sec-card { border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); padding: 4px 16px 12px; }
+.sec-card .lg-root { margin: 0 -16px -12px; border-width: 1px 0 0; border-radius: 0 0 16px 16px; }
+.grid-mono { font-family: var(--font-mono, 'Courier Prime', monospace); font-size: 13px; }
+.text-bad { color: var(--color-danger); }
+/* Phones: the side cards stack under the script. */
+.script-cols-1 > .script-side { position: static; max-height: none; overflow: visible; }
 .journal-compose { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; margin-bottom: 12px; }
 .journal-compose .rich-text { min-height: 5rem; }
 .journal-editor-compact { min-height: 5.5rem; }
