@@ -119,6 +119,7 @@ export function App() {
             <Route path="shoot-day/:dayId" element={<ShootDayPage />} />
             <Route path="locations" element={<ProjectLocationsPage />} />
             <Route path="team" element={<ProjectTeam />} />
+            <Route path="team/setup" element={<ProjectTeam setup />} />
             <Route path="notes" element={<ProjectNotes />} />
             <Route path="journal" element={<ProjectJournal />} />
             <Route path="budget" element={<ProjectBudget />} />

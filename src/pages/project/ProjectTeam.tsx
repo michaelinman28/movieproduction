@@ -47,7 +47,7 @@ function splitDiet(text: string) {
 const joinDiet = (picked: string[], other: string) => [...DIETS.filter((d) => picked.includes(d)), other.trim()].filter(Boolean).join(', ');
 
 /** The project's team: who's assigned, and their project roles. */
-export function ProjectTeam() {
+export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
   const { project, projectId, isAdmin, team, companyMembers, roles, reload } = useProject();
   const { session } = useAuth();
   const me = session?.user.id;
@@ -222,6 +222,17 @@ export function ProjectTeam() {
   const notJoined = team.filter((t) => t.profile.has_account === false).map((t) => ({ id: t.user_id, name: displayName(t.profile), email: t.profile.email ?? '' }));
   const panel = { projectId, companyId: project.company_id, companyName: project.company?.name ?? '', projectName: project.name, roles, types, characters, nameOf, isAdmin, run };
 
+  // Setup (the heading's Setup button): the company's team note types.
+  if (setup) {
+    return (
+      <div className="flex flex-col gap-4">
+        {error && <p className="error">{error}</p>}
+        {isAdmin ? <NoteTypes companyId={project.company_id} types={types} reload={loadTypes} open /> : <p className="hint">Only company admins can change the team note types.</p>}
+        <nav className="flex gap-5 text-sm"><Link to={`/projects/${projectId}/team`}>Team ›</Link></nav>
+      </div>
+    );
+  }
+
   return (
     <>
       {error && <p className="error">{error}</p>}
@@ -230,6 +241,7 @@ export function ProjectTeam() {
       <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'} on ${project.name}${notJoined.length ? ` · ${notJoined.length} ${notJoined.length === 1 ? 'has' : 'have'} no login yet` : ''}`}
         actions={<>
           <Link to={`/companies/${project.company_id}/roles`} className="btn btn-tonal gap-2 !w-auto no-underline"><Icon name="badge" size={18} />Roles</Link>
+          {isAdmin && <Link to={`/projects/${projectId}/team/setup`} className="btn btn-secondary !w-auto no-underline" title="Team note types"><Icon name="tune" size={18} />Setup</Link>}
           {isAdmin && <InviteAllButton people={notJoined} company={project.company?.name ?? ''} project={project.name} sentFor={{ project_id: projectId }} onInvited={() => void load()} />}
           {isAdmin && <button type="button" className="btn gap-2 !w-auto" data-fab="Add people" data-fab-icon="person_add" onClick={startAdd}><Icon name="person_add" size={18} />Add people</button>}
         </>}>
@@ -287,7 +299,6 @@ export function ProjectTeam() {
         </div>
       </Section>
 
-      {isAdmin && <NoteTypes companyId={project.company_id} types={types} reload={loadTypes} />}
 
     </>
   );
@@ -553,7 +564,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
 }
 
 /** The company's team note types (admins): add, rename, delete. */
-function NoteTypes({ companyId, types, reload }: { companyId: string; types: TeamNoteType[]; reload: () => Promise<void> }) {
+function NoteTypes({ companyId, types, reload, open = false }: { companyId: string; types: TeamNoteType[]; reload: () => Promise<void>; open?: boolean }) {
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -583,7 +594,7 @@ function NoteTypes({ companyId, types, reload }: { companyId: string; types: Tea
   }
 
   return (
-    <Section id="project.team.noteTypes" title="Team note types" summary={`${types.length} ${types.length === 1 ? 'type' : 'types'} · used to sort notes about people`} startClosed bodyClassName="flex flex-col gap-3">
+    <Section id="project.team.noteTypes" title="Team note types" summary={`${types.length} ${types.length === 1 ? 'type' : 'types'} · used to sort notes about people`} startClosed={!open} bodyClassName="flex flex-col gap-3">
       <p className="hint m-0">The kinds of notes you can keep about people, shared by every project in the company.</p>
       {error && <p className="error">{error}</p>}
       <ul className="ov-list section-scroll">
