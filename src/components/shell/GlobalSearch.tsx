@@ -75,14 +75,21 @@ export function GlobalSearch() {
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
           placeholder="Search scenes, people, tasks…" aria-label="Search the project"
           className="min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-muted" />
-        <kbd className="hidden rounded border border-line px-1.5 text-xs nav:inline">/</kbd>
+        {q || open ? (
+          <button type="button" className={`-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft ${q ? '' : 'rail:hidden'}`}
+            aria-label={q ? 'Clear the search' : 'Close the search'} title={q ? 'Clear the search' : 'Close the search'}
+            onClick={(e) => { e.preventDefault(); setQ(''); setOpen(false); input.current?.blur(); }}>
+            <Icon name="close" size={20} />
+          </button>
+        ) : null}
+        {!q && <kbd className="hidden rounded border border-line px-1.5 text-xs nav:inline">/</kbd>}
       </label>
       {open && q.trim() && (
         <div className="menu-list absolute inset-x-0 top-full z-30 mt-1 max-h-[70dvh] overflow-y-auto">
           {!all && <p className="px-4 py-3 text-sm text-muted">Searching…</p>}
           {all && !hits.length && <p className="px-4 py-3 text-sm text-muted">Nothing matches “{q.trim()}”.</p>}
           {hits.map((h) => (
-            <Link key={h.to + h.label} to={h.to} className="menu-item !flex-row !items-center gap-3" onClick={() => setOpen(false)}>
+            <Link key={h.to + h.label} to={h.to} className="menu-item !flex-row !items-center !justify-start gap-3" onClick={() => setOpen(false)}>
               <Icon name={h.icon} size={20} className="text-muted" />
               <span className="flex min-w-0 flex-col"><b className="truncate font-medium">{h.label}</b><small className="truncate text-muted">{h.kind}{h.sub && h.sub !== h.kind ? ` · ${h.sub}` : ''}</small></span>
             </Link>
