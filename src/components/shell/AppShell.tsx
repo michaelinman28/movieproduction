@@ -80,11 +80,17 @@ function TopBar({ email, nav, here, account, drawer, onMenu }: { email: string |
   useEffect(() => {
     const h = headerRef.current;
     if (!h) return;
-    const set = () => document.documentElement.style.setProperty('--header-h', `${h.offsetHeight}px`);
+    // Where the header ends on screen, not just its height: on a Deploy Preview the preview
+    // banner sits above it until the page scrolls, and the sheet must start below both.
+    let frame = 0;
+    const set = () => { frame = 0; document.documentElement.style.setProperty('--header-h', `${Math.max(h.offsetHeight, Math.round(h.getBoundingClientRect().bottom))}px`); };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(set); };
     set();
-    const ro = new ResizeObserver(set);
+    const ro = new ResizeObserver(soon);
     ro.observe(h);
-    return () => ro.disconnect();
+    window.addEventListener('scroll', soon, { passive: true });
+    window.addEventListener('resize', soon);
+    return () => { ro.disconnect(); window.removeEventListener('scroll', soon); window.removeEventListener('resize', soon); if (frame) cancelAnimationFrame(frame); };
   }, []);
   // On a phone the tab row scrolls sideways: keep the current tab in view.
   const tabsRef = useRef<HTMLElement>(null);
