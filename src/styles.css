@@ -1514,3 +1514,5 @@ li.ov-row { cursor: default; }
 .item-form-head .avatar-lg { align-self: center; }
 .chip-status.info { background: #cde5ff; color: #001d36; }
 [data-theme="dark"] .chip-status.info { background: #004a77; color: #cde5ff; }
+/* A scene's number on its strip colour, at the head of its form. */
+.scene-badge { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--color-line); color: #1b1c18; font-size: 18px; font-weight: 700; align-self: center; }
