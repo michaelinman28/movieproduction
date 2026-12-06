@@ -45,7 +45,7 @@ At the top it shows **Shoot day 1 of 3** with the title, the date and location, 
 Changes here wait for **Save day**.
 
 - **Date**, **title** and a **title note** shown under the title on the call sheet.
-- **Locations**, in order. Add from the list, move one up, or take it off the day. The first is the main location: where the crew call is, and whose weather is looked up.
+- **Locations**, in order. Add from the list, move one up with its up arrow, or tap its trash can to take it off this day (the location stays on the Locations page). The first is the main location: where the crew call is, and whose weather is looked up.
 - **Crew call**, **shooting call**, **lunch** and **estimated wrap**. Lunch fills in 6 hours after the general crew call and follows it when the crew call changes, until you pick a different lunch time.
 - **Weather**, **sunrise** and **sunset**. Tap **Look up weather, sunrise and sunset** to fill them in for the main location. It works for dates up to about 16 days ahead.
 - **Notes** for the call sheet.

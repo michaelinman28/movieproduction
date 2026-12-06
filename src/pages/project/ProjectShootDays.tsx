@@ -600,21 +600,20 @@ function DayLocations({ projectId, locations, ids, saved, onChange }: {
       {list.length > 0 ? (
         <ol className="flex flex-col divide-y divide-line rounded-md border border-line" aria-label="The day's locations, in order">
           {list.map((l, i) => (
-            <li key={l.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
-              <span className="flex min-w-0 flex-1 items-baseline gap-2">
+            <li key={l.id} className="flex min-w-0 items-start gap-2 py-1.5 pr-1 pl-3">
+              <span className="flex min-w-0 flex-1 items-baseline gap-2 pt-2.5">
                 <span className="w-5 shrink-0 text-sm font-semibold text-muted">{i + 1}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{l.name}</span>
                   {i === 0 && list.length > 1 && <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-accent">Main</span>}
                   {l.address && <span className="block break-words text-sm text-muted">{l.address}</span>}
-                  {/* A little space after the name when there is no address line between them. */}
-                  <span className={l.address ? undefined : "ml-3"}><OpenLink to={itemPath.location(projectId, l.id)}>Open {l.name} on the Locations page</OpenLink></span>
+                  <span className="block"><OpenLink to={itemPath.location(projectId, l.id)} title={`Open ${l.name} on the Locations page`}>Open on the Locations page</OpenLink></span>
                 </span>
               </span>
               <span className="flex shrink-0 gap-1">
-                {i > 0 && <button type="button" className="btn btn-secondary min-h-11 px-3" aria-label={`Move ${l.name} up`} title="Move up" onClick={() => move(i)}>↑</button>}
-                <button type="button" className="btn btn-secondary min-h-11 px-3" aria-label={`Take ${l.name} off this day`} title="Take off this day"
-                  onClick={() => onChange(ids.filter((id) => id !== l.id))}>×</button>
+                {i > 0 && <button type="button" className="icon-btn" aria-label={`Move ${l.name} up`} title="Move up" onClick={() => move(i)}><Icon name="expand_less" /></button>}
+                <button type="button" className="icon-btn" aria-label={`Take ${l.name} off this day`} title="Take off this day (the location itself isn't deleted)"
+                  onClick={() => onChange(ids.filter((id) => id !== l.id))}><Icon name="delete" /></button>
               </span>
             </li>
           ))}
