@@ -29,12 +29,6 @@ export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
   const { pathname } = useLocation();
   const base = pathname.match(/^\/projects\/[^/]+/)?.[0];
   useEffect(() => { setOpen(false); }, [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [open]);
   if (!base || !nav) return null;
   // Only what this person can reach (Spending only with budget access, and so on).
   const reachable = new Set(nav.hubs.flatMap((h) => h.pages.map((p) => p.to)));
@@ -47,26 +41,46 @@ export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
         <button type="button" className="fab no-print" onClick={() => setOpen(true)} {...fab}><Icon name="add" />Quick add</button>
       )}
       {open && (
-        <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Quick add">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="relative flex max-h-[90vh] w-full max-w-md flex-col gap-2 overflow-y-auto rounded-[28px] bg-surface-high p-6 shadow-[var(--shadow-3)]">
-            <h2 className="mb-0 text-2xl font-normal">Add to {nav.title}</h2>
-            <p className="text-sm text-muted">Everything opens its form, ready to fill in.</p>
-            <ul className="ov-list quick-add-list">
-              {adds.map((a) => (
-                <li key={a.page}>
-                  <button type="button" className="ov-row w-full" onClick={() => { setOpen(false); navigate(`${base}/${a.page}?add=1`); }}>
-                    <span className="ov-lead"><Icon name={a.icon} /></span>
-                    <span className="t"><b>{a.label}</b></span>
-                    <Icon name="chevron_right" className="text-muted" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="flex justify-end pt-2"><button type="button" className="btn-link min-h-11 px-3" onClick={() => setOpen(false)}>Cancel</button></div>
-          </div>
-        </div>
+        <AddDialog title={`Add to ${nav.title}`} hint="Everything opens its form, ready to fill in." onClose={() => setOpen(false)}
+          items={adds.map((a) => ({ key: a.page, label: a.label, icon: a.icon, go: () => navigate(`${base}/${a.page}?add=1`) }))} />
       )}
     </>
+  );
+}
+
+/**
+ * A short list of things to add, in a dialog (Quick add, the Budget's Add): each row has an
+ * icon, a name and an optional line under it; a pick closes it and runs that row's `go`.
+ * Closes on Cancel, a tap outside or Escape.
+ */
+export function AddDialog({ title, hint, items, onClose }: {
+  title: string; hint?: string; onClose: () => void;
+  items: { key: string; label: string; sub?: string; icon: IconName; go: () => void }[];
+}) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative flex max-h-[90vh] w-full max-w-md flex-col gap-2 overflow-y-auto rounded-[28px] bg-surface-high p-6 shadow-[var(--shadow-3)]">
+        <h2 className="mb-0 text-2xl font-normal">{title}</h2>
+        {hint && <p className="text-sm text-muted">{hint}</p>}
+        <ul className="ov-list quick-add-list">
+          {items.map((a) => (
+            <li key={a.key}>
+              <button type="button" className="ov-row w-full" onClick={() => { onClose(); a.go(); }}>
+                <span className="ov-lead"><Icon name={a.icon} /></span>
+                <span className="t"><b>{a.label}</b>{a.sub && <small>{a.sub}</small>}</span>
+                <Icon name="chevron_right" className="text-muted" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-end pt-2"><button type="button" className="btn-link min-h-11 px-3" onClick={onClose}>Cancel</button></div>
+      </div>
+    </div>
   );
 }

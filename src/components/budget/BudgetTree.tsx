@@ -5,6 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList, gridOpenHtml } from '../LatticeGrid';
 import { SearchSelect } from '../SearchSelect';
 import { FormTitle } from '../FormTitle';
+import { AddDialog } from '../shell/QuickAdd';
+import { Icon } from '../Icon';
 import { ItemHistory } from '../ItemHistory';
 import { AssignedExpenses } from './AssignedExpenses';
 import { Section, openSection } from '../Section';
@@ -197,7 +199,16 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
   const lineById = useMemo(() => new Map(detail.lines.map((l) => [l.id, l])), [detail.lines]);
 
-  const open = (id: string) => { setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); };
+  const open = (id: string) => { setAdding(null); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); };
+  /** The floating Add button's blank form (a line, an account or a category). */
+  const [adding, setAdding] = useState<BudgetLine['kind'] | null>(null);
+  const [addMenu, setAddMenu] = useState(false);
+  function startAdd(kind: BudgetLine['kind']) {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setAdding(kind);
+    scrollToForm('new');
+  }
   // The top sheet asks to open a category here.
   useEffect(() => {
     if (!openRequest) return;
@@ -841,6 +852,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   function enterFull() {
     if (!confirmDiscard()) return;
     setSelectedId(null);
+    setAdding(null);
     setFull(true);
   }
   function exitFull() {
@@ -1024,7 +1036,13 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   ].join(' · ');
 
   return (
-    <Section id="budget.detail" title="Budget" summary={counts} bodyClassName="flex flex-col gap-2">
+    <Section id="budget.detail" title="Budget" summary={counts} bodyClassName="flex flex-col gap-2"
+      actions={linesEditable && <button type="button" className="btn gap-2 !w-auto" data-fab="Add to budget" onClick={() => setAddMenu(true)}><Icon name="add" size={18} />Add to budget</button>}>
+      {addMenu && <AddDialog title="Add to the budget" hint="Pick what to add; its form opens, ready to fill in." onClose={() => setAddMenu(false)} items={[
+        { key: 'detail', label: 'Add line', sub: 'Amount × X × Rate in an account', icon: 'request_quote', go: () => startAdd('detail') },
+        { key: 'group', label: 'Add group', sub: 'A group of lines in an account, such as a camera package', icon: 'table_rows', go: () => startAdd('group') },
+        { key: 'note', label: 'Add note', sub: 'A note in an account, with no amount', icon: 'sticky_note_2', go: () => startAdd('note') },
+      ]} />}
       <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
         aria-modal={full || undefined} aria-label={full ? `Budget, full screen: ${detail.version.name}` : undefined}>
       <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
@@ -1086,6 +1104,10 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       )}
       {menu && rowById.get(menu.id) && (
         <AddMenu rect={menu.rect} items={menuItems(rowById.get(menu.id)!)} onClose={() => setMenu(null)} />
+      )}
+      {adding && !selected && !full && (
+        <NewBudgetItem key={adding} ctx={ctx} kind={adding} onClose={() => setAdding(null)}
+          onCreated={(id) => { if (mode === 'simple') setMode('detailed'); open(id); }} />
       )}
       {selected && !full && (
         <RowForm key={selected.id} ctx={ctx} row={selected} mode={mode}
@@ -1412,6 +1434,129 @@ function LineForm({ ctx, line, onAddLine, onDeleted, onClose, addExpense }: {
   );
 }
 
+
+/**
+ * The blank form the floating Add button opens: a line, a group of lines or a note, in any
+ * account (and, for a line or note, optionally inside one of its groups). Create opens its form.
+ */
+type NewKind = BudgetLine['kind'];
+function NewBudgetItem({ ctx, kind, onClose, onCreated }: {
+  ctx: BudgetCtx; kind: NewKind; onClose: () => void; onCreated: (id: string) => void;
+}) {
+  const { data, detail, totals, run, fmt } = ctx;
+  const accountChoices = useMemo(() => data.accounts.filter((c) => !c.parent_id).sort(byOrder).flatMap((c) => data.accounts.filter((a) => a.parent_id === c.id).sort(byOrder)
+    .map((a) => ({ id: a.id, name: `${a.number ? `${a.number} ` : ''}${a.name}`, sub: `${c.number ? `${c.number} ` : ''}${c.name}` }))), [data.accounts]);
+  const blank = { account: '', group: '', name: '', amount: '1', unit: '', x: '1', rate: '', global: '', phase: '', role: '', person: '', vendor: '', notes: '' };
+  const [draft, setDraft] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const changed = (Object.keys(blank) as (keyof typeof blank)[]).some((k) => draft[k].trim() !== blank[k].trim());
+  useUnsaved(changed);
+  const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  const groups = (totals.linesOf.get(draft.account) ?? []).filter((l) => l.kind === 'group' && !l.parent_id).sort(byOrder);
+  const global = detail.globals.find((g) => g.id === draft.global);
+  const x = parseMoney(draft.x) ?? 1;
+  const preview = (global ? globalValue(global, data.shoot_days) : parseMoney(draft.amount) ?? 0) * x * (parseMoney(draft.rate) ?? 0);
+  const ready = !!draft.account && (kind === 'note' || !!draft.name.trim());
+  const what = kind === 'detail' ? 'line' : kind;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    const parent = kind === 'group' ? null : draft.group || null;
+    const sibs = (totals.linesOf.get(draft.account) ?? []).filter((l) => (l.parent_id ?? null) === parent);
+    const description = draft.name.trim() || (kind === 'note' ? 'Note' : '');
+    const input: BudgetLineInput & { account_id: string } = {
+      account_id: draft.account, parent_id: parent, kind, description, notes: draft.notes.trim() || null,
+      sort_order: Math.max(0, ...sibs.map((l) => l.sort_order)) + 1, amount: 1, x: 1, rate: 0,
+      ...(kind !== 'note' ? { phase: (draft.phase || null) as BudgetPhase | null } : {}),
+      ...(kind === 'detail' ? {
+        amount: parseMoney(draft.amount) ?? 0, x, rate: parseMoney(draft.rate) ?? 0, unit: draft.unit.trim() || null, global_id: draft.global || null,
+        role_id: draft.role || null, person_id: (!draft.vendor && draft.role && draft.person) || null, vendor_id: draft.vendor || null,
+      } : {}),
+    };
+    let id = '';
+    try {
+      if (await run(async () => { id = (await api.createBudgetLine(detail.version.id, input)).id; }, `Added ${description || `a ${what}`}.`) && id) onCreated(id);
+    } finally { setBusy(false); }
+  }
+  const close = () => { if (!changed || confirmDiscard()) onClose(); };
+  const label = kind === 'detail' ? 'Line' : kind === 'group' ? 'Group' : 'Note';
+
+  return (
+    <aside data-pin-scope data-form-for="new" data-form-label={`New ${what}`} className="card new-item-form">
+      <form className="flex flex-col gap-3" onSubmit={submit}>
+        <FormTitle onClose={close}>New {what}</FormTitle>
+        <p className="hint m-0">{kind === 'detail'
+          ? 'A line in an account: Amount × X × Rate, for example 5 days × 2 cameras × $650.'
+          : kind === 'group' ? 'A group of lines in an account (for example Camera package). Its total is the sum of the lines you add to it.'
+            : 'A note in an account, such as an assumption behind its figures. It has no amount.'}</p>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4">
+          <div className="label min-w-0 md:col-span-2">Account
+            <SearchSelect label="Account" value={draft.account} placeholder="Pick an account" choices={accountChoices} onChange={(account) => setDraft({ ...draft, account, group: '' })} />
+          </div>
+          {kind !== 'group' && groups.length > 0 && (
+            <label className="label min-w-0 md:col-span-2">In group
+              <select className="field" value={draft.group} onChange={set('group')}>
+                <option value="">None (straight in the account)</option>
+                {groups.map((g) => <option key={g.id} value={g.id}>{g.description || 'Group'}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="label min-w-0 md:col-span-2 lg:col-span-4">{kind === 'note' ? <span>Note <span className="font-normal text-muted">(optional)</span></span> : 'Description'}
+            <input className="field" value={draft.name} maxLength={200} required={kind !== 'note'}
+              placeholder={kind === 'detail' ? 'e.g. Camera body' : kind === 'group' ? 'e.g. Camera package' : 'e.g. Rates from the 2026 rate card'} onChange={set('name')} />
+          </label>
+          {kind === 'detail' && (
+            <>
+              <label className="label min-w-0">Amount
+                <input className="field" value={global ? String(globalValue(global, data.shoot_days)) : draft.amount} inputMode="decimal" disabled={!!global} onChange={set('amount')} />
+                {global && <span className="hint font-normal">From the {global.name} global.</span>}
+              </label>
+              <label className="label min-w-0">Unit type
+                <input className="field" value={draft.unit} maxLength={20} placeholder="days, weeks, flat" onChange={set('unit')} />
+              </label>
+              <label className="label min-w-0">X (times)
+                <input className="field" value={draft.x} inputMode="decimal" onChange={set('x')} />
+                <span className="hint font-normal">Multiplies the amount, e.g. 2 cameras. Usually 1.</span>
+              </label>
+              <label className="label min-w-0">Rate
+                <input className="field" value={draft.rate} inputMode="decimal" placeholder="0.00" onChange={set('rate')} />
+              </label>
+              <label className="label min-w-0 md:col-span-2">Global (used in place of the amount)
+                <select className="field" value={draft.global} onChange={set('global')}>
+                  <option value="">None</option>
+                  {detail.globals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              </label>
+              <p className="label md:col-span-2">Total
+                <span className="text-lg font-semibold">{fmt(preview)}</span>
+                <span className="hint font-normal">Amount × X × Rate.</span>
+              </p>
+              <RolePicker ctx={ctx} value={draft.role} person={draft.person} disabled={false} onChange={(role, person) => setDraft({ ...draft, role, person, ...(person ? { vendor: '' } : {}) })} />
+              <VendorPicker ctx={ctx} value={draft.vendor} disabled={false} onChange={(vendor) => setDraft({ ...draft, vendor, ...(vendor ? { person: '' } : {}) })} />
+            </>
+          )}
+          {kind !== 'note' && (
+            <label className="label min-w-0 md:col-span-2">Phase
+              <select className="field" value={draft.phase} onChange={set('phase')}>
+                <option value="">None</option>
+                {PHASES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="label min-w-0 md:col-span-2 lg:col-span-4"><span>Notes <span className="font-normal text-muted">(optional)</span></span>
+            <NoteBox rows={2} label="Notes" value={draft.notes} maxLength={500} placeholder="Type @ to mention someone or something" onChange={(notes) => setDraft({ ...draft, notes })} />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn flex-1 sm:flex-none" disabled={!ready || busy} data-pin="2">{busy ? 'Creating…' : `Create ${label.toLowerCase()}`}</button>
+          <button type="button" className="btn btn-secondary" onClick={close}>Cancel</button>
+        </div>
+      </form>
+    </aside>
+  );
+}
 
 /** A line's Role, with who holds it on the project (from the Team page) under it. */
 /**
