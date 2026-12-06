@@ -45,16 +45,19 @@ Tap the **Full screen** icon to see the whole table, and **Refresh** to load the
 ### Add a funding source
 
 1. Open **Money in** in the project's menu.
-2. Tap the floating **New source** button at the bottom right. A blank form opens: type the **Source** (for example "Aunt May" or "State film grant"), pick its **Kind** and type the amount **Pledged**.
-3. Tap **Create source**. Its details open under the table.
-4. Fill in the rest and tap **Save source**:
+2. Tap the floating **New source** button at the bottom right. A blank form opens with every field: type the **Source** (for example "Aunt May" or "State film grant"), pick its **Kind** and type the amount **Pledged**, then the rest:
    - **Status**: **In talks** (not counted yet), **Pledged**, **Signed**, or **Declined** (nothing more is expected from it). The **Pledged** total under the table counts only Pledged and Signed sources, and the heading shows how much of it is signed, for example "$17,000 signed of $28,900 pledged".
    - **Contact**, **Phone** and **Email**: who to talk to.
    - **Terms and notes**: the deal, such as the equity share, the interest on a loan, conditions on a grant, or when it's paid back. Type **@** to mention someone; only budget managers can be alerted (see [Mention people and things in notes](/help/project/project-notes-and-journal#mention-people-and-things-in-notes)).
+3. Tap **Create source**. Its form stays open, now with its **Payments**.
+
+### Cards or Table
+
+Funding sources open as **Cards** every time: each card shows the source's kind, contact, status, a bar of what it has paid of what it pledged, and its next payment due. Tap a card to open its form. Tap **Table** at the top right of the section to see them as a table instead. Either way, **‹ ›** in the bar at the top of an open form step to the source before or after.
 
 The kinds are **Investor (equity)**, **Loan**, **Grant**, **Sponsor or product placement**, **Tax credit or rebate**, **Pre-sale**, **Crowdfunding**, **Own money** and **Other**.
 
-You can change any of these straight in the table too: tap **Kind** or **Status** to pick from a list, or double-tap (or double-click) a cell to type. Tap a **Next due** date to see that source's payments.
+Tap a source (its card or its row) to open its form, change anything and tap **Save source**. You can change any of these straight in the table too: tap **Kind** or **Status** to pick from a list, or double-tap (or double-click) a cell to type. Tap a **Next due** date to see that source's payments.
 
 ### Work in full screen
 
@@ -66,13 +69,13 @@ Tap the **Full screen** icon at the right of the table's toolbar to see just the
 
 ### Payments
 
-Each source's money comes in as one or more payments. Tap a source in the table, then under **Payments**:
+Each source's money comes in as one or more payments. Open a source, then under **Payments**:
 
-1. Type the **Amount** and the date it's **Expected on** (leave it empty if there's no date yet).
-2. Tick **Already received** if the money is already in, and the date becomes **Received on**.
-3. Tap **Add payment**.
+1. Tap **Add payment**. A blank payment form opens, with the amount not scheduled yet filled in.
+2. Type the **Amount** and the date it's **Expected on** (leave it empty if there's no date yet). If the money is already in, pick **Received** in **Status** and type the **Received on** date (empty means today). Add a **Note** if you like.
+3. Tap **Create payment**.
 
-When an expected payment arrives, tap its **received today** button, pick **Received** in its **Status** cell (today becomes its received date), or type the date in its **Received** cell. Change any payment straight in its table, or tap the trash can to delete it.
+Tap a payment in the table to open its form: change anything and tap **Save payment**, or tap **Delete payment**. When an expected payment arrives, tap its **received today** button, or pick **Received** in its **Status** (today becomes its received date). You can also change any payment straight in its table, or tap the trash can to delete it.
 
 The table of sources shows each one's **Received**, **Expected** (payments set up but not in yet), **Not scheduled** (pledged but not set up as a payment yet) and **Next due**.
 
@@ -80,15 +83,18 @@ A tax credit or rebate usually arrives months after wrap, once the costs are aud
 
 ## All payments
 
-**All payments** lists every payment from every source in one table, oldest first, so you can see what money is coming in and when. It's the same payments as each source's own **Payments** table: a change in one shows in the other.
+**All payments** lists every payment from every source, oldest first, so you can see what money is coming in and when. It's the same payments as each source's own **Payments** table: a change in one shows in the other.
+
+It opens as **Cards** every time (amount, source, when it's due and its note); tap **Table** for the table. Tap a payment, card or row, to open its form under the list, change anything and tap **Save payment**. To add one, tap **New payment** at the top right of the section, pick the **Source** it comes from, fill in the rest and tap **Create payment**.
+
+In the table:
 
 - **When** says where each payment stands: **Received**, **Overdue**, **Next 30 days**, **Later**, **No date**, or **Not counted** (its source is In talks or Declined). Tap the **When** filter and tick **Overdue** and **Next 30 days** to see what to chase.
 - Tap the green arrow beside a source to open it: its details under **Funding sources**, or in full screen, the **Funding sources** table in full screen showing just that source. Tap **‹ All payments** to come back.
 - Tap the green arrow beside an amount to open that payment in its source's **Payments** table, highlighted. From full screen it opens in full screen, with **‹ All payments** to come back.
 - Pick **Received** in a payment's **Status** cell when the money arrives, or double-tap (or double-click) an amount, date or note to change it.
-- To add a payment, tap **+ Add payment** at the top right of the table (just **+** on a phone), then pick the source it comes from. The new row starts with what that source hasn't scheduled yet (or its last payment's amount); type the date it's expected.
 
-All payments has full screen too, with the same **+ Add payment** and a trash can on each row.
+All payments has full screen too, with a trash can on each row and **+ Add payment** (just **+** on a phone): pick the source it comes from, and the new row starts with what that source hasn't scheduled yet (or its last payment's amount), ready for you to type the date it's expected.
 
 ### Delete a funding source
 

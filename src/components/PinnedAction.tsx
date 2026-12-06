@@ -42,6 +42,8 @@ function barTop(viewTop: number) {
 
 /** The cards (`.char-card`) of a Cards view on the page, before and after the open one (`.on`). */
 function cardsNear(form: HTMLElement) {
+  // Not for a blank New form, or a form inside another item's form (a source's payment).
+  if ((form.dataset.formFor ?? '').startsWith('new') || form.parentElement?.closest('[data-form-for]')) return null;
   const main = form.closest('main') ?? document;
   const cards = [...main.querySelectorAll<HTMLElement>('.char-card')].filter((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
   const at = cards.findIndex((c) => c.classList.contains('on'));

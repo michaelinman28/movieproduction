@@ -14,12 +14,12 @@ import { CashChart } from '../../components/budget/CashChart';
 import { api, type FundingKind, type FundingPayment, type FundingPaymentInput, type FundingSource, type FundingSourceInput, type FundingStatus, type MoneyIn } from '../../lib/api';
 import { money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { emailProblem, formatPhone } from '../../lib/contact';
-import { errorText, labelOf, longDate, shortDate, tableDate, valueOf } from '../../lib/format';
+import { errorText, labelOf, shortDate, tableDate, valueOf } from '../../lib/format';
 import { TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { Icon } from '../../components/Icon';
-import { NewItemForm } from '../../components/NewItemForm';
+import { Segmented } from '../../components/Segmented';
 import { FUNDING_KINDS, FUNDING_STATUSES, cashSummary, cashWeeks, counts, fundingStatusPill, weekEnd, type CashWeek } from '../../lib/moneyIn';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { today } from '../../lib/spending';
@@ -235,6 +235,8 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const gridRef = useRef<unknown>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
+  // Cards or Table: opens on Cards every visit.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
 
   const rows = useMemo<SourceRow[]>(() => sources.map((s) => ({
     id: s.id, name: s.name, kind: labelOf(FUNDING_KINDS, s.kind), status: labelOf(FUNDING_STATUSES, s.status),
@@ -361,18 +363,6 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     setAdding(true);
     window.setTimeout(() => scrollToForm('new'), 50);
   }
-  async function create(v: Record<string, string>) {
-    const n = v.name.trim();
-    const p = v.pledged.trim() ? parseMoney(v.pledged) : 0;
-    let id = '';
-    const ok = await run(async () => {
-      if (p == null || Number.isNaN(p) || p < 0) throw new Error('Type the amount pledged as a number, like 25000.');
-      id = (await api.createFundingSource(projectId, { name: n, kind: v.kind as FundingKind, pledged: p })).id;
-    }, `Added ${n}. Add its payments in its form.`);
-    if (ok) { setAdding(false); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); }
-    return !!ok;
-  }
-
   function openDetails(id: string) {
     if (fs.full) fs.setFull(false);
     if (id === selectedId) { scrollToForm(id); return; }
@@ -483,20 +473,48 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
 
   return (
     <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2"
-      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New source" onClick={startAdd}><Icon name="add" size={18} />New source</button>}>
-      {!fs.full && <FundingBars sources={sources} />}
+      actions={<>
+        {rows.length > 0 && !fs.full && (
+          <Segmented label="Show funding sources as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New source" onClick={startAdd}><Icon name="add" size={18} />New source</button>
+      </>}>
+      {!fs.full && view === 'table' && <FundingBars sources={sources} />}
       {!rows.length && !fs.full && (
         <EmptyStart title="No funding sources yet" help="project/money-in" helpLabel="How money in works">
           <p>Who's paying for the film: investors, grants, crowdfunding, tax credits, your own money. Each source has its payments, so the cash position below shows what's in the bank and what's still to come.</p>
           <p>Tap <strong>New source</strong> to fill in the first one, then add its payments in its form.</p>
         </EmptyStart>
       )}
-      {rows.length > 0 && (
+      {rows.length > 0 && view === 'cards' && !fs.full && (
+        <div className="char-cards">
+          {sources.map((src) => {
+            const pledged = Number(src.pledged);
+            const pct = pledged > 0 ? Math.min(100, Math.round((src.received / pledged) * 100)) : 0;
+            return (
+              <button key={src.id} type="button" className={`card char-card ${selectedId === src.id ? 'on' : ''}`} aria-pressed={selectedId === src.id}
+                onClick={() => { if (selectedId !== src.id) openDetails(src.id); }}>
+                <span className="top">
+                  <span className="avatar-sm" aria-hidden="true">{src.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1"><b>{src.name}</b><small>{labelOf(FUNDING_KINDS, src.kind)}{src.contact_name ? ` · ${src.contact_name}` : ''}</small></span>
+                  <span className={`task-pill task-pill-fund-${src.status}`}>{labelOf(FUNDING_STATUSES, src.status)}</span>
+                </span>
+                <span className="used-cell"><span className="track"><i style={{ width: `${pct}%` }} /></span></span>
+                <small>{money(src.received)} received of {money(pledged)} pledged
+                  {counts(src.status) && src.next_expected ? ` · next due ${shortDate(src.next_expected)}` : ''}
+                  {` · ${src.payments.length} payment${src.payments.length === 1 ? '' : 's'}`}</small>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {rows.length > 0 && (view === 'table' || fs.full) && (
         <TableHint more="Only company admins and budget managers see this list; budget viewers see the cash position, never who put in what. Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Tap a Next due date to see the source's payments. In full screen, each row has a trash can and a Payments button.">
-          Tap a source to see and add its payments.
+          Tap a source to open its form, with its payments.
         </TableHint>
       )}
-      <FullScreenTable fs={fs} title="Funding sources" summary={summary} messages={messages}>
+      {(view === 'table' || fs.full || !rows.length) && <FullScreenTable fs={fs} title="Funding sources" summary={summary} messages={messages}>
         {(t) => (
           <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} onMouseDownCapture={onTableDown}
             onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}
@@ -508,18 +526,17 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
               height={t.height ?? gridHeight(190 + phoneToolbar(), rows.length + 1, 440)} on={{ cellValueChanged: saveCell }} />
           </div>
         )}
-      </FullScreenTable>
+      </FullScreenTable>}
       {adding && !selected && !fs.full && (
-        <NewItemForm title="New funding source" createLabel="Create source" onClose={() => setAdding(false)} onCreate={create}
-          fields={[
-            { key: 'name', label: 'Source', required: true, placeholder: 'e.g. Aunt May, State film grant', maxLength: 200 },
-            { key: 'kind', label: 'Kind', type: 'select', options: FUNDING_KINDS.map((k) => [k.value, k.label] as [string, string]), initial: 'investor' },
-            { key: 'pledged', label: 'Pledged', placeholder: '0.00' },
-          ]} />
+        <div className="mt-2">
+          <SourcePanel key="new" s={null} projectId={projectId} companyId={companyId} isAdmin={isAdmin} run={run} reload={reload} messages={messages}
+            onDeleted={() => undefined} onClose={() => setAdding(false)}
+            onCreated={(id) => { setAdding(false); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); }} />
+        </div>
       )}
       {selected && !fs.full && (
         <div className="mt-2">
-          <SourcePanel key={selected.id} s={selected} companyId={companyId} isAdmin={isAdmin} run={run} reload={reload} messages={messages}
+          <SourcePanel key={selected.id} s={selected} projectId={projectId} companyId={companyId} isAdmin={isAdmin} run={run} reload={reload} messages={messages}
             onPaymentsBack={paymentsFrom === selected.id ? backFromPayments : allBack ? backToAll : undefined}
             paymentsBackLabel={allBack ? 'All payments' : 'Funding sources'} revealPayment={payReveal}
             onDeleted={() => setSelectedId(null)} onClose={closeDetails} />
@@ -529,19 +546,20 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   );
 }
 
-function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsBack, paymentsBackLabel, revealPayment, onDeleted, onClose }: {
-  s: FundingSource; companyId: string; isAdmin: boolean; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
+function SourcePanel({ s, projectId, companyId, isAdmin, run, reload, messages, onPaymentsBack, paymentsBackLabel, revealPayment, onDeleted, onClose, onCreated }: {
+  /** null: a blank form for a new source (Create / Cancel). */
+  s: FundingSource | null; projectId: string; companyId: string; isAdmin: boolean; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode;
   /** Set when its payments were opened from the sources' full screen: leaving theirs goes back there. */
   onPaymentsBack?: () => void;
   paymentsBackLabel?: string;
   /** A payment to highlight (opened from All payments). */
   revealPayment?: { id: string; n: number } | null;
-  onDeleted: () => void; onClose: () => void;
+  onDeleted: () => void; onClose: () => void; onCreated?: (id: string) => void;
 }) {
-  const initial = useMemo(() => ({
+  const initial = useMemo(() => (s ? {
     name: s.name, kind: s.kind as string, status: s.status as string, pledged: String(Number(s.pledged) || ''),
     contact_name: s.contact_name ?? '', contact_phone: s.contact_phone ?? '', contact_email: s.contact_email ?? '', notes: s.notes ?? '',
-  }), [s]);
+  } : { name: '', kind: 'investor', status: 'pledged', pledged: '', contact_name: '', contact_phone: '', contact_email: '', notes: '' }), [s]);
   type Draft = typeof initial;
   const [draft, setDraft] = useState(initial);
   const keys = Object.keys(initial) as (keyof Draft)[];
@@ -553,12 +571,22 @@ function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsB
   async function save(e: FormEvent) {
     e.preventDefault();
     const d = Object.fromEntries(keys.map((k) => [k, draft[k].trim()])) as Draft;
-    await run(async () => {
+    let newId = '';
+    const ok = await run(async () => {
       if (!d.name) throw new Error('Name the source.');
       const p = d.pledged ? parseMoney(d.pledged) : 0;
       if (p == null || Number.isNaN(p) || p < 0) throw new Error('Type the amount pledged as a number, like 25000.');
       const problem = emailProblem(d.contact_email);
       if (problem) throw new Error(problem);
+      if (!s) {
+        const made = await api.createFundingSource(projectId, {
+          name: d.name, kind: d.kind as FundingKind, status: d.status as FundingStatus, pledged: p,
+          contact_name: d.contact_name || null, contact_phone: d.contact_phone ? formatPhone(d.contact_phone) : null,
+          contact_email: d.contact_email || null, notes: d.notes || null,
+        });
+        newId = made.id;
+        return;
+      }
       const patch: FundingSourceInput = {};
       if (d.name !== initial.name) patch.name = d.name;
       if (d.kind !== initial.kind) patch.kind = d.kind as FundingKind;
@@ -569,22 +597,24 @@ function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsB
       if (d.contact_email !== initial.contact_email) patch.contact_email = d.contact_email || null;
       if (d.notes !== initial.notes) patch.notes = d.notes || null;
       if (Object.keys(patch).length) await api.updateFundingSource(s.id, patch);
-    }, `Saved ${d.name}.`);
+    }, s ? `Saved ${d.name}.` : `Added ${d.name}. Add its payments below.`);
+    if (ok && newId) { setDraft(initial); onCreated?.(newId); }
   }
   async function remove() {
-    if (window.confirm(`Delete ${s.name}? Its expected payments go with it.`) && await run(() => api.deleteFundingSource(s.id), `Deleted ${s.name}.`)) onDeleted();
+    if (s && window.confirm(`Delete ${s.name}? Its expected payments go with it.`) && await run(() => api.deleteFundingSource(s.id), `Deleted ${s.name}.`)) onDeleted();
   }
-  const anyReceived = s.payments.some((p) => p.received_on);
-  const counted = counts(s.status);
+  const anyReceived = !!s?.payments.some((p) => p.received_on);
+  const counted = s ? counts(s.status) : true;
+  const cancel = () => { if (!changed || confirmDiscard()) { setDraft(initial); onClose(); } };
 
   return (
-    <aside data-pin-scope data-form-for={s.id} data-form-label={s.name} className="card gap-2">
-      <FormTitle onClose={onClose}>{s.name}</FormTitle>
-      <p className="hint">
+    <aside data-pin-scope data-form-for={s?.id ?? 'new'} data-form-label={s?.name ?? 'New funding source'} className="card gap-2">
+      <FormTitle onClose={s ? onClose : cancel}>{s?.name ?? 'New funding source'}</FormTitle>
+      {s && <p className="hint">
         {money(Number(s.pledged))} pledged, {money(s.received)} received
         {counted ? `, ${money(s.expected)} expected${s.unscheduled ? `, ${money(s.unscheduled)} not scheduled yet` : ''}` : ''}.
         {!counted && ` It's ${labelOf(FUNDING_STATUSES, s.status).toLowerCase()}, so nothing more from it counts as expected.`}
-      </p>
+      </p>}
       <form className="flex flex-col gap-2" onSubmit={save}>
         <Section id="project.money.source" title="Details" level="h4">
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4">
@@ -620,17 +650,24 @@ function SourcePanel({ s, companyId, isAdmin, run, reload, messages, onPaymentsB
           </div>
         </Section>
         <div className="flex gap-2">
+          {s ? <>
           <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save source</button>
           <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+          </> : <>
+          <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!draft.name.trim()} data-pin="2">Create source</button>
+          <button type="button" className="btn btn-secondary" onClick={cancel}>Cancel</button>
+          </>}
         </div>
-        {changed && <p className="hint">Unsaved changes.</p>}
+        {s && changed && <p className="hint">Unsaved changes.</p>}
       </form>
+      {s && <>
       <Section id="project.money.source.payments" title="Payments" level="h4" summary={s.payments.length || undefined}>
         <div data-payments><Payments s={s} run={run} reload={reload} messages={messages} onBack={onPaymentsBack} backLabel={paymentsBackLabel} revealPayment={revealPayment} /></div>
       </Section>
       {isAdmin && <ItemHistory companyId={companyId} kind="funding_sources" id={s.id} refresh={s.updated_at} />}
       <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove} disabled={anyReceived}
         title={anyReceived ? 'Money has come in from it. Mark it Declined instead, or delete the received payments first.' : undefined}>Delete source</button>
+      </>}
     </aside>
   );
 }
@@ -659,7 +696,110 @@ async function savePaymentCell(ev: { data: PaymentRow; column: string; newValue:
   await run(() => api.updateFundingPayment(ev.data.id, patch));
 }
 
-/** A source's payments: a table that saves as you go, and an add row. */
+
+/**
+ * A payment's form: every field, held until Save (Undo changes beside it), or a blank one
+ * (Create / Cancel) with the source to pick when it isn't fixed. Used in a source's Payments and
+ * under All payments. `nested`: inside the source's form, where its Save pins above the source's.
+ */
+function PaymentForm({ p, sources, sourceId, run, onClose, onCreated, nested }: {
+  p: FundingPayment | null; sources: FundingSource[]; sourceId?: string; run: Run;
+  onClose: () => void; onCreated?: (id: string, source: string) => void; nested?: boolean;
+}) {
+  const initial = useMemo(() => (p ? {
+    source: p.source_id, amount: String(Number(p.amount)), status: p.received_on ? 'Received' : 'Expected',
+    expected: p.expected_on ?? '', received: p.received_on ?? '', note: p.description ?? '',
+  } : (() => {
+    const src = sources.find((x) => x.id === sourceId) ?? null;
+    return { source: sourceId ?? '', amount: src && src.unscheduled > 0 ? String(src.unscheduled) : '', status: 'Expected', expected: '', received: '', note: '' };
+  })()), [p, sources, sourceId]);
+  type Draft = typeof initial;
+  const [draft, setDraft] = useState(initial);
+  const keys = Object.keys(initial) as (keyof Draft)[];
+  const changed = keys.some((k) => draft[k].trim() !== initial[k].trim());
+  useUnsaved(changed);
+  useFollowSaved(initial, draft, () => setDraft(initial));
+  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  const src = sources.find((x) => x.id === (p?.source_id ?? draft.source)) ?? null;
+  const label = p ? `${money(Number(p.amount))} from ${src?.name ?? 'a source'}` : 'New payment';
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const d = Object.fromEntries(keys.map((k) => [k, draft[k].trim()])) as Draft;
+    let newId = '';
+    const ok = await run(async () => {
+      if (!d.source) throw new Error('Pick the source it comes from.');
+      const n = parseMoney(d.amount);
+      if (n == null || Number.isNaN(n) || n <= 0) throw new Error('Type the amount, like 10000.');
+      const received = d.status === 'Received' ? d.received || today() : null;
+      const body: FundingPaymentInput = { amount: n, expected_on: d.expected || (received && !p ? received : null), received_on: received, description: d.note || null };
+      if (!p) { newId = (await api.addFundingPayment(d.source, { ...body, amount: n })).id; return; }
+      const patch: FundingPaymentInput = {};
+      if (n !== Number(p.amount)) patch.amount = n;
+      if ((d.expected || null) !== p.expected_on) patch.expected_on = d.expected || null;
+      if (received !== p.received_on) patch.received_on = received;
+      if ((d.note || null) !== p.description) patch.description = d.note || null;
+      if (Object.keys(patch).length) await api.updateFundingPayment(p.id, patch);
+    }, p ? 'Saved the payment.' : `Added the payment from ${src?.name ?? 'the source'}.`);
+    if (ok && newId) { setDraft(initial); onCreated?.(newId, d.source); }
+  }
+  async function remove() {
+    if (p && window.confirm(`Delete the ${money(Number(p.amount))} payment${p.received_on ? ` received on ${shortDate(p.received_on)}` : ''}?`)
+      && await run(() => api.deleteFundingPayment(p.id), 'Deleted.')) onClose();
+  }
+  const cancel = () => { if (!changed || confirmDiscard()) { setDraft(initial); onClose(); } };
+
+  return (
+    <aside data-pin-scope data-form-for={p?.id ?? 'new-payment'} data-form-label={label} className="card gap-2">
+      <FormTitle onClose={p ? onClose : cancel}>{label}</FormTitle>
+      <form className="flex flex-col gap-2" onSubmit={save}>
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4">
+          <label className="label md:col-span-2">Source
+            {p || sourceId
+              ? <span className="min-h-11 content-center text-base text-fg">{src?.name ?? ''}</span>
+              : <select className="field" value={draft.source} required onChange={set('source')}>
+                <option value="">Pick a source…</option>
+                {sources.map((x) => <option key={x.id} value={x.id}>{x.name}{x.unscheduled > 0 ? ` (${money(x.unscheduled)} not scheduled)` : ''}</option>)}
+              </select>}
+          </label>
+          <label className="label">Amount
+            <input className="field" inputMode="text" placeholder="0.00" value={draft.amount} onChange={set('amount')} />
+          </label>
+          <label className="label">Status
+            <select className="field" value={draft.status} onChange={set('status')}>
+              {PAYMENT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+          <label className="label">Expected on
+            <input className="field" type="date" value={draft.expected} onChange={set('expected')} />
+          </label>
+          {draft.status === 'Received' && (
+            <label className="label">Received on
+              <input className="field" type="date" value={draft.received} onChange={set('received')} />
+              {!draft.received && <span className="hint">Empty: today.</span>}
+            </label>
+          )}
+          <label className="label md:col-span-2">Note
+            <input className="field" placeholder="e.g. On signing" value={draft.note} maxLength={200} onChange={set('note')} />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {p ? <>
+            <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin={nested ? '3' : '2'}>Save payment</button>
+            <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
+          </> : <>
+            <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!draft.source || !draft.amount.trim()} data-pin={nested ? '3' : '2'}>Create payment</button>
+            <button type="button" className="btn btn-secondary" onClick={cancel}>Cancel</button>
+          </>}
+        </div>
+        {p && changed && <p className="hint">Unsaved changes.</p>}
+      </form>
+      {p && <button type="button" className="btn btn-danger sm:w-auto sm:self-start" onClick={() => void remove()}>Delete payment</button>}
+    </aside>
+  );
+}
+
+/** A source's payments: a table that saves as you go; tap a row for its form, Add payment for a blank one. */
 function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sources', revealPayment }: {
   s: FundingSource; run: Run; reload: () => Promise<unknown>; messages: React.ReactNode; onBack?: () => void;
   backLabel?: string; revealPayment?: { id: string; n: number } | null;
@@ -683,10 +823,15 @@ function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sourc
       editNewRow(() => gridRef.current, id, guess ? 'expected' : 'amount');
     }
   }
-  const [amount, setAmount] = useState(s.unscheduled ? String(s.unscheduled) : '');
-  const [expected, setExpected] = useState('');
-  const [received, setReceived] = useState(false);
-  const [what, setWhat] = useState('');
+  // The payment whose form is open under the table ('new': a blank one).
+  const [openPay, setOpenPay] = useState<string | null>(null);
+  const payOpen = openPay && openPay !== 'new' ? s.payments.find((x) => x.id === openPay) ?? null : null;
+  function openPayment(id: string | null) {
+    if (id === openPay || !confirmDiscard()) return;
+    setOpenPay(id);
+    if (id) setReveal({ id, n: Date.now() });
+    if (id) window.setTimeout(() => scrollToForm(id), 50);
+  }
   const rows = useMemo<PaymentRow[]>(() => s.payments.map((p: FundingPayment) => ({
     id: p.id, amount: Number(p.amount), status: p.received_on ? 'Received' : 'Expected', expected: p.expected_on ?? '', received: p.received_on ?? '', description: p.description ?? '',
   })), [s.payments]);
@@ -717,20 +862,6 @@ function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sourc
   async function saveCell(ev: { data: PaymentRow; column: string; newValue: unknown }) {
     await savePaymentCell(ev, run);
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const n = parseMoney(amount);
-    if (n == null || Number.isNaN(n) || n <= 0) return void run(async () => { throw new Error('Type the amount, like 10000.'); });
-    const on = expected || null;
-    if (await run(() => api.addFundingPayment(s.id, {
-      amount: n, expected_on: on ?? (received ? today() : null), received_on: received ? on ?? today() : null, description: what.trim() || null,
-    }), received ? `Recorded ${money(n)} received from ${s.name}.` : `Added ${money(n)} expected from ${s.name}${on ? ` on ${longDate(on)}` : ''}.`)) {
-      setAmount('');
-      setExpected('');
-      setReceived(false);
-      setWhat('');
-    }
-  }
   async function markReceived(p: FundingPayment) {
     await run(() => api.updateFundingPayment(p.id, { received_on: today() }), `Marked ${money(Number(p.amount))} from ${s.name} received today.`);
   }
@@ -750,7 +881,9 @@ function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sourc
     <div className="flex flex-col gap-2">
       <FullScreenTable fs={fs} title={`${s.name}: payments`} summary={`${money(s.received)} received, ${money(s.expected)} expected`} messages={messages}>
         {(t) => (
-          <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
+          <div ref={rowOpener((id) => openPayment(id))} onMouseDownCapture={onDown}
+            onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== openPay) openPayment(id); } }}
+            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.source.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(150, Math.max(rows.length, 1) + 1, 380)} on={{ cellValueChanged: saveCell }} />
@@ -767,21 +900,16 @@ function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sourc
           ))}
         </div>
       )}
-      <form className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] lg:items-end" onSubmit={add}>
-        <label className="label">Amount
-          <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </label>
-        <label className="label">{received ? 'Received on' : 'Expected on (optional)'}
-          <input className="field" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
-        </label>
-        <label className="label">Note (optional)
-          <input className="field" placeholder="e.g. On signing" value={what} maxLength={200} onChange={(e) => setWhat(e.target.value)} />
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} /> Already received
-        </label>
-        <button type="submit" className="btn whitespace-nowrap">Add payment</button>
-      </form>
+      {!fs.full && (payOpen || openPay === 'new') && (
+        <PaymentForm key={openPay!} p={payOpen} sources={[s]} sourceId={s.id} run={run} nested
+          onClose={() => { if (confirmDiscard()) { const id = openPay; setOpenPay(null); if (id && id !== 'new') setReveal({ id, n: Date.now() }); } }}
+          onCreated={(id) => { setOpenPay(id); setReveal({ id, n: Date.now() }); }} />
+      )}
+      {openPay !== 'new' && (
+        <button type="button" className="btn btn-secondary gap-2 sm:self-start" onClick={() => { openPayment('new'); window.setTimeout(() => scrollToForm('new-payment'), 50); }}>
+          <Icon name="add" size={18} />Add payment
+        </button>
+      )}
       <p className="hint">Tax credits usually arrive after wrap, so give them a date then. <a href={helpUrl('project/money-in')} target="_blank" rel="noopener">How money in works</a></p>
     </div>
   );
@@ -818,6 +946,18 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
   const gridRef = useRef<unknown>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [pickAt, setPickAt] = useState<DOMRect | null>(null);
+  // Cards or Table: opens on Cards every visit.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
+  // The payment whose form is open under the list ('new': a blank one).
+  const [openPay, setOpenPay] = useState<string | null>(null);
+  const allPayments = useMemo(() => sources.flatMap((x) => x.payments), [sources]);
+  const payOpen = openPay && openPay !== 'new' ? allPayments.find((x) => x.id === openPay) ?? null : null;
+  function openPayment(id: string | null) {
+    if (id === openPay || !confirmDiscard()) return;
+    if (fs.full) fs.setFull(false);
+    setOpenPay(id);
+    if (id) { setReveal({ id, n: Date.now() }); window.setTimeout(() => scrollToForm(id === 'new' ? 'new-payment' : id), 50); }
+  }
   const fs = useTableFullScreen('mp-allpayments-full', {
     what: 'all payments', section: 'project.money.payments', refresh: reload,
     add: sources.length ? { label: 'Add payment', onAdd: () => {
@@ -841,8 +981,7 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
     description: p.description ?? '', when: whenOf(p, s, now, in30), sort: p.received_on ?? p.expected_on ?? '9999',
   }))).sort((a, b) => a.sort.localeCompare(b.sort) || a.source.localeCompare(b.source)), [sources, now, in30]);
 
-  // + Add payment sits in the table's toolbar on the page too, not only in full screen.
-  const toolbarButtons = useMemo(() => fs.toolbarButtons.map((b) => (b.className.includes('fs-add') ? { ...b, className: `${b.className} fs-add-always` } : b)), [fs.toolbarButtons]);
+  const toolbarButtons = fs.toolbarButtons;
   const options = useMemo(() => ({
     rowId: (r: AllPaymentRow) => r.id,
     toolbar: { quickFilter: true }, searchPlaceholder: 'Search payments', groupPanel: false, statusBar: false, selection: null,
@@ -931,22 +1070,49 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
     : undefined;
 
   return (
-    <Section id="project.money.payments" title="All payments" summary={summary} bodyClassName="flex flex-col gap-2">
-      {rows.length > 0 && (
+    <Section id="project.money.payments" title="All payments" summary={summary} bodyClassName="flex flex-col gap-2"
+      actions={<>
+        {rows.length > 0 && !fs.full && (
+          <Segmented label="Show payments as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        {sources.length > 0 && <button type="button" className="btn btn-secondary gap-2 !w-auto" data-pin onClick={() => openPayment('new')}><Icon name="add" size={18} />New payment</button>}
+      </>}>
+      {rows.length > 0 && view === 'cards' && !fs.full && (
+        <div className="char-cards">
+          {rows.map((r) => (
+            <button key={r.id} type="button" className={`card char-card ${openPay === r.id ? 'on' : ''}`} aria-pressed={openPay === r.id}
+              onClick={() => { if (openPay !== r.id) openPayment(r.id); }}>
+              <span className="top">
+                <span className="min-w-0 flex-1"><b>{money(r.amount)}</b><small>from {r.source}</small></span>
+                <span className={`task-pill ${WHEN_PILL[r.when] ?? ''}`}>{r.when}</span>
+              </span>
+              <small>{r.received ? `Received ${shortDate(r.received)}` : r.expected ? `Expected ${shortDate(r.expected)}` : 'No date yet'}{r.description ? ` · ${r.description}` : ''}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && (view === 'table' || fs.full) && (
         <TableHint more="Tap When to see only Overdue or Next 30 days. Tap Status to mark a payment Received; double-tap (or double-click) an amount, date or note to change it. Drag Source to the bar above the table to group by it. The arrow beside an amount opens that payment in its source's Payments; the arrow beside a source opens its details (in full screen, its row in Funding sources). Each source's own Payments table shows the same payments.">
-          Every payment from every source, oldest first. Tap a green arrow to open the source or the payment.
+          Every payment from every source, oldest first. Tap a payment to open its form.
         </TableHint>
       )}
-      <FullScreenTable fs={fs} title="All payments" summary={summary} messages={messages}>
+      {(view === 'table' || fs.full || !rows.length) && <FullScreenTable fs={fs} title="All payments" summary={summary} messages={messages}>
         {(t) => (
-          <div data-all-payments onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
+          <div data-all-payments ref={rowOpener((id) => openPayment(id))} onMouseDownCapture={onDown}
+            onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== openPay) openPayment(id); } }} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
             <LatticeGrid stateId="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), Math.max(rows.length, 1) + 1, 440)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />
           </div>
         )}
-      </FullScreenTable>
-      {!rows.length && <p className="hint">{sources.length ? 'No payments yet. Tap + Add payment above the table and pick the source it comes from.' : 'Add a funding source first, then its payments.'}</p>}
+      </FullScreenTable>}
+      {!fs.full && (payOpen || openPay === 'new') && (
+        <PaymentForm key={openPay!} p={payOpen} sources={sources} run={run}
+          onClose={() => { if (confirmDiscard()) { const id = openPay; setOpenPay(null); if (id && id !== 'new') setReveal({ id, n: Date.now() }); } }}
+          onCreated={(id) => { setOpenPay(id); setReveal({ id, n: Date.now() }); window.setTimeout(() => scrollToForm(id), 50); }} />
+      )}
+      {!rows.length && <p className="hint">{sources.length ? 'No payments yet. Tap New payment and pick the source it comes from.' : 'Add a funding source first, then its payments.'}</p>}
       {pickAt && (
         <PickManyMenu single rect={pickAt} selected={[]}
           choices={sources.map((s) => ({ id: s.id, name: `${s.name}${s.unscheduled > 0 ? ` (${money(s.unscheduled)} not scheduled)` : ''}` }))}
