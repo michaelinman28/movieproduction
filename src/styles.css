@@ -1390,6 +1390,9 @@ a.mention:hover { text-decoration: underline; }
   main aside.item-form[data-form-for]:not([data-form-for] [data-form-for]) { padding: 0; }
   main aside.item-form[data-form-for] .item-form-head { padding-top: 12px; }
   main aside.item-form[data-form-for] .item-form-foot { border-radius: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  /* The sheet's own × would repeat the one in the pinned bar right above it (the bar's ×
+     still presses it). A form nested inside the sheet keeps its own ×. */
+  main aside[data-form-for]:not([data-form-for] [data-form-for]) [data-form-close].icon-btn:not([data-form-for] [data-form-for] [data-form-close]) { display: none; }
 }
 
 /* Cost report: budget vs projected bars by section. */
