@@ -15,7 +15,7 @@ Above the table, a map shows a pin for each location you're using, placed by its
 
 1. Open **Locations** in the project's menu.
 2. Tap the floating **New location** button at the bottom right. A blank **New location** form opens.
-3. Type the name, and its status, address, contact and description if you know them. Tap **Create location** (**Cancel** or **×** closes it without adding anything).
+3. The form has every box a location has: name, status, description, address, parking and basecamp, nearest hospital and the contact's name, email and phone. Fill in what you know and tap **Create location** (**Cancel** or **×** closes it without adding anything). After any later change, tap **Save** at the bottom of its form (or **Undo changes**).
 4. Its full form opens for parking, the nearest hospital and more. Tap **Save** after any change.
 
 ## Full screen
