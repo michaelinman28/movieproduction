@@ -26,7 +26,9 @@ It's there while budgeting is on, for company admins and anyone given budget acc
 
 Anyone adding an expense or a purchase order can also add a vendor on the spot, from **Paid to** (or **Vendor**) › **New vendor…**. Fill in its details here later.
 
-You can change any of these straight in the table too: double-tap (or double-click) a cell to type, or tap **W-9 on file** to pick Yes or No.
+You can change any of these straight in the table too: double-tap (or double-click) a cell to type, or tap **W-9 on file** to pick Yes or No. The **W-9 on file** column shows **On file** in green or **Needs W-9** in amber.
+
+Type in **Search vendors** at the top of the table to find one. The icons at the right of the table's top bar choose its **Columns**, **Refresh** the list, and show it **Full screen**, where **+ Add vendor** adds a row named "New vendor" for you to type over.
 
 ## Delete a vendor
 

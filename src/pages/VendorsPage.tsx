@@ -29,14 +29,13 @@ export function VendorsPage() {
     <section className="flex flex-col gap-6" data-page-label="Vendors">
       <header>
         <h1>Vendors</h1>
-        <p className="page-sub mt-1">
-          Who gets paid: rental houses, stores, caterers. The list is shared by every project in {company.name}, for expenses and purchase orders. People on a project's team are picked as themselves, not as vendors.
-        </p>
+        <p className="page-sub mt-1">{vendors.length} vendor{vendors.length === 1 ? '' : 's'} · shared by every project · used on expenses and purchase orders</p>
       </header>
       {error && <p className="error">{error}</p>}
       {!level
         ? <p className="hint">Vendors are for company admins and people given budget access on one of {company.name}'s projects, while budgeting is on.</p>
-        : <Vendors companyId={companyId} vendors={vendors} isManager={level === 'manager'} isAdmin={company.is_admin} reload={load} />}
+        : <Vendors companyId={companyId} vendors={vendors} isManager={level === 'manager'} isAdmin={company.is_admin} reload={load}
+            intro={`Vendors are who gets paid: rental houses, stores, caterers. The list is shared by every project in ${company.name}. People on a project's team are picked as themselves, not as vendors.`} />}
     </section>
   );
 }

@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTable';
 import { ItemHistory } from '../ItemHistory';
 import { NewItemForm } from '../NewItemForm';
 import { Icon } from '../Icon';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridMapLink } from '../LatticeGrid';
+import { LatticeGrid, gridDropdown, gridHeight, gridMapLink } from '../LatticeGrid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type Vendor, type VendorInput } from '../../lib/api';
@@ -17,10 +18,14 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 interface VendorRow { id: string; name: string; supplies: string; contact: string; email: string; phone: string; address: string; w9: string; expenses: number }
 
 /** The company's vendors: who gets paid, shared by every project. Budget managers change them. */
-export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
+export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro }: {
   companyId: string; vendors: Vendor[]; isManager: boolean; isAdmin: boolean; reload: () => Promise<void>;
+  /** More about vendors, behind More tips. */
+  intro?: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run: Run = async (fn: () => Promise<unknown>) => {
@@ -29,6 +34,18 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
     await reload();
     return true;
   };
+  const gridRef = useRef<unknown>(null);
+  // Full screen and Refresh, the standard for every major table; full screen's + adds a vendor to name in the row.
+  const fs = useTableFullScreen('mp-vendors-full', {
+    what: 'vendors', section: 'company.vendors', refresh: reload,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    ...(isManager ? { add: { label: 'Add vendor', onAdd: () => void addInTable() } } : {}),
+    keep: { selected: selectedIdRef.current, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } },
+  });
+  async function addInTable() {
+    let id = '';
+    if (await run(async () => { id = (await api.createVendor(companyId, { name: 'New vendor' })).id; })) editNewRow(() => gridRef.current, id, 'name');
+  }
   // A vendor link (?open=<id>) opens its form.
   useOpenFromLink((id) => vendors.some((v) => v.id === id), (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); });
   const rows = useMemo<VendorRow[]>(() => vendors.map((v) => ({
@@ -36,11 +53,12 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
   })), [vendors]);
   const options = useMemo(() => ({
     rowId: (r: VendorRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true,
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search vendors', groupPanel: false, statusBar: false,
+    toolbarButtons: fs.toolbarButtons,
+    selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No vendors yet',
     columns: [
-      { field: 'name', header: 'Vendor', width: 200, editable: isManager },
+      { field: 'name', header: 'Vendor', width: 200, editable: isManager, cellClass: 'font-semibold' },
       { field: 'supplies', header: 'Supplies', width: 170, editable: isManager, filter: 'set', headerTooltip: 'What they supply, such as Camera rental' },
       { field: 'contact', header: 'Contact', width: 160, editable: isManager },
       { field: 'phone', header: 'Phone', width: 140, editable: isManager },
@@ -48,13 +66,16 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
       { field: 'address', header: 'Address', width: 240, editable: isManager },
       { field: 'map', header: 'Map', width: 100, filter: false, sortable: false, render: ({ data }: { data: VendorRow }) => (data?.address ? gridMapLink('Open map', data.address) : '') },
       {
-        field: 'w9', header: 'W-9 on file', width: 120, editable: isManager, editor: 'select', editorOptions: ['Yes', 'No'],
-        render: ({ value }: { value: string }) => (isManager ? gridDropdown(gridEsc(value)) : gridEsc(value)),
+        field: 'w9', header: 'W-9 on file', width: 130, editable: isManager, editor: 'select', editorOptions: ['Yes', 'No'],
+        render: ({ value }: { value: string }) => {
+          const chip = value ? `<span class="chip-status ${value === 'Yes' ? 'ok' : 'warn'}">${value === 'Yes' ? 'On file' : 'Needs W-9'}</span>` : '';
+          return isManager ? gridDropdown(chip) : chip;
+        },
         headerTooltip: 'A W-9 (or the local equivalent) is on file. The tax ID itself is never kept here',
       },
       { field: 'expenses', header: 'Expenses', type: 'number', width: 110, filter: false },
     ],
-  }), [isManager]);
+  }), [isManager, fs.toolbarButtons, fs.full]);
 
   async function saveCell(e: { data: VendorRow; column: string; newValue: unknown }) {
     const v = String(e.newValue ?? '').trim();
@@ -97,20 +118,25 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
 
   const selected = vendors.find((v) => v.id === selectedId) ?? null;
   return (
-    <Section id="company.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2"
-      actions={isManager && <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New vendor" onClick={startAdd}><Icon name="add" size={18} />New vendor</button>}>
+    <Section id="company.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2" headless>
+      {isManager && <button type="button" className="btn gap-2 !w-auto" data-fab="New vendor" onClick={startAdd}><Icon name="add" size={18} />New vendor</button>}
       {error && <p className="error">{error}</p>}
-      {rows.length > 0 && (
-        <TableHint more="Tap W-9 on file to pick Yes or No. Tap an address's map link to open it in your maps app. A vendor that's on an expense or purchase order can't be deleted.">
+      {rows.length > 0 && !fs.full && (
+        <TableHint more={`${intro ? `${intro} ` : ''}Tap W-9 on file to pick Yes or No. Tap an address's map link to open it in your maps app. A vendor that's on an expense or purchase order can't be deleted.`}>
           {isManager ? 'Double-tap (or double-click) a cell to change it, or tap a vendor to open its form below.' : 'Tap a vendor to see its details below.'}
         </TableHint>
       )}
-      <LatticeGrid stateId="company.vendors" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 520)}
-        on={{
-          cellValueChanged: saveCell,
-          selectionChanged: (r: VendorRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-        }} />
-      {adding && !selected && (
+      <FullScreenTable fs={fs} title="Vendors" summary={`${vendors.length} vendor${vendors.length === 1 ? '' : 's'}`} messages={error && <p className="error">{error}</p>}>
+        {(t) => (
+          <LatticeGrid stateId="company.vendors" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget} onReady={(g) => { gridRef.current = g; }}
+            height={t.height ?? gridHeight(136, rows.length, 520)}
+            on={{
+              cellValueChanged: saveCell,
+              selectionChanged: (r: VendorRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+        )}
+      </FullScreenTable>
+      {adding && !selected && !fs.full && (
         <NewItemForm title="New vendor" createLabel="Create vendor" onClose={() => setAdding(false)} onCreate={create}
           fields={[
             { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Camera House Rentals', maxLength: 120 },
@@ -121,7 +147,7 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload }: {
             { key: 'address', label: 'Address', maxLength: 300 },
           ]} />
       )}
-      {selected && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} />}
+      {selected && !fs.full && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} />}
     </Section>
   );
 }
