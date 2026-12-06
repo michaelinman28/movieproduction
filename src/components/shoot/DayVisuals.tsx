@@ -79,20 +79,23 @@ export function SheetChip({ day }: { day: ShootDay }) {
 
 /**
  * One shoot day as a row (Shoot days page): date tile, location, call/wrap/pages/weather,
- * its scenes as a strip bar, confirmations, and Call sheet / Edit day. The next day is highlighted.
+ * its scenes as a strip bar, confirmations, and a Call sheet button. Tapping the card opens its form (Shoot days). The next day is highlighted.
  */
-/** A shoot day as a card row. With onEdit (Shoot days), Edit day opens its form below the cards; otherwise it links there. */
+/** A shoot day as a card row. With onEdit (Shoot days), tapping the card opens its form below the cards; otherwise Edit day links there. */
 export function DayRow({ day, scenes, places, projectId, next, selected, onEdit }: { day: ShootDay; scenes: Scene[]; places: Location[]; projectId: string; next: boolean; selected?: boolean; onEdit?: () => void }) {
   const base = `/projects/${projectId}`;
   return (
-    <article className={`day-row ${next ? 'is-next' : ''} ${selected ? 'is-selected' : ''}`}>
+    <article className={`day-row ${next ? 'is-next' : ''} ${selected ? 'is-selected on' : ''} ${onEdit ? 'cursor-pointer' : ''}`}
+      data-card={onEdit ? '' : undefined} aria-current={selected || undefined}
+      onClick={onEdit ? (e) => { if (!(e.target as HTMLElement).closest('a, button')) onEdit(); } : undefined}>
       <DateTile date={day.shoot_date} filled={next} />
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
           <span>Shoot day {day.day_number}</span>{next && <span className="text-accent">Next up</span>}<SheetChip day={day} />
         </div>
         <h3 className="m-0 text-xl leading-tight font-semibold">
-          <Link to={itemPath.callSheet(projectId, day.id)} className="text-fg no-underline hover:text-accent">{day.title || places[0]?.name || shortDate(day.shoot_date)}</Link>
+          {onEdit ? (day.title || places[0]?.name || shortDate(day.shoot_date))
+            : <Link to={itemPath.callSheet(projectId, day.id)} className="text-fg no-underline hover:text-accent">{day.title || places[0]?.name || shortDate(day.shoot_date)}</Link>}
         </h3>
         {places.length > (day.title ? 0 : 1) && (
           <p className="text-sm text-muted">{places.slice(day.title ? 0 : 1).map((l, i) => <span key={l.id}>{i > 0 && ', '}<Link to={itemPath.location(projectId, l.id)}>{l.name}</Link></span>)}</p>
@@ -104,9 +107,8 @@ export function DayRow({ day, scenes, places, projectId, next, selected, onEdit 
         <Confirmations day={day} />
         <div className="flex flex-wrap gap-1">
           <Link to={`${base}/shoot-days/${day.id}`} className="btn btn-tonal !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
-          {onEdit
-            ? <button type="button" className="btn-link gap-1.5 px-3 no-underline" aria-pressed={selected} onClick={onEdit}><Icon name="edit" size={18} />Edit day</button>
-            : <Link to={itemPath.shootDay(projectId, day.id)} className="btn-link gap-1.5 px-3 no-underline"><Icon name="edit" size={18} />Edit day</Link>}
+          {!onEdit && <Link to={itemPath.shootDay(projectId, day.id)} className="btn-link gap-1.5 px-3 no-underline"><Icon name="edit" size={18} />Edit day</Link>}
+          {onEdit && <button type="button" className="sr-only" aria-pressed={selected} onClick={onEdit}>Open {day.title || shortDate(day.shoot_date)}'s details</button>}
         </div>
       </div>
     </article>

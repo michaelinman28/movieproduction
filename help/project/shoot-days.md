@@ -20,7 +20,7 @@ Days are numbered by date: "Day 1 of 3".
 
 Shoot days opens on **Cards** every time; tap **Table** at the top right to see the days as a table instead (and **Cards** to go back).
 
-Each card is one shoot day: its date, location, crew call, wrap, pages and weather, its scenes as a bar of coloured strips (the [Stripboard](/help/project/stripboard) colours, each as wide as its pages), and how many people have confirmed the call sheet. The next day is highlighted. Tap **Call sheet** to open the day's call sheet, or **Edit day** to open its form. In **Table**, tap a day's row to open the same form.
+Each card is one shoot day: its date, location, crew call, wrap, pages and weather, its scenes as a bar of coloured strips (the [Stripboard](/help/project/stripboard) colours, each as wide as its pages), and how many people have confirmed the call sheet. The next day is highlighted. Tap a card to open the day's form, or **Call sheet** to open its call sheet. The **‹** and **›** arrows in the bar at the top step to the day before and after. In **Table**, tap a day's row to open the same form.
 
 ## Full screen
 
@@ -36,7 +36,7 @@ In the Shoot days table's full screen, tap the arrow (**▸**) beside a day's nu
 
 ## The day's form
 
-A shoot day has one form, wherever you open it from: **Edit day** on its card, its row in the table, the Overview's **Up next** card, **Edit day ›** on its call sheet, or a link to the day elsewhere. It opens under the cards or table on **Shoot days** (on a phone, it fills the screen).
+A shoot day has one form, wherever you open it from: its card, its row in the table, the Overview's **Up next** card, **Edit day ›** on its call sheet, or a link to the day elsewhere. It opens under the cards or table on **Shoot days** (on a phone, it fills the screen).
 
 At the top it shows **Shoot day 1 of 3** with the title, the date and location, and whether the call sheet has been sent and how many have confirmed. **Call sheet** opens the day's call sheet and **Send** opens it ready to send; **×** closes the form. Then come the day's **Day details**, **Schedule**, **Calls**, **Mentioned in**, **Journal**, **History** (admins) and **Delete shoot day**.
 

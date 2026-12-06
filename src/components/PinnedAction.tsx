@@ -40,22 +40,22 @@ function barTop(viewTop: number) {
   return Math.max(header ? header.getBoundingClientRect().bottom : 0, viewTop);
 }
 
-/** The cards (`.char-card`) of a Cards view on the page, before and after the open one (`.on`). */
+/** The cards (`.char-card`, or a tappable card marked `data-card`) of a Cards view on the page, before and after the open one (`.on`). */
 function cardsNear(form: HTMLElement) {
   // Not for a blank New form, or a form inside another item's form (a source's payment).
   if ((form.dataset.formFor ?? '').startsWith('new') || form.parentElement?.closest('[data-form-for]')) return null;
   const main = form.closest('main') ?? document;
-  const on = [...main.querySelectorAll<HTMLElement>('.char-card.on')].find((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
+  const on = [...main.querySelectorAll<HTMLElement>('.char-card.on, [data-card].on')].find((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
   if (!on) return null;
   // Only the cards of the same list (Money in has two lists of cards).
-  const list = on.closest('.char-cards') ?? main;
-  const cards = [...list.querySelectorAll<HTMLElement>('.char-card')].filter((c) => !c.closest('[data-form-for]') && c.offsetParent);
+  const list = on.closest('.char-cards, .day-rows') ?? main;
+  const cards = [...list.querySelectorAll<HTMLElement>('.char-card, [data-card]')].filter((c) => !c.closest('[data-form-for]') && c.offsetParent);
   const at = cards.indexOf(on);
   return { prev: cards[at - 1] ?? null, next: cards[at + 1] ?? null };
 }
 /** Open a card's form, as tapping it would. */
 function pressCard(card: HTMLElement) {
-  const el = card.matches('button, [role="button"]') ? card : card.querySelector<HTMLElement>('button');
+  const el = card.matches('button, [role="button"], [data-card]') ? card : card.querySelector<HTMLElement>('button');
   el?.click();
   card.scrollIntoView({ block: 'nearest' });
 }
