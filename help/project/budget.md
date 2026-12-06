@@ -148,6 +148,12 @@ The table is where you build the budget. Double-tap (or double-click) a cell to 
    - On a line: another **Line** or **Note** beside it.
 
    The new row appears and you type its name straight away. The same menu has **Delete this…** at the bottom, so you can remove a row without opening its form. On an account or line it also has **Expense**, which starts an expense for that row (see **Add an expense from the budget** under [Actuals](#actuals)).
+4. Or tap the floating **Add to budget** button (bottom right; press and drag it to move it) and pick **Add line**, **Add group** or **Add note**. A blank form opens under the table (a full screen form on a phone):
+   1. Pick the **Account** it goes in. For a line or a note, pick **In group** too if it belongs in one of that account's groups.
+   2. Type its **Description**. A line also has **Amount**, **Unit type**, **X (times)**, **Rate**, **Global**, **Role** and **Vendor**, and shows its **Total** as you type.
+   3. Tap **Create line** (or **Create group**, **Create note**). The new row is highlighted in the table and its form opens. If the table was on **Simple**, it switches to **Detailed** so you can see the new row.
+
+   The button shows only to people who can change the budget, and not while the version is locked.
 
 ### Deleting a category or account
 
