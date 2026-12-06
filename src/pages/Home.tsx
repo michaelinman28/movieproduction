@@ -56,7 +56,7 @@ export function Home() {
     <form className="form-row" onSubmit={createCompany}>
       <label className="label">
         <span>Company name</span>
-        <input className="field" placeholder="e.g. Lost Drone Films" value={name} onChange={(e) => setName(e.target.value)} required autoFocus={starting} />
+        <input className="field" placeholder="e.g. Lost Drone Films" value={name} onChange={(e) => setName(e.target.value)} required />
       </label>
       <button type="submit" className="btn shrink-0 sm:self-end" disabled={busy}>Create company</button>
     </form>

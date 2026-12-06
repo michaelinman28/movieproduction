@@ -921,7 +921,7 @@ function TaskPanel({ task, defaults, projectId, companyId, tasks, kids, categori
       </div>
       <form onSubmit={save} className="flex flex-col">
         <div className="item-form-grid">
-          <label className="label col-span-2 min-w-0">Task<input className="field" value={draft.title} maxLength={200} required autoFocus={isNew} placeholder={isNew ? 'e.g. Scout locations' : undefined} onChange={(e) => set('title', e.target.value)} /></label>
+          <label className="label col-span-2 min-w-0">Task<input className="field" value={draft.title} maxLength={200} required placeholder={isNew ? 'e.g. Scout locations' : undefined} onChange={(e) => set('title', e.target.value)} /></label>
           <label className="label min-w-0">Status
             <select className="field" value={draft.status} onChange={(e) => set('status', e.target.value as TaskStatus)}>
               {TASK_STATUSES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}

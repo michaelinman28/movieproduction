@@ -81,7 +81,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
     setNewDept(false);
     setDraft({ name: '', department: dept, description: '' });
     setAdding(true);
-    window.setTimeout(() => { const el = document.getElementById('new-role-name'); el?.focus(); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 30);
+    window.setTimeout(() => { const el = document.getElementById('new-role-name'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 30);
   }
   function openRole(id: string) {
     if (id === selectedId || !confirmDiscard()) return;

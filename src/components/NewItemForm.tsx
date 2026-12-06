@@ -1,5 +1,5 @@
 import { FormClose } from './FormTitle';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 
 /** One box on a blank "New …" form. */
@@ -39,7 +39,6 @@ export function NewItemForm({ title, fields, onCreate, onClose, createLabel = 'C
   useUnsaved(changed);
   const ready = fields.every((f) => !f.required || (values[f.key] ?? '').trim());
   const first = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null);
-  useEffect(() => { window.setTimeout(() => first.current?.focus({ preventScroll: true }), 80); }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

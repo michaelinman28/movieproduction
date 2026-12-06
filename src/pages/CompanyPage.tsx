@@ -340,7 +340,7 @@ export function CompanyPage() {
           {isAdmin && (
             <div className="flex shrink-0 flex-wrap gap-2">
               <button className="btn btn-tonal gap-2 !w-auto" onClick={startEdit}><Icon name="edit" size={18} />Edit company</button>
-              <button className="btn gap-2 !w-auto" onClick={() => { setNewProjectOpen(true); window.setTimeout(() => document.getElementById('new-project-name')?.focus(), 30); }}><Icon name="add" size={18} />New project</button>
+              <button className="btn gap-2 !w-auto" onClick={() => { setNewProjectOpen(true); window.setTimeout(() => document.getElementById('new-project-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); }}><Icon name="add" size={18} />New project</button>
             </div>
           )}
         </header>

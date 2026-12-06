@@ -53,8 +53,8 @@ export function startAdd() {
   const form = b.closest('form');
   const box = form?.querySelector<HTMLInputElement>('input[type="text"]:not([disabled]), input:not([type]):not([disabled]), textarea:not([disabled])');
   (form ?? b).scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (box) window.setTimeout(() => box.focus({ preventScroll: true }), 250);
-  else if (!b.disabled) b.click();
+  // No box gets the cursor: on a phone or iPad that would pop up the keyboard over the form.
+  if (!box && !b.disabled) b.click();
   return true;
 }
 
