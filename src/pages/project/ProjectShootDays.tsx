@@ -3,7 +3,8 @@ import { FormClose } from '../../components/FormTitle';
 import { EmptyStart } from '../../components/EmptyStart';
 import { DayRow as DayRowCard } from '../../components/shoot/DayVisuals';
 import { PickManyMenu } from '../../components/PickManyMenu';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { CardsOrTable } from '../../components/budget/MoneyCards';
 import { createPortal } from 'react-dom';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
@@ -764,6 +765,8 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   const [error, setError] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const gridRef = useRef<LatticeGridInstance<ItemRow> | null>(null);
+  // Cards every time the form opens (drag to reorder); Table is the switch.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
 
   const load = useCallback(async () => {
     try { setItems((await api.callSheet(day.id)).items); } catch (e) { setError(errorText(e)); }
@@ -839,10 +842,12 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   }
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
+  const cardsView = view === 'cards' && !fs.full;
   const summary = day.scene_ids.length ? `${day.scene_ids.length} ${day.scene_ids.length === 1 ? 'scene' : 'scenes'}, ${pagesLabel(day.pages_eighths)} pages` : undefined;
 
   return (
     <Section id="project.shootDays.schedule" title="Schedule" level="h4" summary={summary}>
+      {rows.length > 0 && <div className="mb-2"><CardsOrTable label="Show the schedule as" value={view} onChange={(v) => { if (v === 'table' || confirmDiscard()) setView(v); }} /></div>}
       <form className="mb-2 flex flex-col gap-2 sm:flex-row" onSubmit={add}>
         <select className="field sm:w-44" aria-label="What to add" value={kind} onChange={(e) => setKind(e.target.value as ShootItemKind)}>
           {SHOOT_ITEM_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
@@ -862,7 +867,12 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
       </form>
       {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
+        {cardsView && rows.length > 0 && (
+          <ScheduleCards rows={rows} selectedId={selectedId}
+            onOpen={(id) => { if (id !== selectedId && confirmDiscard()) setSelectedId(id); }}
+            onOrder={(ids) => run(() => api.orderShootDayItems(day.id, ids))} />
+        )}
+        {!cardsView && <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
             <LatticeGrid stateId="project.shootDays.schedule" options={options} rows={rows} columnsTarget={t.columnsTarget}
               height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
@@ -873,7 +883,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
                 selectionChanged: (r: ItemRow[]) => { if (fs.full) return; const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
               }} />
           )}
-        </FullScreenTable>
+        </FullScreenTable>}
         {pickAt && fs.full && (
           <PickManyMenu single rect={pickAt} selected={[]}
             choices={[
@@ -884,8 +894,108 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
         )}
         {selected && !fs.full && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
-      {rows.length > 0 && <p className="hint mt-2">Drag the handle at the left of a row to change the order. Times are optional, like 10:00 PM for the meal break.</p>}
+      {rows.length > 0 && <p className="hint mt-2">Drag the handle at the left of {cardsView ? 'a card' : 'a row'} to change the order{cardsView ? ', and tap a card to change its time' : ''}. Times are optional, like 10:00 PM for the meal break.</p>}
     </Section>
+  );
+}
+
+/**
+ * A day's schedule as cards, in order. Drag a card by its handle (finger, pen or mouse) to
+ * move it; the new order saves when you let go. On a keyboard, the handle's up and down
+ * arrow keys move it one place. Tapping a card opens its form, like tapping its row.
+ */
+function ScheduleCards({ rows, selectedId, onOpen, onOrder }: {
+  rows: ItemRow[]; selectedId: string | null; onOpen: (id: string) => void; onOrder: (ids: string[]) => Promise<unknown>;
+}) {
+  const saved = rows.map((r) => r.id);
+  const [order, setOrder] = useState(saved);
+  const savedKey = saved.join();
+  useEffect(() => { setOrder(savedKey ? savedKey.split(',') : []); }, [savedKey]);
+  const [drag, setDrag] = useState<string | null>(null);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  function place(id: string, y: number) {
+    const lis = [...(listRef.current?.children ?? [])] as HTMLElement[];
+    setOrder((was) => {
+      const others = lis.filter((_, i) => was[i] !== id);
+      const at = others.filter((li) => { const r = li.getBoundingClientRect(); return r.top + r.height / 2 < y; }).length;
+      const rest = was.filter((x) => x !== id);
+      rest.splice(at, 0, id);
+      return rest.join() === was.join() ? was : rest;
+    });
+    // Near the top or bottom of what's on screen, scroll so a card can go further.
+    const sheet = listRef.current?.closest<HTMLElement>('aside[data-form-for]');
+    const box = sheet && sheet.scrollHeight > sheet.clientHeight && getComputedStyle(sheet).overflowY !== 'visible' ? sheet : null;
+    const top = box ? box.getBoundingClientRect().top : 0, bottom = box ? box.getBoundingClientRect().bottom : window.innerHeight;
+    const step = y < top + 90 ? -12 : y > bottom - 90 ? 12 : 0;
+    if (step) (box ?? window).scrollBy(0, step);
+  }
+  function finish(next: string[]) {
+    setDrag(null);
+    if (next.join() !== savedKey) void onOrder(next);
+  }
+  const orderRef = useRef(order);
+  orderRef.current = order;
+  // Follow the pointer on the whole window: moving a card in the list moves its element,
+  // which drops pointer capture, so the handle alone would lose the drag.
+  function start(e: ReactPointerEvent<HTMLButtonElement>, id: string) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    setDrag(id);
+    const onMove = (ev: PointerEvent) => { if (ev.pointerId === e.pointerId) { ev.preventDefault(); place(id, ev.clientY); } };
+    const onEnd = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      // Let the last move's new order land before saving it.
+      requestAnimationFrame(() => finish(orderRef.current));
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  }
+  function key(e: KeyboardEvent<HTMLButtonElement>, id: string) {
+    const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const at = order.indexOf(id), to = at + d;
+    if (to < 0 || to >= order.length) return;
+    const next = [...order];
+    next.splice(at, 1);
+    next.splice(to, 0, id);
+    setOrder(next);
+    finish(next);
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-handle="${id}"]`)?.focus());
+  }
+
+  return (
+    <ol ref={listRef} className="sched-cards" aria-label="The day's schedule, in order">
+      {order.map((id, i) => {
+        const r = byId.get(id);
+        if (!r) return null;
+        const facts = r.kind === 'scene' ? [r.dn, r.pages ? `${r.pages} pg` : '', r.cast].filter(Boolean).join(' · ') : '';
+        return (
+          <li key={id} className={`card sched-card ${selectedId === id ? 'on' : ''} ${drag === id ? 'dragging' : ''}`}>
+            <button type="button" className="sched-handle" data-handle={id} aria-label={`Move ${r.what} (drag, or use the up and down arrow keys)`} title="Drag to move"
+              onPointerDown={(e) => start(e, id)}
+              onKeyDown={(e) => key(e, id)}>
+              <Icon name="drag_indicator" />
+            </button>
+            <button type="button" className="sched-body" aria-pressed={selectedId === id} onClick={() => onOpen(id)}>
+              <span className="sched-time">{r.time || <span className="text-muted">{i + 1}</span>}</span>
+              <span className="min-w-0 flex-1">
+                <b className="block">{r.kind === 'scene' ? r.what : labelOf(SHOOT_ITEM_KINDS, r.kind)}{r.kind === 'scene' && r.set_name ? <span className="font-normal">{`  ${r.set_name}`}</span> : null}</b>
+                {r.kind !== 'scene' && r.labelRaw && <span className="block text-sm">{notePlain(r.labelRaw)}</span>}
+                {facts && <small className="block text-muted">{facts}</small>}
+                {r.synopsis && <small className="block truncate text-muted">{r.synopsis}</small>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

@@ -52,7 +52,9 @@ Changes here wait for **Save day**.
 
 ## Schedule
 
-The day's run, in order. Add scenes from the Scenes page, meal breaks, company moves and notes, each with an optional time. Drag to reorder.
+The day's run, in order. Add scenes from the Scenes page, meal breaks, company moves and notes, each with an optional time.
+
+The schedule opens as **Cards** every time, one card per item in order: its time, the scene and set (with I/E, day or night, pages, characters and synopsis) or the break, move or note. To change the order, press the handle (six dots) at the left of a card and drag it up or down; the new order saves when you let go. Tap a card to open its form and change its time or details. Tap **Table** to see it as a table instead, where you drag a row's handle the same way and can open full screen.
 
 - A scene can be on one day. Putting it on a day marks it **Scheduled**.
 - If a scene's location isn't on the day yet, it's added at the end of the day's locations.
@@ -60,7 +62,7 @@ The day's run, in order. Add scenes from the Scenes page, meal breaks, company m
 
 ### Schedule in full screen
 
-1. Tap the **Full screen** icon (four corners) at the right of the Schedule table's toolbar to see just the day's run.
+1. Tap **Table**, then the **Full screen** icon (four corners) at the right of the Schedule table's toolbar to see just the day's run.
 2. Tap **+ Add to day** (just **+** on a phone), then tap what to add: **Meal break**, **Company move**, **Note** or a scene that isn't on this day yet (type to search). It's added at the end. A meal break starts with its time to type; a company move or note starts as New move or New note, so type what it is over that.
 3. Drag rows to reorder and change times in the table. **Refresh** loads changes other people made.
 4. Tap the **Full screen** icon again (or press **Esc**) to go back.
