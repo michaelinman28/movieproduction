@@ -224,7 +224,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
       {/* Every role, grouped by department, as chips (Material design). */}
       {view === 'cards' && <div className="flex flex-col gap-3">
         {groupsByDept.map(([dept, list]) => (
-          <Section key={dept} id={`roles.dept.${dept}`} level="h4" title={dept} summary={`${list.length} ${list.length === 1 ? 'role' : 'roles'}`}>
+          <Section key={dept} id={`roles.dept.${dept}`} level="h4" defaultCollapsed title={dept} summary={`${list.length} ${list.length === 1 ? 'role' : 'roles'}`}>
             <div className="flex flex-wrap gap-2">
               {list.map((r) => r.is_custom ? (
                 <span key={r.id} className={`chip role-chip-custom ${selectedId === r.id ? 'chip-on' : ''}`} title={r.description ?? undefined}>
