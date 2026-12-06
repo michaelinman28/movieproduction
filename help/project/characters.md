@@ -16,7 +16,7 @@ order: 9
 
 ## Cards or table
 
-Characters opens as **Cards**: one card for each character with their cast number, age, who plays them, a line of description and how many scenes and elements they have. Tap a card to open the character's form under the cards. Tap **Table** to see them as a table you can change in place (and for **Full screen**); your choice is remembered on your device.
+Characters opens as **Cards**: one card for each character with their cast number, age, who plays them, a line of description and how many scenes and elements they have. Tap a card to open the character's form under the cards. Tap **Table** to see them as a table you can change in place (and for **Full screen**); the page opens on Cards each time you come to it.
 
 ## Full screen
 

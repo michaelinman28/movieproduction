@@ -21,7 +21,7 @@ The log comes a page at a time, with the pager under the table. Filters and sear
 
 ## Feed
 
-Tap **Feed** at the top right to read the log as posts instead: who, when, what they did to which item, and what changed. The feed shows 5 entries at a time and loads 5 more as you scroll to the bottom (or tap **Show more**). **Table** goes back to the table; your choice is remembered on your device.
+Activity opens as a **Feed** each time you come to it: who, when, what they did to which item, and what changed. The feed shows 5 entries at a time and loads 5 more as you scroll to the bottom (or tap **Show more**). Tap **Table** at the top right for the table.
 
 ## Full screen
 

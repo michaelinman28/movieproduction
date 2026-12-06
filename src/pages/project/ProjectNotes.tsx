@@ -100,9 +100,9 @@ export function ProjectNotes() {
   byAt.current = useMemo(() => new Map(notes.map((n) => [n.key, n])), [notes]);
 
   // Full screen and Refresh, the standard for every major table.
-  // The feed (each note as a post, loaded 5 at a time) or the table; kept on this device.
-  const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-notes-view') === 'feed' ? 'feed' : 'table'; } catch { return 'table'; } });
-  const setView = (v: 'feed' | 'table') => { setViewState(v); try { localStorage.setItem('mp-notes-view', v); } catch { /* storage unavailable */ } };
+  // The feed (each note as a post, loaded 5 at a time) or the table; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'feed' | 'table'>('feed');
+  const setView = (v: 'feed' | 'table') => { setViewState(v); };
   const fs = useTableFullScreen('mp-project-notes-full', { what: 'notes', section: 'project.notes', refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: NoteRow) => r.id,

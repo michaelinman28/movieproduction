@@ -93,9 +93,9 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
 
   // Add people (the floating button) opens a blank form with every field a person's form has.
   const [adding, setAdding] = useState(false);
-  // Cards or the table (the design's default), like the Characters page; kept on this device.
-  const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-team-view') === 'cards' ? 'cards' : 'table'; } catch { return 'table'; } });
-  const setView = (v: 'cards' | 'table') => { setViewState(v); try { localStorage.setItem('mp-team-view', v); } catch { /* storage unavailable */ } };
+  // Cards or the table (the design's default), like the Characters page; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'cards' | 'table'>('cards');
+  const setView = (v: 'cards' | 'table') => { setViewState(v); };
   function startAdd() {
     if (!confirmDiscard()) return;
     fs.setFull(false);

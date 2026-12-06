@@ -73,9 +73,9 @@ export function ActivityLog({ companyId, projectId, projects, setup = false, set
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen(`mp-${stateId}-full`, { what: 'activity', section: stateId, refresh: reload });
-  // The feed (each entry as a post, loaded 5 at a time) or the table; kept on this device.
-  const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-activity-view') === 'feed' ? 'feed' : 'table'; } catch { return 'table'; } });
-  const setView = (v: 'feed' | 'table') => { setViewState(v); try { localStorage.setItem('mp-activity-view', v); } catch { /* storage unavailable */ } };
+  // The feed (each entry as a post, loaded 5 at a time) or the table; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'feed' | 'table'>('feed');
+  const setView = (v: 'feed' | 'table') => { setViewState(v); };
   const options = useMemo(() => ({
     rowId: (r: Row) => r.id,
     toolbar: { quickFilter: true }, searchPlaceholder: 'Search activity',

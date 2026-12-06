@@ -54,9 +54,9 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
   const departments = useMemo(() => [...new Set(roles.map((r) => r.department).filter(Boolean) as string[])].sort(), [roles]);
 
   const [adding, setAdding] = useState(false);
-  // Cards (chips by department) or the custom and standard roles tables; kept on this device.
-  const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-roles-view') === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } });
-  const setView = (v: 'cards' | 'table') => { if (v !== view && !confirmDiscard()) return; setSelectedId(null); setViewState(v); try { localStorage.setItem('mp-roles-view', v); } catch { /* storage unavailable */ } };
+  // Cards (chips by department) or the custom and standard roles tables; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'cards' | 'table'>('cards');
+  const setView = (v: 'cards' | 'table') => { if (v !== view && !confirmDiscard()) return; setSelectedId(null); setViewState(v); };
   const OTHER = 'Other';
   // Departments in the order the standard roles list them, then any new ones, then Other.
   const groupsByDept = useMemo(() => {

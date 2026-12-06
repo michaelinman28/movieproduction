@@ -13,7 +13,7 @@ Open the company's menu and tap **Roles**, or, on a project, tap **Setup** at th
 
 ## Standard roles
 
-Every company gets the same 32 standard film roles, grouped by department: Producing, Directing, Writing, Camera, Lighting, Grip, Art, Wardrobe, Sound, Casting, Locations, Post, Cast and Accounts. They can't be changed or deleted, so every company speaks the same language. Hold the pointer on a chip (on a computer) to read its description, or tap **Table** at the top for every description under **Standard roles**. **Cards** goes back to the chips; your choice is remembered on your device.
+Every company gets the same 32 standard film roles, grouped by department: Producing, Directing, Writing, Camera, Lighting, Grip, Art, Wardrobe, Sound, Casting, Locations, Post, Cast and Accounts. They can't be changed or deleted, so every company speaks the same language. Hold the pointer on a chip (on a computer) to read its description, or tap **Table** at the top for every description under **Standard roles**. **Cards** goes back to the chips, and the page opens on Cards each time you come to it.
 
 ## Add a custom role
 

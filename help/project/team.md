@@ -25,7 +25,7 @@ Tap the **Full screen** icon at the right of the Team table's toolbar to see jus
 
 ## Cards or table
 
-Tap **Cards** or **Table** above the list to switch views; your choice is remembered on your device. Each card shows the person's roles, department, the characters they play, their phone and whether they've signed in. Tap a card to open their form.
+Team opens as **Cards** each time you come to it; tap **Table** above the list for the table. Each card shows the person's roles, department, the characters they play, their phone and whether they've signed in. Tap a card to open their form.
 
 ## The table
 

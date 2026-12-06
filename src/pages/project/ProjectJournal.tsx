@@ -81,9 +81,9 @@ export function ProjectJournal() {
   // The title box shows once someone starts writing a new entry.
   const [composing, setComposing] = useState(false);
   const composer = useRef<{ mention: () => void } | null>(null);
-  // The feed (the Material design's default: each entry as a post) or the table; kept on this device.
-  const [view, setViewState] = useState<'feed' | 'table'>(() => { try { return localStorage.getItem('mp-journal-view') === 'table' ? 'table' : 'feed'; } catch { return 'feed'; } });
-  const setView = (v: 'feed' | 'table') => { if (v === 'feed') quick.detach(); setViewState(v); try { localStorage.setItem('mp-journal-view', v); } catch { /* storage unavailable */ } };
+  // The feed (the Material design's default: each entry as a post) or the table; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'feed' | 'table'>('feed');
+  const setView = (v: 'feed' | 'table') => { if (v === 'feed') quick.detach(); setViewState(v); };
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const mentionables = useMentionables(projectId, team, locations);

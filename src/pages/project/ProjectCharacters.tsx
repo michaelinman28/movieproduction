@@ -84,9 +84,9 @@ export function ProjectCharacters() {
   const [elements, setElements] = useState<Element[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Cards (the Material design's default) or the table; kept on this device.
-  const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-char-view') === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } });
-  const setView = (v: 'cards' | 'table') => { setViewState(v); try { localStorage.setItem('mp-char-view', v); } catch { /* storage unavailable */ } };
+  // Cards (the Material design's default) or the table; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'cards' | 'table'>('cards');
+  const setView = (v: 'cards' | 'table') => { setViewState(v); };
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
