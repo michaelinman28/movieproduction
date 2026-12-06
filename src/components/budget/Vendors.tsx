@@ -13,6 +13,7 @@ import { errorText } from '../../lib/format';
 import { mapsLinkProps } from '../../lib/maps';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
+import { CardsOrTable, MoneyCards } from './MoneyCards';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -29,6 +30,8 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
   selectedIdRef.current = selectedId;
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Cards every visit; Table is the switch (a link that opens a vendor keeps cards).
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const run: Run = async (fn: () => Promise<unknown>) => {
     setError(null);
     try { await fn(); } catch (e) { setError(errorText(e)); await reload(); return false; }
@@ -122,12 +125,27 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
     <Section id="company.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2" headless>
       {isManager && <button type="button" className="btn gap-2 !w-auto" data-fab="New vendor" onClick={startAdd}><Icon name="add" size={18} />New vendor</button>}
       {error && <p className="error">{error}</p>}
-      {rows.length > 0 && !fs.full && (
+      {rows.length > 0 && !fs.full && <CardsOrTable label="Show vendors as" value={view} onChange={setView} />}
+      {view === 'cards' && !fs.full && rows.length > 0 && (
+        <MoneyCards items={rows} selectedId={selectedId} onOpen={(id) => { if (confirmDiscard()) { setAdding(false); setSelectedId(id); } }}
+          render={(r) => (<>
+            <span className="flex items-start gap-3">
+              <span className="min-w-0 flex-1"><b>{r.name}</b><small>{[r.supplies, r.contact].filter(Boolean).join(' · ') || 'No details yet'}</small></span>
+              <span className={`chip-status ${r.w9 === 'Yes' ? 'ok' : 'warn'}`}>{r.w9 === 'Yes' ? 'W-9 on file' : 'Needs W-9'}</span>
+            </span>
+            <span className="stats">
+              {r.phone && <span className="inline-flex items-center gap-1"><Icon name="call" size={16} />{r.phone}</span>}
+              {r.email && <span className="inline-flex min-w-0 items-center gap-1 break-all"><Icon name="mail" size={16} />{r.email}</span>}
+              <span>{r.expenses ? `${r.expenses} expense${r.expenses === 1 ? '' : 's'}` : 'No expenses yet'}</span>
+            </span>
+          </>)} />
+      )}
+      {rows.length > 0 && !fs.full && view === 'table' && (
         <TableHint more={`${intro ? `${intro} ` : ''}Tap W-9 on file to pick Yes or No. Tap an address's map link to open it in your maps app. A vendor that's on an expense or purchase order can't be deleted.`}>
           {isManager ? 'Double-tap (or double-click) a cell to change it, or tap a vendor to open its form below.' : 'Tap a vendor to see its details below.'}
         </TableHint>
       )}
-      <FullScreenTable fs={fs} title="Vendors" summary={`${vendors.length} vendor${vendors.length === 1 ? '' : 's'}`} messages={error && <p className="error">{error}</p>}>
+      {(view === 'table' || fs.full || !rows.length) && <FullScreenTable fs={fs} title="Vendors" summary={`${vendors.length} vendor${vendors.length === 1 ? '' : 's'}`} messages={error && <p className="error">{error}</p>}>
         {(t) => (
           <LatticeGrid stateId="company.vendors" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget} onReady={(g) => { gridRef.current = g; }}
             height={t.height ?? gridHeight(136, rows.length, 520)}
@@ -136,7 +154,7 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
               selectionChanged: (r: VendorRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
             }} />
         )}
-      </FullScreenTable>
+      </FullScreenTable>}
       {adding && !selected && !fs.full && (
         <NewItemForm title="New vendor" createLabel="Create vendor" onClose={() => setAdding(false)} onCreate={create}
           fields={[

@@ -18,7 +18,7 @@ Someone who already has an account is added straight away. Someone without one i
 
 ## Send an invite
 
-1. Select the person in the People table. Their form opens under the table.
+1. Tap the person's card (or their row in the table). Their form opens under the list.
 2. Tap **Invite** (**Send again** once one was sent; the form says when). The app emails it under your name, and replies come to you (see [Emails from the app](/help/working/email)). The Team page then shows them as **Invited**.
 
 Or tap **Copy invite** to paste it into a text or chat, or **Open in my email app** to send it from your own email.
@@ -49,5 +49,5 @@ In their form, tap **Remove from company**. They come off all of the company's p
 
 - Give people their company roles before putting them on a project. Their roles are copied to the project when they're added.
 - Phone numbers are stored as 919-555-0123. Numbers outside the US start with +.
-- The **Sign-in** column shows **Joined**, **Invited** (sent an invite but not signed up yet) or **Not invited**, so you can see who still needs an invite.
-- The table shows each person's **Name**, **Company roles**, **Phone**, **Sign-in email**, **Sign-in** and **Admin**. **Nickname** and **Title** are under **Columns** (the bars icon) if you want them in the table.
+- The **Sign-in** column (and each card) shows **Joined**, **Invited** (sent an invite but not signed up yet) or **Not invited**, so you can see who still needs an invite.
+- People open as **Cards** every time: each shows the name, title and company roles, phone, email, **Admin** and whether they've joined. Tap **Table** for the table, which shows each person's **Name**, **Company roles**, **Phone**, **Sign-in email**, **Sign-in** and **Admin**. **Nickname** and **Title** are under **Columns** (the bars icon) if you want them in the table.

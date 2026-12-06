@@ -1261,6 +1261,7 @@ a.mention:hover { text-decoration: underline; }
   .sched-card.dragging .sched-handle { cursor: grabbing; color: var(--color-accent); }
   .sched-body { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 12px; padding: 10px 14px; text-align: left; font: inherit; color: inherit; }
   .sched-body:hover { background: var(--color-surface-low); }
+  .sched-cards.label-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
   .sched-time { flex: none; width: 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
   /* Character cards. */
   .char-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }

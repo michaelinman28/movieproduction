@@ -30,6 +30,10 @@ export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 import { ProjectCard } from '../components/ProjectCard';
 import { Icon } from '../components/Icon';
 import { FullScreenTable, useTableFullScreen } from '../components/FullScreenTable';
+import { CardsOrTable } from '../components/budget/MoneyCards';
+
+const ACCOUNT_CLASS: Record<string, string> = { Joined: 'ok', Invited: 'info', 'Not invited': 'warn' };
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 export function CompanyPage() {
   const { companyId = '' } = useParams();
@@ -221,6 +225,8 @@ export function CompanyPage() {
     }
   }
 
+  // Cards every visit; Table is the switch.
+  const [peopleView, setPeopleView] = useState<'cards' | 'table'>('cards');
   const peopleRows = useMemo<PersonRow[]>(() => members
     .map((m) => ({
       id: m.user_id, name: displayName(m.profile), nickname: m.profile.nickname ?? '', email: m.profile.email ?? '', phone: m.profile.phone ?? '',
@@ -395,7 +401,8 @@ export function CompanyPage() {
         )}
         {isAdmin && addOpen && <p className="hint">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          {peopleRows.length > 0 && (
+          {peopleRows.length > 0 && <CardsOrTable label="Show people as" value={peopleView} onChange={setPeopleView} />}
+          {peopleRows.length > 0 && peopleView === 'table' && (
             <TableHint className="m-0" more={isAdmin ? 'Double-tap (or double-click) a title or roles cell to type a change.' : undefined}>
               Select a person to see their details{isAdmin ? ' and change their roles' : ''}.
             </TableHint>
@@ -404,7 +411,27 @@ export function CompanyPage() {
         </div>
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <FullScreenTable fs={peopleFs} title="People" summary={`${peopleRows.length} people`} messages={error && <p className="error">{error}</p>}>
+          {peopleView === 'cards' && !peopleFs.full && (
+            <div className="char-cards">
+              {peopleRows.map((r) => (
+                <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
+                  onClick={() => { if (selectedId !== r.id && confirmDiscard()) setSelectedId(r.id); }}>
+                  <span className="top">
+                    <span className="avatar-lg" aria-hidden="true">{initialsOf(r.name)}</span>
+                    <span className="min-w-0"><b>{r.name}{r.id === me ? ' (you)' : ''}</b>
+                      <small>{[r.title, r.roles].filter(Boolean).join(' · ') || 'No role yet'}</small></span>
+                  </span>
+                  <span className="stats">
+                    {r.phone && <span className="inline-flex items-center gap-1"><Icon name="call" size={16} />{r.phone}</span>}
+                    {r.email && <span className="inline-flex min-w-0 items-center gap-1 break-all"><Icon name="mail" size={16} />{r.email}</span>}
+                    {r.admin && <span className="chip-status info">Admin</span>}
+                    <span className={`chip-status ${ACCOUNT_CLASS[r.account] ?? ''}`}>{r.account}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(peopleView === 'table' || peopleFs.full) && <FullScreenTable fs={peopleFs} title="People" summary={`${peopleRows.length} people`} messages={error && <p className="error">{error}</p>}>
             {(t) => (
               <LatticeGrid
                 stateId="company.people"
@@ -416,7 +443,7 @@ export function CompanyPage() {
                 on={{ selectionChanged: (rows: PersonRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: savePersonCell }}
               />
             )}
-          </FullScreenTable>
+          </FullScreenTable>}
           {selected && !peopleFs.full && (
             <MemberPanel
               key={selected.user_id}

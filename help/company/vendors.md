@@ -28,7 +28,7 @@ Anyone adding an expense or a purchase order can also add a vendor on the spot, 
 
 You can change any of these straight in the table too: double-tap (or double-click) a cell to type, or tap **W-9 on file** to pick Yes or No. The **W-9 on file** column shows **On file** in green or **Needs W-9** in amber.
 
-Type in **Search vendors** at the top of the table to find one. The icons at the right of the table's top bar choose its **Columns**, **Refresh** the list, and show it **Full screen**, where **+ Add vendor** adds a row named "New vendor" for you to type over.
+Vendors open as **Cards** every time, 5 at a time with more as you scroll: each shows the name, what they supply and the contact, phone, email, whether a W-9 is on file and how many expenses they're on. Tap a card to open its form. Tap **Table** to see them as a table; type in **Search vendors** at the top of it to find one. The icons at the right of the table's top bar choose its **Columns**, **Refresh** the list, and show it **Full screen**, where **+ Add vendor** adds a row named "New vendor" for you to type over.
 
 ## Delete a vendor
 

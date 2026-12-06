@@ -45,17 +45,17 @@ function cardsNear(form: HTMLElement) {
   // Not for a blank New form, or a form inside another item's form (a source's payment).
   if ((form.dataset.formFor ?? '').startsWith('new') || form.parentElement?.closest('[data-form-for]')) return null;
   const main = form.closest('main') ?? document;
-  const on = [...main.querySelectorAll<HTMLElement>('.char-card.on, [data-card].on')].find((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
+  const on = [...main.querySelectorAll<HTMLElement>('.char-card.on, .sched-card.on, [data-card].on')].find((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
   if (!on) return null;
   // Only the cards of the same list (Money in has two lists of cards).
-  const list = on.closest('.char-cards, .day-rows') ?? main;
-  const cards = [...list.querySelectorAll<HTMLElement>('.char-card, [data-card]')].filter((c) => !c.closest('[data-form-for]') && c.offsetParent);
+  const list = on.closest('.char-cards, .day-rows, .sched-cards') ?? main;
+  const cards = [...list.querySelectorAll<HTMLElement>('.char-card, .sched-card, [data-card]')].filter((c) => !c.closest('[data-form-for]') && c.offsetParent);
   const at = cards.indexOf(on);
   return { prev: cards[at - 1] ?? null, next: cards[at + 1] ?? null };
 }
 /** Open a card's form, as tapping it would. */
 function pressCard(card: HTMLElement) {
-  const el = card.matches('button, [role="button"], [data-card]') ? card : card.querySelector<HTMLElement>('button');
+  const el = card.matches('button, [role="button"], [data-card]') ? card : card.querySelector<HTMLElement>('button:not(.sched-handle)');
   el?.click();
   card.scrollIntoView({ block: 'nearest' });
 }
