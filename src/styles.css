@@ -274,6 +274,10 @@
 .cell-dd > .cell-open { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 0.25rem; color: var(--color-accent); }
 .cell-dd > .cell-open:hover { background: var(--color-accent-soft); }
 /* A read-only value with that open button (gridOpenHtml). */
+/* An item named in a cell with its open arrow (gridLinkHtml / gridLinkList). */
+.cell-item { display: inline-flex; align-items: center; gap: 0.125rem; white-space: nowrap; }
+.cell-item > .cell-open { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 0.25rem; color: var(--color-accent); }
+.cell-item > .cell-open:hover { background: var(--color-accent-soft); }
 .cell-link { display: flex; align-items: center; gap: 0.25rem; width: 100%; }
 .cell-link > .cell-dd-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cell-link-end > .cell-dd-value { text-align: right; }

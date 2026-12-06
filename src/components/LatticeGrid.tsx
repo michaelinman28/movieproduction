@@ -567,9 +567,18 @@ export const gridEsc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;
 
 const appPath = (to: string) => import.meta.env.BASE_URL.replace(/\/$/, '') + to;
 
-/** Cell HTML for a link to an item's home page (see itemPath in src/lib/links.ts). */
-export const gridLinkHtml = (text: string, to: string, title?: string) =>
+/** Cell HTML for a plain text link (an action such as "+ Expense", not an item). */
+export const gridTextLink = (text: string, to: string, title?: string) =>
   `<a class="grid-link" href="${gridEsc(appPath(to))}" data-to="${gridEsc(to)}"${title ? ` title="${gridEsc(title)}"` : ''}>${gridEsc(text)}</a>`;
+
+/**
+ * Cell HTML for an item shown away from its home page (see itemPath in src/lib/links.ts):
+ * its name with the same small green open arrow as a pick-list cell's, which goes there.
+ */
+export const gridLinkHtml = (text: string, to: string, title?: string) => {
+  const t = title ?? `Open ${text}`;
+  return `<span class="cell-item">${gridEsc(text)}<a class="cell-open" href="${gridEsc(appPath(to))}" data-to="${gridEsc(to)}" title="${gridEsc(t)}" aria-label="${gridEsc(t)}">${OPEN_ICON}</a></span>`;
+};
 
 /** Cell HTML for a list of items (e.g. a day's scenes), each linking to its home page. */
 export const gridLinkList = (items: { text: string; to: string; title?: string }[]) =>

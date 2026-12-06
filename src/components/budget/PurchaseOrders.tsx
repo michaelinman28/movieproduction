@@ -7,7 +7,7 @@ import { FormTitle } from '../FormTitle';
 import { NewItemForm } from '../NewItemForm';
 import { Icon } from '../Icon';
 import { ItemHistory } from '../ItemHistory';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridTextLink } from '../LatticeGrid';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
@@ -218,7 +218,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
           render: ({ data: r }: { data: PoRow }) => {
             const po = r && posRef.current.find((p) => p.id === r.id);
             const to = po && expenseFromPo(po);
-            return to ? `<span data-po-expense="${gridEsc(r.id)}">${gridLinkHtml('+ Expense', to, `Add an expense against ${r.number}`)}</span>` : '';
+            return to ? `<span data-po-expense="${gridEsc(r.id)}">${gridTextLink('+ Expense', to, `Add an expense against ${r.number}`)}</span>` : '';
           },
         }] : []),
         { field: 'by', header: 'Requested by', width: 150, filter: 'set' },
