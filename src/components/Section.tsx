@@ -67,10 +67,13 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   // The page's main section (same title as the page): no heading of its own, always open,
   // its summary and actions under the page heading.
   const head = usePageHead();
+  // Space between the things stacked in a section (cards, maps, tables, forms), unless the
+  // section lays out its own body (a flex or grid bodyClassName with its own gap).
+  const body = `${/\b(flex|grid)\b/.test(bodyClassName) ? '' : 'section-body'} ${bodyClassName}`;
   if (headless) {
     return (
       <section className={`mp-sec flex flex-col ${className}`} data-pin-scope aria-label={title}>
-        <div className={bodyClassName}>{children}</div>
+        <div className={body}>{children}</div>
       </section>
     );
   }
@@ -81,7 +84,7 @@ export function Section({ id, title, summary, actions, titleAction, children, le
         {head.slot && (summary != null || titleAction || (actions && !head.actionsSlot)) && createPortal(
           <>{summary != null && <span>{summary}</span>}{titleAction}{actions && !head.actionsSlot && <span className="flex items-center gap-2">{actions}</span>}</>, head.slot)}
         {head.actionsSlot && actions && createPortal(actions, head.actionsSlot)}
-        <div className={bodyClassName}>{children}</div>
+        <div className={body}>{children}</div>
       </section>
     );
   }
@@ -105,9 +108,9 @@ export function Section({ id, title, summary, actions, titleAction, children, le
         )}
         {actions && <span className="flex shrink-0 items-center gap-2 text-sm font-normal">{actions}</span>}
       </Heading>
-      {!collapsed && <div id={bodyId} className={`mt-2 ${bodyClassName}`}>{children}</div>}
+      {!collapsed && <div id={bodyId} className={`mt-2 ${body}`}>{children}</div>}
       {/* Closed on screen, but still on paper: kept in the page, shown only when printing. */}
-      {collapsed && printOpen && <div className={`mt-2 section-print-only ${bodyClassName}`}>{children}</div>}
+      {collapsed && printOpen && <div className={`mt-2 section-print-only ${body}`}>{children}</div>}
     </section>
   );
 }

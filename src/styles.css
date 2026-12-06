@@ -144,6 +144,12 @@
 
 /* Mobile first: these are the phone styles. Bigger screens adapt with sm:/md:/lg:. */
 @layer components {
+  /* One spacing rule for everything stacked in a section (Section adds .section-body unless
+     its body lays itself out): cards, maps, tables and forms never touch. A utility margin on
+     a child (mt-0, mt-2…) still wins. Hidden helpers (the page's data-fab button) add none. */
+  .section-body > * + * { margin-top: 16px; }
+  .section-body > :is([data-fab], [hidden], .sr-only) + * { margin-top: 0; }
+
   /* 16px text stops phones zooming in on focus; 44px min height is a comfortable tap target. */
   .field {
     @apply min-h-12 w-full max-w-full min-w-0 rounded-[4px] border border-field-line bg-surface px-3 py-2 text-base text-fg;
