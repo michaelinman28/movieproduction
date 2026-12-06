@@ -79,6 +79,13 @@ export function PinnedAction() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [pin, showBar, back, backHidden]);
+  // Where the bar ends on screen, for a phone's form sheet to start right there (styles.css),
+  // so nothing from the page shows in a gap between them. Updated after every render.
+  useLayoutEffect(() => {
+    const b = showBar ? bar.current?.getBoundingClientRect() : null;
+    if (b) document.documentElement.style.setProperty('--pin-bottom', `${Math.floor(b.bottom)}px`);
+    else document.documentElement.style.removeProperty('--pin-bottom');
+  });
   // Sticky things on a page (the Script's scene list) sit below the bar while it shows.
   useEffect(() => {
     document.documentElement.style.setProperty('--pin-h', `${spaceH}px`);

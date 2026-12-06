@@ -1380,11 +1380,13 @@ a.mention:hover { text-decoration: underline; }
    pinned bar: ‹ name ›, Save, ×), scrolling on its own; iPads and computers open it under the table. */
 @media (max-width: 599.98px) {
   main aside[data-form-for]:not([data-form-for] [data-form-for]) {
-    position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--header-h, 112px) + var(--pin-h, 0px)); z-index: 21;
+    position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--pin-bottom, calc(var(--header-h, 112px) + var(--pin-h, 0px))) - 2px); z-index: 21;
     margin: 0; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 0; box-shadow: none;
     padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); background: var(--color-surface);
   }
   body:has(main aside[data-form-for]) { overflow: hidden; }
+  /* The sheet tucks 2px under the bar (no gap from rounding), so the bar sits above it. */
+  body:has(main aside[data-form-for]:not([data-form-for] [data-form-for])) .pinned-action { z-index: 22; }
   /* A titled item form fills the sheet edge to edge: its title sits right under the pinned bar
      and its Save bar sits on the bottom of the screen. */
   main aside.item-form[data-form-for]:not([data-form-for] [data-form-for]) { padding: 0; }
