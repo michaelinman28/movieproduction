@@ -234,18 +234,18 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
             const pct = given > 0 ? Math.min(100, Math.round((spent / given) * 100)) : 0;
             const add = f.status === 'open' ? receiptForFloat(f, holder || null) : null;
             return (
-              <article key={f.id} className={`card char-card float-card ${selectedId === f.id ? 'on' : ''}`}>
-                <button type="button" className="top text-left" onClick={() => openDetails(f.id)} title={`Open ${floatNumber(f)}'s cash and receipts`}>
+              <article key={f.id} className={`card char-card float-card cursor-pointer ${selectedId === f.id ? 'on' : ''}`}
+                onClick={(e) => { if ((e.target as HTMLElement).closest('a')) return; if (selectedId !== f.id) openDetails(f.id); }}>
+                <button type="button" className="top text-left" title={`Open ${floatNumber(f)}'s cash and receipts`}>
                   <span className="avatar-sm" aria-hidden="true">{(holder || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
                   <span className="min-w-0 flex-1"><b>{holder || 'No one'}</b><small>{floatNumber(f)} · {f.purpose}</small></span>
                   <b className="float-on-hand">{money(Number(f.on_hand))}</b>
                 </button>
                 <span className={`used-cell ${pct >= 80 ? 'warn' : ''}`}><span className="track"><i style={{ width: `${pct}%` }} /></span></span>
                 <small className="text-muted">{money(spent)} spent of a {money(given)} float · {f.receipt_count ? `${f.receipt_count} receipt${f.receipt_count === 1 ? '' : 's'}` : 'no receipts yet'}{f.status === 'closed' ? ' · closed' : ''}</small>
-                <span className="flex flex-wrap gap-2">
-                  {add && <Link to={add} className="btn btn-tonal gap-2 !w-auto no-underline"><Icon name="add" size={18} />Add receipt</Link>}
-                  <button type="button" className="btn btn-secondary !w-auto" onClick={() => openDetails(f.id)}>Details</button>
-                </span>
+                {add && <span className="flex flex-wrap gap-2">
+                  <Link to={add} className="btn btn-tonal gap-2 !w-auto no-underline"><Icon name="add" size={18} />Add receipt</Link>
+                </span>}
               </article>
             );
           })}

@@ -208,7 +208,7 @@ A petty cash float is cash handed to one person on the production, such as the a
 
 {{shots petty-cash}}
 
-Tap **Petty cash** at the top of Spending. The floats open as cards every time: each shows who holds it, its number and what it's for, the cash **on hand** at the right, a bar of how much of the float is spent, and **Add receipt** and **Details** buttons. Tap a card's name or **Details** to open its form under the cards. Tap **Table** to see them as a table instead. Each float gets a number in order, **PC-01**, **PC-02** and so on. The table shows, for each float:
+Tap **Petty cash** at the top of Spending. The floats open as cards every time: each shows who holds it, its number and what it's for, the cash **on hand** at the right, a bar of how much of the float is spent, and an **Add receipt** button. Tap a card to open its form under the cards. Tap **Table** to see them as a table instead. Each float gets a number in order, **PC-01**, **PC-02** and so on. The table shows, for each float:
 
 - **Given**: all the cash handed over, top-ups included.
 - **Receipts**: the expenses on it, not counting rejected ones.
