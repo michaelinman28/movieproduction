@@ -28,7 +28,6 @@ import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { ItemMentions } from '../../components/ItemMentions';
 import { ScriptAppearances } from '../../components/script/ScriptAppearances';
-import { NewItemForm } from '../../components/NewItemForm';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -217,20 +216,7 @@ export function ProjectCharacters() {
     setAdding(true);
     window.setTimeout(() => scrollToForm('new'), 50);
   }
-  async function create(v: Record<string, string>) {
-    const name = v.name.trim();
-    const num = v.cast_number.trim() ? Number(v.cast_number) : null;
-    let id = '';
-    const ok = await run(async () => {
-      if (num != null && (!Number.isInteger(num) || num < 1)) throw new Error('A cast number is a whole number, 1 or more.');
-      id = (await api.createCharacter(projectId, {
-        name, cast_number: num, kind: (v.kind || null) as CharacterInput['kind'], age_range: v.age_range.trim() || null,
-        casting_status: (v.casting || 'open') as CharacterInput['casting_status'], description: v.description.trim() || null,
-      })).id;
-    }, `Added ${name}. Pick who plays them and their scenes in their form.`);
-    if (ok) { setAdding(false); open(id); }
-    return ok;
-  }
+  function created(id: string) { setAdding(false); open(id); }
 
   function open(id: string) {
     fs.setFull(false);
@@ -242,13 +228,19 @@ export function ProjectCharacters() {
 
   const selected = chars.find((c) => c.id === selectedId) ?? null;
   const cast = chars.filter((c) => c.casting_status === 'cast').length;
-  const summary = chars.length ? `${chars.length} ${chars.length === 1 ? 'character' : 'characters'}, ${cast} cast` : undefined;
+  const summary = chars.length ? `${chars.length} ${chars.length === 1 ? 'character' : 'characters'} · ${cast} cast · cast numbers match the call sheet` : undefined;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   return (
     <Section id="project.characters" title="Characters" summary={summary}
-      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New character" onClick={startAdd}><Icon name="add" size={18} />New character</button>}>
+      actions={<>
+        {rows.length > 0 && !fs.full && (
+          <Segmented label="Show characters as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New character" onClick={startAdd}><Icon name="add" size={18} />New character</button>
+      </>}>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {!rows.length && !fs.full && (
@@ -257,11 +249,6 @@ export function ProjectCharacters() {
           <p>Tap <strong>New character</strong> (the floating button at the bottom right) to fill in the first one. Characters typed into a scene on the Scenes page, or found when you import the script, show up here too.</p>
         </EmptyStart>
       )}
-      {rows.length > 0 && !fs.full && (
-        <Segmented label="Show characters as" value={view} onChange={setView} className="mb-3 self-start"
-          options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
-      )}
-      {rows.length > 0 && view === 'cards' && !fs.full && <p className="hint mb-2">Tap a character to edit everything about them, including how they look in each scene.</p>}
       {rows.length > 0 && view === 'table' && (
         <TableHint more="Tap a type, casting status or person to pick from its list. Double-tap (or double-click) any other cell to type a change; type scenes as their numbers, like 1, 4, 12A.">
           Select a character to edit everything about them, including how they look in each scene.
@@ -301,39 +288,36 @@ export function ProjectCharacters() {
         </FullScreenTable>
         )}
         {adding && !selected && !fs.full && (
-          <NewItemForm title="New character" createLabel="Create character" onClose={() => setAdding(false)} onCreate={create}
-            hint="You pick who plays them and their scenes in their form once they're created."
-            fields={[
-              { key: 'name', label: 'Name', required: true, placeholder: 'e.g. Ellie', maxLength: 100 },
-              { key: 'cast_number', label: 'Cast number', type: 'number', initial: String((Math.max(0, ...chars.map((c) => c.cast_number ?? 0))) + 1) },
-              { key: 'kind', label: 'Kind', type: 'select', options: [['', '—'], ...CHARACTER_KINDS.map((x) => [x.value, x.label] as [string, string])] },
-              { key: 'casting', label: 'Casting', type: 'select', options: CASTING_STATUSES.map((x) => [x.value, x.label] as [string, string]) },
-              { key: 'age_range', label: 'Age', placeholder: 'e.g. 10-12', maxLength: 40 },
-              { key: 'description', label: 'Description', type: 'textarea', maxLength: 2000 },
-            ]} />
+          <CharacterPanel key="new" character={null} nextCast={String((Math.max(0, ...chars.map((c) => c.cast_number ?? 0))) + 1)} scenes={scenes} elements={[]} people={people} run={run}
+            isAdmin={isAdmin} canDelete={false} companyId={project.company_id} onDeleted={() => undefined} onCreated={created} onClose={() => setAdding(false)} />
         )}
         {selected && !fs.full && (
           <CharacterPanel key={selected.id} character={selected} scenes={scenes} elements={elements.filter((e) => e.character_id === selected.id)} people={people} run={run}
             isAdmin={isAdmin} canDelete={isAdmin || selected.created_by === me} companyId={project.company_id}
-            onDeleted={() => setSelectedId(null)} />
+            onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />
         )}
       </div>
     </Section>
   );
 }
 
-function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, canDelete, companyId, onDeleted }: {
-  character: Character; scenes: Scene[]; elements: Element[]; people: Person[]; run: Run; isAdmin: boolean; canDelete: boolean; companyId: string; onDeleted: () => void;
+/** A character's form (item-form layout), or a blank one for a new character when `character` is null. */
+function CharacterPanel({ character: c, nextCast = '', scenes, elements, people, run, isAdmin, canDelete, companyId, onDeleted, onCreated, onClose }: {
+  character: Character | null; nextCast?: string; scenes: Scene[]; elements: Element[]; people: Person[]; run: Run; isAdmin: boolean; canDelete: boolean; companyId: string; onDeleted: () => void;
+  onCreated?: (id: string) => void; onClose: () => void;
 }) {
-  // Every field, the scene picks and the look notes are held until Save.
+  const { projectId } = useProject();
+  const isNew = !c;
+  const formId = `char-form-${c?.id ?? 'new'}`;
+  // Every field, the scene picks and the look notes are held until Save (or Create).
   const initial = useMemo(() => ({
-    name: c.name, cast: c.cast_number == null ? '' : String(c.cast_number), kind: c.kind ?? '', age_range: c.age_range ?? '', gender: c.gender ?? '',
-    description: c.description ?? '', traits: c.traits ?? '', casting_status: c.casting_status as string,
-    actor_id: c.actor_id ?? '', stand_in_id: c.stand_in_id ?? '', double_id: c.double_id ?? '',
-    continuity: c.continuity ?? '',
-  }), [c]);
-  const initialScenes = useMemo(() => c.scenes.map((l) => l.scene_id), [c]);
-  const initialLooks = useMemo(() => Object.fromEntries(c.scenes.map((l) => [l.scene_id, l.look_note ?? ''])), [c]);
+    name: c?.name ?? '', cast: c ? (c.cast_number == null ? '' : String(c.cast_number)) : nextCast, kind: c?.kind ?? '', age_range: c?.age_range ?? '', gender: c?.gender ?? '',
+    description: c?.description ?? '', traits: c?.traits ?? '', casting_status: (c?.casting_status ?? 'open') as string,
+    actor_id: c?.actor_id ?? '', stand_in_id: c?.stand_in_id ?? '', double_id: c?.double_id ?? '',
+    continuity: c?.continuity ?? '',
+  }), [c, nextCast]);
+  const initialScenes = useMemo(() => c?.scenes.map((l) => l.scene_id) ?? [], [c]);
+  const initialLooks = useMemo(() => Object.fromEntries((c?.scenes ?? []).map((l) => [l.scene_id, l.look_note ?? ''])), [c]);
   type Draft = typeof initial;
   const [draft, setDraft] = useState(initial);
   const [sceneIds, setSceneIds] = useState(initialScenes);
@@ -356,9 +340,24 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
   async function save(e: FormEvent) {
     e.preventDefault();
     const d = Object.fromEntries(keys.map((k) => [k, draft[k].trim()])) as Draft;
+    if (!d.name) { window.alert('A character needs a name.'); return; }
+    if (!c) {
+      let id = '';
+      const ok = await run(async () => {
+        id = (await api.createCharacter(projectId, {
+          name: d.name, cast_number: parseCastNumber(d.cast), kind: (d.kind || null) as CharacterKind | null, age_range: d.age_range || null,
+          gender: d.gender || null, description: d.description || null, traits: d.traits || null, continuity: d.continuity || null,
+          casting_status: d.casting_status as CastingStatus, actor_id: d.actor_id || null, stand_in_id: d.stand_in_id || null, double_id: d.double_id || null,
+        })).id;
+        if (sceneIds.length) await api.setCharacterScenes(id, sceneIds);
+        for (const sid of sceneIds) { const note = (looks[sid] ?? '').trim(); if (note) await api.setLookNote(sid, id, note); }
+      }, `Added ${d.name}.`);
+      if (ok) { undo(); onCreated?.(id); }
+      return;
+    }
     await run(async () => {
       const patch: CharacterInput = {};
-      if (d.name !== initial.name) { if (!d.name) throw new Error('A character needs a name.'); patch.name = d.name; }
+      if (d.name !== initial.name) patch.name = d.name;
       if (d.cast !== initial.cast) patch.cast_number = parseCastNumber(d.cast);
       if (d.kind !== initial.kind) patch.kind = (d.kind || null) as CharacterKind | null;
       if (d.casting_status !== initial.casting_status) patch.casting_status = d.casting_status as CastingStatus;
@@ -376,6 +375,7 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
   }
 
   async function remove() {
+    if (!c) return;
     const n = c.scenes.length;
     const msg = n ? `Delete ${c.name}? They'll be taken out of ${n === 1 ? 'the scene' : `${n} scenes`} they're in.` : `Delete ${c.name}?`;
     if (window.confirm(msg) && await run(() => api.deleteCharacter(c.id), `Deleted ${c.name}.`)) onDeleted();
@@ -392,7 +392,7 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
           {people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           {draft[k] && !p && <option value={draft[k]}>{LEFT}</option>}
         </select>
-        {p && <OpenLink to={itemPath.teamMember(c.project_id, p.id)}>Open {p.name} on the Team page</OpenLink>}
+        {p && <OpenLink to={itemPath.teamMember(projectId, p.id)}>Open {p.name} on the Team page</OpenLink>}
       </label>
     );
   };
@@ -401,18 +401,23 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
       <textarea className="field" rows={rows} value={draft[k]} maxLength={max} placeholder={placeholder} onChange={set(k)} />
     </label>
   );
-  const buttons = (
-    <div className="flex gap-2 md:col-span-2">
-      <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save character</button>
-      <button type="button" className="btn btn-secondary" disabled={!changed} onClick={undo}>Undo changes</button>
-    </div>
-  );
-
+  const actor = people.find((x) => x.id === draft.actor_id);
+  const castNo = draft.cast.trim() ? Number(draft.cast) : null;
+  const label = isNew ? 'New character' : c.name;
   return (
-    <aside data-pin-scope data-form-for={c.id} data-form-label={c.name} className="card gap-2">
-      <h3>{c.cast_number != null ? `${c.cast_number}. ` : ''}{c.name}</h3>
+    <aside data-pin-scope data-form-for={c?.id ?? 'new'} data-form-label={label} className="item-form">
+      <div className="item-form-head">
+        <span className="scene-badge !text-white" style={{ background: castColor(Number.isFinite(castNo) ? castNo : null), borderRadius: 999 }} aria-hidden="true">{draft.cast || '–'}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 break-words text-xl font-semibold">{isNew ? 'New character' : `${c.cast_number != null ? `${c.cast_number}. ` : ''}${c.name}`}</h3>
+          <p className="m-0 text-sm text-muted">{[draft.age_range && `Age ${draft.age_range}`, actor ? `Played by ${actor.name}` : labelOf(CASTING_STATUSES, draft.casting_status as CastingStatus)].filter(Boolean).join(' · ')}</p>
+          {draft.kind && <span className="chip-status mt-1">{labelOf(CHARACTER_KINDS, draft.kind as CharacterKind)}</span>}
+        </div>
+        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+      </div>
       {/* One form across the sections, so Save keeps everything together. */}
-      <form className="flex flex-col gap-2" onSubmit={save}>
+      <div className="flex flex-col gap-2 p-4 sm:px-6">
+      <form id={formId} className="flex flex-col gap-2" onSubmit={save}>
         <Section id="project.characters.basics" title="Basics" level="h4">
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4">
             <label className="label">Name
@@ -460,7 +465,7 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
                 const s = sceneOf(id);
                 return (
                   <li key={id} className="flex flex-col gap-1 rounded-md border border-line p-2">
-                    <OpenLink to={itemPath.scene(c.project_id, id)}>{s ? sceneName(s) : 'Scene'}</OpenLink>
+                    <OpenLink to={itemPath.scene(projectId, id)}>{s ? sceneName(s) : 'Scene'}</OpenLink>
                     <NoteBox singleLine label={`Look in ${s ? sceneName(s) : 'this scene'}`} value={looks[id] ?? ''} maxLength={1000}
                       placeholder="e.g. Jacket torn, mud on face" onChange={(note) => setLooks({ ...looks, [id]: note })} />
                   </li>
@@ -474,23 +479,34 @@ function CharacterPanel({ character: c, scenes, elements, people, run, isAdmin, 
             <div className="label md:col-span-2">Elements
               {elements.length ? (
                 <ul className="flex flex-col gap-1">
-                  {elements.map((e) => <li key={e.id}><OpenLink to={itemPath.element(c.project_id, e.id)}>{e.name}</OpenLink></li>)}
+                  {elements.map((e) => <li key={e.id}><OpenLink to={itemPath.element(projectId, e.id)}>{e.name}</OpenLink></li>)}
                 </ul>
               ) : <span className="text-muted">None yet</span>}
-              <span className="hint">Their wardrobe, hair and makeup, props and anything else they need are elements. Add them on the Elements page and pick {c.name} as the character.</span>
+              <span className="hint">Their wardrobe, hair and makeup, props and anything else they need are elements. Add them on the Elements page and pick {draft.name || "them"} as the character.</span>
             </div>
             {text('continuity', 'Continuity', 4000, 'Things that must match from shot to shot')}
           </div>
         </Section>
-        {buttons}
-        {changed && <p className="hint">Unsaved changes.</p>}
       </form>
-      <CharacterNotes characterId={c.id} canManage={isAdmin} />
-      <ScriptAppearances kind="character" id={c.id} />
-      <ItemMentions projectId={c.project_id} kind="character" id={c.id} />
-      <ItemJournal projectId={c.project_id} kind="character" id={c.id} />
-      {isAdmin && <ItemHistory companyId={companyId} kind="characters" id={c.id} refresh={c.updated_at} />}
-      {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete character</button>}
+      {c && <>
+        <CharacterNotes characterId={c.id} canManage={isAdmin} />
+        <ScriptAppearances kind="character" id={c.id} />
+        <ItemMentions projectId={projectId} kind="character" id={c.id} />
+        <ItemJournal projectId={projectId} kind="character" id={c.id} />
+        {isAdmin && <ItemHistory companyId={companyId} kind="characters" id={c.id} refresh={c.updated_at} />}
+        {canDelete && <button type="button" className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete character</button>}
+      </>}
+      </div>
+      <div className="item-form-foot">
+        {isNew ? <>
+          <button type="button" className="btn btn-secondary !w-auto" onClick={onClose}>Cancel</button>
+          <button type="submit" form={formId} className="btn ml-auto !w-auto" data-pin="2"><Icon name="check" size={20} />Create character</button>
+        </> : <>
+          <button type="button" className="btn-link inline-flex min-h-11 items-center gap-1.5 px-3" disabled={!changed} onClick={undo}><Icon name="undo" size={20} />Undo changes</button>
+          {changed && <span className="hint">Unsaved changes</span>}
+          <button type="submit" form={formId} className="btn ml-auto !w-auto" disabled={!changed} data-pin="2"><Icon name="check" size={20} />Save</button>
+        </>}
+      </div>
     </aside>
   );
 }

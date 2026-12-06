@@ -242,15 +242,15 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
 
       <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'} on ${project.name}${notJoined.length ? ` · ${notJoined.length} ${notJoined.length === 1 ? 'has' : 'have'} no login yet` : ''}`}
         actions={<>
+          {teamRows.length > 0 && !fs.full && (
+            <Segmented label="Show the team as" value={view} onChange={setView}
+              options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+          )}
           <Link to={`/projects/${projectId}/team/setup`} className="btn btn-secondary !w-auto no-underline" title="Roles and team note types"><Icon name="tune" size={18} />Setup</Link>
           {isAdmin && <InviteAllButton people={notJoined} company={project.company?.name ?? ''} project={project.name} sentFor={{ project_id: projectId }} onInvited={() => void load()} />}
           {isAdmin && <button type="button" className="btn gap-2 !w-auto" data-fab="Add people" data-fab-icon="person_add" onClick={startAdd}><Icon name="person_add" size={18} />Add people</button>}
         </>}>
         {/* The form opens under the table, which keeps the full width. */}
-        {teamRows.length > 0 && !fs.full && (
-          <Segmented label="Show the team as" value={view} onChange={setView} className="mb-3 self-start"
-            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
-        )}
         <div className="flex flex-col gap-4">
           {view === 'cards' && !fs.full && teamRows.length > 0 && (
             <div className="char-cards">
