@@ -783,14 +783,14 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
           )}
         </FullScreenTable>
         )}
-        {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} />}
+        {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) { setSelectedId(null); (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.(); } }} />}
       </div>
       {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{view === 'table' ? ' Drag the handle at the left of a row to change the shooting order.' : ' Tap a shot to change it; reorder shots in the Table.'}</p>}
     </Section>
   );
 }
 
-function ShotForm({ shot, n, run, onDeleted }: { shot: Shot; n: number; run: Run; onDeleted: () => void }) {
+function ShotForm({ shot, n, run, onDeleted, onClose }: { shot: Shot; n: number; run: Run; onDeleted: () => void; onClose: () => void }) {
   const initial = useMemo(() => ({
     description: shot.description, size: shot.size ?? '', angle: shot.angle ?? '', movement: shot.movement ?? '', lens: shot.lens ?? '',
     equipment: shot.equipment ?? '', est: shot.est_minutes == null ? '' : String(shot.est_minutes), notes: shot.notes ?? '', done: shot.done ? 'yes' : '',
@@ -831,8 +831,11 @@ function ShotForm({ shot, n, run, onDeleted }: { shot: Shot; n: number; run: Run
   );
 
   return (
-    <div data-pin-scope data-form-for={shot.id} className="flex flex-col gap-2 rounded-md border border-line p-3">
-      <p className="font-semibold">Shot {n}</p>
+    <div data-pin-scope data-form-for={shot.id} data-form-label={`Shot ${n}`} className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 flex-1 font-semibold">Shot {n}</p>
+        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+      </div>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label md:col-span-2">Shot
           <textarea className="field" rows={2} value={draft.description} maxLength={500} required onChange={set('description')} />

@@ -11,7 +11,7 @@ Each scene has its own shot list, in the order you'll shoot. On set, tick each s
 
 On **Scenes**, tap a scene. Its form opens, with **Shot list** below **Notes**.
 
-The shot list opens as **Cards** each time: one card per shot with its number, description, size, angle, movement and lens, minutes and a **Done** box. Tap a card to change the shot. Tap **Table** (at the right of the Shot list heading) for the table, where you edit in place, reorder and use Full screen.
+The shot list opens as **Cards** each time: one card per shot with its number, description, size, angle, movement and lens, minutes and a **Done** box. Tap a card to change the shot in its form; tap **Save shot** after a change, and the **×** at its top right to close it. Tap **Table** (at the right of the Shot list heading) for the table, where you edit in place, reorder and use Full screen.
 
 ## Add shots
 
