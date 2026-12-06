@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
+import { FormClose } from '../../components/FormTitle';
 import { EmptyStart } from '../../components/EmptyStart';
 import { DayRow as DayRowCard } from '../../components/shoot/DayVisuals';
 import { PickManyMenu } from '../../components/PickManyMenu';
@@ -437,7 +438,7 @@ function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted, onSchedul
           <p className="m-0 text-sm text-muted">{longDate(day.shoot_date)}{where ? ` · ${where}` : ''}</p>
           <span className={`chip-status mt-1 ${day.version ? 'ok' : ''}`}>{day.version ? `Call sheet v${day.version} sent · ${day.confirmed} of ${day.called} confirmed` : 'Call sheet not sent yet'}</span>
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Link to={itemPath.callSheet(projectId, day.id)} className="btn btn-tonal !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
@@ -882,14 +883,14 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
             ]}
             done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
         )}
-        {selected && !fs.full && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} />}
+        {selected && !fs.full && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
       {rows.length > 0 && <p className="hint mt-2">Drag the handle at the left of a row to change the order. Times are optional, like 10:00 PM for the meal break.</p>}
     </Section>
   );
 }
 
-function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?: Scene; run: Run; onDeleted: () => void }) {
+function ItemForm({ item, scene, run, onDeleted, onClose }: { item: ShootDayItem; scene?: Scene; run: Run; onDeleted: () => void; onClose: () => void }) {
   const { projectId } = useProject();
   const initial = useMemo(() => ({ time: clockValue(item.at_time), label: item.label ?? '' }), [item]);
   const [draft, setDraft] = useState(initial);
@@ -910,8 +911,11 @@ function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?:
   }
 
   return (
-    <div data-pin-scope data-form-for={item.id} className="flex flex-col gap-2 rounded-md border border-line p-3">
-      <p className="font-semibold">{name}{scene?.set_name ? `  ${scene.set_name}` : ''}</p>
+    <div data-pin-scope data-form-for={item.id} data-form-label={name} className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 flex-1 font-semibold">{name}{scene?.set_name ? `  ${scene.set_name}` : ''}</p>
+        <FormClose onClose={onClose} />
+      </div>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Time
           <input className="field" type="time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} />
@@ -1089,7 +1093,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
             cellValueChanged: saveCell,
             selectionChanged: (r: CallRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
           }} />
-        {selected && <CallForm key={selected.user_id} day={day} call={selected} characters={characters} nameOf={nameOf} castAs={castAs} run={run} onRemoved={() => setSelectedId(null)} />}
+        {selected && <CallForm key={selected.user_id} day={day} call={selected} characters={characters} nameOf={nameOf} castAs={castAs} run={run} onRemoved={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
       {rows.length > 0 && (
         <p className="hint mt-2">
@@ -1101,7 +1105,8 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
   );
 }
 
-function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
+function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved, onClose }: {
+  onClose: () => void;
   day: ShootDay; call: ShootDayCall; characters: Character[]; nameOf: (id: string) => string | undefined;
   castAs: (userId: string, ids: string[]) => Promise<void>; run: Run; onRemoved: () => void;
 }) {
@@ -1160,11 +1165,14 @@ function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
   }
 
   return (
-    <div data-pin-scope data-form-for={call.user_id} className="flex flex-col gap-2 rounded-md border border-line p-3">
-      <p className="font-semibold">
-        <Link to={itemPath.teamMember(projectId, call.user_id)} title={`Open ${name} on the Team page`}>{name}</Link>
-        {' '}<span className="font-normal text-muted">({callStatus(day, call)})</span>
-      </p>
+    <div data-pin-scope data-form-for={call.user_id} data-form-label={name} className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 flex-1 font-semibold">
+          <Link to={itemPath.teamMember(projectId, call.user_id)} title={`Open ${name} on the Team page`}>{name}</Link>
+          {' '}<span className="font-normal text-muted">({callStatus(day, call)})</span>
+        </p>
+        <FormClose onClose={onClose} />
+      </div>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <div className="label md:col-span-2">Characters they play (cast only)
           <TagPicker tags={characterChoices(call.user_id, characters, nameOf)} selected={plays} onChange={setPlays}

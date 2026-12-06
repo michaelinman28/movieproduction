@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { FormClose } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Segmented } from '../../components/Segmented';
@@ -413,7 +414,7 @@ function CharacterPanel({ character: c, nextCast = '', scenes, elements, people,
           <p className="m-0 text-sm text-muted">{[draft.age_range && `Age ${draft.age_range}`, actor ? `Played by ${actor.name}` : labelOf(CASTING_STATUSES, draft.casting_status as CastingStatus)].filter(Boolean).join(' · ')}</p>
           {draft.kind && <span className="chip-status mt-1">{labelOf(CHARACTER_KINDS, draft.kind as CharacterKind)}</span>}
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       {/* One form across the sections, so Save keeps everything together. */}
       <div className="flex flex-col gap-2 p-4 sm:px-6">

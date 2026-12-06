@@ -1,3 +1,4 @@
+import { FormTitle } from '../components/FormTitle';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableHint } from '../components/TableHint';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -427,6 +428,7 @@ export function CompanyPage() {
               isMe={selected.user_id === me}
               run={run}
               onRemoved={() => { setSelectedId(null); if (selected.user_id === me) navigate('/'); }}
+              onClose={() => { if (confirmDiscard()) setSelectedId(null); }}
             />
           )}
         </div>
@@ -444,8 +446,8 @@ export function CompanyPage() {
   );
 }
 
-function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run, onRemoved }: {
-  companyId: string; companyName: string; member: CompanyMember; roles: Role[]; isAdmin: boolean; isMe: boolean; run: Run; onRemoved: () => void;
+function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run, onRemoved, onClose }: {
+  companyId: string; companyName: string; member: CompanyMember; roles: Role[]; isAdmin: boolean; isMe: boolean; run: Run; onRemoved: () => void; onClose: () => void;
 }) {
   const name = displayName(member.profile);
   const pending = member.profile.has_account === false;
@@ -492,7 +494,7 @@ function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run
 
   return (
     <aside data-pin-scope data-form-for={member.user_id} data-form-label={name} className="card gap-2">
-      <h3>{name}{member.profile.nickname ? <span className="font-normal text-muted"> ({member.profile.nickname})</span> : null}</h3>
+      <FormTitle onClose={onClose}>{name}{member.profile.nickname ? <span className="font-normal text-muted"> ({member.profile.nickname})</span> : null}</FormTitle>
       <p className="hint mt-2">
         {member.profile.email && <a href={`mailto:${member.profile.email}`}>{member.profile.email}</a>}
         {member.profile.phone ? <><br /><a href={`tel:${member.profile.phone.replace(/[^\d+]/g, '')}`}>{member.profile.phone}</a></> : null}

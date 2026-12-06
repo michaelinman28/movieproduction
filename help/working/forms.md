@@ -23,6 +23,8 @@ Actions such as adding a note or a sub-task, or ticking a shot done, happen at o
 
 ## The form's bar
 
+Every form has a **×** at its top right that closes it (if you have unsaved changes, it asks first). Tapping the same row again opens the form again.
+
 While a form is open, a bar stays pinned under the page header as you scroll, with:
 
 - **‹** and **›** to open the row before or after in the table, in the order the table shows (sorted and filtered), without scrolling back up. If you have unsaved changes, it asks first.

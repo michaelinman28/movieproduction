@@ -1,3 +1,4 @@
+import { FormTitle } from '../../components/FormTitle';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
@@ -292,11 +293,13 @@ function VersionBar({ ctx, versions, onChoose, extra }: { ctx: BudgetCtx; versio
     </>
   );
   const open = editing || showDetails;
+  const closeDetails = () => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); setShowDetails(false); } };
   return (
     <>
       {head?.actionsSlot ? createPortal(controls, head.actionsSlot) : <div className="flex flex-wrap justify-end gap-2">{controls}</div>}
       {open && <Section id="budget.version" title="Version details" summary={`${v.name} · ${statusLabel(v.status)}${v.is_baseline ? ' · Baseline' : ''}${v.locked ? ' · Locked' : ''} · ${fmt(totals.grandTotal)}`} bodyClassName="flex flex-col gap-3">
       <form className="card grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" data-pin-scope data-form-for={v.id} data-form-label={`Version ${v.name}`} onSubmit={save}>
+        <div className="md:col-span-2 lg:col-span-4"><FormTitle onClose={closeDetails}>Version {v.name}</FormTitle></div>
         <label className="label">Version name
           <input className="field" value={draft.name} maxLength={80} required disabled={!canEdit} onChange={set('name')} />
         </label>
@@ -318,11 +321,9 @@ function VersionBar({ ctx, versions, onChoose, extra }: { ctx: BudgetCtx; versio
           <div className="flex gap-2 md:col-span-2 lg:col-span-4">
             <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
             <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
-            <button type="button" className="btn btn-secondary" data-form-close onClick={() => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); } }}>Close</button>
           </div>
         )}
         {changed && <p className="hint md:col-span-2 lg:col-span-4">Unsaved changes.</p>}
-        {!canEdit && <div className="flex gap-2 md:col-span-2 lg:col-span-4"><button type="button" className="btn btn-secondary" data-form-close onClick={() => setShowDetails(false)}>Close</button></div>}
       </form>
       <p className="hint">Added {longDate(v.created_at.slice(0, 10))}; last changed {longDate(v.updated_at.slice(0, 10))}.</p>
       {isAdmin && <ItemHistory companyId={companyId} kind="budgets" id={v.id} refresh={v.updated_at} />}

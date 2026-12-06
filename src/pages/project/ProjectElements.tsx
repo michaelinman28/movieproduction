@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { FormClose, FormTitle } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
@@ -448,7 +449,7 @@ function ElementPanel({ element: el, categories, scenes, characters, locations, 
           <p className="m-0 text-sm text-muted">{[cat?.name ?? 'No category', character?.name, owner && `Owner ${owner.name}`].filter(Boolean).join(' · ')}</p>
           <span className={`chip-status mt-1 ${EL_TONE[draft.status] ?? ''}`}>{labelOf(ELEMENT_STATUSES, draft.status as ElementStatus)}</span>
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       {/* One form across the sections, so Save keeps everything together. */}
       <div className="flex flex-col gap-2 p-4 sm:px-6">
@@ -624,7 +625,8 @@ function ElementCategories({ companyId, categories, elements, reload, colors, op
           },
         }} />
       {selected && (
-        <div className="card gap-2" data-form-for={selected.id}>
+        <div className="card gap-2" data-pin-scope data-form-for={selected.id} data-form-label={selected.name}>
+          <FormTitle onClose={() => { if (confirmDiscard()) setSelectedId(null); }}>{selected.name}</FormTitle>
           <span className="hint">{selected.name}: {here.get(selected.id) ?? 0} in this project, {selected.elements} across the company's projects.</span>
           <CategoryForm key={selected.id} category={selected} taken={colors ? colorsTaken(categories, selected.id) : null} onSave={async (patch) => {
             await run(async () => {

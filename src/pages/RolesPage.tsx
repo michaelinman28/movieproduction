@@ -1,3 +1,4 @@
+import { FormTitle } from '../components/FormTitle';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableHint } from '../components/TableHint';
 import { Link, useParams } from 'react-router-dom';
@@ -274,7 +275,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
         )}
       {isAdmin && (selected ? (
             <aside data-pin-scope data-form-for={selected.id} data-form-label={selected.name} className="card gap-2">
-              <h3>{selected.name}</h3>
+              <FormTitle onClose={() => { if (confirmDiscard()) setSelectedId(null); }}>{selected.name}</FormTitle>
               <p className="hint">
                 {selected.people ? `${selected.people === 1 ? '1 person holds' : `${selected.people} people hold`} this role.` : 'Nobody holds this role yet.'}
               </p>
@@ -293,7 +294,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
                 </label>
                 <div className="flex gap-2">
                   <button type="submit" className="btn flex-1 sm:flex-none" disabled={!formChanged} data-pin="2">Save</button>
-                  <button type="button" className="btn btn-secondary" data-form-close onClick={() => { if (confirmDiscard()) setSelectedId(null); }}>Close</button>
+                  <button type="button" className="btn btn-secondary" disabled={!formChanged} onClick={() => selected && setForm({ name: selected.name, department: selected.department, description: selected.description })}>Undo changes</button>
                 </div>
                 {formChanged && <p className="hint">Unsaved changes.</p>}
               </form>

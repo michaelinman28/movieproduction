@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
+import { FormClose } from '../../components/FormTitle';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { Segmented } from '../../components/Segmented';
@@ -482,7 +483,7 @@ function ScenePanel({ scene, nextNumber = '', days, locations, characters, eleme
           <BreakdownPrintButton project={project} sceneIds={[scene.id]} label={<Icon name="print" />} ariaLabel={`Print scene ${scene.number}`}
             title="This scene's breakdown sheet, to print or save as a PDF" className="icon-btn" />
         )}
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       <form id={formId} className="item-form-grid" onSubmit={save}>
         <label className="label">Interior or exterior
@@ -783,7 +784,7 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
           )}
         </FullScreenTable>
         )}
-        {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) { setSelectedId(null); (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.(); } }} />}
+        {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
       {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{view === 'table' ? ' Drag the handle at the left of a row to change the shooting order.' : ' Tap a shot to change it; reorder shots in the Table.'}</p>}
     </Section>
@@ -834,7 +835,7 @@ function ShotForm({ shot, n, run, onDeleted, onClose }: { shot: Shot; n: number;
     <div data-pin-scope data-form-for={shot.id} data-form-label={`Shot ${n}`} className="flex flex-col gap-2 rounded-md border border-line p-3">
       <div className="flex items-center gap-2">
         <p className="m-0 min-w-0 flex-1 font-semibold">Shot {n}</p>
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label md:col-span-2">Shot

@@ -1,3 +1,4 @@
+import { FormTitle } from './FormTitle';
 import { useMemo, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridHeight } from './LatticeGrid';
 import { ItemHistory } from './ItemHistory';
@@ -99,6 +100,7 @@ export function ProjectTypes({ companyId, types, reload }: { companyId: string; 
         }} />
       {selected && (
         <div className="card gap-2" data-form-for={selected.id} data-form-label={selected.name}>
+          <FormTitle onClose={() => { if (confirmDiscard()) setSelectedId(null); }}>{selected.name}</FormTitle>
           <span className="hint">{selected.name}: used by {plural(selected.projects)}.</span>
           <RenameForm key={selected.id} label="Project type name" value={selected.name} maxLength={60}
             onSave={(name) => run(() => api.updateProjectType(selected.id, { name }), `Renamed to ${name}.`)} />

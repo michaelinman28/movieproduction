@@ -1,3 +1,4 @@
+import { FormClose } from './FormTitle';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 
@@ -53,7 +54,10 @@ export function NewItemForm({ title, fields, onCreate, onClose, createLabel = 'C
   return (
     <aside data-pin-scope data-form-for="new" data-form-label={title} className="card new-item-form">
       <form className="flex flex-col gap-3" onSubmit={submit}>
-        <h3 className="text-lg font-medium">{title}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="m-0 min-w-0 flex-1 text-lg font-medium">{title}</h3>
+          <FormClose onClose={close} label="Cancel" />
+        </div>
         {hint && <p className="hint m-0">{hint}</p>}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-x-4">
           {fields.map((f, i) => {
@@ -76,7 +80,7 @@ export function NewItemForm({ title, fields, onCreate, onClose, createLabel = 'C
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="btn flex-1 sm:flex-none" disabled={!ready || busy} data-pin="2">{busy ? 'Creating…' : createLabel}</button>
-          <button type="button" className="btn btn-secondary" data-form-close onClick={close}>Cancel</button>
+          <button type="button" className="btn btn-secondary" onClick={close}>Cancel</button>
         </div>
       </form>
     </aside>

@@ -1,4 +1,5 @@
 import { useQuickFilters } from '../lib/quickFilters';
+import { FormClose } from './FormTitle';
 import { LocationMap } from './LocationMap';
 import { Icon } from './Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from './FullScreenTable';
@@ -272,7 +273,7 @@ function LocationPanel({ location, projectId, run, canDelete, onDeleted, onCreat
           <p className="m-0 text-sm text-muted">{[draft.address.split('\n')[0], location ? (location.tasks ? `${location.tasks === 1 ? '1 task' : `${location.tasks} tasks`} here` : 'No tasks here yet') : ''].filter(Boolean).join(' · ')}</p>
           <span className={`chip-status mt-1 ${LOC_TONE[draft.status] ?? ''}`}>{labelOf(LOCATION_STATUSES, draft.status as LocationStatus)}</span>
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       <form id={formId} className="grid grid-cols-1 gap-2 p-4 sm:px-6 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Name

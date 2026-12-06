@@ -1,3 +1,4 @@
+import { FormTitle } from '../FormTitle';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../LatticeGrid';
 import { ItemHistory } from '../ItemHistory';
@@ -151,13 +152,13 @@ export function BudgetGlobals(ctx: BudgetCtx) {
         }} />
       {selected && (
         <GlobalForm key={selected.id} ctx={ctx} global={selected} used={rows.find((r) => r.id === selected.id)?.used ?? 0}
-          onDeleted={() => sel.setId(null)} isAdmin={isAdmin} companyId={companyId} />
+          onDeleted={() => sel.setId(null)} onClose={() => sel.pick(null)} isAdmin={isAdmin} companyId={companyId} />
       )}
     </Section>
   );
 }
 
-function GlobalForm({ ctx, global, used, onDeleted, isAdmin, companyId }: { ctx: BudgetCtx; global: BudgetGlobal; used: number; onDeleted: () => void; isAdmin: boolean; companyId: string }) {
+function GlobalForm({ ctx, global, used, onDeleted, onClose, isAdmin, companyId }: { ctx: BudgetCtx; global: BudgetGlobal; used: number; onDeleted: () => void; onClose: () => void; isAdmin: boolean; companyId: string }) {
   const { linesEditable, run, data } = ctx;
   const initial = useMemo(() => ({ name: global.name, source: global.source as string, value: String(global.value ?? 0) }), [global]);
   const [draft, setDraft] = useState(initial);
@@ -176,7 +177,7 @@ function GlobalForm({ ctx, global, used, onDeleted, isAdmin, companyId }: { ctx:
   }
   return (
     <aside data-pin-scope data-form-for={global.id} data-form-label={global.name} className="card gap-2">
-      <h3>{global.name}</h3>
+      <FormTitle onClose={onClose}>{global.name}</FormTitle>
       <p className="hint">Used by {used} line{used === 1 ? '' : 's'} in this version.</p>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-x-4" onSubmit={save}>
         <label className="label">Name
@@ -289,12 +290,12 @@ export function BudgetMarkups(ctx: BudgetCtx) {
             else if (e.column === 'percent') run(() => api.updateBudgetMarkup(e.data.id, { percent: parseMoney(v) ?? 0 }));
           },
         }} />
-      {selected && <MarkupForm key={selected.id} ctx={ctx} markup={selected} sections={sections} onDeleted={() => sel.setId(null)} isAdmin={isAdmin} companyId={companyId} />}
+      {selected && <MarkupForm key={selected.id} ctx={ctx} markup={selected} sections={sections} onDeleted={() => sel.setId(null)} onClose={() => sel.pick(null)} isAdmin={isAdmin} companyId={companyId} />}
     </Section>
   );
 }
 
-function MarkupForm({ ctx, markup, sections, onDeleted, isAdmin, companyId }: { ctx: BudgetCtx; markup: BudgetMarkup; sections: BudgetSection[]; onDeleted: () => void; isAdmin: boolean; companyId: string }) {
+function MarkupForm({ ctx, markup, sections, onDeleted, onClose, isAdmin, companyId }: { ctx: BudgetCtx; markup: BudgetMarkup; sections: BudgetSection[]; onDeleted: () => void; onClose: () => void; isAdmin: boolean; companyId: string }) {
   const { linesEditable, run, fmt, totals } = ctx;
   const initial = useMemo(() => ({ name: markup.name, percent: String(markup.percent ?? 0), ids: [...(markup.section_ids ?? [])].sort().join(',') }), [markup]);
   const [draft, setDraft] = useState(initial);
@@ -315,7 +316,7 @@ function MarkupForm({ ctx, markup, sections, onDeleted, isAdmin, companyId }: { 
   }
   return (
     <aside data-pin-scope data-form-for={markup.id} data-form-label={markup.name} className="card gap-2">
-      <h3>{markup.name}</h3>
+      <FormTitle onClose={onClose}>{markup.name}</FormTitle>
       <p className="hint">Adds {fmt(totals.markup.get(markup.id) ?? 0)} to this version.</p>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Name
@@ -424,6 +425,7 @@ export function BudgetSections(ctx: BudgetCtx) {
         }} />
       {selected && (
         <div className="card gap-2" data-pin-scope data-form-for={selected.id} data-form-label={selected.name}>
+          <FormTitle onClose={() => { if (confirmDiscard()) sel.pick(null); }}>{selected.name}</FormTitle>
           <span className="hint">{selected.name}: {selRow?.categories ?? 0} categories, {fmt(selRow?.estimate ?? 0)} in this version.</span>
           {canEdit && <RenameForm key={selected.id} label="Section name" value={selected.name} maxLength={60}
             onSave={(n) => run(() => api.updateBudgetSection(selected.id, { name: n }), `Renamed to ${n}.`)} />}

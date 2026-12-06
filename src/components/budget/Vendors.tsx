@@ -1,3 +1,4 @@
+import { FormTitle } from '../FormTitle';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTable';
 import { ItemHistory } from '../ItemHistory';
@@ -147,12 +148,13 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
             { key: 'address', label: 'Address', maxLength: 300 },
           ]} />
       )}
-      {selected && !fs.full && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} />}
+      {selected && !fs.full && <VendorPanel key={selected.id} vendor={selected} companyId={companyId} isManager={isManager} isAdmin={isAdmin} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
     </Section>
   );
 }
 
-function VendorPanel({ vendor: v, companyId, isManager, isAdmin, run, onDeleted }: {
+function VendorPanel({ vendor: v, companyId, isManager, isAdmin, run, onDeleted, onClose }: {
+  onClose: () => void;
   vendor: Vendor; companyId: string; isManager: boolean; isAdmin: boolean; run: Run; onDeleted: () => void;
 }) {
   const initial = useMemo(() => ({
@@ -186,7 +188,7 @@ function VendorPanel({ vendor: v, companyId, isManager, isAdmin, run, onDeleted 
 
   return (
     <aside data-pin-scope data-form-for={v.id} data-form-label={v.name} className="card gap-2">
-      <h3>{v.name}</h3>
+      <FormTitle onClose={onClose}>{v.name}</FormTitle>
       <p className="hint">{v.expense_count ? `Paid on ${v.expense_count} ${v.expense_count === 1 ? 'expense' : 'expenses'}.` : 'Not paid on any expense yet.'}</p>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Name

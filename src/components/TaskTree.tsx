@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { FormClose } from './FormTitle';
 import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
 import { Icon } from './Icon';
@@ -916,7 +917,7 @@ function TaskPanel({ task, defaults, projectId, companyId, tasks, kids, categori
           <h3 className="m-0 truncate text-xl font-semibold">{task ? task.title : 'New task'}</h3>
           <p className="m-0 text-sm text-muted">{task ? [catName, labelOf(TASK_STATUSES, task.status)].filter(Boolean).join(' · ') : 'Fill in what you know; only the task name is needed.'}</p>
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label={task ? 'Close' : 'Cancel'} title={task ? 'Close' : 'Cancel'} onClick={close}><Icon name="close" /></button>
+        <FormClose onClose={close} label={task ? 'Close' : 'Cancel'} />
       </div>
       <form onSubmit={save} className="flex flex-col">
         <div className="item-form-grid">

@@ -8,6 +8,7 @@ interface GridInternals {
   display?: Entry[];
   visible?: { special?: string }[];
   o?: { selection?: string | null };
+  selected?: Set<string>;
   _toggleSelectEntry?: (e: Entry, r: number, shift: boolean, fromRowClick: boolean) => void;
   _setRange?: (a: { r: number; c: number }, b: { r: number; c: number }) => void;
   ensureVisible?: (r: number, c: number) => void;
@@ -56,4 +57,19 @@ export function selectRow(grid: GridInternals, r: number) {
 export function unselectRow(grid: GridInternals, r: number) {
   const e = grid.display?.[r];
   if (e && grid.o?.selection === 'single') grid._toggleSelectEntry?.(e, r, false, false);
+}
+
+/**
+ * After a row's form is closed by its own × (not by unselecting the row), unselect that row
+ * too, so tapping it again opens the form again. Call with the form's box before closing.
+ */
+export function unselectFormRow(form: HTMLElement | null) {
+  const id = form?.dataset.formFor;
+  const grid = form && id ? gridForForm(form) : null;
+  if (!grid || grid.o?.selection !== 'single') return;
+  setTimeout(() => {
+    const { at } = neighbours(grid, id!);
+    const node = at != null && at >= 0 ? grid.display?.[at]?.node : undefined;
+    if (node && grid.selected?.has(node.id)) unselectRow(grid, at!);
+  }, 0);
 }

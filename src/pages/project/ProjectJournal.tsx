@@ -1,4 +1,5 @@
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { FormClose } from '../../components/FormTitle';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -447,7 +448,7 @@ function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags,
           <p className="m-0 text-sm text-muted">{displayName(e.author)}{mine ? ' (you)' : ''} · {postedWhen(e.created_at, e.entry_date)}</p>
           <span className={`chip-status mt-1 gap-1 ${visTag(e, me).cls}`}><Icon name={visTag(e, me).icon} size={16} />{visTag(e, me).text}</span>
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
+        <FormClose onClose={onClose} />
       </div>
       {mine
         ? <EntryForm entry={e} projectId={projectId} companyId={companyId} people={people} tags={tags} mentionables={mentionables} run={run}

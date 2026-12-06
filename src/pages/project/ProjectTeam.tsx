@@ -1,4 +1,5 @@
 import { PickManyMenu } from '../../components/PickManyMenu';
+import { FormClose } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { Segmented } from '../../components/Segmented';
@@ -451,7 +452,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
           </p>
           {member && <span className={`chip-status mt-1 ${SIGN_IN_CLASS[status] ?? ''}`}>{status}</span>}
         </div>
-        <button type="button" className="icon-btn" data-form-close aria-label={member ? 'Close' : 'Cancel'} title={member ? 'Close' : 'Cancel'} onClick={close}><Icon name="close" /></button>
+        <FormClose onClose={close} label={member ? 'Close' : 'Cancel'} />
       </div>
       <form onSubmit={save} className="flex flex-col">
         <div className="team-form">
