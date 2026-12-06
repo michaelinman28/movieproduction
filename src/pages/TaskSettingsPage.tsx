@@ -58,24 +58,24 @@ export function TaskSettingsPage() {
 
   const catOptions = useMemo(() => ({
     rowId: (r: LabelRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search categories', groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true, readOnly: !isAdmin,
     // Drag the handle (or Alt + arrow keys) to change the order people see in the picker.
     rowReorder: isAdmin,
     emptyMessage: 'No categories yet',
     columns: [
-      { field: 'name', header: 'Category', width: 240, editable: true, sortable: false },
+      { field: 'name', header: 'Category', width: 240, flex: 1, minWidth: 180, editable: true, sortable: false },
       { field: 'tasks', header: 'Tasks', type: 'number', width: 90, sortable: false },
     ],
   }), [isAdmin]);
 
   const tagOptions = useMemo(() => ({
     rowId: (r: LabelRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search tags', groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true, readOnly: !isAdmin,
     emptyMessage: 'No tags yet. People add them while tagging tasks and journal entries.',
     columns: [
-      { field: 'name', header: 'Tag', width: 240, editable: true },
+      { field: 'name', header: 'Tag', width: 240, flex: 1, minWidth: 180, editable: true },
       { field: 'tasks', header: 'Tasks', type: 'number', width: 90 },
       { field: 'entries', header: 'Journal entries', type: 'number', width: 140 },
     ],
@@ -139,18 +139,25 @@ export function TaskSettingsPage() {
       <header>
         <h1>Task settings</h1>
         <p className="page-sub mt-1">
-          These are shared by every project in {company.name}. Each task can have one category from the list, and any number of tags.
+          Categories and tags shared by every project at {company.name}: each task has one category and any number of tags.
         </p>
       </header>
 
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <div className="flex flex-col gap-6">
-        <Section id="settings.categories" title="Categories" summary={categories.length} bodyClassName="flex flex-col gap-2">
+      <div className="setup-cards">
+        <Section id="settings.categories" title="Categories" summary={`${categories.length} categor${categories.length === 1 ? 'y' : 'ies'} · admins manage these`} bodyClassName="flex flex-col gap-2">
           {isAdmin
             ? <TableHint className="" more="Drag the handle on the left to change the order people see.">Double-tap (or double-click) a name to rename it, or select it to edit it below.</TableHint>
             : <p className="hint">Only admins can change the categories.</p>}
+          <LatticeGrid stateId="taskSettings.categories" options={catOptions} rows={catRows} height={gridHeight(136, catRows.length, 480)} reveal={revealCat}
+            on={{
+              cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
+                run(() => api.updateTaskCategory(e.data.id, { name: String(e.newValue ?? '').trim() })),
+              rowsReordered: reorder,
+              selectionChanged: (rows: LabelRow[]) => setSelCat(rows[0]?.id ?? null),
+            }} />
           {isAdmin && (
             <form className="form-row" onSubmit={addCategory}>
               <input className="field" placeholder="New category, e.g. Stunts" value={newCategory} maxLength={60}
@@ -158,13 +165,6 @@ export function TaskSettingsPage() {
               <button type="submit" className="btn" data-pin>Add category</button>
             </form>
           )}
-          <LatticeGrid stateId="taskSettings.categories" options={catOptions} rows={catRows} height={gridHeight(80, catRows.length, 480)} reveal={revealCat}
-            on={{
-              cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
-                run(() => api.updateTaskCategory(e.data.id, { name: String(e.newValue ?? '').trim() })),
-              rowsReordered: reorder,
-              selectionChanged: (rows: LabelRow[]) => setSelCat(rows[0]?.id ?? null),
-            }} />
           {isAdmin && selectedCat && (
             <div className="card gap-2" data-form-for={selectedCat.id} data-form-label={selectedCat.name}>
               <span className="hint">{selectedCat.name}: used by {plural(selectedCat.tasks)}.</span>
@@ -175,21 +175,21 @@ export function TaskSettingsPage() {
           )}
         </Section>
 
-        <Section id="settings.tags" title="Tags" summary={tags.length} bodyClassName="flex flex-col gap-2">
-          <TableHint className="" more={isAdmin ? 'Double-tap (or double-click) a tag to rename it, or select it to rename or delete it below.' : undefined}>
-            Anyone in the company can add tags while editing a task.
+        <Section id="settings.tags" title="Tags" summary={`${tags.length} tag${tags.length === 1 ? '' : 's'} · anyone can add one while editing a task; admins rename or delete them here`} bodyClassName="flex flex-col gap-2">
+          <TableHint className="" more="A tag added while editing a task shows up here too, with how many tasks and journal entries use it.">
+            {isAdmin ? 'Double-tap (or double-click) a tag to rename it, or select it to rename or delete it below.' : 'Type a new tag under the table to add it.'}
           </TableHint>
-          <form className="form-row" onSubmit={addTag}>
-            <input className="field" placeholder="New tag, e.g. night shoot" value={newTag} maxLength={40}
-              onChange={(e) => setNewTag(e.target.value)} required />
-            <button type="submit" className="btn btn-secondary" data-pin>Add tag</button>
-          </form>
-          <LatticeGrid stateId="taskSettings.tags" options={tagOptions} rows={tagRows} height={gridHeight(80, tagRows.length, 480)} reveal={revealTag}
+          <LatticeGrid stateId="taskSettings.tags" options={tagOptions} rows={tagRows} height={gridHeight(136, tagRows.length, 480)} reveal={revealTag}
             on={{
               cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
                 run(() => api.updateTaskTag(e.data.id, String(e.newValue ?? '').trim())),
               selectionChanged: (rows: LabelRow[]) => setSelTag(rows[0]?.id ?? null),
             }} />
+          <form className="form-row" onSubmit={addTag}>
+            <input className="field" placeholder="New tag, e.g. night shoot" value={newTag} maxLength={40}
+              onChange={(e) => setNewTag(e.target.value)} required />
+            <button type="submit" className="btn btn-secondary" data-pin>Add tag</button>
+          </form>
           {isAdmin && selectedTag && (
             <div className="card gap-2" data-form-for={selectedTag.id} data-form-label={selectedTag.name}>
               <span className="hint">{selectedTag.name}: used by {tagUse(selectedTag) || plural(0)}.</span>
