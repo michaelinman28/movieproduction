@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '../Icon';
 import { useShellNav } from '../../lib/shellNav';
@@ -51,7 +52,8 @@ export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
 /**
  * A short list of things to add, in a dialog (Quick add, the Budget's Add): each row has an
  * icon, a name and an optional line under it; a pick closes it and runs that row's `go`.
- * Closes on Cancel, a tap outside or Escape.
+ * Closes on Cancel, a tap outside or Escape. Rendered on <body> so no parent's stacking
+ * context (the nav rail is z-20, under the z-25 header) can put it behind the header.
  */
 export function AddDialog({ title, hint, items, onClose }: {
   title: string; hint?: string; onClose: () => void;
@@ -62,7 +64,7 @@ export function AddDialog({ title, hint, items, onClose }: {
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative flex max-h-[90vh] w-full max-w-md flex-col gap-2 overflow-y-auto rounded-[28px] bg-surface-high p-6 shadow-[var(--shadow-3)]">
@@ -81,6 +83,7 @@ export function AddDialog({ title, hint, items, onClose }: {
         </ul>
         <div className="flex justify-end pt-2"><button type="button" className="btn-link min-h-11 px-3" onClick={onClose}>Cancel</button></div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
