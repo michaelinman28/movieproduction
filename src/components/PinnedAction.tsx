@@ -40,10 +40,32 @@ function barTop(viewTop: number) {
   return Math.max(header ? header.getBoundingClientRect().bottom : 0, viewTop);
 }
 
+/** The cards (`.char-card`, or a tappable card marked `data-card`) of a Cards view on the page, before and after the open one (`.on`). */
+function cardsNear(form: HTMLElement) {
+  // Not for a blank New form, or a form inside another item's form (a source's payment).
+  if ((form.dataset.formFor ?? '').startsWith('new') || form.parentElement?.closest('[data-form-for]')) return null;
+  const main = form.closest('main') ?? document;
+  const on = [...main.querySelectorAll<HTMLElement>('.char-card.on, .sched-card.on, [data-card].on')].find((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
+  if (!on) return null;
+  // Only the cards of the same list (Money in has two lists of cards).
+  const list = on.closest('.char-cards, .day-rows, .sched-cards') ?? main;
+  const cards = [...list.querySelectorAll<HTMLElement>('.char-card, .sched-card, [data-card]')].filter((c) => !c.closest('[data-form-for]') && c.offsetParent);
+  const at = cards.indexOf(on);
+  return { prev: cards[at - 1] ?? null, next: cards[at + 1] ?? null };
+}
+/** Open a card's form, as tapping it would. */
+function pressCard(card: HTMLElement) {
+  const el = card.matches('button, [role="button"], [data-card]') ? card : card.querySelector<HTMLElement>('button:not(.sched-handle)');
+  el?.click();
+  card.scrollIntoView({ block: 'nearest' });
+}
+
 export function PinnedAction() {
   const [pin, setPin] = useState<{ label: string; disabled: boolean; className: string; top: number; save: boolean; goTo: string | null; title: string | null; prev: boolean; next: boolean; close: boolean } | null>(null);
   // The open form's table position, for Previous, Next and Close.
   const nav = useRef<{ prev: number; next: number; at: number } | null>(null);
+  // In a Cards view (no table), the cards before and after the open one.
+  const cardNav = useRef<{ prev: HTMLElement | null; next: HTMLElement | null } | null>(null);
   const target = useRef<HTMLButtonElement | null>(null);
   const [also, setAlso] = useState<{ label: string; disabled: boolean; className: string }[]>([]);
   const alsoEls = useRef<HTMLButtonElement[]>([]);
@@ -62,13 +84,30 @@ export function PinnedAction() {
 
   // Keep the spacer the bar's height, and keep the view still when it changes.
   useLayoutEffect(() => {
-    const h = showBar && bar.current ? bar.current.offsetHeight : 0;
-    const delta = h - shown.current;
-    if (!delta) return;
-    shown.current = h;
-    setSpace(h);
-    if (window.scrollY > 0) window.scrollBy(0, delta);
-  }, [pin, showBar]);
+    const measure = () => {
+      const h = showBar && bar.current ? bar.current.offsetHeight : 0;
+      const delta = h - shown.current;
+      if (!delta) return;
+      shown.current = h;
+      setSpace(h);
+      if (window.scrollY > 0) window.scrollBy(0, delta);
+    };
+    measure();
+    // The bar's height can change after it shows (fonts loading, Back appearing, wrapping),
+    // and a phone's form sheet sits right under it (--pin-h), so keep measuring.
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pin, showBar, back, backHidden]);
+  // Where the bar ends on screen, for a phone's form sheet to start right there (styles.css),
+  // so nothing from the page shows in a gap between them. Updated after every render.
+  useLayoutEffect(() => {
+    const b = showBar ? bar.current?.getBoundingClientRect() : null;
+    if (b) document.documentElement.style.setProperty('--pin-bottom', `${Math.floor(b.bottom)}px`);
+    else document.documentElement.style.removeProperty('--pin-bottom');
+  });
   // Sticky things on a page (the Script's scene list) sit below the bar while it shows.
   useEffect(() => {
     document.documentElement.style.setProperty('--pin-h', `${spaceH}px`);
@@ -89,7 +128,7 @@ export function PinnedAction() {
       const work = (document.querySelector('main [data-work-area]') ?? document.querySelector('main'))?.getBoundingClientRect();
       if (work) setWorkCenter(Math.round(work.left + work.width / 2));
       let best: { el: HTMLButtonElement; prio: number; dist: number } | null = null;
-      for (const el of document.querySelectorAll<HTMLButtonElement>('main button[data-pin]')) {
+      for (const el of document.querySelectorAll<HTMLButtonElement>('main button[data-pin]:not([data-fab])')) {
         // Hidden buttons (a form that isn't open) never pin.
         if (!el.offsetParent) continue;
         const prio = Number(el.dataset.pin) || 1;
@@ -134,9 +173,14 @@ export function PinnedAction() {
         const grid = gridForForm(formEl);
         const nb = grid && formEl.dataset.formFor ? neighbours(grid, formEl.dataset.formFor) : null;
         if (nb && nb.at !== undefined) { nav.current = { prev: nb.prev, next: nb.next, at: nb.at }; prev = nb.prev >= 0; nextRow = nb.next >= 0; }
+        cardNav.current = null;
+        if (!nav.current) {
+          const cards = cardsNear(formEl);
+          if (cards) { cardNav.current = cards; prev = !!cards.prev; nextRow = !!cards.next; }
+        }
         close = !!formEl.querySelector('[data-form-close]') || (!!nav.current && grid?.o?.selection === 'single');
       }
-      const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className, top, save, goTo, title, prev, next: nextRow, close } : null;
+      const next = best ? { label: best.el.textContent?.trim() ?? '', disabled: best.el.disabled, className: best.el.className.replace(/(^|\s)(flex-1|grow|w-full|sm:flex-none)(?=\s|$)/g, ' '), top, save, goTo, title, prev, next: nextRow, close } : null;
       setPin((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
@@ -165,6 +209,8 @@ export function PinnedAction() {
   /** Step the form to the row before (-1) or after (1) in its table. */
   function step(dir: -1 | 1) {
     const f = form.current, n = nav.current;
+    const card = cardNav.current && (dir < 0 ? cardNav.current.prev : cardNav.current.next);
+    if (!n && card) { pressCard(card); return; }
     const grid = f ? gridForForm(f) : null;
     if (!grid || !n) return;
     const r = dir < 0 ? n.prev : n.next;
@@ -215,7 +261,7 @@ export function PinnedAction() {
           <button key={i} type="button" className={`${a.className} w-auto shrink-0`} disabled={a.disabled} onClick={() => alsoEls.current[i]?.click()}>{a.label}</button>
         ))}
         {pin && (
-          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.save || also.length ? 'shrink-0' : 'w-full'} ${pin.save ? 'px-3 sm:px-4' : ''} sm:w-auto`} disabled={pin.disabled} onClick={click}>
+          <button type="button" className={`${pin.className} ${(back && backHidden) || pin.save || also.length ? 'shrink-0' : 'w-full'} ${pin.save ? '!w-auto px-3 sm:px-4' : ''} sm:w-auto`} disabled={pin.disabled} onClick={click}>
             {pin.save && pin.disabled ? 'No changes' : pin.label}
           </button>
         )}

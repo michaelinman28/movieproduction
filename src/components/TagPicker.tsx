@@ -109,8 +109,8 @@ export function TagPicker<T extends Pickable>({ tags, selected, onChange, onCrea
         <div className="relative">
           <input
             ref={inputRef}
-            className="field" placeholder={`Add a ${noun}…`} value={text} maxLength={maxLength}
-            role="combobox" aria-expanded={open && options.length > 0} aria-controls={listId} aria-label={`Add a ${noun}`}
+            className="field" placeholder={`Add ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}…`} value={text} maxLength={maxLength}
+            role="combobox" aria-expanded={open && options.length > 0} aria-controls={listId} aria-label={`Add ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`}
             onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}
             onFocus={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}

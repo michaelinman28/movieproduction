@@ -1,4 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { usePageHead } from '../lib/pageHead';
+import { Icon } from './Icon';
 
 // '1' closed, '0' opened by hand; nothing stored means the section's default.
 const read = (key: string, byDefault: boolean) => {
@@ -23,7 +26,7 @@ export function openSection(id: string) {
  * A page section whose heading opens and closes it. Whether it's closed is
  * remembered on this device, per `id` (e.g. "project.tasks").
  */
-export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false }: {
+export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false, headless = false }: {
   id: string; title: string; summary?: ReactNode; children: ReactNode;
   /** Small links beside the heading (outside the toggle), such as Pop out. */
   actions?: ReactNode;
@@ -43,6 +46,8 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   className?: string;
   /** Print (and save as PDF) with the section open even when it's closed on screen, e.g. on a call sheet. */
   printOpen?: boolean;
+  /** No heading of its own: a view picked by a switch in the page heading (Spending's Expenses / POs / Petty cash), which names it. */
+  headless?: boolean;
 }) {
   const Heading = level;
   const key = `mp-collapsed:${id}`;
@@ -59,11 +64,33 @@ export function Section({ id, title, summary, actions, titleAction, children, le
     return () => window.removeEventListener('mp:open-section', open);
   }, [id, key, defaultCollapsed, startClosed]);
 
+  // The page's main section (same title as the page): no heading of its own, always open,
+  // its summary and actions under the page heading.
+  const head = usePageHead();
+  if (headless) {
+    return (
+      <section className={`mp-sec flex flex-col ${className}`} data-pin-scope aria-label={title}>
+        <div className={bodyClassName}>{children}</div>
+      </section>
+    );
+  }
+
+  if (head && level === 'h2' && head.title.trim().toLowerCase() === title.trim().toLowerCase()) {
+    return (
+      <section className={`mp-sec mp-sec-lead flex flex-col ${className}`} data-pin-scope aria-label={title}>
+        {head.slot && (summary != null || titleAction || (actions && !head.actionsSlot)) && createPortal(
+          <>{summary != null && <span>{summary}</span>}{titleAction}{actions && !head.actionsSlot && <span className="flex items-center gap-2">{actions}</span>}</>, head.slot)}
+        {head.actionsSlot && actions && createPortal(actions, head.actionsSlot)}
+        <div className={bodyClassName}>{children}</div>
+      </section>
+    );
+  }
+
   return (
-    <section className={`flex flex-col ${className}`} data-pin-scope>
+    <section className={`mp-sec mp-sec-${level} flex flex-col ${className}`} data-pin-scope>
       <Heading className={`m-0 ${actions || titleAction ? 'flex items-center gap-2' : ''}`}>
         <button type="button" className={`section-toggle ${level === 'h4' ? 'section-toggle-sm' : ''} ${titleAction ? 'shrink-0' : ''}`} style={titleAction ? { width: 'auto' } : undefined} aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
-          <span className={`section-chevron ${collapsed ? '' : 'section-chevron-open'}`} aria-hidden="true">▸</span>
+          <span className={`section-chevron ${collapsed ? '' : 'section-chevron-open'}`} aria-hidden="true"><Icon name="expand_more" size={level === 'h4' ? 20 : 24} /></span>
           <span>{title}</span>
           {!titleAction && summary != null && <span className="section-summary">{summary}</span>}
         </button>

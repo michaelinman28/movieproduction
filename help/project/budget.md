@@ -1,7 +1,7 @@
 ---
 title: Budget
 summary: Plan the project's money: a top sheet, categories and accounts, versions, globals and markups, with actuals beside the estimate and a cost report of where it's heading.
-order: 15
+order: 16
 ---
 The **Budget** page holds the project's budget: what each part of the production should cost, and what's been spent so far. Only company admins and the people they choose see it.
 
@@ -11,8 +11,8 @@ The **Budget** page holds the project's budget: what each part of the production
 
 Budgeting is off until it's turned on twice: once for the company, then for each project that uses it.
 
-1. A company admin opens the company page, taps **Edit company**, ticks **Use budgeting** and taps **Save**.
-2. On the project's **Overview**, a company admin taps **Edit project**, ticks **Use budgeting** and taps **Save**.
+1. A company admin opens the company page, taps **Edit company**, turns on **Budget and spending** and taps **Save**.
+2. On the project's **Overview**, a company admin taps **Edit project**, turns on **Budget and spending** and taps **Save**.
 3. **Budget** appears in the project's menu for company admins and the people given access.
 
 Turning either switch off hides the budget but keeps it, so turning it back on brings everything back.
@@ -34,13 +34,23 @@ The template sets up the sections, categories, accounts and globals. You can cha
 
 Every version shares the same sections, categories and accounts. Each version has its own lines, globals and markups.
 
+## Budget pages
+
+**Budget** opens with the version you're looking at in a chip at the top right (for example **First draft · Baseline ▾**), and a line under the heading with the version, how many categories and accounts it has, and when budget alerts go off (for example **alerts at 80% and 100%**). Then come four tiles: the budget's **Budget** (grand total), **Spent**, **Committed** (still open on approved purchase orders) and **Remaining** (what's free to spend), then the budget table. Links under the heading take you to the budget's other pages:
+
+- **Top sheet**: the top sheet on its own page, to read or print.
+- **Cost report**: also in the **Money** area.
+- **Spending**: expenses, purchase orders and petty cash.
+
+**Budget setup** is the **Setup** button at the top right (for budget managers; people who can only see the budget get a **Budget setup ›** link). It holds categories and accounts, top sheet sections, globals, markups, budget alerts and who can see the budget, each as a card that starts folded: tap a card to open it. Tap **Done** at the top to go back to the budget.
+
 ## The top sheet
 
-The **Top sheet** shows each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Once the project has purchase orders it also shows **Committed** and **Remaining** (see **Committed and Remaining** under [Actuals](#actuals)). Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in **Budget detail**.
+The **Top sheet** (its own page, from **Top sheet ›** on Budget) is laid out like a document: the company and project at the top, the **Grand total** at the right, then each section's categories with their **Estimate**, **Actual**, **Variance** (estimate minus actual, red when over) and share of the total. Once the project has purchase orders it also shows **Committed** and **Remaining** (see **Committed and Remaining** under [Actuals](#actuals)). Under the sections come the **Subtotal**, each markup and the **Grand total**. Tap a category to find it in the budget table.
 
 ### Print or save the top sheet as a PDF
 
-1. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Top sheet table.
+1. Tap **Print or save as PDF** (**Print / PDF** on a phone) at the top right of the page.
 2. The top sheet prints on its own page, with the company, project, version, its status and today's date at the top.
 3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
@@ -48,9 +58,20 @@ It prints the version you're looking at. A locked or baseline version says so be
 
 ## The cost report
 
+{{shots cost-report}}
+
 The top sheet says what the film should cost. The **Cost report** says what it's now going to cost, so you can see early which accounts are heading over. Check it every week while you're spending.
 
-For each category and account it shows:
+The line under the page heading says how far over or under the whole budget is heading, and whether contingency covers it. Four tiles come next:
+
+- **Projected final**: what the film is now going to cost (actual + committed + estimate to complete).
+- **Variance**: budget minus projected; red and negative when it's heading over.
+- **Over their line**: how many accounts are heading over, with the first names.
+- **Contingency left**: the contingency markup's budget, less whatever the sections are heading over by.
+
+**Budget vs. projected, by section** draws one bar per top sheet section, all on one scale: **Spent** (dark green), **Committed** (light green) and **Estimate to complete** (striped), with a black mark at the section's budget. A section heading over says by how much in red.
+
+Then the table. For each category and account it shows:
 
 - **Budget**: the estimate in the baseline version (see [Versions](#versions)). It stays the same whichever version you're looking at.
 - **Actual**: what's been spent, the same as in the budget table (approved and paid expenses, petty cash receipts included, plus any actual typed in).
@@ -58,7 +79,7 @@ For each category and account it shows:
 - **To complete**: what's still to spend beyond actual and committed.
 - **Projected**: Actual + Committed + To complete, what the account is going to cost.
 - **Over / under**: Budget minus Projected. Red means it's heading over.
-- **% used**: actual and committed as a share of the budget. It turns amber when the account reaches the warning level of the [budget alerts](#budget-alerts) (80% unless you change it) and red at the over level (100%).
+- **Used**: actual and committed as a share of the budget, as a bar with the percentage. It turns amber when the account reaches the warning level of the [budget alerts](#budget-alerts) (80% unless you change it) and red at the over level (100%).
 
 Sections, categories, the **Subtotal**, markups and the **Grand total** add up as on the top sheet. Markups such as contingency are projected as the same percent of the projected cost.
 
@@ -70,7 +91,7 @@ Sections, categories, the **Subtotal**, markups and the **Grand total** add up a
 2. Type what's still to spend, such as three more days of a camera rental, and tap away. It turns bold, and **Projected** and **Over / under** follow it.
 3. To go back to automatic, clear the cell.
 
-You can also type it in **To complete (cost report)** in the account's form under **Budget detail**.
+You can also type it in **To complete (cost report)** in the account's form in the budget table.
 
 ### Find what you need
 
@@ -78,12 +99,12 @@ You can also type it in **To complete (cost report)** in the account's form unde
 - To group differently, drag a column header (such as **Section** or **Over / under**) into the bar above the table. Tap the **×** on a group in the bar to stop grouping by it, and with no groups the accounts list on their own.
 - Type in the boxes under the headers to filter: part of a name, or an amount such as `>1000`. To see only what's heading over, type `<0` under **Over / under**. **Section** and **Category** filter with a list to tick. A red pill above the table counts the accounts heading over, and an amber one the accounts at the warning level (such as **3 at 80%+**).
 - The **Total** row at the bottom adds up what's showing. Categories without a section aren't counted.
-- Tap an account's name to find it in **Budget detail**, or the arrow in an **Actual** or **Committed** amount to see its expenses or purchase orders on the [Spending](/help/project/spending) page.
+- Tap an account's name to find it in the budget table, or the arrow in an **Actual** or **Committed** amount to see its expenses or purchase orders on the [Spending](/help/project/spending) page.
 - **Refresh** loads the latest spending, and **Full screen** shows just the report. Esc or the icon leaves it.
 
 ### Print or save the cost report as a PDF
 
-1. Tap **Print or save as PDF** (**Print / PDF** on a phone) above the Cost report table.
+1. Tap **Print or save as PDF** (**Print / PDF** on a phone) at the top right of the page.
 2. It prints landscape. The grand total is under the title. Accounts with nothing budgeted or spent are left off, and so are empty categories, empty sections and markups that come to nothing. The totals still include them. To complete amounts a budget manager typed are marked *, and an amount over budget is red, in parentheses.
 3. To get a PDF on an iPad, tap the **Share** icon in the print screen and choose **Save to Files**, or pick **Save as PDF** as the printer on a computer.
 
@@ -103,7 +124,7 @@ Each account alerts once for each level. If the account drops back below a level
 
 Tap the alert to open the **Cost report** with that account highlighted. The alert shows where the account is now, such as "$8,500 of $10,000 spent or committed (85%)".
 
-In the budget table and the cost report, an account at the warning level shows its **Actual** or **% used** in amber, and one at the over level in red.
+In the budget table and the cost report, an account at the warning level shows its **Actual** or **Used** in amber, and one at the over level in red.
 
 ### Change the levels
 
@@ -118,8 +139,8 @@ Only budget managers change these; viewers can see them.
 
 The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
 
-1. In **Budget detail**, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row under **Expand** and **Collapse**). The page remembers your choice on this device.
-2. To add a category, open **Category** under the table (tap its heading: **Category**, **Sections**, **Globals**, **Markups**, **Who can see the budget** and **Budget alerts** are folded each time you open the Budget page), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
+1. In the budget table, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row). The page remembers your choice on this device. **Simple** shows the money columns: the number, **Units** and **Rate**, then **Estimate**, **Actual**, **Committed**, **Remaining** and **Used** (a bar of how much of the estimate is spent or promised: amber at the budget alerts' warning level, red when over). **Detailed** adds **Section**, **Unit type**, **Role**, **Filled by**, **Vendor**, **Variance** and **Notes**; in **Simple** you can show any of them with the **Columns** button (the bars icon in the table's top bar).
+2. To add a category, open **Budget setup** (the **Setup** button), then **Categories and accounts** (tap its heading: **Categories and accounts**, **Sections**, **Globals**, **Markups**, **Budget alerts** and **Who can see the budget** are folded each time you open the page), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
 3. Tap the **+** on a row to add below it:
    - On a category: **Account in this category**.
    - On an account: **Line**, **Group of lines** or **Note**.
@@ -167,21 +188,21 @@ Any number box in the budget (Units, Amount, X, Rate, Actual, a global's value, 
 
 The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.
 
-Tap the round arrow (**Refresh**) beside **Collapse** at any time to load the latest numbers, such as expenses approved since you opened the page.
+Tap the round arrow (**Refresh**) at the top right of the table at any time to load the latest numbers, such as expenses approved since you opened the page.
 
 ## Full screen
 
 To work on just the table:
 
-1. In **Budget detail**, tap the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
+1. In the budget table, tap the full screen button (four corners) at the top right of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
 2. Switch between **Simple** and **Detailed** in the middle of the table's top bar.
 3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
-4. Tap the round arrow (**Refresh**) beside **Collapse** to load the latest numbers, such as expenses approved since you opened it. **Refreshing…** shows at the bottom of the screen, then **Up to date**. Reloading the page in the browser keeps full screen on too.
+4. Tap the round arrow (**Refresh**) to load the latest numbers, such as expenses approved since you opened it. **Refreshing…** shows at the bottom of the screen, then **Up to date**. Reloading the page in the browser keeps full screen on too.
 5. Tap the full screen button (four corners, at the right of the table's top bar) again, or press Escape on a keyboard, to go back to the page.
 
 ## Details form
 
-Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap the **Details** icon (a small panel) at the right of a row's name to open its form under the table; the **+** beside it adds or deletes rows. Tap **Save** to keep changes, and **Close** to go back to the row in the table.
+Every field in the table is also in the row's form, along with its notes, history and buttons to add or delete. Tap a row to open its form under the table; the **+** at the right of its name adds or deletes rows. Tap **Save** to keep changes, and **×** at the top of the form to go back to the row in the table.
 
 An account's form keeps the two kinds of numbers apart: **Budget (in this version)** holds Units, Unit type, Rate, Role and the Estimate, and **Spent so far** holds the actual.
 
@@ -275,9 +296,9 @@ A **markup** adds a percent on top, such as Contingency, a production fee or ins
 
 Keep several versions, such as a first draft, a bid and the approved budget.
 
-- **Showing version** switches between them.
-- **Version actions** opens the rest:
-    - **Edit version details** changes its name, **Status** (Draft, Bid, Approved or Revised), estimate date, currency and notes.
+- The version chip at the top right of each budget page (for example **First draft · Baseline ▾**) switches between them: tap it and pick a version. A lock shows on a locked one.
+- **Edit version details** at the bottom of that list opens the version's form: its name, **Status** (Draft, Bid, Approved or Revised), estimate date, currency and notes.
+- **Version actions**, beside the chip, opens the rest:
     - **Copy to a new version** copies the lines, globals and markups into a new version.
     - **Make baseline** marks the version the project measures against: the **Budget** column of the [cost report](#the-cost-report). One version is the baseline.
     - **Lock** stops anyone changing the version's lines, globals and markups until it's unlocked. Actuals can still be typed.
@@ -285,7 +306,7 @@ Keep several versions, such as a first draft, a bid and the approved budget.
 
 ## Import and export
 
-**Export CSV** and **Import CSV** are links above the budget table, beside **Columns**.
+**Export CSV** (the down arrow) and **Import CSV** (the up arrow) are buttons in the budget table's top bar, beside **Columns**. **Import CSV** shows only while the version isn't locked.
 
 - **Export CSV** saves the version as a spreadsheet file, one row per line.
 - **Import CSV** reads a spreadsheet saved as CSV: this page's own export, or a sheet laid out like a Google Sheet budget, with a letter row (A, B…) starting each category and columns such as Description, Units, Rate, Estimate and Actual. Categories and accounts the budget doesn't have yet are added, and total rows are skipped.

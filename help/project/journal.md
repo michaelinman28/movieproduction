@@ -1,7 +1,7 @@
 ---
 title: Journal
 summary: A dated log of how the production is going, private or shared, with @ mentions of scenes, days and people.
-order: 18
+order: 19
 ---
 The **Journal** is a free log for the production: what happened on a day, worries, decisions, things to remember. Each entry has a date, an optional title and formatted text. You decide who sees each one.
 
@@ -9,13 +9,12 @@ The **Journal** is a free log for the production: what happened on a day, worrie
 
 ## Write an entry
 
-1. Open **Journal** in the project's menu.
-2. Type a title if you like, and tap **Add entry**. The entry opens under the table, dated today.
-3. Write in the **Text** box. Use the buttons above it for **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote** and **Link**.
-4. Choose **Who sees it** and add any **Tags**.
-5. Tap **Save entry**. Nothing is saved until you do; **Undo changes** puts it back as it was.
+1. Open **Journal** in the project's menu. **New entry** is at the top of the page.
+2. Tap the box and write what happened. While you write, buttons under the text give you **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote**, **Link** and **@ Mention**, and a **Title (optional)** box appears.
+3. Pick who sees it: **Public** (everyone on the project), **Private** (only you), or **Share with…**.
+4. Tap **Post**. It's dated today and shows at the top of the feed.
 
-A new entry is private until you choose otherwise.
+With **Share with…**, Post opens the entry's form so you can pick the people (and add **Tags**); tap **Save** there. To change an entry later, tap it (or tap **⋮** and **Edit**). If you tap **Post** with nothing typed, an empty private entry opens in its form for you to fill in.
 
 ## Full screen
 
@@ -23,7 +22,7 @@ Tap the **Full screen** icon at the right of the Journal table's toolbar to see 
 
 ## Mention a scene, day or person
 
-Type **@** in the text (or tap **@ Mention**), then start typing a name. Pick from the list: scenes, shoot days, locations, tasks, characters, elements and people on the project.
+Type **@** in the text (or tap **Link an item** or **@ Mention**), then start typing a name. Pick from the list: scenes, shoot days, locations, tasks, characters, elements and people on the project.
 
 - The mention shows as a green link. Tap it to open that item, and **‹ Back to Journal** brings you back.
 - Everything an entry mentions is listed under **Mentions** in its form, and in the table's **Mentions** column. Filter that column to see every entry about one scene, day or person.
@@ -40,9 +39,11 @@ Mentioning someone doesn't share a private entry with them, so you can write pri
 
 An item's Journal section lists only the entries you're allowed to read, so a mention never shows a private entry to anyone else.
 
-## The table
+## The feed and the table
 
-The **All**, **Mine**, **Shared with me** and **Everyone on the project** buttons above the table narrow the list. To find entries by a word, type it in **Quick filter** above the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
+The journal opens as a **Feed**: each entry is a post with who wrote it, when (like "Today, 9:12 AM"), who sees it (**Public**, **Private**, **Shared with** a number of people, or **Shared with you**), its text and links to what it mentions. Tap a post to read it, or to change it if it's yours, right under the post; **⋮** on a post has **Open** (or **Edit**) and **Delete**. The feed shows 5 entries at a time and loads 5 more as you scroll to the bottom (or tap **Show more**). Tap **Table** at the top right of the page for the same entries as a table; the page opens on **Feed** each time you come to it.
+
+The **All**, **Public**, **Private and shared** and **Mentions me** chips narrow the list. In the table they set its own column filters (**Who sees it** for Public and Private and shared, **Mentions** for Mentions me), so you can see and change them under the column headers. To find entries by a word, tap **Table** and type it in **Search** at the top of the table: it looks through each entry's title, text, tags, mentions and who wrote it, and every word you type must match. In your own entries you can change the date, title, who sees it, who it's shared with and tags right in the table. Someone else's entry opens for reading.
 
 The project's **Overview** shows the latest entries you can see.
 

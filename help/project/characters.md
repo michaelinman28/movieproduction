@@ -10,8 +10,13 @@ order: 9
 ## Add a character
 
 1. Open **Characters** in the project's menu.
-2. Type the name and tap **Add character**.
-3. Fill in the form and tap **Save character**.
+2. Tap the floating **New character** button at the bottom right. A blank **New character** form opens, with the next cast number filled in.
+3. The form has every box a character has: name, cast number, type, age, gender, description, traits, casting (actor, stand-in, stunt double), their scenes and how they look in each, and continuity. Fill in what you know and tap **Create character** (**Cancel** or **×** closes it without adding anything).
+4. Their form stays open with their notes and more. After any change, tap **Save** at the bottom of the form (or **Undo changes**).
+
+## Cards or table
+
+Characters opens as **Cards**: one card for each character with their cast number, age, who plays them, a line of description and how many scenes and elements they have. Tap a card to open the character's form under the cards. Tap **Table** (at the top right, beside the page title) to see them as a table you can change in place (and for **Full screen**); the page opens on Cards each time you come to it.
 
 ## Full screen
 

@@ -9,13 +9,15 @@ Each scene has its own shot list, in the order you'll shoot. On set, tick each s
 
 ## Where to find it
 
-On **Scenes**, select a scene. Its form opens under the table, with **Shot list** below **Details**.
+On **Scenes**, tap a scene. Its form opens, with **Shot list** below **Notes**.
+
+The shot list opens as **Cards** each time: one card per shot with its number, description, size, angle, movement and lens, minutes and a **Done** box. Tap a card to change the shot in its form; tap **Save shot** after a change, and the **×** at its top right to close it. Tap **Table** (at the right of the Shot list heading) for the table, where you edit in place, reorder and use Full screen.
 
 ## Add shots
 
 1. Under **Shot list**, describe the shot and tap **Add shot**.
 2. Fill in its size, angle, movement, lens, equipment, estimated minutes and notes, in the table or the shot's form.
-3. Drag the handle at the left to change the order.
+3. In the **Table**, drag the handle at the left to change the order.
 
 Size, angle and movement are pick-lists: for example Wide, Close-up or POV; Eye level or Low; Static, Dolly or Drone.
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { FormClose } from './FormTitle';
 import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
+import { Icon } from './Icon';
 import { ItemJournal } from './ItemJournal';
-import { TableHint } from './TableHint';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
+import { LatticeGrid, gridPersonHtml, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
 import { Section } from './Section';
 import { ItemHistory } from './ItemHistory';
 import { TagPicker } from './TagPicker';
@@ -11,6 +12,8 @@ import { TaskNotes } from './Notes';
 import { TaskSummaryBar } from './TaskSummaryBar';
 import { TaskCalendar, isoDate } from './TaskCalendar';
 import { TaskGantt, type GanttRow } from './TaskGantt';
+import { FilterChips, Segmented } from './Segmented';
+import { useQuickFilters, type FilterModel } from '../lib/quickFilters';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { itemPath } from '../lib/links';
@@ -25,7 +28,7 @@ import {
 } from '../lib/format';
 import type { LatticeGridInstance } from '../vendor/lattice-grid/lattice-grid';
 import { ItemMentions } from './ItemMentions';
-import { FULL_ICON, PLUS_ICON, REFRESH_ICON, TASKS_FULL_KEY, TRASH_ICON, useFullScreen } from '../lib/fullScreen';
+import { FULL_ICON, MAIL_ICON, PLUS_ICON, REFRESH_ICON, TASKS_FULL_KEY, TRASH_ICON, useFullScreen } from '../lib/fullScreen';
 
 interface TaskRow {
   id: string;
@@ -55,16 +58,36 @@ const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number);
 const VIEWS = [
   { value: '', label: 'Sub-task tree' },
   { value: 'calendar', label: 'Calendar' },
-  { value: 'overdue', label: 'Overdue' },
   { value: 'assignee', label: 'Grouped by person' },
   { value: 'category', label: 'Grouped by category' },
   { value: 'location', label: 'Grouped by location' },
   { value: 'status', label: 'Grouped by status' },
   { value: 'priority', label: 'Grouped by priority' },
   { value: 'due', label: 'Grouped by due date' },
-  { value: 'mine', label: 'My tasks' },
 ] as const;
 const VIEW_KEY = 'mp-task-view';
+// The quick filters above the table. Each one only sets the table's own column filters
+// (Mine: Assigned to; Overdue: Due before today and Status not Done; Blocked: Status), so
+// the column headers show what's filtered and can change it.
+const QUICK = ['mine', 'overdue', 'blocked'] as const;
+type Quick = typeof QUICK[number];
+// A link may ask for a quick filter (?show=mine from the Overview's "All your tasks").
+const readQuick = (): Quick | '' => {
+  const asked = new URLSearchParams(window.location.search).get('show');
+  return asked && QUICK.includes(asked as Quick) ? asked as Quick : '';
+};
+function quickModel(q: Quick | '', myName: string | undefined): FilterModel {
+  const today = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  if (q === 'mine') return { assignee: { type: 'set', values: [myName ?? '(nobody)'] } };
+  if (q === 'blocked') return { status: { type: 'set', values: [labelOf(TASK_STATUSES, 'blocked')] } };
+  if (q === 'overdue') return {
+    due: { type: 'date', op: 'lt', value: iso },
+    status: { type: 'set', values: TASK_STATUSES.filter((x) => x.value !== 'done').map((x) => x.label) },
+  };
+  return {};
+}
 // The calendar shows a month, or a Gantt chart of every task over time.
 const CAL_MODE_KEY = 'mp-calendar-mode';
 const readCalMode = (): 'month' | 'gantt' => { try { return localStorage.getItem(CAL_MODE_KEY) === 'gantt' ? 'gantt' : 'month'; } catch { return 'month'; } };
@@ -73,6 +96,7 @@ const readCalMode = (): 'month' | 'gantt' => { try { return localStorage.getItem
 const readView = () => {
   const asked = new URLSearchParams(window.location.search).get('show');
   if (asked && VIEWS.some((x) => x.value === asked)) return asked;
+  if (asked && QUICK.includes(asked as Quick)) return '';
   try { const v = localStorage.getItem(VIEW_KEY) ?? ''; return VIEWS.some((x) => x.value === v) ? v : ''; } catch { return ''; }
 };
 
@@ -117,7 +141,9 @@ function subtree(id: string, kids: Map<string, Task[]>): Set<string> {
   return out;
 }
 
-const pill = (text: string, tone: string) => `<span class="task-pill task-pill-${tone}">${text}</span>`;
+const chip = (text: string, tone: string) => `<span class="task-chip task-chip-${tone}">${text}</span>`;
+/** A person in a table cell: their initials in a circle, then their name. */
+const personHtml = gridPersonHtml;
 
 export function TaskTree({ projectId, projectName = 'Project', companyId, team, locations, canManage, onTasksChanged }: {
   projectId: string; projectName?: string; companyId: string; team: ProjectMember[];
@@ -137,7 +163,6 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const pickedRef = useRef<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [newTitle, setNewTitle] = useState('');
   // A task just added (or opened from the panel) is highlighted in the grid.
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   /** Selects a task, highlights it in the grid and shows its form. */
@@ -162,6 +187,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   const refreshRef = useRef<() => void>(() => {});
   const refreshBusy = useRef(false);
   const addRef = useRef<() => void>(() => {});
+  const emailRef = useRef<() => void>(() => {});
 
   const load = useCallback(async () => {
     try {
@@ -239,6 +265,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }, [kids, taskLabels, nameOf, categoryName, tagName, locationName]);
 
   const [view, setView] = useState<string>(readView);
+  // The table view to go back to from the calendar or Gantt chart.
+  const lastTableView = useRef(view === 'calendar' ? '' : view);
   const calendar = view === 'calendar';
   const [calMode, setCalModeState] = useState(readCalMode);
   const gantt = calendar && calMode === 'gantt';
@@ -251,15 +279,16 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     setCalModeState(m);
     try { localStorage.setItem(CAL_MODE_KEY, m); } catch { /* storage unavailable */ }
   }
-  // Overdue: a flat list of only the tasks past their due time, oldest first.
-  const overdue = view === 'overdue';
-  // My tasks: a flat list of only the tasks assigned to you, soonest due first.
-  const mine = view === 'mine';
   const me = useAuth().session?.user.id;
+  const myName = me ? nameOf.get(me) : undefined;
+  // The quick filters set the table's column filters (a link may ask for one).
+  const quick = useQuickFilters(Object.fromEntries((['', ...QUICK] as const).map((q) => [q, quickModel(q, myName)])), readQuick());
+  const mine = quick.value === 'mine';
+  const overdue = quick.value === 'overdue';
   // The column the grid groups by ('' for none).
-  const groupBy = calendar || overdue || mine ? '' : view;
-  // A flat list (grouped, overdue or my tasks) rather than the sub-task tree.
-  const flat = !!groupBy || overdue || mine;
+  const groupBy = calendar ? '' : view;
+  // A flat list grouped by a column rather than the sub-task tree.
+  const flat = !!groupBy;
   // The calendar's chosen day; tasks added while the calendar shows are due on it.
   const [day, setDay] = useState(() => isoDate(new Date()));
   /** Switching views closes the open task form (asking first if it has unsaved changes). */
@@ -270,8 +299,10 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     }
     // Ticks belong to the list on screen, so a new view starts with none.
     setPicked([]);
+    setSummaryAll(false);
     pickedRef.current = [];
     setView(v);
+    if (v !== 'calendar') lastTableView.current = v;
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage unavailable */ }
   }
 
@@ -301,24 +332,25 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       // In the tree the task's name is the tree column; a flat list needs its own.
       ...(flat ? [{ field: 'title', header: 'Task', width: window.innerWidth < 640 ? 170 : 240, editable: true }] : []),
       {
+        field: 'status', header: 'Status', width: 130, editable: true, editor: 'select',
+        editorOptions: TASK_STATUSES.map((s) => s.label),
+        render: ({ value }: { value: string }) => dropdown(chip(value, valueOf(TASK_STATUSES, value) ?? 'todo')),
+      },
+      {
         field: 'assignee', header: 'Assigned to', width: 170, editable: true, editor: 'select',
         editorOptions: [UNASSIGNED, ...people.map((p) => p.name)],
-        render: ({ value, data }: { value: string; data: TaskRow }) => dropdown(esc(value), openTo(data, 'assignee_id', value)),
+        render: ({ value, data }: { value: string; data: TaskRow }) => dropdown(value === UNASSIGNED ? `<span class="text-muted">${esc(value)}</span>` : personHtml(value, byIdRef.current.get(data.id)?.assignee_id), openTo(data, 'assignee_id', value)),
       },
+      { field: 'due', header: 'Due', type: 'date', width: 120, editable: true, render: overdueText },
       {
         field: 'category', header: 'Category', width: 150, editable: true, editor: 'select',
         editorOptions: [NO_CATEGORY, ...categories.map((c) => c.name)],
         render: ({ value, data }: { value: string; data: TaskRow }) => dropdown(value ? esc(value) : '<span class="text-muted">None</span>', value ? openTo(data, 'category_id', value) : null),
       },
       {
-        field: 'status', header: 'Status', width: 130, editable: true, editor: 'select',
-        editorOptions: TASK_STATUSES.map((s) => s.label),
-        render: ({ value }: { value: string }) => dropdown(pill(value, valueOf(TASK_STATUSES, value) ?? 'todo')),
-      },
-      {
         field: 'priority', header: 'Priority', width: 115, editable: true, editor: 'select',
         editorOptions: TASK_PRIORITIES.map((s) => s.label),
-        render: ({ value }: { value: string }) => dropdown(pill(value, valueOf(TASK_PRIORITIES, value) ?? 'medium')),
+        render: ({ value }: { value: string }) => dropdown(`<span class="task-pri-${valueOf(TASK_PRIORITIES, value) ?? 'medium'}">${esc(value)}</span>`),
       },
       {
         field: 'location', header: 'Location', width: 160, editable: true, editor: 'select',
@@ -335,7 +367,6 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         editable: (d: TaskRow) => !!d.start,
         render: (a: { value: string; data: TaskRow }) => (a.data.start ? dropdown(esc(a.value || ANY_TIME)) : ''),
       },
-      { field: 'due', header: 'Due', type: 'date', width: 120, editable: true, render: overdueText, ...(overdue || mine ? { sort: 'asc' } : {}) },
       {
         // A part of the day or a time on the due date. More exact times are set in the task panel.
         field: 'when', header: 'Time', width: 120, editor: 'select', editorOptions: WHEN_OPTIONS,
@@ -363,10 +394,14 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     const common = {
       rowId: (r: TaskRow) => r.id,
       groupDefaultExpanded: -1,
-      toolbar: { quickFilter: true, expandCollapse: true },
+      toolbar: { quickFilter: true },
       // Refresh and Full screen sit at the right of the table's toolbar, in normal and full screen alike;
       // full screen adds "+ Add task" before them (just + on phones), as every full screen table does.
       toolbarButtons: [
+        {
+          label: 'Email summary', title: 'Email or copy a summary of the ticked tasks (or of every task in the list when none is ticked)', className: 'tb-tonal',
+          html: `${MAIL_ICON}<span class="fs-add-label">Email summary</span>`, onClick: () => emailRef.current(),
+        },
         {
           label: 'Add task', title: 'Add task: a new row, then type its name in the table', className: 'budget-fs fs-add',
           html: `${PLUS_ICON}<span class="fs-add-label">Add task</span>`, onClick: () => addRef.current(),
@@ -378,7 +413,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       // Tick boxes pick tasks to email or copy a summary of (ticking a parent ticks its
       // sub-tasks too). Opening a task's form still follows the focused cell.
       selection: 'multiple',
-      emptyMessage: overdue ? 'Nothing is overdue.' : mine ? 'Nothing is assigned to you.' : 'No tasks yet. Add one above.',
+      emptyMessage: 'No tasks match these filters. Tap All to clear them.',
       columns,
     };
     return flat
@@ -402,7 +437,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         groupColumnWidth: window.innerWidth < 640 ? 190 : 260,
         groupPanel: false,
       };
-  }, [people, categories, locationList, groupBy, flat, overdue, mine, projectId, companyId, nameOf, full]);
+  }, [people, categories, locationList, groupBy, flat, projectId, companyId, nameOf, full]);
 
   // The due-date renderer reads the latest tasks without rebuilding the grid.
   const byIdRef = useRef(byId);
@@ -462,20 +497,20 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     if (id && id !== selectedId && confirmDiscard()) setSelectedId(id);
   }
 
-  async function addTask(e: FormEvent) {
-    e.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
+  // Add opens a blank form (no name box above the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
     if (!confirmDiscard()) return;
+    setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(input: TaskInput & { title: string }) {
     let id = '';
-    // In My tasks a new task is yours (when you're on the team), so it shows in the list.
-    const meOnTeam = mine && !!me && people.some((p) => p.id === me);
-    const input: TaskInput & { title: string } = { title, ...(calendar ? { due_date: day } : {}), ...(meOnTeam ? { assignee_id: me } : {}) };
-    if (await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${title}"${calendar ? ` on ${dayName(day)}` : ''}. Fill in the rest of its details in the form.${overdue ? " It isn't overdue, so it won't be in this list." : ''}`)) {
-      setNewTitle('');
-      // Adding is usually the start: open the new task's form.
-      if (id) open(id);
-    }
+    const ok = await run(async () => { id = (await api.createTask(projectId, input)).id; }, `Added "${input.title}".${overdue ? " It isn't overdue, so it won't show while the Overdue filter is on." : ''}`);
+    if (ok) { setAdding(false); if (id) open(id); }
+    return !!ok;
   }
 
   // Full screen adds a row named "New task" and starts typing its name in the table.
@@ -484,7 +519,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     const meOnTeam = mine && !!me && people.some((p) => p.id === me);
     const input: TaskInput & { title: string } = { title: 'New task', ...(meOnTeam ? { assignee_id: me } : {}) };
     if (!await run(async () => { id = (await api.createTask(projectId, input)).id; },
-      `Added a new task. Type its name, then fill in the rest of its row.${overdue ? " It isn't overdue, so it won't stay in this list." : ''}`)) return;
+      `Added a new task. Type its name, then fill in the rest of its row.${overdue ? " It isn't overdue, so it won't stay in the list while the Overdue filter is on." : ''}`)) return;
     setReveal({ id, n: Date.now() });
     // Wait for the table to show the new row, then edit its name. `display`, `visible`
     // and `startEdit` are lattice-grid internals.
@@ -572,12 +607,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
 
   // The overdue list shows only tasks past their due time.
   const overdueCount = tasks.filter(isOverdue).length;
-  const myCount = tasks.filter((t) => t.assignee_id === me && t.status !== 'done').length;
-  const shown = useMemo(() => {
-    if (overdue) return rows.filter((r) => { const t = byId.get(r.id); return !!t && isOverdue(t); });
-    if (mine) return rows.filter((r) => byId.get(r.id)?.assignee_id === me);
-    return rows;
-  }, [overdue, mine, me, rows, byId]);
+  // Every task goes to the table; its column filters (set by the quick filters too) choose what shows.
+  const shown = rows;
 
   // Group header rows take space too when the list is grouped.
   const groupCount = groupBy ? new Set(shown.map((r) => r[groupBy as keyof TaskRow] as string)).size : 0;
@@ -592,7 +623,16 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   });
   const done = tasks.filter((t) => t.status === 'done').length;
   // Ticked tasks in tree order (rows), skipping any deleted since.
-  const chosen = useMemo(() => { const set = new Set(picked); return rows.filter((r) => set.has(r.id)).map((r) => byId.get(r.id)!).filter(Boolean); }, [picked, rows, byId]);
+  // Email summary with nothing ticked summarises every task in the list on screen.
+  const [summaryAll, setSummaryAll] = useState(false);
+  const chosen = useMemo(() => {
+    const set = new Set(picked);
+    return (picked.length ? rows.filter((r) => set.has(r.id)) : summaryAll ? shown : []).map((r) => byId.get(r.id)!).filter(Boolean);
+  }, [picked, rows, byId, summaryAll, shown]);
+  emailRef.current = () => {
+    setSummaryAll(true);
+    window.setTimeout(() => document.querySelector('[aria-label="Send a summary of the ticked tasks"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  };
   const summaryCtx = useMemo(() => ({
     projectName, projectId, all: tasks, locations,
     people: new Map(team.map((m) => [m.user_id, { name: displayName(m.profile), email: m.profile.email }])),
@@ -600,51 +640,49 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   }), [projectName, projectId, tasks, locations, team, categoryName, tagName]);
 
   return (
-    <Section id="project.tasks" title="Tasks" summary={tasks.length ? `${done} of ${tasks.length} done` : undefined}>
-      <TableHint className="" more={gantt
-          ? 'A bar runs from its start date to its due date, and a diamond marks a task on one day. Tap a day to add new tasks on it. On a computer, drag a bar to move the task.'
-          : calendar
-          ? 'A task with a start date too shows as a bar across each day until it is due. Tap a day to list its tasks and add new ones on it. On a computer, drag a task to another day to move it.'
-          : 'Tap a person, location, category, status, priority, time or parent task to pick from its list, or its arrow to open it on its own page. Double-tap (or double-click) a task name, due date, tags or description to type a change. Tick tasks to email or copy a summary of them.'}>
-        {gantt ? 'Each task has a row on the chart; tap one to open its form.' : calendar ? 'Tasks show on their due date; tap one to open its form.' : 'Select a task to edit it, add notes and sub-tasks, or move it.'}
-      </TableHint>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="label sm:flex-row sm:items-center sm:gap-2">Show
-          <select className="field sm:w-auto" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
-            {VIEWS.map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
-          </select>
-        </label>
+    <Section id="project.tasks" title="Tasks" summary={tasks.length ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${overdueCount} overdue · ${done} done` : undefined}
+      actions={<>
+        <Segmented label="How to show tasks" value={calendar ? (gantt ? 'gantt' : 'calendar') : 'table'}
+          options={[{ value: 'table', label: 'Table', icon: 'table_rows' }, { value: 'calendar', label: 'Calendar', icon: 'calendar_month' }, { value: 'gantt', label: 'Gantt', icon: 'view_timeline' }]}
+          onChange={(v) => {
+            if (v === 'table') changeView(lastTableView.current);
+            else { setCalMode(v === 'gantt' ? 'gantt' : 'month'); if (!calendar) changeView('calendar'); }
+          }} />
+        <button type="button" className="btn gap-2 !w-auto" data-fab="New task" data-fab-icon="add_task" onClick={startAdd}><Icon name="add" size={18} />New task</button>
+      </>}>
+      <div className="flex flex-col gap-3">
+        {!calendar && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <FilterChips label="Quick filters" value={quick.value ?? 'custom'}
+              options={[{ value: '', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'overdue', label: 'Overdue' }, { value: 'blocked', label: 'Blocked' }]}
+              onChange={quick.pick} />
+            <label className="label sm:ml-auto sm:flex-row sm:items-center sm:gap-2">Group by
+              <select className="field sm:w-auto" value={groupBy} onChange={(e) => changeView(e.target.value)} aria-label="Group tasks by">
+                <option value="">Sub-tasks (tree)</option>
+                {VIEWS.filter((v) => v.label.startsWith('Grouped by')).map((v) => <option key={v.value} value={v.value}>{v.label.replace('Grouped by ', '')[0].toUpperCase() + v.label.replace('Grouped by ', '').slice(1)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
         {groupBy && <span className="hint">Drag more column headers into the bar above the grid to group further.</span>}
-        {mine && <span className="hint">Tasks assigned to you, soonest due first. Tasks you add here are assigned to you.</span>}
-        {overdue && <span className="hint">Tasks that aren't done and are past their due time, oldest first. Drag a column header into the bar above the grid to group them.</span>}
+        {mine && <span className="hint">Filtered on Assigned to. Tasks you add now are assigned to you.</span>}
+        {overdue && <span className="hint">Filtered on Due (before today) and Status (not Done).</span>}
       </div>
-      <form className="form-row my-2" onSubmit={addTask}>
-        <input className="field" placeholder={calendar ? `New task on ${dayName(day)}` : 'New task, e.g. Scout locations'} aria-label="New task name" value={newTitle} maxLength={200}
-          onChange={(e) => setNewTitle(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add task</button>
-      </form>
       {!full && error && <p className="error">{error}</p>}
       {!full && notice && <p className="notice">{notice}</p>}
-      {!calendar && !full && loaded && (chosen.length ? (
-        <TaskSummaryBar chosen={chosen} ctx={summaryCtx} onClear={() => (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.()} />
-      ) : tasks.length > 0 && <p className="hint">Tick tasks to email or copy a summary of them.</p>)}
+      {!calendar && !full && loaded && chosen.length > 0 && (
+        <TaskSummaryBar chosen={chosen} ctx={summaryCtx} all={!picked.length} onClear={() => { setSummaryAll(false); (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.(); }} />
+      )}
       {loaded && !tasks.length && !full && (
         <EmptyStart title="No tasks yet" help="project/tasks" helpLabel="How tasks work">
-          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a calendar or Gantt chart from Show.</p>
-          <p>Type a task above and tap Add task. People see the tasks assigned to them on the Overview, under For you.</p>
+          <p>Everything that needs doing before, during and after the shoot, each with who's on it and when it's due. Break big jobs into sub-tasks, and see them on a Calendar or Gantt chart with the buttons above.</p>
+          <p>Tap <strong>New task</strong> at the bottom right to fill in the first one. People see the tasks assigned to them on the Overview, under For you.</p>
         </EmptyStart>
       )}
       {/* The task's form opens under the table or calendar, which keeps the full width. */}
       <div className="flex flex-col gap-4">
         {!loaded ? <p className="text-muted">Loading tasks…</p> : calendar ? (
           <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex rounded-md border border-line bg-surface p-0.5 sm:self-start" role="radiogroup" aria-label="Calendar layout">
-              {([['month', 'Month'], ['gantt', 'Gantt chart']] as const).map(([m, label]) => (
-                <button key={m} type="button" role="radio" aria-checked={calMode === m}
-                  className={`min-h-11 flex-1 rounded px-4 text-sm font-medium sm:flex-none ${calMode === m ? 'bg-accent text-accent-fg' : 'text-fg hover:bg-accent-soft'}`}
-                  onClick={() => setCalMode(m)}>{label}</button>
-              ))}
-            </div>
             {gantt ? (
               <TaskGantt rows={ganttRows} selectedId={selectedId} day={day} onDay={chooseDay} nameOf={nameOf}
                 onOpen={openOnCalendar} onMove={moveOnCalendar} />
@@ -662,7 +700,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
                 <p className="min-w-0 flex-1 truncate font-semibold">Tasks <span className="hidden font-normal text-muted sm:inline">{tasks.length ? `· ${done} of ${tasks.length} done` : ''}</span></p>
                 {/* On phones Show takes its own row under the title and Columns. */}
                 <select className="field order-last w-full sm:order-none sm:w-auto sm:max-w-[40%]" value={view} onChange={(e) => changeView(e.target.value)} aria-label="How to show tasks">
-                  {VIEWS.filter((v) => v.value !== 'calendar').map((v) => <option key={v.value} value={v.value}>{v.value === 'overdue' ? `Overdue (${overdueCount})` : v.value === 'mine' ? `My tasks (${myCount} open)` : v.label}</option>)}
+                  {VIEWS.filter((v) => v.value !== 'calendar').map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
                 </select>
                 <span ref={setColumnsSlot} className="shrink-0" />
               </div>
@@ -679,10 +717,11 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             rows={shown}
             columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(160 + (flat ? 44 : 0), shown.length + groupCount, 640)}
-            on={{ cellValueChanged: onCellChanged, rangeChanged: onRange, selectionChanged: (r: TaskRow[]) => { pickedRef.current = r.map((x) => x.id); setPicked(pickedRef.current); } }}
+            on={{ filterChanged: quick.onFilterChanged, cellValueChanged: onCellChanged, rangeChanged: onRange, selectionChanged: (r: TaskRow[]) => { pickedRef.current = r.map((x) => x.id); setPicked(pickedRef.current); } }}
             reveal={reveal}
             onReady={(g) => {
               gridRef.current = g;
+              quick.onReady(g);
               // A rebuilt grid (e.g. after the team changes) keeps the ticks.
               // `selected` and `_render*` are lattice-grid internals.
               const gi = g as unknown as { selected?: Set<string>; _renderHeader?: () => void; _renderRows?: () => void };
@@ -694,6 +733,27 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           />
           </div>
           </div>
+        )}
+        {adding && !selected && !full && (
+          <TaskPanel
+            key="new"
+            task={null}
+            defaults={{ assignee: mine && me && people.some((p) => p.id === me) ? me : '', dueDate: calendar ? day : '' }}
+            projectId={projectId}
+            tasks={tasks}
+            kids={kids}
+            canManage={canManage}
+            people={people}
+            companyId={companyId}
+            categories={categories}
+            locations={locations}
+            tags={tags}
+            run={run}
+            onDeleted={() => setAdding(false)}
+            onClose={() => setAdding(false)}
+            onAdded={(id) => open(id)}
+            onCreate={create}
+          />
         )}
         {selected && !full && (
           <TaskPanel
@@ -719,21 +779,32 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   );
 }
 
-function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locations, tags, people, canManage, run, onDeleted, onAdded, onClose }: {
+/** A new task's starting values (the blank form). */
+export interface TaskDefaults { assignee?: string; dueDate?: string }
+
+function TaskPanel({ task, defaults, projectId, companyId, tasks, kids, categories, locations, tags, people, canManage, run, onDeleted, onAdded, onClose, onCreate }: {
   onClose: () => void;
-  task: Task; projectId: string; companyId: string; tasks: Task[]; kids: Map<string, Task[]>;
+  /** The task to edit, or null for a new one (Create instead of Save, no lists until it exists). */
+  task: Task | null; defaults?: TaskDefaults;
+  projectId: string; companyId: string; tasks: Task[]; kids: Map<string, Task[]>;
   categories: TaskCategory[]; locations: Location[]; tags: TaskTag[]; people: { id: string; name: string }[]; canManage: boolean;
   run: (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
   onDeleted: () => void; onAdded: (id: string) => void;
+  /** New task: creates it from every field; resolves to whether it worked. */
+  onCreate?: (input: TaskInput & { title: string }) => Promise<boolean>;
 }) {
+  const isNew = !task;
   // Every field here is held until Save (the table saves each cell as it changes).
-  const fromTask = (t: Task) => ({
+  const fromTask = (t: Task | null) => (t ? {
     title: t.title, description: t.description ?? '', dueDate: t.due_date ?? '',
     startDate: t.start_date ?? '', startWhen: t.start_part ?? (t.start_time ? 'time' : 'any'), startTime: t.start_time?.slice(0, 5) ?? '',
     // 'any', a part of the day, or 'time' for an exact time.
     when: t.due_part ?? (t.due_time ? 'time' : 'any'), dueTime: t.due_time?.slice(0, 5) ?? '',
     status: t.status, priority: t.priority, assignee: t.assignee_id ?? '', location: t.location_id ?? '',
     category: t.category_id ?? '', tags: t.tag_ids, parent: t.parent_id ?? '',
+  } : {
+    title: '', description: '', dueDate: defaults?.dueDate ?? '', startDate: '', startWhen: 'any', startTime: '', when: 'any', dueTime: '',
+    status: 'todo' as TaskStatus, priority: 'medium' as TaskPriority, assignee: defaults?.assignee ?? '', location: '', category: '', tags: [] as string[], parent: '',
   });
   type Draft = ReturnType<typeof fromTask>;
   // `base` is what the form started from; Save sends only the fields that differ from it,
@@ -742,8 +813,8 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
   const [draft, setDraft] = useState<Draft>(base);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const [subTitle, setSubTitle] = useState('');
-  const below = useMemo(() => subtree(task.id, kids), [task.id, kids]);
-  const children = kids.get(task.id) ?? [];
+  const below = useMemo(() => (task ? subtree(task.id, kids) : new Set<string>()), [task, kids]);
+  const children = task ? kids.get(task.id) ?? [] : [];
   const parents = tasks.filter((t) => !below.has(t.id)).sort((a, b) => a.title.localeCompare(b.title));
 
   const dueOf = (d: Draft): Pick<TaskInput, 'due_date' | 'due_part' | 'due_time'> => !d.dueDate
@@ -775,12 +846,21 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
   // When the task changes elsewhere (the table, a reload) and nothing here is unsaved,
   // show the new values.
   useEffect(() => {
-    if (!changed) { const f = fromTask(task); setBase(f); setDraft(f); }
+    if (task && !changed) { const f = fromTask(task); setBase(f); setDraft(f); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (!task) {
+      if (!draft.title.trim() || !onCreate) return;
+      await onCreate({
+        title: draft.title.trim(), description: draft.description.trim() || null, status: draft.status, priority: draft.priority,
+        assignee_id: draft.assignee || null, location_id: draft.location || null, category_id: draft.category || null,
+        tag_ids: draft.tags, parent_id: draft.parent || null, ...startOf(draft), ...dueOf(draft),
+      });
+      return;
+    }
     if (!changed) return;
     if (await run(() => api.updateTask(task.id, changes), 'Task saved.')) {
       const f = { ...draft, title: draft.title.trim(), description: draft.description.trim() };
@@ -793,7 +873,7 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
   async function addSub(e: FormEvent) {
     e.preventDefault();
     const t = subTitle.trim();
-    if (!t) return;
+    if (!t || !task) return;
     let id = '';
     if (await run(async () => { id = (await api.createTask(projectId, { title: t, parent_id: task.id })).id; }, `Added "${t}" under "${task.title}".`)) {
       setSubTitle('');
@@ -808,160 +888,151 @@ function TaskPanel({ task, projectId, companyId, tasks, kids, categories, locati
   }
 
   async function remove() {
+    if (!task) return;
     const n = below.size - 1;
     const msg = n ? `Delete "${task.title}" and its ${n} sub-task${n === 1 ? '' : 's'}?` : `Delete "${task.title}"?`;
     if (!window.confirm(msg)) return;
     if (await run(() => api.deleteTask(task.id), `Deleted "${task.title}".`)) onDeleted();
   }
+  const close = () => { if (isNew && changed && !confirmDiscard()) return; onClose(); };
+  const catName = categories.find((c) => c.id === (task?.category_id ?? ''))?.name;
+  const canSave = isNew ? !!draft.title.trim() : changed;
+  const who = people.find((p) => p.id === draft.assignee);
+  const at = locations.find((l) => l.id === draft.location);
+  const cat = categories.find((c) => c.id === draft.category);
+  const up = tasks.find((t) => t.id === draft.parent);
+  const whenSelect = (value: string, onChange: (v: string) => void, label: string, disabled = false) => (
+    <label className="label min-w-0">{label}
+      <select className="field" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+        <option value="any">{ANY_TIME}</option>
+        {DAY_PARTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+        <option value="time">Exact time</option>
+      </select>
+    </label>
+  );
   return (
-    <aside data-pin-scope data-form-for={task.id} data-form-label={task.title} className="card gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
-      <form className="flex flex-col gap-2" onSubmit={save}>
-        <label className="label">Task<input className="field" value={draft.title} maxLength={200} required onChange={(e) => set('title', e.target.value)} /></label>
-        <label className="label">Description<textarea className="field" rows={3} value={draft.description} maxLength={5000} onChange={(e) => set('description', e.target.value)} /></label>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="label">Status
+    <aside data-pin-scope data-form-for={task?.id ?? 'new'} data-form-label={task ? task.title : 'New task'} className="item-form">
+      <div className="item-form-head">
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 truncate text-xl font-semibold">{task ? task.title : 'New task'}</h3>
+          <p className="m-0 text-sm text-muted">{task ? [catName, labelOf(TASK_STATUSES, task.status)].filter(Boolean).join(' · ') : 'Fill in what you know; only the task name is needed.'}</p>
+        </div>
+        <FormClose onClose={close} label={task ? 'Close' : 'Cancel'} />
+      </div>
+      <form onSubmit={save} className="flex flex-col">
+        <div className="item-form-grid">
+          <label className="label col-span-2 min-w-0">Task<input className="field" value={draft.title} maxLength={200} required placeholder={isNew ? 'e.g. Scout locations' : undefined} onChange={(e) => set('title', e.target.value)} /></label>
+          <label className="label min-w-0">Status
             <select className="field" value={draft.status} onChange={(e) => set('status', e.target.value as TaskStatus)}>
               {TASK_STATUSES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
             </select>
           </label>
-          <label className="label">Priority
+          <label className="label min-w-0">Priority
             <select className="field" value={draft.priority} onChange={(e) => set('priority', e.target.value as TaskPriority)}>
               {TASK_PRIORITIES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
             </select>
           </label>
-        </div>
-        <label className="label">Start date <span className="text-muted">(optional, for work over several days)</span>
-          <input className="field" type="date" value={draft.startDate} max={draft.dueDate || undefined} onChange={(e) => set('startDate', e.target.value)} />
-        </label>
-        {draft.startDate && (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="label">Start time of day
-              <select className="field" value={draft.startWhen} onChange={(e) => set('startWhen', e.target.value)}>
-                <option value="any">{ANY_TIME}</option>
-                {DAY_PARTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                <option value="time">Exact time</option>
-              </select>
-            </label>
-            {draft.startWhen === 'time' && (
-              <label className="label">Start time<input className="field" type="time" value={draft.startTime} required onChange={(e) => set('startTime', e.target.value)} /></label>
-            )}
-          </div>
-        )}
-        <label className="label">Due date<input className="field" type="date" value={draft.dueDate} min={draft.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} /></label>
-        {draft.dueDate && (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="label">Time of day
-              <select className="field" value={draft.when} onChange={(e) => set('when', e.target.value)}>
-                <option value="any">{ANY_TIME}</option>
-                {DAY_PARTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                <option value="time">Exact time</option>
-              </select>
-            </label>
-            {draft.when === 'time' && (
-              <label className="label">Time<input className="field" type="time" value={draft.dueTime} required onChange={(e) => set('dueTime', e.target.value)} /></label>
-            )}
-          </div>
-        )}
-        <label className="label">Assigned to
-          <select className="field" value={draft.assignee} onChange={(e) => set('assignee', e.target.value)}>
-            <option value="">{UNASSIGNED}</option>
-            {draft.assignee && !people.some((p) => p.id === draft.assignee) && <option value={draft.assignee}>Left the project</option>}
-            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          {(() => {
-            const who = people.find((p) => p.id === draft.assignee);
-            return who ? <OpenLink to={itemPath.teamMember(projectId, who.id)}>Open {who.name} on the Team page</OpenLink> : null;
-          })()}
-          {people.length <= 1 && (
-            <span className="hint">Only people on the project team can be assigned. Add more people on the Team page.</span>
+          <label className="label col-span-2 min-w-0">Assigned to
+            <select className="field" value={draft.assignee} onChange={(e) => set('assignee', e.target.value)}>
+              <option value="">{UNASSIGNED}</option>
+              {draft.assignee && !people.some((p) => p.id === draft.assignee) && <option value={draft.assignee}>Left the project</option>}
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            {who && <OpenLink to={itemPath.teamMember(projectId, who.id)}>Open {who.name}</OpenLink>}
+            {people.length <= 1 && <span className="hint">Only people on the project team can be assigned. Add more people on the Team page.</span>}
+          </label>
+          <label className="label col-span-2 min-w-0">Sub-task of
+            <select className="field" value={draft.parent} onChange={(e) => set('parent', e.target.value)}>
+              <option value="">Nothing (top-level task)</option>
+              {parents.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+            </select>
+            {up && <OpenLink to={itemPath.task(projectId, up.id)}>Open {up.title}</OpenLink>}
+          </label>
+          <label className="label min-w-0">Start
+            <input className="field" type="date" value={draft.startDate} max={draft.dueDate || undefined} onChange={(e) => set('startDate', e.target.value)} />
+          </label>
+          <label className="label min-w-0">Due<input className="field" type="date" value={draft.dueDate} min={draft.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} /></label>
+          {whenSelect(draft.when, (v) => set('when', v), 'Due part of day', !draft.dueDate)}
+          <label className="label min-w-0">Category
+            <select className="field" value={draft.category} onChange={(e) => set('category', e.target.value)}>
+              <option value="">{NO_CATEGORY}</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            {cat && <OpenLink to={itemPath.taskSetting(companyId, cat.id)}>Open the {cat.name} category</OpenLink>}
+          </label>
+          {draft.startDate && whenSelect(draft.startWhen, (v) => set('startWhen', v), 'Start part of day')}
+          {draft.startDate && draft.startWhen === 'time' && (
+            <label className="label min-w-0">Start time<input className="field" type="time" value={draft.startTime} required onChange={(e) => set('startTime', e.target.value)} /></label>
           )}
-        </label>
-        <label className="label">Location
-          <select className="field" value={draft.location} onChange={(e) => set('location', e.target.value)}>
-            <option value="">{NO_LOCATION}</option>
-            {locations.filter((l) => l.status !== 'not_using' || l.id === draft.location).map((l) => (
-              <option key={l.id} value={l.id}>{l.name}{l.status === 'not_using' ? ' (not using)' : ''}</option>
-            ))}
-          </select>
-          {(() => {
-            const at = locations.find((l) => l.id === draft.location);
-            return at ? (
+          {draft.dueDate && draft.when === 'time' && (
+            <label className="label min-w-0">Due time<input className="field" type="time" value={draft.dueTime} required onChange={(e) => set('dueTime', e.target.value)} /></label>
+          )}
+          <label className="label col-span-2 min-w-0">Location
+            <select className="field" value={draft.location} onChange={(e) => set('location', e.target.value)}>
+              <option value="">{NO_LOCATION}</option>
+              {locations.filter((l) => l.status !== 'not_using' || l.id === draft.location).map((l) => (
+                <option key={l.id} value={l.id}>{l.name}{l.status === 'not_using' ? ' (not using)' : ''}</option>
+              ))}
+            </select>
+            {at && (
               <span className="flex flex-wrap gap-x-4">
-                <OpenLink to={itemPath.location(projectId, at.id)}>Open {at.name} on the Locations page</OpenLink>
+                <OpenLink to={itemPath.location(projectId, at.id)}>Open {at.name}</OpenLink>
                 {at.address && <a className="inline-flex min-h-11 items-center text-sm font-normal sm:min-h-0" {...mapsLinkProps(at.address)}>Open in maps</a>}
               </span>
-            ) : null;
-          })()}
-          {!locations.length && <span className="hint">Add the project's locations on the Locations page.</span>}
-        </label>
-        <label className="label">Category
-          <select className="field" value={draft.category} onChange={(e) => set('category', e.target.value)}>
-            <option value="">{NO_CATEGORY}</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          {(() => {
-            const cat = categories.find((c) => c.id === draft.category);
-            return cat ? <OpenLink to={itemPath.taskSetting(companyId, cat.id)}>Open the {cat.name} category</OpenLink> : null;
-          })()}
-        </label>
-        <div className="label">Tags
-          <TagPicker tags={tags} selected={draft.tags} onChange={(ids) => set('tags', ids)} onCreate={createTag} />
-        </div>
-        <label className="label">Sub-task of
-          <select className="field" value={draft.parent} onChange={(e) => set('parent', e.target.value)}>
-            <option value="">Nothing (top-level task)</option>
-            {parents.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-          </select>
-          {(() => {
-            const up = tasks.find((t) => t.id === draft.parent);
-            return up ? <OpenLink to={itemPath.task(projectId, up.id)}>Open {up.title}</OpenLink> : null;
-          })()}
-        </label>
-        <div className="flex gap-2">
-          <button type="submit" className="btn flex-1" disabled={!changed} data-pin="2">Save</button>
-          <button type="button" className="btn btn-secondary" disabled={!changed} onClick={discard}>Undo changes</button>
-          <button type="button" className="btn btn-secondary w-auto" data-form-close onClick={onClose}>Close</button>
-        </div>
-        {changed && <p className="hint">Unsaved changes.</p>}
-      </form>
-
-      {/* On wide screens: the form on the left; notes and sub-tasks on the right. */}
-      <div className="flex flex-col gap-3">
-        <TaskNotes taskId={task.id} canManage={canManage} />
-
-        <Section id="task.subtasks" title="Sub-tasks" level="h4" bodyClassName="flex flex-col gap-2" startClosed
-          summary={children.length ? `${children.filter((c) => c.status === 'done').length} of ${children.length} done` : undefined}>
-          {children.length === 0 && <p className="hint m-0">No sub-tasks yet. Add one below.</p>}
-          {children.length > 0 && (
-            <ul className="section-scroll flex flex-col">
-              {children.map((c) => (
-                <li key={c.id} className="flex items-center gap-2 border-b border-line py-1 last:border-b-0">
-                  <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer accent-accent" checked={c.status === 'done'} aria-label={`Mark ${c.title} done`}
-                    onChange={(e) => run(() => api.updateTask(c.id, { status: e.target.checked ? 'done' : 'todo' }))} />
-                  <button type="button" className={`btn-link min-w-0 flex-1 truncate text-left ${c.status === 'done' ? 'line-through text-muted' : ''}`}
-                    title="Open this sub-task" onClick={() => onAdded(c.id)}>
-                    {c.title}
-                  </button>
-                  <span className={`task-pill task-pill-${c.status}`}>{labelOf(TASK_STATUSES, c.status)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <form className="flex flex-col gap-2" onSubmit={addSub}>
-          <label className="label">Add a sub-task
-            <input className="field" placeholder="e.g. Visit the warehouse" value={subTitle} maxLength={200} onChange={(e) => setSubTitle(e.target.value)} required />
+            )}
+            {!locations.length && <span className="hint">Add the project's locations on the Locations page.</span>}
           </label>
-          <button type="submit" className="btn btn-secondary">Add sub-task</button>
-        </form>
+          <div className="label col-span-2 min-w-0">Tags
+            <TagPicker tags={tags} selected={draft.tags} onChange={(ids) => set('tags', ids)} onCreate={createTag} />
+          </div>
+          <label className="label col-span-full min-w-0">Description<textarea className="field" rows={3} value={draft.description} maxLength={5000} onChange={(e) => set('description', e.target.value)} /></label>
+        </div>
 
-        <ItemMentions projectId={task.project_id} kind="task" id={task.id} />
-        <ItemJournal projectId={task.project_id} kind="task" id={task.id} />
-        {canManage && <ItemHistory companyId={companyId} kind="tasks" id={task.id} refresh={task.updated_at} />}
+        {task && (
+          <div className="flex flex-col gap-3 px-4 pb-4 sm:px-6">
+            <Section id="task.subtasks" title="Sub-tasks" level="h4" bodyClassName="flex flex-col gap-2" startClosed
+              summary={children.length ? `${children.filter((c) => c.status === 'done').length} of ${children.length} done` : undefined}>
+              {children.length === 0 && <p className="hint m-0">No sub-tasks yet. Add one below.</p>}
+              {children.length > 0 && (
+                <ul className="section-scroll flex flex-col">
+                  {children.map((c) => (
+                    <li key={c.id} className="flex items-center gap-2 border-b border-line py-1 last:border-b-0">
+                      <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer accent-accent" checked={c.status === 'done'} aria-label={`Mark ${c.title} done`}
+                        onChange={(e) => run(() => api.updateTask(c.id, { status: e.target.checked ? 'done' : 'todo' }))} />
+                      <button type="button" className={`btn-link min-w-0 flex-1 truncate text-left ${c.status === 'done' ? 'line-through text-muted' : ''}`}
+                        title="Open this sub-task" onClick={() => onAdded(c.id)}>
+                        {c.title}
+                      </button>
+                      <span className={`task-pill task-pill-${c.status}`}>{labelOf(TASK_STATUSES, c.status)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label className="label min-w-0 flex-1">Add a sub-task
+                  <input className="field" placeholder="e.g. Visit the warehouse" value={subTitle} maxLength={200} onChange={(e) => setSubTitle(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addSub(e as unknown as FormEvent); } }} />
+                </label>
+                <button type="button" className="btn btn-secondary sm:w-auto" disabled={!subTitle.trim()} onClick={(e) => void addSub(e as unknown as FormEvent)}>Add sub-task</button>
+              </div>
+            </Section>
+            <TaskNotes taskId={task.id} canManage={canManage} />
+            <ItemMentions projectId={task.project_id} kind="task" id={task.id} />
+            <ItemJournal projectId={task.project_id} kind="task" id={task.id} />
+            {canManage && <ItemHistory companyId={companyId} kind="tasks" id={task.id} refresh={task.updated_at} />}
+            <button type="button" className="btn btn-danger self-start" onClick={remove}>Delete task</button>
+          </div>
+        )}
+        {isNew && <p className="hint m-0 px-4 pb-3 sm:px-6">Notes and sub-tasks are added once the task is created.</p>}
 
-        <button type="button" className="btn btn-danger" onClick={remove}>Delete task</button>
-      </div>
+        <div className="item-form-foot">
+          {isNew
+            ? <button type="button" className="btn-link min-h-11 px-3" onClick={close}>Cancel</button>
+            : <button type="button" className="btn-link inline-flex min-h-11 items-center gap-1.5 px-3" disabled={!changed} onClick={discard}><Icon name="undo" size={20} />Undo changes</button>}
+          {changed && !isNew && <span className="hint">Unsaved changes</span>}
+          <button type="submit" className="btn ml-auto !w-auto" disabled={!canSave} data-pin="2"><Icon name="check" size={20} />{isNew ? 'Create task' : 'Save'}</button>
+        </div>
+      </form>
     </aside>
   );
 }

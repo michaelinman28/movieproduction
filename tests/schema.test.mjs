@@ -227,6 +227,8 @@ await expect('deleting a location clears it from tasks', async () => { await as(
 await expect('admin edits a member name and phone', async () => { await as(U.a, `update profiles set full_name=' Bea B ', phone='(404) 555 0100' where id=$1 returning id`, [U.b]); return as(U.a, `select full_name, phone from people where id=$1`, [U.b]); }, r => r[0]?.full_name === 'Bea B' && r[0]?.phone === '404-555-0100');
 await expect('non-admin cannot edit another member', () => as(U.b, `update profiles set full_name='Hacked' where id=$1 returning id`, [U.d]), len(0));
 await expect('outsider cannot edit a member', () => as(E, `update profiles set full_name='Hacked' where id=$1 returning id`, [U.b]), len(0));
+await expect('admin marks a member invited, shown on people', async () => { await as(U.a, `update profiles set invited_at=now() where id=$1 returning id`, [U.b]); return as(U.a, `select invited_at from people where id=$1`, [U.b]); }, r => r[0]?.invited_at != null);
+await expect('non-admin cannot mark another member invited', () => as(U.b, `update profiles set invited_at=now() where id=$1 returning id`, [U.d]), len(0));
 await expect('admin cannot change a member email', () => as(U.a, `update profiles set email='new@x.com' where id=$1`, [U.b]), isErr);
 await expect('you cannot change your profile email directly', () => as(U.b, `update profiles set email='new@x.com' where id=$1`, [U.b]), isErr);
 await expect('you edit your own phone', async () => { await as(U.b, `update profiles set phone='+1 404.555.0199' where id=$1 returning id`, [U.b]); return as(U.b, `select phone from people where id=$1`, [U.b]); }, r => r[0]?.phone === '404-555-0199');
@@ -486,6 +488,16 @@ await expect('confirm cannot be faked by update', () => as(U.b, `update shoot_da
 await expect('person confirms', async () => { await as(U.b, `select mark_call_sheet($1,true)`, [day.id]); return as(U.b, `select viewed_version, confirmed_version from shoot_day_calls where shoot_day_id=$1`, [day.id]); }, r => r[0]?.viewed_version === 1 && r[0]?.confirmed_version === 1);
 await expect('admin not called cannot confirm', () => as(U.a, `select mark_call_sheet($1,true)`, [day.id]), isErr);
 await expect('new version needs a new confirm', async () => { await as(U.b, `select publish_call_sheet($1)`, [day.id]); return as(U.b, `select d.version, c.confirmed_version from shoot_days d join shoot_day_calls c on c.shoot_day_id=d.id where d.id=$1`, [day.id]); }, r => r[0]?.version === 2 && r[0]?.confirmed_version === 1);
+await expect('a reminder alerts whoever has not confirmed the latest version', async () => { await as(U.a, `select remind_unconfirmed($1)`, [day.id]); return as(U.b, `select kind, actor_id from alerts where item_id=$1 and kind='call_reminder'`, [day.id]); }, r => r.length === 1 && r[0].actor_id === U.a);
+await expect('outsiders cannot send reminders', () => as(U.c, `select remind_unconfirmed($1)`, [day.id]), isErr);
+await expect('a person can turn call reminders off', () => as(U.b, `update profiles set alert_mutes='{call_reminder}' where id=$1 returning alert_mutes`, [U.b]), r => r[0]?.alert_mutes?.[0] === 'call_reminder');
+await expect('then reminders don\'t reach them', async () => { await as(U.b, `delete from alerts where kind='call_reminder' and item_id=$1`, [day.id]).catch(() => {}); await db.query(`delete from alerts where kind='call_reminder' and user_id=$1`, [U.b]); await as(U.a, `select remind_unconfirmed($1)`, [day.id]); return as(U.b, `select * from alerts where item_id=$1 and kind='call_reminder'`, [day.id]); }, len(0));
+await expect('an unknown alert kind cannot be turned off', () => as(U.b, `update profiles set alert_mutes='{everything}' where id=$1`, [U.b]), isErr);
+await expect('nobody else chooses someone\'s alerts', () => as(U.a, `update profiles set alert_mutes='{}' where id=$1`, [U.b]), (r) => isErr(r) || r.length === 0);
+await as(U.b, `update profiles set alert_mutes='{}' where id=$1`, [U.b]);
+await db.query(`delete from alerts where kind='call_reminder' and user_id=$1`, [U.b]);
+await as(U.a, `select remind_unconfirmed($1)`, [day.id]);
+await expect('reminder emails say what it is', () => db.query(`select alert_email_text(a) as t from alerts a where kind='call_reminder' and item_id=$1`, [day.id]).then((x) => x.rows), r => /asked you to confirm your call/.test(r[0]?.t ?? ''));
 await expect('editing a day keeps its version', () => as(U.b, `update shoot_days set notes='Rain' where id=$1 returning version`, [day.id]), r => r[0]?.version === 2);
 // who wrote each note kept in a field
 await expect('day note records its writer', () => as(U.b, `select note_by, note_at from shoot_days where id=$1`, [day.id]), r => r[0]?.note_by === U.b && r[0]?.note_at);
@@ -1557,6 +1569,27 @@ await expect('every function has a fixed search_path', () => db.query(`select co
   await expect('the name cannot hold angle brackets', () => as(U.a, `update companies set email_from_name='Evil <x@y.z>' where id=$1`, [co2.id]), isErr);
   await expect('a member cannot change them', () => as(U.b, `update companies set email_from_name='Mine' where id=$1 returning id`, [co2.id]), (r) => isErr(r) || r.length === 0);
   await expect('members can see them', () => as(U.b, `select email_reply_to from companies where id=$1`, [co2.id]), (r) => r[0]?.email_reply_to === 'office@sender.com');
+}
+
+// ---- Project phases (the Overview's timeline) ----
+{
+  const [ph] = await as(U.a, `insert into project_phases (project_id,name,start_date,end_date,sort_order) values ($1,' Pre-production ','2027-02-01','2027-03-11',2) returning *`, [lp.id]);
+  await expect('admins add a phase (name tidied)', async () => ph, (r) => r?.name === 'Pre-production');
+  await expect('people on the project see phases', () => as(U.a, `select name from project_phases where project_id=$1`, [lp.id]), len(1));
+  await expect('members cannot add phases', () => as(U.b, `insert into project_phases (project_id,name,start_date,end_date) values ($1,'Shoot','2027-03-12','2027-03-20')`, [lp.id]), isErr);
+  await expect('a phase cannot end before it starts', () => as(U.a, `insert into project_phases (project_id,name,start_date,end_date) values ($1,'Post','2027-04-02','2027-04-01')`, [lp.id]), isErr);
+  await expect('outsiders cannot see phases', () => as(U.c, `select * from project_phases where project_id=$1`, [lp.id]), len(0));
+  await expect('adding a phase is in the activity log', () => as(U.a, `select item_label from audit_log where table_name='project_phases' and row_key=$1`, [ph.id]), (r) => r[0]?.item_label === 'Pre-production');
+}
+// ---- Where locations are on the map (a cache the API fills from addresses) ----
+{
+  const [ml] = await as(U.a, `insert into project_locations (project_id,name,address) values ($1,'Map Mill','1 Mill Rd, Cary, NC') returning id`, [lp.id]);
+  await as(U.a, `insert into project_members (project_id,user_id) values ($1,$2) on conflict do nothing`, [lp.id, U.b]);
+  await expect('a member stores where a location is', () => as(U.b, `insert into location_places (location_id,project_id,address,latitude,longitude) values ($1,$2,'1 Mill Rd, Cary, NC',35.79,-78.78) returning project_id`, [ml.id, pc.id]), (r) => r[0]?.project_id === lp.id);
+  await expect('people on the project read it', () => as(U.b, `select latitude from location_places where location_id=$1`, [ml.id]), (r) => r[0]?.latitude === 35.79);
+  await expect('outsiders cannot read it', () => as(U.c, `select * from location_places where location_id=$1`, [ml.id]), len(0));
+  await expect('a latitude past 90 is refused', () => as(U.b, `update location_places set latitude=91 where location_id=$1`, [ml.id]), isErr);
+  await expect('deleting the location deletes its place', async () => { await as(U.a, `delete from project_locations where id=$1`, [ml.id]); return as(U.a, `select * from location_places where location_id=$1`, [ml.id]); }, len(0));
 }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

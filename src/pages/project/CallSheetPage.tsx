@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CallSheetDocument, type SheetData, type SheetLinks } from '../../components/CallSheetDocument';
-import { SheetViewSwitch, ownSheet, useSheetMode } from '../../components/SheetViewSwitch';
+import { ownSheet, useSheetMode } from '../../components/SheetViewSwitch';
 import { itemPath } from '../../lib/links';
-import { Section } from '../../components/Section';
+import { openSection, Section } from '../../components/Section';
 import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { PrintButtons } from '../../components/PrintButtons';
-import { api, type CallSheet } from '../../lib/api';
+import { api, type CallSheet, type ShootDay } from '../../lib/api';
+import { createPortal } from 'react-dom';
+import { Icon } from '../../components/Icon';
+import { Segmented } from '../../components/Segmented';
+import { usePageHead, usePageTitle } from '../../lib/pageHead';
 import { useAuth } from '../../lib/auth';
 import { callSheetMailto, copyCallSheet, personalEmails, personalLink, personalMailto, personalSms, sharedLink, sharedMailto, sharedSms } from '../../lib/callSheet';
 import { sendFromApp, useEmailOn } from '../../lib/email';
-import { displayName, errorText } from '../../lib/format';
+import { displayName, errorText, shortDate } from '../../lib/format';
 import { callStatus } from './ProjectShootDays';
 import { useProject } from './ProjectLayout';
 
@@ -30,6 +34,18 @@ export function CallSheetPage() {
   const { session } = useAuth();
   const me = session?.user.id;
   const [mode, setMode] = useSheetMode(project.view);
+  // Full, Cast and Crew views of the whole sheet, or My call.
+  const [part, setPart] = useState<'full' | 'cast' | 'crew'>('full');
+  const view = mode === 'mine' ? 'mine' : part;
+  const chooseView = (v: 'full' | 'cast' | 'crew' | 'mine') => {
+    if (v === 'mine') { setMode('mine'); return; }
+    setPart(v);
+    setMode('full');
+  };
+  const head = usePageHead();
+  // The days before and after, for the Day ‹ › links.
+  const [allDays, setAllDays] = useState<ShootDay[]>([]);
+  useEffect(() => { api.shootDays(projectId).then(setAllDays, () => undefined); }, [projectId]);
   const [sheet, setSheet] = useState<CallSheet | null>(null);
   const [roster, setRoster] = useState<{ name: string; cast_number: number | null }[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +60,7 @@ export function CallSheetPage() {
   const emailOn = useEmailOn();
   const [emailWithSend, setEmailWithSend] = useState(true);
 
+  usePageTitle(sheet ? `Call sheet · Day ${sheet.day.day_number}` : null);
   const load = useCallback(async () => {
     try { setSheet(await api.callSheet(dayId)); } catch (e) { setError(errorText(e)); }
   }, [dayId]);
@@ -131,18 +148,55 @@ export function CallSheetPage() {
   } : undefined;
 
   const shown = data && mode === 'mine' ? ownSheet(data, me) : data;
+  const openSend = () => {
+    openSection('callSheet.sendShare');
+    window.setTimeout(() => document.getElementById('callSheet-send')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
 
+  // Send on a shoot day's page (?send=1): open Send and share and bring it into view, once the sheet shows.
+  const [sendParams] = useSearchParams();
+  const wantSend = sendParams.get('send') === '1';
+  const sheetShown = !!sheet;
+  useEffect(() => {
+    if (!wantSend || !sheetShown) return;
+    openSection('callSheet.sendShare');
+    const t = window.setTimeout(() => document.querySelector('[aria-label="Send and share"], #callSheet-send')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    return () => window.clearTimeout(t);
+  }, [wantSend, sheetShown]);
   if (error && !sheet) return <p className="error">{error} <Link to={`/projects/${projectId}/shoot-days`}>Back to shoot days</Link></p>;
   if (!sheet) return <p className="text-muted">Loading…</p>;
   const { day } = sheet;
+  const sorted = [...allDays].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date));
+  const at = sorted.findIndex((d) => d.id === day.id);
+  const days = { prev: at > 0 ? sorted[at - 1] : null, next: at >= 0 && at < sorted.length - 1 ? sorted[at + 1] : null };
   const people = [...sheet.calls].sort((a, b) => displayName(a.profile).localeCompare(displayName(b.profile)));
 
   return (
     <div className="call-sheet cs-shared flex flex-col gap-4" data-page-label={`Day ${day.day_number} call sheet`}>
-      <p className="no-print m-0 text-sm">
-        <Link to={`/projects/${projectId}/shoot-days`}>Shoot days</Link>
-        {' / '}<Link to={itemPath.shootDay(projectId, day.id)} title="Open this day's form on the Shoot days page">Day {day.day_number}</Link> / Call sheet
-      </p>
+      {head?.slot && createPortal(<span>{shortDate(day.shoot_date)}{day.version ? ` · version ${day.version} sent to ${day.called} · ${day.confirmed} confirmed` : ' · not sent yet'}</span>, head.slot)}
+      {head?.actionsSlot && createPortal(
+        <div className="no-print flex w-full flex-col items-center gap-2 rail:w-auto rail:items-end">
+          <Segmented label="Call sheet view" value={view} onChange={chooseView}
+            options={[
+              ...(project.view !== 'cast' ? [{ value: 'full' as const, label: 'Full' }, { value: 'cast' as const, label: 'Cast' }, { value: 'crew' as const, label: 'Crew' }] : []),
+              ...(project.view !== 'crew' ? [{ value: 'mine' as const, label: 'My call' }] : []),
+            ]} />
+          <nav className="flex gap-4 text-sm" aria-label="Other days">
+            {days.prev ? <Link to={itemPath.callSheet(projectId, days.prev.id)} className="inline-flex min-h-11 items-center gap-1"><Icon name="chevron_left" size={18} />Day {days.prev.day_number}</Link> : <span className="inline-flex min-h-11 items-center gap-1 text-muted"><Icon name="chevron_left" size={18} />Previous day</span>}
+            {days.next ? <Link to={itemPath.callSheet(projectId, days.next.id)} className="inline-flex min-h-11 items-center gap-1">Day {days.next.day_number}<Icon name="chevron_right" size={18} /></Link> : <span className="inline-flex min-h-11 items-center gap-1 text-muted">Next day<Icon name="chevron_right" size={18} /></span>}
+          </nav>
+        </div>, head.actionsSlot)}
+      {mode === 'full' && (
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button type="button" className="btn gap-2 !w-auto" onClick={openSend}><Icon name="send" size={18} />{day.version ? 'Send update' : 'Send'}</button>
+          {day.share_token
+            ? <button type="button" className="btn btn-tonal gap-2 !w-auto" onClick={() => copyShared(day.share_token!)}><Icon name="link" size={18} />Copy share link</button>
+            : <button type="button" className="btn btn-tonal gap-2 !w-auto" onClick={openSend} title="Turn on the shared link under Send and share"><Icon name="link" size={18} />Shared link</button>}
+          <PrintButtons layout={project.call_sheet_layout} className="btn-link min-h-11 underline" />
+          <Link to={itemPath.shootDayPage(projectId, day.id)} className="btn-link min-h-11 underline" title="Change this day's details, schedule and calls">Edit day ›</Link>
+          {shareNote && <span className="hint">{shareNote}</span>}
+        </div>
+      )}
 
       {mine && day.version > 0 && (
         <div className="no-print flex flex-col gap-2 rounded-lg border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -153,18 +207,17 @@ export function CallSheetPage() {
         </div>
       )}
 
-      {project.view === 'both' && <SheetViewSwitch mode={mode} onChange={setMode} />}
       {mode === 'mine' && (
-        <div className="no-print flex flex-col gap-2 sm:flex-row sm:items-center">
-          <PrintButtons layout={project.call_sheet_layout} />
-          {project.view === 'both' && <p className="hint m-0">Showing only your own call. Choose Full sheet to see everyone and to send or share the sheet.</p>}
+        <div className="no-print flex flex-col gap-1">
+          <span className="flex flex-wrap gap-x-4"><PrintButtons layout={project.call_sheet_layout} className="btn-link min-h-11 underline" /></span>
+          {project.view === 'both' && <p className="hint m-0">Showing only your own call. Choose Full to see everyone and to send or share the sheet.</p>}
         </div>
       )}
 
       {mode === 'full' && (
         // Sending and sharing in one compact panel. Once a version is sent it starts folded (its
         // summary says how many confirmed), so the sheet itself comes first.
-        <div className="no-print">
+        <div className="no-print" id="callSheet-send">
           <Section id="callSheet.sendShare" title="Send and share" defaultCollapsed={day.version > 0}
             summary={day.version ? `Version ${day.version} sent, ${day.confirmed} of ${day.called} confirmed` : 'Not sent yet'}
             bodyClassName="flex flex-col gap-4">
@@ -267,7 +320,7 @@ export function CallSheetPage() {
         </div>
       )}
 
-      {shown && <CallSheetDocument sheet={shown} me={mode === 'mine' ? me : null} own={mode === 'mine'} contacts={sheet.calls} phones={Boolean(project.call_sheet_phones)} sectionPrefix="callSheet" layout={project.call_sheet_layout} printYou={false} status={(id) => { const c = sheet.calls.find((x) => x.user_id === id); return c ? callStatus(day, c) : ''; }}
+      {shown && <CallSheetDocument sheet={shown} me={mode === 'mine' ? me : null} own={mode === 'mine'} only={view === 'cast' || view === 'crew' ? view : undefined} contacts={sheet.calls} phones={Boolean(project.call_sheet_phones)} sectionPrefix="callSheet" layout={project.call_sheet_layout} printYou={false} status={(id) => { const c = sheet.calls.find((x) => x.user_id === id); return c ? callStatus(day, c) : ''; }}
         versionNote={day.version ? `Version ${day.version}` : 'Draft, not sent'} links={links} roster={roster} />}
     </div>
   );

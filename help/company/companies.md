@@ -28,13 +28,14 @@ You become the company's first admin.
 
 ## The company page
 
-The company page has these sections:
+The company page (**Projects and people** in the company's menu) shows, from the top:
 
-- **Projects**: every project the company runs. Admins see them all; everyone else sees the projects they're on. See [Projects and the Overview](/help/project/projects-and-overview).
-- **Project types** (admins only): the list of types projects pick from. See [Project types](/help/company/project-types).
-- **People**: everyone in the company. See [People and invites](/help/company/people).
+- **Project cards**: every project the company runs, with its type, status, dates and logline. Tap one to open it. Admins see them all; everyone else sees the projects they're on. Admins add one with **New project** at the top. See [Projects and the Overview](/help/project/projects-and-overview).
+- **People**: everyone in the company, in a table with Search, Columns, Refresh and Full screen. Admins add someone with **Add person**. See [People and invites](/help/company/people).
+- **Project types** (admins only, folded): the list of types projects pick from. See [Project types](/help/company/project-types).
+- **All projects** (folded): every project's details in a table, to change them in place.
 
-Links under the company's name lead to **Roles**, **Task categories and tags**, **Vendors** (for people with budget access) and, for admins, **Activity**. Admins change the company's details with **Edit company**.
+The company's menu (the left of the screen, or the menu button on a phone) leads to **Roles**, **Task settings**, **Vendors** (for people with budget access) and, for admins, **Company activity**. Admins change the company's details with **Edit company** at the top.
 
 ## Leave or delete a company
 

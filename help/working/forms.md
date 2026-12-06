@@ -3,9 +3,15 @@ title: Forms
 summary: Save, Undo changes, and never losing what you typed.
 order: 2
 ---
-Selecting a row opens its form under the table, with every field of that item. A form holds your changes until you save.
+Selecting a row opens its form under the table (over the whole screen on a phone), with every field of that item. A form holds your changes until you save.
 
 {{shots forms}}
+
+## Adding something new
+
+Every page adds the same way: tap its floating **New** button at the bottom right (**New scene**, **New element**, **New task**…). Press and drag it to move it out of the way; it stays where you leave it on every page. A blank form opens where the item's form would (over the whole screen on a phone). Fill in what you know and tap **Create** (**Create scene** and so on); **Cancel** or **×** closes it without adding anything. The new item is then highlighted in the table and its full form opens, for everything else, such as its scenes or notes.
+
+In [full screen](/help/working/tables#full-screen-and-refresh) there are no forms: **+ Add** adds a row to type in instead.
 
 ## Save or undo
 
@@ -16,6 +22,8 @@ Selecting a row opens its form under the table, with every field of that item. A
 Actions such as adding a note or a sub-task, or ticking a shot done, happen at once.
 
 ## The form's bar
+
+Every form has a **×** at its top right that closes it (if you have unsaved changes, it asks first). Tapping the same row again opens the form again.
 
 While a form is open, a bar stays pinned under the page header as you scroll, with:
 

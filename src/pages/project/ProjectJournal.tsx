@@ -1,7 +1,15 @@
+import { Avatar } from '../../components/Avatar';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
+import { FormClose } from '../../components/FormTitle';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
+import type { IconName } from '../../lib/iconPaths';
+import { FilterChips, Segmented } from '../../components/Segmented';
+import { Menu, MenuItem } from '../../components/Menu';
+import { useQuickFilters } from '../../lib/quickFilters';
+import { FeedMore, useFeedCount } from '../../lib/lazyFeed';
 import { ItemHistory } from '../../components/ItemHistory';
 import { JournalText } from '../../components/JournalText';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/LatticeGrid';
@@ -11,7 +19,7 @@ import { TableHint } from '../../components/TableHint';
 import { TagPicker } from '../../components/TagPicker';
 import { api, type JournalEntry, type JournalEntryInput, type TaskTag } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { displayName, errorText, longDate, tableDate } from '../../lib/format';
+import { displayName, errorText, longDate, postedWhen, tableDate } from '../../lib/format';
 import {
   AUDIENCES, audienceFor, audienceLabel, audienceOf, entryName, isBlank, kindInfo, mentionName, mentionPath, mentionsIn, plainText, useMentionables,
   type Audience, type Mentionable,
@@ -25,13 +33,19 @@ const JournalEditor = lazy(() => import('../../components/JournalEditor').then((
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
-type Show = 'all' | 'mine' | 'shared' | 'project';
+type Show = 'all' | 'public' | 'private' | 'mentions';
 const SHOWS: { value: Show; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'mine', label: 'Mine' },
-  { value: 'shared', label: 'Shared with me' },
-  { value: 'project', label: 'Everyone on the project' },
+  { value: 'public', label: 'Public' },
+  { value: 'private', label: 'Private and shared' },
+  { value: 'mentions', label: 'Mentions me' },
 ];
+/** Who sees an entry, as the feed's tag says it. */
+const visTag = (e: JournalEntry, me: string): { text: string; icon: IconName; cls: string } => (e.visibility === 'public'
+  ? { text: 'Public', icon: 'public', cls: 'ok' }
+  : e.author_id !== me ? { text: 'Shared with you', icon: 'group', cls: 'info' }
+    : e.shared_with.length ? { text: `Shared with ${e.shared_with.length}`, icon: 'group', cls: 'info' }
+      : { text: 'Private', icon: 'lock', cls: '' });
 
 const today = () => {
   const d = new Date();
@@ -63,7 +77,15 @@ export function ProjectJournal() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [newTitle, setNewTitle] = useState('');
-  const [show, setShow] = useState<Show>('all');
+  const [newBody, setNewBody] = useState('');
+  const [newWho, setNewWho] = useState<'project' | 'me' | 'some'>('project');
+  const [composeKey, setComposeKey] = useState(0);
+  // The title box shows once someone starts writing a new entry.
+  const [composing, setComposing] = useState(false);
+  const composer = useRef<{ mention: () => void } | null>(null);
+  // The feed (the Material design's default: each entry as a post) or the table; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'feed' | 'table'>('feed');
+  const setView = (v: 'feed' | 'table') => { if (v === 'feed') quick.detach(); setViewState(v); };
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const mentionables = useMentionables(projectId, team, locations);
@@ -92,22 +114,32 @@ export function ProjectJournal() {
     .sort((a, b) => a.name.localeCompare(b.name)), [team]);
   const nameOf = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
   const tagName = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
+  // The Show chips: in the table they set its column filters (Who sees it, Mentions);
+  // the feed shows the same entries.
+  const myKey = `person:${me}`;
+  const myLabel = byKey.get(myKey)?.label ?? nameOf.get(me) ?? '';
+  const quick = useQuickFilters({
+    all: {},
+    public: { audience: { type: 'set', values: [audienceLabel('project')] } },
+    private: { audience: { type: 'set', values: [audienceLabel('me'), audienceLabel('chosen'), 'Shared with you'] } },
+    mentions: { mentions: { type: 'set', values: [myLabel] } },
+  }, 'all');
+  const show = (quick.value ?? 'all') as Show;
+  const setShow = quick.pick;
 
   const shown = useMemo(() => entries.filter((e) => show === 'all'
-    || (show === 'mine' && e.author_id === me)
-    || (show === 'shared' && e.author_id !== me && e.visibility === 'private')
-    || (show === 'project' && e.visibility === 'public')), [entries, show, me]);
-  const counts = useMemo(() => ({
-    all: entries.length, mine: entries.filter((e) => e.author_id === me).length,
-    shared: entries.filter((e) => e.author_id !== me && e.visibility === 'private').length,
-    project: entries.filter((e) => e.visibility === 'public').length,
-  }), [entries, me]);
+    || (show === 'public' && e.visibility === 'public')
+    || (show === 'private' && e.visibility === 'private')
+    || (show === 'mentions' && mentionsIn(e.body).some((m) => m.key === myKey)))
+    .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at)), [entries, show, myKey]);
+  // The feed shows 5 posts at a time, and 5 more as you scroll to the bottom.
+  const feed = useFeedCount(shown.length, show);
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', section: 'project.journal', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
   // The table, for starting to type in a row added in full screen.
   const fsGrid = useRef<unknown>(null);
-  const rows = useMemo<EntryRow[]>(() => shown.map((e) => {
+  const rows = useMemo<EntryRow[]>(() => entries.map((e) => {
     const mentions = mentionsIn(e.body);
     const text = plainText(e.body);
     return {
@@ -120,7 +152,7 @@ export function ProjectJournal() {
       text,
       mine: e.author_id === me, sharedIds: e.shared_with, mentionKeys: mentions,
     };
-  }), [shown, nameOf, tagName, byKey, me]);
+  }), [entries, nameOf, tagName, byKey, me]);
 
   const options = useMemo(() => ({
     rowId: (r: EntryRow) => r.id,
@@ -236,6 +268,30 @@ export function ProjectJournal() {
     return false;
   }
 
+  /** Posts the composer's entry; Share with… opens it so its people can be picked. */
+  async function post(e: FormEvent) {
+    e.preventDefault();
+    const title = newTitle.trim();
+    const empty = !newBody.replace(/<[^>]*>/g, '').trim();
+    if (!title && empty) return add();
+    if (newWho === 'some' && !confirmDiscard()) return;
+    let id = '';
+    const who = newWho;
+    if (await run(async () => {
+      id = (await api.createJournalEntry(projectId, { title: title || null, entry_date: today(), visibility: who === 'project' ? 'public' : 'private', body: newBody })).id;
+    }, who === 'project' ? 'Posted. Everyone on the project can read it.' : who === 'me' ? 'Posted. Only you can see it.' : 'Posted. Pick who else sees it under Who sees it.')) {
+      setNewTitle(''); setNewBody(''); setComposeKey((k) => k + 1); setComposing(false);
+      setShow('all');
+      if (who === 'some') open(id); else setReveal({ id, n: Date.now() });
+    }
+  }
+
+  async function removeEntry(e: JournalEntry) {
+    if (window.confirm(`Delete "${entryName(e)}"? This can't be undone.`) && await run(() => api.deleteJournalEntry(e.id), 'Deleted the entry.')) {
+      if (selectedId === e.id) setSelectedId(null);
+    }
+  }
+
   function open(id: string) {
     fs.setFull(false);
     setSelectedId(id);
@@ -264,36 +320,100 @@ export function ProjectJournal() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Section id="project.journal" title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined}>
-        <form className="form-row mb-2" onSubmit={add}>
-          <input className="field" placeholder="Title (optional), e.g. Day 2 wrap" aria-label="New entry's title" value={newTitle} maxLength={200}
-            onChange={(e) => setNewTitle(e.target.value)} />
-          <button type="submit" className="btn" data-pin>Add entry</button>
+      <Section id="project.journal" title="Journal"
+        summary="The production's diary. Public entries reach the whole team; private ones only you, or who you share with."
+        actions={entries.length > 0 && !fs.full ? (
+          <Segmented label="Show entries as" value={view} onChange={(v) => { if (confirmDiscard()) { setSelectedId(null); setView(v); } }}
+            options={[{ value: 'feed', label: 'Feed', icon: 'view_agenda' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        ) : undefined}>
+        {/* Write an entry straight into the feed: who sees it is picked here; Share with… opens it to pick the people. */}
+        <form className="card journal-compose" onSubmit={post} onFocus={() => setComposing(true)}>
+          <span className="label" id="journal-new-label">New entry</span>
+          <Suspense fallback={<textarea className="field" readOnly rows={3} aria-labelledby="journal-new-label" />}>
+            <JournalEditor key={composeKey} value={newBody} onChange={setNewBody} mentionables={mentionables} compact control={composer}
+              placeholder="What happened today? Type @ to mention someone." label="New entry: what happened today? Type @ to mention someone." />
+          </Suspense>
+          {(composing || newTitle) && (
+            <label className="label">Title (optional)
+              <input className="field" placeholder="e.g. Day 2 wrap" value={newTitle} maxLength={200} onChange={(e) => setNewTitle(e.target.value)} />
+            </label>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented label="Who sees the new entry" value={newWho} onChange={setNewWho}
+              options={[{ value: 'project', label: 'Public', icon: 'public' }, { value: 'me', label: 'Private', icon: 'lock' }, { value: 'some', label: 'Share with…', icon: 'group' }]} />
+            <span className="flex-1" />
+            <button type="button" className="btn-link inline-flex min-h-11 items-center gap-1.5 px-3" title="Mention a scene, shoot day, location, task, character, element or person"
+              onMouseDown={(e) => e.preventDefault()} onClick={() => composer.current?.mention()}>
+              <Icon name="attach_file" size={18} />Link an item
+            </button>
+            <button type="submit" className="btn !w-auto" data-pin><Icon name="send" size={18} />Post</button>
+          </div>
         </form>
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}
-        <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Show">
-          {SHOWS.map((s) => (
-            <button key={s.value} type="button" className={`rt-btn ${show === s.value ? 'rt-btn-on' : ''}`} aria-pressed={show === s.value} onClick={() => setShow(s.value)}>
-              {s.label} <span className="ml-1 text-muted">{counts[s.value]}</span>
-            </button>
-          ))}
+        <div className="mb-3">
+          <FilterChips label="Show" value={view === 'feed' && !fs.full ? show : quick.value ?? 'custom'} onChange={setShow} options={SHOWS} />
         </div>
-        {entries.length > 0 ? (
+        {entries.length > 0 && view === 'feed' && !fs.full ? null : entries.length > 0 ? (
           <TableHint more="Select an entry to read it, or to write and format it if it's yours. Tap Who sees it or Shared with to pick from its list. Double-tap (or double-click) a date, title or tags to type a change. You can only change your own entries. Filter Mentions to see every entry about one scene, day or person.">
-            Type in Quick filter to find entries by any word, or select one to read it.
+            Type in Search to find entries by any word, or select one to read it.
           </TableHint>
         ) : !fs.full && (
           <EmptyStart title="No journal entries yet" help="project/journal" helpLabel="How the journal works">
-            <p>A log of how the production is going: what happened on a day, decisions, things to remember. Entries start private: only you see them until you choose who else does.</p>
-            <p>Tap Add entry to write the first one. A title is optional.</p>
+            <p>A log of how the production is going: what happened on a day, decisions, things to remember. Public entries reach the whole team; private ones only you, or who you share with.</p>
+            <p>Write the first one in New entry above, pick who sees it, and tap Post.</p>
           </EmptyStart>
         )}
+        {view === 'feed' && !fs.full && entries.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {!shown.length && <p className="text-muted">No entries to show.</p>}
+            {shown.slice(0, Math.max(feed.count, shown.findIndex((x) => x.id === selectedId) + 1)).map((e) => {
+              const tag = visTag(e, me);
+              const mine = e.author_id === me;
+              const toggle = () => { if (selectedId === e.id) { if (confirmDiscard()) setSelectedId(null); } else if (confirmDiscard()) open(e.id); };
+              return (
+              <div key={e.id} className="flex flex-col gap-3">
+                {/* Tapping the post (not a link or button in it) opens it. */}
+                <article className={`card journal-post ${selectedId === e.id ? 'on' : ''}`}
+                  onClick={(ev) => { if (!(ev.target as HTMLElement).closest('a, button, [role="menu"]')) toggle(); }}>
+                  <header className="flex items-center gap-3">
+                    <Avatar id={e.author_id} name={displayName(e.author)} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <b>{displayName(e.author)}{mine ? ' (you)' : ''}</b>
+                      <small className="text-muted">{postedWhen(e.created_at, e.entry_date)}</small>
+                    </span>
+                    <span className={`chip-status gap-1 ${tag.cls}`}><Icon name={tag.icon} size={16} />{tag.text}</span>
+                    <Menu label={`More for ${entryName(e)}`} buttonClass="icon-btn" button={<Icon name="more_vert" />}>
+                      {(close) => (
+                        <>
+                          <MenuItem onSelect={() => { close(); toggle(); }}>{selectedId === e.id ? 'Close' : mine ? 'Edit' : 'Open'}</MenuItem>
+                          {(mine || (isAdmin && e.visibility === 'public')) && <MenuItem danger onSelect={() => { close(); void removeEntry(e); }}>Delete</MenuItem>}
+                        </>
+                      )}
+                    </Menu>
+                  </header>
+                  {e.title && <h3 className="m-0 text-lg font-semibold">{e.title}</h3>}
+                  <div className="journal-body"><JournalText html={e.body} projectId={projectId} mentionables={mentionables} /></div>
+                  {e.tag_ids.length > 0 && <p className="m-0 text-sm text-muted">{e.tag_ids.map((id) => tagName.get(id)).filter(Boolean).join(', ')}</p>}
+                  <MentionChips html={e.body} projectId={projectId} mentionables={mentionables} />
+                </article>
+                {selected?.id === e.id && (
+                  <EntryPanel key={selected.id} entry={selected} me={me} isAdmin={isAdmin} companyId={project.company_id} projectId={projectId}
+                    people={people} tags={tags} mentionables={mentionables} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />
+                )}
+              </div>
+              );
+            })}
+            <FeedMore sentinel={feed.sentinel} hasMore={feed.hasMore} onMore={feed.more} shown={feed.count} total={shown.length} />
+          </div>
+        )}
+        {(view === 'table' || fs.full) && (
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
+            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; quick.onReady(g); }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
               on={{
+                filterChanged: quick.onFilterChanged,
                 cellValueChanged: saveCell,
                 selectionChanged: (r: EntryRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
               }} />
@@ -301,17 +421,18 @@ export function ProjectJournal() {
           </FullScreenTable>
           {selected && !fs.full && (
             <EntryPanel key={selected.id} entry={selected} me={me} isAdmin={isAdmin} companyId={project.company_id} projectId={projectId}
-              people={people} tags={tags} mentionables={mentionables} run={run} onDeleted={() => setSelectedId(null)} />
+              people={people} tags={tags} mentionables={mentionables} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />
           )}
         </div>
+        )}
       </Section>
     </div>
   );
 }
 
-function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags, mentionables, run, onDeleted }: {
+function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags, mentionables, run, onDeleted, onClose }: {
   entry: JournalEntry; me: string; isAdmin: boolean; companyId: string; projectId: string; people: Person[]; tags: TaskTag[];
-  mentionables: Mentionable[] | null; run: Run; onDeleted: () => void;
+  mentionables: Mentionable[] | null; run: Run; onDeleted: () => void; onClose: () => void;
 }) {
   const mine = e.author_id === me;
   const name = entryName(e);
@@ -320,18 +441,53 @@ function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags,
     if (window.confirm(`Delete "${name}"? This can't be undone.`) && await run(() => api.deleteJournalEntry(e.id), 'Deleted the entry.')) onDeleted();
   }
   return (
-    <aside data-pin-scope data-form-for={e.id} data-form-label={name} className="card gap-2">
-      <h3 className="break-words">{name}</h3>
+    <aside data-pin-scope data-form-for={e.id} data-form-label={name} className="item-form">
+      <div className="item-form-head">
+        <Avatar id={e.author_id} name={displayName(e.author)} className="avatar-lg" />
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 break-words text-xl font-semibold">{name}</h3>
+          <p className="m-0 text-sm text-muted">{displayName(e.author)}{mine ? ' (you)' : ''} · {postedWhen(e.created_at, e.entry_date)}</p>
+          <span className={`chip-status mt-1 gap-1 ${visTag(e, me).cls}`}><Icon name={visTag(e, me).icon} size={16} />{visTag(e, me).text}</span>
+        </div>
+        <FormClose onClose={onClose} />
+      </div>
       {mine
-        ? <EntryForm entry={e} projectId={projectId} companyId={companyId} people={people} tags={tags} mentionables={mentionables} run={run} />
-        : <EntryView entry={e} projectId={projectId} people={people} tags={tags} mentionables={mentionables} />}
-      {isAdmin && e.visibility === 'public' && <ItemHistory companyId={companyId} kind="journal_entries" id={e.id} refresh={e.updated_at} />}
-      {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete entry</button>}
+        ? <EntryForm entry={e} projectId={projectId} companyId={companyId} people={people} tags={tags} mentionables={mentionables} run={run}
+          after={<>
+            {isAdmin && e.visibility === 'public' && <ItemHistory companyId={companyId} kind="journal_entries" id={e.id} refresh={e.updated_at} />}
+            {canDelete && <button type="button" className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete entry</button>}
+          </>} />
+        : (
+          <div className="flex flex-col gap-2 p-4 sm:px-6">
+            <EntryView entry={e} projectId={projectId} people={people} tags={tags} mentionables={mentionables} />
+            {isAdmin && e.visibility === 'public' && <ItemHistory companyId={companyId} kind="journal_entries" id={e.id} refresh={e.updated_at} />}
+            {canDelete && <button type="button" className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete entry</button>}
+          </div>
+        )}
     </aside>
   );
 }
 
 /** The items an entry mentions, each linking to its page. */
+
+/** What an entry mentions, as small link chips under a post in the feed. */
+function MentionChips({ html, projectId, mentionables }: { html: string; projectId: string; mentionables: Mentionable[] | null }) {
+  const byKey = new Map((mentionables ?? []).map((m) => [m.key, m]));
+  const list = mentionsIn(html).filter((m) => m.kind !== 'person' && byKey.has(m.key));
+  if (!list.length) return <span />;
+  return (
+    <span className="flex flex-wrap gap-2">
+      {list.map((m) => {
+        const to = mentionPath(projectId, m.kind, m.id);
+        const label = byKey.get(m.key)!.label;
+        // Short, like the design: "Scene 5", "Day 2", "Hollow Creek Trailhead"; the full name is the tooltip.
+        const short = m.kind === 'scene' ? label.split(':')[0] : m.kind === 'shoot_day' ? label.split(',')[0] : label;
+        return to ? <Link key={m.key} to={to} className="chip no-underline" title={`Open ${mentionName(m.kind, label)}`}><Icon name="link" size={16} />{short}</Link> : null;
+      })}
+    </span>
+  );
+}
+
 function MentionList({ html, projectId, mentionables }: { html: string; projectId: string; mentionables: Mentionable[] | null }) {
   const list = mentionsIn(html);
   const byKey = new Map((mentionables ?? []).map((m) => [m.key, m]));
@@ -383,8 +539,10 @@ function EntryView({ entry: e, projectId, people, tags, mentionables }: {
 }
 
 /** The author's form: every change is held until Save. */
-function EntryForm({ entry: e, projectId, companyId, people, tags, mentionables, run }: {
+function EntryForm({ entry: e, projectId, companyId, people, tags, mentionables, run, after }: {
   entry: JournalEntry; projectId: string; companyId: string; people: Person[]; tags: TaskTag[]; mentionables: Mentionable[] | null; run: Run;
+  /** History and Delete, under the form's sections. */
+  after?: React.ReactNode;
 }) {
   const initial = useMemo(() => ({
     entry_date: e.entry_date, title: e.title ?? '', audience: audienceOf(e) as Audience, shared: e.shared_with,
@@ -446,7 +604,8 @@ function EntryForm({ entry: e, projectId, companyId, people, tags, mentionables,
   }
 
   return (
-    <form className="flex flex-col gap-2" onSubmit={save}>
+    <form className="flex flex-col" onSubmit={save}>
+      <div className="flex flex-col gap-2 p-4 sm:px-6">
       <Section id="project.journal.entry" title="Entry" level="h4">
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] md:gap-x-4">
@@ -487,12 +646,14 @@ function EntryForm({ entry: e, projectId, companyId, people, tags, mentionables,
       <Section id="project.journal.tags" title="Tags" level="h4" summary={draft.tags.length || undefined}>
         <TagPicker tags={tags} selected={draft.tags} onChange={(ids) => set('tags', ids)} onCreate={createTag} listLabel="Tags on this entry" />
       </Section>
-      <div className="flex gap-2">
-        <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save entry</button>
-        <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
-      </div>
-      {changed && <p className="hint">Unsaved changes.</p>}
       <p className="hint">Added {tableDate(e.created_at)}{e.updated_at !== e.created_at ? `, last changed ${tableDate(e.updated_at)}` : ''}.</p>
+      {after}
+      </div>
+      <div className="item-form-foot">
+        <button type="button" className="btn-link inline-flex min-h-11 items-center gap-1.5 px-3" disabled={!changed} onClick={() => setDraft(initial)}><Icon name="undo" size={20} />Undo changes</button>
+        {changed && <span className="hint">Unsaved changes</span>}
+        <button type="submit" className="btn ml-auto !w-auto" disabled={!changed} data-pin="2"><Icon name="check" size={20} />Save</button>
+      </div>
     </form>
   );
 }

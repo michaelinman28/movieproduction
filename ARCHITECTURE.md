@@ -288,6 +288,21 @@ day to day.
   call and remembered on the device. Migration `20261126060000_call_sheet_cast_view.sql`.
   A column added to `shoot_days` later needs `select public.hide_share_token();` again.
 
+### Pages added with the Material design
+
+- **Breakdown sheets** (`/projects/:id/breakdown`, `ProjectBreakdown.tsx`): one scene's sheet on screen at a time (`?scene=`), from `readBreakdownData` in `BreakdownSheets.tsx`; it belongs to the Script page in the nav (`also`).
+- **Shoot day page** (`/projects/:id/shoot-day/:dayId`, `ShootDayPage` in `ProjectShootDays.tsx`, `itemPath.shootDayPage`): the day's form parts on their own page; Edit day links go there. The call sheet stays at `/shoot-days/:dayId`.
+- **Script reader** (`ScriptReader.tsx`): a chip bar (`barStart` from the page: drafts and compare), a scene list column, the paper and a sticky side column (`sideTop`, Suggestions, the scene's breakdown, `sideBottom`); columns follow the reader's own width (ResizeObserver). `ScriptCompare.tsx` draws the redline of two drafts (word-level LCS) in place of the paper.
+- **Budget pages**: the version chip and Version actions sit in the page heading (portal into `PageHead.actionsSlot`); the version's form opens only from the chip's menu. The cost report adds KPI tiles and per-section bars from `costReport()`'s subtotal rows.
+
+### Stripboard, phases and the map
+
+- **Stripboard** (`ProjectStripboard.tsx`, Shoot area): every shoot day's scenes as coloured strips (INT/EXT and day/night colours, `StripLegend` in `DayVisuals.tsx`) under a banner per day, plus a Not scheduled pile (not omitted or shot). Drag a strip, or use its ⋮ menu (Move up/down, Move to Day N, Take off the schedule); it writes the same `shoot_day_items` as a day's Schedule (`GET /projects/{id}/shoot-day-items` loads them all at once). The Call sheet tab (`CallSheetLatest.tsx`) opens the next (or last) day's call sheet.
+- **Project phases** (`project_phases`, audited) draw the Overview's phase timeline; **call reminders** feed the Up next card's confirmations (`OverviewTop.tsx`).
+- **Location map**: `location_places` caches each location's address as latitude and longitude (looked up by the API from OpenStreetMap Nominatim, Open-Meteo as fallback, at most 4 per call; `GET /projects/{id}/location-places`); `LocationMap.tsx` draws the pins on a drawn map, no outside map tiles. Not audited (a cache).
+- **Alert choices**: `profiles.alert_mutes` lists the alert groups a person turned off on Your profile; a trigger skips those alerts.
+- Every database and API change made for the redesign is listed in `docs/changes-for-other-uis.md`.
+
 ### Journal
 
 - **Page:** `/projects/:id/journal` (`src/pages/project/ProjectJournal.tsx`). A lattice-grid table (Date, Title, Who sees it, Shared with, Written by, Tags, Mentions, Text) with **All / Mine / Shared with me / Everyone on the project** buttons, and the entry's form under it. The author gets the editable form (held until Save); anyone else gets a read-only view. The Overview shows the latest 5.
@@ -644,18 +659,35 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   styles. Add `sm:` (640px), `md:` (768px) and `lg:` (1024px) only to adapt
   for bigger screens. For example, `flex flex-col gap-3 md:flex-row` stacks on a
   phone and sits side by side on a laptop.
-- **Project pages have a left nav.** A project's areas (Overview, Tasks, Scenes, Shoot days,
-  Locations, Team, Project notes, Journal) are separate pages under `/projects/:id`, framed by
-  `src/pages/project/ProjectLayout.tsx`: the project's name (smaller, without the status
-  pill, on every page but the Overview), and a nav that is a left column from `md:` up
-  (a narrow rail of icons with small names under them when minimized, and by default below
-  1024px until the person chooses) and, on phones, one button naming the area you're in
-  that opens every area in its groups (`PhoneMenu`), plus links to the company's pages. The layout loads the project, team, roles and
-  locations once and hands them to each page (`useProject()`).
+- **App shell (Material 3).** Every signed-in page sits in `src/components/shell/AppShell.tsx`:
+  a top app bar (menu, project name over the page title, global search on `/`
+  (`GlobalSearch.tsx`), light/dark, Alerts bell, account menu), a row of tabs for the pages of
+  the current area, and the area nav: a bottom bar under 600px, a nav rail (with the
+  quick-add button, `QuickAdd.tsx`) from 600px and the full drawer from 1100px (collapsible,
+  kept per device). Tailwind has two extra breakpoints for it, `rail:` (600px) and `nav:`
+  (1100px). A project has five areas: Overview; Plan (Tasks, Team, Journal, Project notes,
+  Activity); Story (Script, Scenes, Characters, Elements, Breakdown sheets); Shoot
+  (Stripboard, Shoot days, Call sheet, Locations); Money (Budget, Spending, Money in, Cost
+  report). The company has its own (projects, people, roles, vendors, task settings,
+  activity). All of it, with the menu counts (`GET /projects/{id}/counts`), is defined in
+  `src/lib/shellNav.ts`; the account pages (Your profile, Alerts) keep the last project's
+  menu. `ProjectLayout.tsx` still loads the project, team, roles and locations once for
+  every page (`useProject()`) and renders the page heading: the h1, a one-line summary and
+  the page's actions (`PageHead`, `src/lib/pageHead.ts`: a page's main `Section` named like
+  the page fills them instead of showing its own heading). The main Add button of a page
+  (`data-fab`) becomes the floating action button on phones (`PageFab.tsx`).
+- **Colours, fonts and icons.** The Material 3 colour scheme is built from the green brand
+  colour as theme tokens in `src/styles.css` (light and dark). Fonts (Roboto Flex; Courier
+  Prime for script text) and icons are bundled with the app, so the Content Security Policy
+  stays closed: `src/components/Icon.tsx` draws Material Symbols from paths generated by
+  `node tools/icons.mjs` (add a name there and rerun it). View switches use `Segmented`
+  and quick filters `FilterChips` (`src/components/Segmented.tsx`).
 - **One column by default.** Forms stack vertically and buttons go full width on
-  phones. A row's form or side panel (such as a person's roles) opens under
-  its table on every screen size, so the table keeps the full width. Wide panels lay
-  their fields out in two columns from `md:`/`lg:` up.
+  phones. From 600px up a row's form or side panel (such as a person's roles) opens under
+  its table, so the table keeps the full width; wide panels lay their fields out in two
+  columns from `md:`/`lg:` up. Under 600px the same panel (`aside[data-form-for]`) opens as
+  a full-screen sheet under the top bar and the pinned title bar (‹ name ›, Save, ×) and
+  scrolls on its own (`--header-h` is set by `AppShell`).
 - **Touch-friendly.** Buttons, checkboxes and links have tap targets of at least
   44px. Nothing depends on hover.
 - **No sideways page scrolling.** The page fits a 360px-wide screen. Wide data

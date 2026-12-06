@@ -157,6 +157,18 @@ shootDays.openapi(createRoute({
 // ---- The day's schedule -----------------------------------------------------
 
 shootDays.openapi(createRoute({
+  method: 'get', path: '/projects/{id}/shoot-day-items', tags, security: secured,
+  summary: "Every shoot day's schedule in the project, in order (for the Stripboard)",
+  description: 'Scenes, meal breaks, company moves and notes on every day, by day and then by their order on the day.',
+  request: { params: IdParam },
+  responses: { 200: ok(z.array(ShootDayItem)), 401: errors[401] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const rows = must<Row[]>(await db.from('shoot_day_items').select('*').eq('project_id', c.req.valid('param').id).order('shoot_day_id').order('sort_order'));
+  return send(c, rows, 200);
+});
+
+shootDays.openapi(createRoute({
   method: 'post', path: '/shoot-days/{id}/items', tags, security: secured,
   summary: 'Add a scene, meal break, company move or note to the end of the day',
   request: { params: IdParam, ...body(ShootDayItemInput) },
@@ -315,6 +327,19 @@ shootDays.openapi(createRoute({
   const r = await db.rpc('publish_call_sheet', { day: id });
   if (r.error) fail(r.error);
   return send(c, await oneDay(db, id), 200);
+});
+
+shootDays.openapi(createRoute({
+  method: 'post', path: '/shoot-days/{id}/remind', tags: sheetTags, security: secured,
+  summary: "Remind everyone called that day who hasn't confirmed the latest call sheet",
+  description: 'Each gets an alert (and an email, if they have alert emails on) that opens the day. Returns how many were reminded.',
+  request: { params: IdParam },
+  responses: { 200: ok(z.object({ reminded: z.number().int() })), 400: errors[400], 401: errors[401], 403: errors[403] },
+}), async (c) => {
+  const { db } = await authed(c);
+  const r = await db.rpc('remind_unconfirmed', { day: c.req.valid('param').id });
+  if (r.error) fail(r.error);
+  return send(c, { reminded: Number(r.data ?? 0) }, 200);
 });
 
 shootDays.openapi(createRoute({

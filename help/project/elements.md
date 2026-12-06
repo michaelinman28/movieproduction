@@ -10,10 +10,15 @@ Elements are the things a scene needs: props, wardrobe, hair and makeup, set dre
 ## Add an element
 
 1. Open **Elements** in the project's menu.
-2. Type the name and tap **Add element**.
-3. Fill in the form and tap **Save element**.
+2. Tap the floating **New element** button at the bottom right. A blank **New element** form opens.
+3. The form has every box an element has: name, category, status, quantity, owner, character, location, description, notes, and its scenes with a note for each. Fill in what you know and tap **Create element** (**Cancel** or **×** closes it without adding anything).
+4. Its form stays open with more about it. After any change, tap **Save** at the bottom of the form (or **Undo changes**).
 
 You can also add one by name from a scene's form.
+
+Elements opens as **Cards** each time you come to it, grouped under each category with its colour: each card shows the element's name, scenes, character, status, how many are needed and its owner. Tap a card to open its form. Tap **Table** (at the top right, beside the page title) for the table, where you change elements in place and can use Full screen.
+
+The chips above the cards and the table (**All**, **Props**, **Wardrobe**…) show one category at a time, with its color dot and how many elements each has. In the table each sets its **Category** filter, which you can change under its header; the table is grouped by category, and a group's arrow folds it.
 
 ## Full screen
 
@@ -44,7 +49,7 @@ The call sheet lists the elements of the day's scenes by category, and each scen
 
 ## Element categories
 
-The company has 12 starter categories. Company admins add, rename and delete them in the **Element categories** section at the bottom of the page. Deleting a category keeps its elements.
+The company has 12 starter categories. Company admins tap **Setup** at the top right of Elements to open **Element setup**, and add, rename and delete them there. Deleting a category keeps its elements.
 
 When script import is on for the company and the project, each category has a color, used for its highlights on the [Script](/help/project/script#highlight-the-script) page. With script import off, the colors are hidden. They start with the usual breakdown colors: Props violet, Wardrobe amber, Hair & makeup rose, Set dressing brown, Vehicles pink, Animals lime, SFX blue, VFX cyan, Stunts orange, Extras green, Sound/music mustard and Special equipment slate. To change one, tap its **Color** in the table and pick another, or select the category and pick a color under **Highlight color on the Script page**, then tap **Save category**.
 

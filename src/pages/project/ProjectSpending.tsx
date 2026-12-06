@@ -1,3 +1,5 @@
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
+import { Icon } from '../../components/Icon';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
@@ -16,9 +18,9 @@ import { RoomLine } from '../../components/budget/RoomLine';
 import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PettyCashFloat, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
-import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
+import { NONE, displayName, errorText, labelOf, longDate, shortDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { DETAILS_ICON, FULL_ICON, MONEY_FULL_KEY, PLUS_ICON, PO_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
+import { FULL_ICON, MONEY_FULL_KEY, PLUS_ICON, PO_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
@@ -28,6 +30,8 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
 import { PettyCash } from '../../components/budget/PettyCash';
 import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
+import { Segmented } from '../../components/Segmented';
+import { CardsOrTable, MoneyCards } from '../../components/budget/MoneyCards';
 import type { PickChoice } from '../../components/PickManyMenu';
 import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, roomLong, statusPill, today, useBudgetRoom, type BudgetRoom, type Room } from '../../lib/spending';
 
@@ -101,8 +105,6 @@ export function ProjectSpending() {
   const [data, setData] = useState<Spending | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const allowed = showSpending(project);
@@ -187,6 +189,21 @@ export function ProjectSpending() {
   // The purchase orders' own full screen: only one table is full screen at a time.
   const poFull = useFullScreen(PO_FULL_KEY, 'pofull', 'project.spending.pos');
   useEffect(() => { if (full && poFull.full) poFull.setFull(false); }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Expenses, POs or Petty cash (Material segmented buttons): one shows at a time; the others
+  // stay in the page (hidden) so a link can open one of their rows, which switches to it.
+  type Part = 'expenses' | 'pos' | 'petty';
+  const partFor = (q: URLSearchParams): Part | null => (q.has('po') || q.has('pofull') && q.get('pofull') === '1' || q.has('committed') ? 'pos' : q.has('float') ? 'petty' : q.has('open') || q.has('actual') || q.has('account') || q.has('forpo') || q.has('forfloat') || q.get('full') === '1' ? 'expenses' : null);
+  const [part, setPartState] = useState<Part>(() => partFor(params) ?? (() => { try { const v = sessionStorage.getItem('mp-spend-part'); return v === 'pos' || v === 'petty' ? v : 'expenses'; } catch { return 'expenses'; } })());
+  const setPart = (v: Part) => { setPartState(v); try { sessionStorage.setItem('mp-spend-part', v); } catch { /* storage unavailable */ } };
+  useEffect(() => { const p = partFor(params); if (p) setPart(p); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (poFull.full) setPart('pos'); }, [poFull.full]);
+  useEffect(() => { if (full) setPart('expenses'); }, [full]);
+  // Cards (newest first, loading more as you scroll) or Table: Cards every visit, except when a
+  // link filters the table (a budget row's Actual, an account), which needs the table.
+  const wantsTable = (q: URLSearchParams) => q.has('actual') || q.has('account') || q.get('full') === '1';
+  const [view, setView] = useState<'cards' | 'table'>(() => (wantsTable(params) ? 'table' : 'cards'));
+  useEffect(() => { if (wantsTable(params)) setView('table'); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cardsView = view === 'cards' && !full;
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
@@ -279,42 +296,28 @@ export function ProjectSpending() {
       (r && roomRef.current ? roomLong(r, roomRef.current.fmt) : '');
     return {
       rowId: (r: ExpenseRow) => r.id,
-      toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search expenses', groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: [
         ...(full && canAdd ? [{ label: 'Add expense', title: 'Add an expense as a new row, then type its details in the table', className: 'budget-fs fs-add', html: `${PLUS_ICON}<span class="fs-add-label">Add expense</span>`, onClick: () => addRef.current() }] : []),
         { label: 'Refresh', title: 'Refresh: load the latest expenses, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
-      // As on the Budget page, tapping a row doesn't open its form: the Details icon at its left
-      // does (full screen has no forms, so a trash can there deletes the row instead).
+      // Tapping a row opens its form below; full screen has no forms, so a trash can there
+      // deletes the row instead.
       selection: null,
       totalsRow: true, totalsLabel: 'Total (not counting rejected)',
       emptyMessage: 'No expenses yet',
       columns: [
-        full ? {
+        ...(full ? [{
           field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete an expense',
           render: ({ data: r }: { data: ExpenseRow }) => (r && (isManager || (r.canChange && r.status === 'Submitted'))
             ? `<button type="button" class="budget-icon budget-icon-danger" data-expense-delete="${gridEsc(r.id)}" title="Delete this expense" aria-label="Delete ${gridEsc(r.description)}">${TRASH_ICON}</button>` : ''),
-        } : {
-          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open an expense\'s details below the table',
-          render: ({ data: r }: { data: ExpenseRow }) => (r
-            ? `<button type="button" class="budget-icon" data-expense-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.description)}">${DETAILS_ICON}</button>` : ''),
-        },
+        }] : []),
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: ExpenseRow) => r.canChange, sort: 'desc' },
-        {
-          field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
-          // Flags a possible duplicate (same date, amount and paid to as another).
-          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.dup
-            ? `<span class="expense-dup" title="Possible duplicate: another expense has the same date, amount and paid to">⚠</span> ${gridEsc(value)}` : gridEsc(value)),
-        },
-        {
-          field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
-          editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
-        },
         // Paid to, Account and Budget line pick from long lists, so each opens a list with a search box.
         {
-          field: 'paidTo', header: 'Paid to', width: 180,
+          field: 'paidTo', header: 'Paid to', width: 180, cellClass: 'font-semibold',
           pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => paidToChoices, selected: (r: ExpenseRow) => [r.paidToId] },
           // Someone on the team links to them on the Team page.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
@@ -325,6 +328,12 @@ export function ProjectSpending() {
             if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },
+        },
+        {
+          field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
+          // Flags a possible duplicate (same date, amount and paid to as another).
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.dup
+            ? `<span class="expense-dup" title="Possible duplicate: another expense has the same date, amount and paid to">⚠</span> ${gridEsc(value)}` : gridEsc(value)),
         },
         {
           field: 'account', header: 'Account', width: 200,
@@ -354,6 +363,10 @@ export function ProjectSpending() {
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },
           headerTooltip: 'Optional: the line in the account\'s budget it pays for, which then shows its own Actual',
+        },
+        {
+          field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
+          editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
         },
         ...(pos.length ? [{
           field: 'po', header: 'PO', width: 110,
@@ -442,19 +455,13 @@ export function ProjectSpending() {
   }
   useOpenFromLink((id) => expenses.some((x) => x.id === id), open);
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const d = description.trim();
-    if (!d || !confirmDiscard()) return;
-    const n = amount.trim() ? parseMoney(amount) : 0;
-    if (n == null || Number.isNaN(n)) { setError('Type the amount as a number, like 42.50.'); return; }
-    let id = '';
-    if (await run(async () => { id = (await api.createExpense(projectId, { description: d, amount: n, spent_on: today() })).id; },
-      `Added ${d}. Add who was paid and the account in the form below the table.`)) {
-      setDescription('');
-      setAmount('');
-      open(id);
-    }
+  // Add expense opens the blank expense form (no boxes above the table); Save expense creates it.
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    setSelectedId(null);
+    setStart({ account_id: '', line_key: '', description: '', paid_to: '', left: null, name: '', onLine: false, po_id: '', float_id: '' });
+    setStartN((n) => n + 1);
+    window.setTimeout(() => scrollToForm('new-expense'), 60);
   }
 
   // Full screen adds a row and starts typing its description in the table; one started
@@ -495,7 +502,7 @@ export function ProjectSpending() {
     if (!e || !window.confirm(`Delete the expense ${e.description}?`)) return;
     if (await run(() => api.deleteExpense(id), `Deleted ${e.description}.`) && selectedId === id) setSelectedId(null);
   }
-  // A row's Details icon opens its form below (again: brings it into view); Close goes back to the row.
+  // Tapping a row opens its form below; × goes back to the row.
   function openDetails(id: string) {
     if (id === selectedId) { scrollToForm(id); return; }
     if (!confirmDiscard()) return;
@@ -511,13 +518,6 @@ export function ProjectSpending() {
     setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   }
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
-    const openBtn = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-open]');
-    if (openBtn && ev.button === 0) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      openDetails(openBtn.dataset.expenseOpen!);
-      return;
-    }
     const del = (ev.target as HTMLElement).closest<HTMLElement>('[data-expense-delete]');
     if (!del || ev.button !== 0) return;
     ev.preventDefault();
@@ -526,7 +526,8 @@ export function ProjectSpending() {
   }
   /** Show just the expenses with no account (Account filtered to blank). */
   function showUncoded() {
-    grid?.setFilterModel({ account: { type: 'set', values: ['(Blanks)'] } });
+    setView('table');
+    window.setTimeout(() => gridNow.current?.setFilterModel({ account: { type: 'set', values: ['(Blanks)'] } }), 50);
   }
   function enterFull() {
     if (!confirmDiscard()) return;
@@ -542,12 +543,18 @@ export function ProjectSpending() {
   if (!data) return error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>;
 
   const selected = expenses.find((x) => x.id === selectedId) ?? null;
+  const cardRows = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const waiting = expenses.filter((x) => x.status === 'submitted').length;
   const counted = expenses.filter((x) => x.status === 'approved' || x.status === 'paid').reduce((s, x) => s + Number(x.amount), 0);
   const summary = expenses.length
     ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}, ${money(counted)} approved${waiting ? `, ${waiting} waiting` : ''}`
     : undefined;
   const mineOnly = level === 'submitter';
+  const pageSummary = mineOnly ? summary : [
+    `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}`, `${money(counted)} approved`,
+    ...(waiting ? [`${waiting} waiting`] : []), `${pos.length} purchase order${pos.length === 1 ? '' : 's'}`,
+    ...(floats.length ? [`${floats.length} petty cash float${floats.length === 1 ? '' : 's'}`] : []),
+  ].join(' · ');
   const uncodedNote = uncoded > 0 && !mineOnly && (
     <p className={`hint ${full ? '' : 'mb-2'}`}>
       {uncoded === 1 ? '1 expense needs an account' : `${uncoded} expenses need an account`}, so {uncoded === 1 ? 'it isn\'t' : 'they aren\'t'} in any Actual on the budget yet.{' '}
@@ -556,8 +563,13 @@ export function ProjectSpending() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary}>
+    <Section id="project.spending" title="Spending" summary={pageSummary} bodyClassName="flex flex-col gap-4"
+      actions={!mineOnly && !full && !poFull.full && (
+        <Segmented label="Show" value={part} onChange={setPart}
+          options={[{ value: 'expenses', label: 'Expenses' }, { value: 'pos', label: 'POs' }, { value: 'petty', label: 'Petty cash' }]} />
+      )}>
+      <div hidden={!mineOnly && part !== 'expenses'} className="contents">
+      <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary} headless={!mineOnly}>
         <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
           aria-modal={full || undefined} aria-label={full ? 'Expenses, full screen' : undefined}>
         {full && (
@@ -572,15 +584,9 @@ export function ProjectSpending() {
           </div>
         )}
         {canAdd && !full && (
-          <form className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
-            <label className="label">What was it for?
-              <input className="field" placeholder="e.g. Gas for the grip truck" value={description} maxLength={200} required onChange={(e) => setDescription(e.target.value)} />
-            </label>
-            <label className="label">Amount
-              <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
-            <button type="submit" className="btn" data-pin>Add expense</button>
-          </form>
+          <div className="mb-2 flex justify-end">
+            <button type="button" className="btn gap-2 sm:w-auto" data-pin data-fab="New expense" onClick={startAdd}><Icon name="add" size={18} />New expense</button>
+          </div>
         )}
         {!full && error && <p className="error">{error}</p>}
         {!full && notice && <p className="notice">{notice}</p>}
@@ -590,17 +596,33 @@ export function ProjectSpending() {
           <EmptyStart title={mineOnly ? "You haven't added any expenses" : 'No expenses yet'} help="project/spending" helpLabel="How spending works">
             {canAdd ? <>
               <p>Every receipt and bill for the project, each coded to a budget account so the budget's Actual keeps itself up to date.</p>
-              <p>Type what it was for and the amount above, then tap Add expense and fill in the rest in its form.</p>
+              <p>Tap <strong>New expense</strong> and fill in its form.</p>
             </> : <p>Every receipt and bill for the project shows here once someone adds one.</p>}
           </EmptyStart>
         )}
-        {!full && rows.length > 0 && (
+        {!full && rows.length > 0 && <CardsOrTable label="Show expenses as" value={view} onChange={setView} />}
+        {cardsView && rows.length > 0 && (
+          <MoneyCards items={cardRows} selectedId={selectedId} onOpen={openDetails} render={(r) => (<>
+            <span className="top">
+              <span className="min-w-0 flex-1"><b>{r.description}</b><small>{[r.date && shortDate(r.date), r.paidTo].filter(Boolean).join(' · ')}</small></span>
+              <b className="shrink-0">{money(r.amount)}</b>
+            </span>
+            <span className="stats">
+              <span className={`task-pill task-pill-ex-${valueOf(EXPENSE_STATUSES, r.status) ?? 'submitted'}`}>{r.status}</span>
+              <span className="min-w-0 truncate">{r.account || 'Needs an account'}{r.po ? ` · ${r.po}` : ''}{r.float ? ` · ${r.float}` : ''}</span>
+            </span>
+          </>)} />
+        )}
+        {!full && !cardsView && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
-            Tap the Details icon at the left of an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
+            Tap an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
-        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
-          onClick={(e) => { if ((e.target as HTMLElement).closest('[data-expense-delete], [data-expense-open]')) e.preventDefault(); }}>
+        <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : cardsView ? 'hidden' : ''} onMouseDownCapture={onTableDown}
+          onPointerUp={(e) => { if (!full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('[data-expense-delete]')) { e.preventDefault(); return; }
+          }}>
           <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
@@ -623,24 +645,29 @@ export function ProjectSpending() {
           </div>
         )}
       </Section>
+      </div>
       {/* Always there (behind the expenses' full screen too), so a PO link can open it. */}
+      <div hidden={!mineOnly && part !== 'pos'} className="contents">
       {(
         <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
           lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget} room={room}
-          fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
+          headless={!mineOnly} fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
       )}
-      <PettyCash projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
+      </div>
+      <div hidden={!mineOnly && part !== 'petty'} className="contents">
+      <PettyCash headless={!mineOnly} projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
         people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} reload={load}
         onEnterFull={() => { setFull(false); poFull.setFull(false); }}
         messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>} />
+      </div>
       {!mineOnly && (
         <p className="hint">
           Approved and paid expenses add to each account's Actual on the <Link to={`/projects/${projectId}/budget`}>Budget</Link> page.
           Who gets paid is kept on the company's <Link to={`/companies/${project.company_id}/vendors`}>Vendors</Link> page.
         </p>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -764,7 +791,7 @@ function ExpensePanel({ expense: ex, accounts, lineChoices, vendors, people, nam
   return (
     <aside data-pin-scope data-form-for={ex.id} data-form-label={isNew ? 'New expense' : ex.description} className="card gap-2">
       <FormTitle onClose={() => (isNew ? (!changed || window.confirm('Drop this new expense? It hasn\'t been saved.')) && onDeleted() : onClose?.())}>{isNew ? 'New expense' : ex.description}</FormTitle>
-      {start && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
+      {start && start.name && <p className="hint">Filled in from {start.name}{start.po_id || start.float_id ? '' : ' on the budget'}. Type the amount and anything else you know; nothing is saved until you tap <strong>Save expense</strong>.</p>}
       {!isNew && <p className="hint">
         {money(Number(ex.amount))}, {labelOf(EXPENSE_STATUSES, ex.status).toLowerCase()}.
         {ex.submitted_by && ` Added by ${nameOf.get(ex.submitted_by) ?? 'someone who left the project'}.`}

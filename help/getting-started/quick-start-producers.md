@@ -26,7 +26,7 @@ You're the company's first admin. Admins add people, create projects and manage 
 
 1. On the company page, under **Projects**, type the project's name and tap **Create project**.
 2. The project opens on its **Overview**. Fill in the logline, status and dates, and tap **Save**.
-3. Open **Team** in the project's menu, choose each person, and tap **Assign to project**.
+3. Open **Team** in the project's menu, tap the floating **Add people** button, pick each person, and tap **Add to project**.
 
 ## 4. Break down the script
 
@@ -37,14 +37,14 @@ You're the company's first admin. Admins add people, create projects and manage 
 
 ## 5. Plan tasks
 
-On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates and the person responsible. Use the **Show** menu to see them as a calendar, a Gantt chart, an overdue list or grouped by person.
+On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates and the person responsible. Use **Table**, **Calendar** and **Gantt** to see them as a list, a calendar or a Gantt chart, and **Group by** for an overdue list or grouped by person.
 
 ## 6. Schedule a shoot day and send the call sheet
 
-1. On **Shoot days**, pick a date and tap **Add shoot day**.
+1. On **Shoot days**, tap **New shoot day**, pick the date and tap **Create shoot day**.
 2. In the day's form, fill in **Details** (times and locations), tap **Look up weather, sunrise and sunset**, and tap **Save day**.
 3. Under **Schedule**, add the day's scenes in order, plus meal breaks and company moves.
-4. Under **Who's called**, add people one by one, or tap **Call everyone**. Give each person a call time.
+4. Under **Calls**, add people one by one, or tap **Call everyone**. Give each person a call time.
 5. Tap **Open call sheet**, check it, and tap **Send version 1**.
 6. People called get their own link by email as you send it. To send it again, tap **Email everyone again**, or send one person their link under **Send and share**, **Personal links**.
 
@@ -54,8 +54,8 @@ Each person's line shows Waiting, Viewed or Confirmed, so you can see who still 
 
 If your company keeps its budgets here:
 
-1. A company admin ticks **Use budgeting** in the company's **Edit company** form, then in the project's **Edit project** form.
-2. Open **Budget** (under **Money** in the project's menu), pick a template and tap **Start budget**, then fill in its categories, accounts and lines. Choose who can see it under **Who can see the budget**.
+1. A company admin ticks **Use budgeting** in the company's **Edit company** form, then turns on **Budget and spending** in the project's **Edit project** form.
+2. Open **Budget** (under **Money**), pick a template and tap **Start budget**, then fill in its categories, accounts and lines. Choose who can see it under **Who can see the budget**.
 3. Log expenses and purchase orders on **Spending**, and funding sources and their payments on **Money in**.
 4. Follow the **Cost report** on the Budget page. Budget managers get an alert when an account reaches 80% or 100% of its budget.
 

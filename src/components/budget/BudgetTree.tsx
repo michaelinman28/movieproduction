@@ -1,3 +1,4 @@
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import type React from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -14,7 +15,7 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { DETAILS_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
+import { DOWNLOAD_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, UPLOAD_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
@@ -156,6 +157,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const mentionRef = useRef(mentionables);
   mentionRef.current = mentionables;
   const fileRef = useRef<HTMLInputElement>(null);
+  const exportRef = useRef<() => void>(() => undefined);
   const tableRef = useRef<HTMLDivElement>(null);
   // Whatever was selected stays selected across full screen (see useKeepSelection).
   useKeepSelection(full, tableRef, { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } });
@@ -364,7 +366,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       // The drag grip sits at the start of the name, lined up on every row.
       // Details (opens the row's form below) and + (add or delete rows) sit as icons at the right of
       // the name. Full screen has no forms, so only + shows there.
-      treeCellEnd: (d: TreeRow) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-icon" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
+      treeCellEnd: (d: TreeRow) => `<span class="budget-row-actions">${
         canAdd(d) ? `<button type="button" class="budget-icon" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">${PLUS_ICON}</button>` : ''}</span>`,
       treeCellStart: (d: TreeRow) => (canMove(d) ? `<button type="button" class="budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''),
       // The name filter is a dropdown of categories and accounts (in budget order); picking one
@@ -384,16 +386,19 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       totalsLabel: hasMarkups ? 'Total before markups' : 'Total',
       // The tree column is the row's name and edits it (a local lattice-grid option).
       treeColumnField: 'name',
-      groupColumnWidth: window.innerWidth < 640 ? 250 : 360,
+      groupColumnWidth: window.innerWidth < 640 ? 250 : 300,
       groupDefaultExpanded: detailed ? -1 : 1,
       groupPanel: false,
       readOnly: !canEdit,
-      toolbar: { quickFilter: true, expandCollapse: true },
-      // Full screen keeps everything in the table's toolbar: Simple/Detailed in the middle,
-      // then Refresh beside Expand and Collapse. The four-corners button goes in and out of it.
-      toolbarCenter: `<div role="group" aria-label="How much detail to show" class="flex gap-1.5">${(['simple', 'detailed'] as Mode[]).map((m) =>
-        `<button type="button" data-budget-mode="${m}" aria-pressed="${mode === m}" class="lg-btn${mode === m ? ' lg-active' : ''}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>`,
+      toolbar: { quickFilter: true },
+      searchPlaceholder: 'Search accounts',
+      // The table's toolbar: Search, Simple/Detailed in the middle, then Export CSV, Import CSV,
+      // Columns, Refresh and Full screen (the four-corners button goes in and out of it).
+      toolbarCenter: `<div role="radiogroup" aria-label="How much detail to show" class="seg seg-sm">${(['simple', 'detailed'] as Mode[]).map((m) =>
+        `<button type="button" role="radio" data-budget-mode="${m}" aria-checked="${mode === m}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>`,
       toolbarButtons: [
+        { label: 'Export CSV', title: 'Export CSV: download this version as a spreadsheet', className: 'budget-fs budget-csv', html: DOWNLOAD_ICON, onClick: () => exportRef.current() },
+        ...(linesEditable ? [{ label: 'Import CSV', title: 'Import CSV: add categories, accounts and lines from a spreadsheet', className: 'budget-fs budget-csv', html: UPLOAD_ICON, onClick: () => fileRef.current?.click() }] : []),
         { label: 'Refresh', title: 'Refresh: load the latest numbers, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => void refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
@@ -405,7 +410,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           headerTooltip: 'Category and account numbers are typed. Lines are numbered from their account (23.1, 23.2) in order',
         },
         {
-          field: 'section', header: 'Section', width: 170, editor: 'select', editable: (d: TreeRow) => canEdit && d.kind === 'category',
+          field: 'section', header: 'Section', width: 170, hidden: !detailed, editor: 'select', editable: (d: TreeRow) => canEdit && d.kind === 'category',
           editorOptions: () => [...sectionsRef.current.map((s) => s.name), NO_SECTION],
           render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'category' ? (canEdit ? gridDropdown(gridEsc(value)) : gridEsc(value)) : ''),
         },
@@ -419,7 +424,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
             ? `<button type="button" class="budget-lines-chip" data-budget-lines="${gridEsc(d.id)}" title="Show its lines in Detailed">${d.lineCount} line${d.lineCount === 1 ? '' : 's'} ›</button>`
             : value == null ? '' : gridEsc(plainNumber(Number(value)))),
         },
-        { field: 'unit', header: 'Unit type', width: 105, editable: qtyEditable },
+        { field: 'unit', header: 'Unit type', width: 105, hidden: !detailed, editable: qtyEditable },
         ...(detailed ? [
           { field: 'x', header: 'X', type: 'number', width: 70, parse: parseCell, inputMode: 'text', editable: lineOnly, headerTooltip: 'Times: a multiplier on top of the amount, e.g. 2 cameras. Usually 1', format: (v: unknown) => (v == null ? '' : plainNumber(Number(v))) },
         ] : []),
@@ -438,14 +443,14 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         ] : []),
         {
           // The role a line pays for (1st Assistant Director…); Filled by reads the Team page.
-          field: 'role', header: 'Role', width: 190, editor: 'select', editable: qtyEditable,
+          field: 'role', header: 'Role', width: 190, hidden: !detailed, editor: 'select', editable: qtyEditable,
           editorOptions: () => [NO_ROLE, ...rolesRef.current.map((r) => r.name)],
           render: ({ value, data: d }: { value: string; data: TreeRow }) => (d.kind === 'line' && d.lineKind === 'detail') || (d.kind === 'account' && d.simple)
             ? (linesEditable ? gridDropdown(value ? gridEsc(value) : '<span class="text-muted">None</span>') : gridEsc(value)) : '',
         },
         {
           // Who holds the role (from the Team page). With more than one, pick who this line pays.
-          field: 'filled', header: 'Filled by', width: 190, filter: 'set', filterSplit: ',', editor: 'select',
+          field: 'filled', header: 'Filled by', width: 190, hidden: !detailed, filter: 'set', filterSplit: ',', editor: 'select',
           editable: (d: TreeRow) => qtyEditable(d) && !!d.role && (d.filledBy.length > 1 || (!!d.person && !d.person.inRole)),
           editorOptions: (d: TreeRow) => [ANYONE, ...d.filledBy.map((p) => p.name), ...(d.person && !d.person.inRole ? [d.person.name] : [])],
           getValue: (d: TreeRow) => (!d.role ? '' : d.person ? d.person.name : d.filledBy.map((p) => p.name).join(', ') || 'Unfilled'),
@@ -465,7 +470,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         },
         {
           // A vendor the line pays (a rental house, a caterer), instead of someone in a role.
-          field: 'vendor', header: 'Vendor', width: 180,
+          field: 'vendor', header: 'Vendor', width: 180, hidden: !detailed,
           getValue: (d: TreeRow) => d.vendor?.name ?? '',
           pickMany: {
             single: true, editable: qtyEditable,
@@ -507,7 +512,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           headerTooltip: 'What\'s been spent so far: typed on each account, plus approved and paid expenses. Amber when actual and committed reach the budget alerts\' warning level (80% unless changed), red at the over level',
         },
         {
-          field: 'variance', header: 'Variance', type: 'number', width: 130, format: money, totalValue: sumOf('variance'),
+          field: 'variance', header: 'Variance', type: 'number', width: 130, hidden: !detailed && hasCommitted, format: money, totalValue: sumOf('variance'),
           cellClass: ({ value }: { value: unknown }) => (Number(value) < 0 ? 'budget-over' : ''),
           headerTooltip: 'Estimate minus actual. Red means over budget',
         },
@@ -530,7 +535,21 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           },
         ] : []),
         {
-          field: 'notes', header: 'Notes', width: 220, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit),
+          // How much of the estimate is spent or promised, as a bar (amber at the warning level, red when over).
+          id: 'used', header: 'Used', width: 150, sortable: false, filter: false,
+          getValue: (d: TreeRow) => (d && d.kind !== 'line' && (d.estimate ?? 0) > 0 ? ((d.actual ?? 0) + (d.committed ?? 0)) / (d.estimate ?? 1) : null),
+          render: ({ data: d }: { data?: TreeRow }) => {
+            if (!d?.id || d.kind === 'line') return '';
+            const est = d.estimate ?? 0, used = (d.actual ?? 0) + (d.committed ?? 0);
+            if (est <= 0 && used <= 0) return '';
+            const pct = est > 0 ? Math.round((used / est) * 100) : 100;
+            const l = spendLevel(est, d.actual ?? 0, d.committed ?? 0, alertLevels.current);
+            return `<span class="used-cell ${l ?? ''}"><span class="track"><i style="width:${Math.min(100, pct)}%"></i></span><b>${pct}%</b></span>`;
+          },
+          headerTooltip: 'Actual and committed as a share of the estimate. Amber at the budget alerts\' warning level, red when over',
+        },
+        {
+          field: 'notes', header: 'Notes', width: 220, hidden: !detailed, editor: 'textarea', editable: (d: TreeRow) => (d.kind === 'line' ? linesEditable : canEdit),
           render: ({ data: d }: { data: TreeRow }) => gridNoteHtml(d.notesRaw, projectId),
         },
       ],
@@ -619,8 +638,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     }
   }
 
-  // The table is where the budget is typed, so tapping a row only selects it. A row's
-  // Details button opens its form below (and closing the form goes back to the table).
+  // Tapping a row opens its form below (and closing the form goes back to the table).
   function openDetails(id: string) {
     if (id === selectedId) { scrollToForm(id); return; }
     if (confirmDiscard()) open(id);
@@ -640,11 +658,6 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       setMenu({ id: add.dataset.budgetAdd!, rect: add.getBoundingClientRect() });
       return;
     }
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-open]');
-    if (!b || e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openDetails(b.dataset.budgetOpen!);
   }
   /** Simple: show an account's lines by switching to Detailed, with the account in view. */
   function showLines(id: string) {
@@ -981,6 +994,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   }
 
   // ---- CSV -------------------------------------------------------------------------------
+  exportRef.current = exportCsv;
   function exportCsv() {
     const csv = toCsv(budgetCsvRows({ sections, accounts: data.accounts, lines: detail.lines, totals, globalName: (id) => (id ? globalName.get(id) ?? '' : '') }));
     const safe = (s: string) => s.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, ' ') || 'Budget';
@@ -1001,12 +1015,18 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   }
 
   const selected = selectedId ? rowById.get(selectedId) ?? null : null;
-  const counts = `${data.accounts.filter((a) => !a.parent_id).length} categories, ${data.accounts.filter((a) => a.parent_id).length} accounts`;
+  // The page's summary line: the version, then its size and when alerts go off.
+  const v = detail.version, lv = alertLevels.current;
+  const counts = [
+    `${v.name}${v.is_baseline ? ' (baseline)' : ''}${v.locked ? ' · locked' : ''}`,
+    `${data.accounts.filter((a) => !a.parent_id).length} categories, ${data.accounts.filter((a) => a.parent_id).length} accounts`,
+    lv.warn != null ? `alerts at ${lv.warn}% and ${lv.over}%` : `alerts at ${lv.over}%`,
+  ].join(' · ');
 
   return (
-    <Section id="budget.detail" title="Budget detail" summary={counts} bodyClassName="flex flex-col gap-2">
+    <Section id="budget.detail" title="Budget" summary={counts} bodyClassName="flex flex-col gap-2">
       <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'flex flex-col gap-2'} role={full ? 'dialog' : undefined}
-        aria-modal={full || undefined} aria-label={full ? `Budget detail, full screen: ${detail.version.name}` : undefined}>
+        aria-modal={full || undefined} aria-label={full ? `Budget, full screen: ${detail.version.name}` : undefined}>
       <div ref={barRef} className={full ? 'flex flex-col gap-2 border-b border-line bg-surface px-3 py-2 sm:px-4' : 'contents'}>
       {/* Full screen: one slim row (the version and total, and the Columns button); Simple/Detailed,
           Refresh and leaving full screen are in the table's own toolbar. */}
@@ -1037,29 +1057,19 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         <p>Actual is what's been spent on each account so far. Variance is Estimate minus Actual, and shows red when an account is over.</p>
         {!linesEditable && canEdit && <p>This version is locked, so its lines can't change. Unlock it in Version above.</p>}
       </>}>
-        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap the Details icon by a row\'s name for its full form below.' : 'Tap the Details icon by a row\'s name to see everything about it below.'}
+        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap a row for its full form below.' : 'Tap a row to see everything about it below.'}
       </TableHint>}
-      {/* Above the table: Export CSV, Import CSV and the Columns button (in full screen, Columns is in the top row). */}
-      {!full && (
-        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-          <button type="button" className="btn-link text-sm" onClick={exportCsv}>Export CSV</button>
-          {linesEditable && (
-            <>
-              <button type="button" className="btn-link text-sm" onClick={() => fileRef.current?.click()}>Import CSV</button>
-              <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
-            </>
-          )}
-          <span ref={setColumnsSlot} className="shrink-0" />
-        </div>
-      )}
-      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => {
+      {/* Import CSV's file picker (its button is in the table's toolbar). */}
+      {linesEditable && <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />}
+      <div ref={(el) => { tableRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown}
+        onPointerUp={(e) => { if (!full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }} onClick={(e) => {
           const t = e.target as HTMLElement;
           const m = t.closest<HTMLElement>('[data-budget-mode]')?.dataset.budgetMode as Mode | undefined;
           if (m) { pickMode(m); return; }
-          if (t.closest('[data-budget-open],[data-budget-add]')) e.preventDefault();
+          if (t.closest('[data-budget-add]')) { e.preventDefault(); return; }
         }}>
-        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={columnsSlot} rows={rows} reveal={reveal}
+        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
           onReady={(g) => { gridRef.current = g; setGridN((n) => n + 1); }}
           on={{ cellValueChanged: onCellChanged }} />

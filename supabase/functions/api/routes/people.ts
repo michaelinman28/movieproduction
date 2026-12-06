@@ -24,6 +24,7 @@ people.openapi(createRoute({
   if (b.nickname !== undefined) patch.nickname = b.nickname || null;
   if (b.phone !== undefined) patch.phone = b.phone || null;
   if (b.email !== undefined) patch.email = b.email;
+  if (b.invited) patch.invited_at = new Date().toISOString();
   found(must(await db.from('profiles').update(patch).eq('id', id).select('id')));
   return send(c, found(must(await db.from(PEOPLE).select(profileFields).eq('id', id))), 200);
 });

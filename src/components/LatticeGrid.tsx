@@ -1,3 +1,4 @@
+import { avatarUri } from '../lib/avatar';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tableDate } from '../lib/format';
@@ -95,6 +96,11 @@ export function gridHeight(chrome: number, rows: number, max: number) {
 const MIN_GRID_HEIGHT = 240;
 
 /** React wrapper around Michael's lattice-grid library. */
+/** A person in a table cell: their avatar (or, without their id, their initials) in a small circle, then their name. */
+export const gridPersonHtml = (name: string, id?: string | null) => `<span class="cell-person">${id
+  ? `<img src="${avatarUri(id)}" alt="" aria-hidden="true">`
+  : `<i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>`}${gridEsc(name)}</span>`;
+
 export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget }: Props<Row>) {
   const pagingRef = useRef(paging);
   pagingRef.current = paging;
@@ -110,6 +116,41 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   handlersRef.current = on;
   const stateIdRef = useRef(stateId);
   stateIdRef.current = stateId;
+  // Phones: the table grows to show all its rows, so the page scrolls rather than a box inside
+  // it (Michael: scrolling inside a table is hard on a phone). Full screen keeps its own height.
+  const [fitH, setFitH] = useState<number | null>(null);
+  useEffect(() => {
+    const box = containerRef.current;
+    if (!box) return;
+    const phone = window.matchMedia('(max-width: 599px)');
+    let raf = 0;
+    const fit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const on = phone.matches && !box.closest('[aria-modal="true"]') && !box.parentElement?.closest('[data-lattice]');
+        box.classList.toggle('grid-fit', on);
+        const root = box.querySelector<HTMLElement>('.lg-root');
+        const vp = box.querySelector<HTMLElement>('.lg-viewport');
+        const canvas = box.querySelector<HTMLElement>('.lg-canvas');
+        if (!on || !root || !vp || !canvas) { setFitH(null); return; }
+        const h = Math.max(160, Math.ceil(root.offsetHeight - vp.clientHeight + canvas.offsetHeight));
+        setFitH((cur) => (cur != null && Math.abs(cur - h) < 2 ? cur : h));
+      });
+    };
+    const ro = new ResizeObserver(fit);
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(box);
+      box.querySelectorAll('.lg-root, .lg-canvas').forEach((el) => ro.observe(el));
+      fit();
+    };
+    // The table is rebuilt when its options change: watch the new one.
+    const mo = new MutationObserver((list) => { if (list.some((m) => m.target === box)) watch(); });
+    mo.observe(box, { childList: true });
+    watch();
+    phone.addEventListener('change', fit);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); phone.removeEventListener('change', fit); };
+  }, [height]);
   // The table's own columns (not the tree or tick-box columns) for the Columns button.
   const [chooser, setChooser] = useState<ChooserColumn[]>([]);
   // The open pick-many dropdown, if any.
@@ -119,6 +160,8 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   // Filters and quick search carry over when the table is rebuilt (its options change, e.g.
   // after a save reloads the page's lists), so editing a filtered table keeps it filtered.
   const keptFilters = useRef<{ model: Record<string, unknown>; quick: string } | null>(null);
+  // The Columns button's place in the table's own toolbar (Material: an icon beside Refresh).
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -136,6 +179,12 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       // a mouse keeps the compact sizes. The matching CSS is in styles.css (pointer: coarse).
       ...(touchScreen() ? TOUCH_SIZES : {}),
       ...options,
+      // One-row-selection tables pick a row by tapping it, with no tick boxes (Material);
+      // tick boxes stay where several rows can be ticked (Tasks' summaries).
+      ...(options.selection === 'single' && (options as { selectionColumn?: boolean }).selectionColumn === undefined ? { selectionColumn: false } : {}),
+      // Every table with a toolbar has a search box (Material), unless it says otherwise.
+      ...(options.toolbar && typeof options.toolbar === 'object' && (options.toolbar as { quickFilter?: boolean }).quickFilter === undefined
+        ? { toolbar: { ...(options.toolbar as object), quickFilter: true } } : {}),
       // A pick-list column (editor: 'select') filters by ticking values from a dropdown
       // list instead of typing, unless the column sets its own filter.
       // A pick-many column filters by each name in it.
@@ -148,6 +197,19 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     });
     gridRef.current = grid;
     registerGrid(containerRef.current, grid);
+    {
+      const tb = containerRef.current.querySelector<HTMLElement>('.lg-toolbar');
+      const q = tb?.querySelector<HTMLInputElement>('.lg-quick');
+      if (q) { q.placeholder = (options as { searchPlaceholder?: string }).searchPlaceholder ?? 'Search'; q.setAttribute('aria-label', 'Search the table'); }
+      if (tb) {
+        const slot = document.createElement('span');
+        slot.className = 'lg-cols-slot';
+        // Just before Refresh and Full screen, else at the end.
+        const first = tb.querySelector('.lg-btn.budget-fs:not(.fs-add)');
+        if (first) first.before(slot); else tb.append(slot);
+        setToolSlot(slot);
+      } else setToolSlot(null);
+    }
 
     // Forward events through a ref so handler changes don't rebuild the grid.
     const forwarders: Handlers = {};
@@ -465,10 +527,16 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
           <button type="button" className="btn-link text-sm" onClick={() => gridRef.current?.clearFilters()}>Clear filters</button>
         );
         if (columnsTarget) return createPortal(clear ? <div className="flex items-center gap-4">{clear}{cc}</div> : cc, columnsTarget);
+        if (toolSlot && toolSlot.isConnected) {
+          const icc = <ColumnChooser icon columns={chooser}
+            onToggle={(id, visible) => columnApi()?.setColumnVisible(id, visible)}
+            onShowAll={() => chooser.filter((c) => c.hidden).forEach((c) => columnApi()?.setColumnVisible(c.id, true))} />;
+          return <>{clear && <div className="flex items-center justify-end">{clear}</div>}{createPortal(icc, toolSlot)}</>;
+        }
         return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
       })()}
       <div ref={containerRef} data-lattice className={className}
-        style={{ height: typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height }}
+        style={{ height: fitH ?? (typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height) }}
         onMouseDownCapture={onMouseDown} onClick={onClick} />
       {paging && <ServerPager {...paging} />}
       {picker && <PickManyMenu {...picker} />}
@@ -502,9 +570,18 @@ export const gridEsc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;
 
 const appPath = (to: string) => import.meta.env.BASE_URL.replace(/\/$/, '') + to;
 
-/** Cell HTML for a link to an item's home page (see itemPath in src/lib/links.ts). */
-export const gridLinkHtml = (text: string, to: string, title?: string) =>
+/** Cell HTML for a plain text link (an action such as "+ Expense", not an item). */
+export const gridTextLink = (text: string, to: string, title?: string) =>
   `<a class="grid-link" href="${gridEsc(appPath(to))}" data-to="${gridEsc(to)}"${title ? ` title="${gridEsc(title)}"` : ''}>${gridEsc(text)}</a>`;
+
+/**
+ * Cell HTML for an item shown away from its home page (see itemPath in src/lib/links.ts):
+ * its name with the same small green open arrow as a pick-list cell's, which goes there.
+ */
+export const gridLinkHtml = (text: string, to: string, title?: string) => {
+  const t = title ?? `Open ${text}`;
+  return `<span class="cell-item">${gridEsc(text)}<a class="cell-open" href="${gridEsc(appPath(to))}" data-to="${gridEsc(to)}" title="${gridEsc(t)}" aria-label="${gridEsc(t)}">${OPEN_ICON}</a></span>`;
+};
 
 /** Cell HTML for a list of items (e.g. a day's scenes), each linking to its home page. */
 export const gridLinkList = (items: { text: string; to: string; title?: string }[]) =>

@@ -1,11 +1,18 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
+import { FormClose } from '../../components/FormTitle';
 import { EmptyStart } from '../../components/EmptyStart';
+import { DayRow as DayRowCard } from '../../components/shoot/DayVisuals';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useDragOrder } from '../../lib/dragOrder';
+import { CardsOrTable } from '../../components/budget/MoneyCards';
 import { createPortal } from 'react-dom';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { Segmented } from '../../components/Segmented';
+import { Icon } from '../../components/Icon';
+import { NewItemForm } from '../../components/NewItemForm';
 import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { TagPicker } from '../../components/TagPicker';
@@ -17,7 +24,7 @@ import {
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import {
-  NONE, SCENE_INT_EXT, SCENE_TIMES, SHOOT_ITEM_KINDS, castLabel, clockLabel, clockValue, displayName, errorText, labelOf, pagesLabel, parseTime, shortDate,
+  NONE, SCENE_INT_EXT, SCENE_TIMES, SHOOT_ITEM_KINDS, castLabel, clockLabel, dateRange, clockValue, displayName, errorText, labelOf, pagesLabel, parseTime, shortDate, longDate,
 } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
@@ -86,7 +93,6 @@ export function ProjectShootDays() {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newDate, setNewDate] = useState('');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -135,6 +141,8 @@ export function ProjectShootDays() {
     openSchedule(b.dataset.openSchedule!);
   }
 
+  // Cards every visit (not remembered); Table is the switch. Both open the same day form below.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   /** Selects a day, highlights it and opens its form. */
   function open(id: string) {
     fs.setFull(false);
@@ -199,7 +207,7 @@ export function ProjectShootDays() {
     rowId: (r: DayRow) => r.id,
     toolbar: {}, groupPanel: false, statusBar: false,
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
-    toolbarButtons: fs.toolbarButtons,
+    toolbarButtons: fs.toolbarButtons, searchPlaceholder: 'Search shoot days',
     selection: fs.full ? null : 'single', rowClickSelection: true,
     emptyMessage: 'No shoot days yet',
     // Only full screen, which has no forms: the normal table has the day's Schedule in its form.
@@ -253,7 +261,7 @@ export function ProjectShootDays() {
         }))),
       },
       { field: 'pages', header: 'Pages', width: 90, filter: false },
-      { field: 'sent', header: 'Sent', width: 110, filter: 'set' },
+      { field: 'sent', header: 'Call sheet', width: 130, filter: 'set', render: ({ value }: { value: string }) => (value ? `<span class="chip-status ${value === 'Not sent' ? '' : 'ok'}">${gridEsc(value === 'Not sent' ? 'Draft' : `Sent ${value.replace('Version ', 'v')}`)}</span>` : '') },
       ...(readOnly ? [] : [{ field: 'confirmed', header: 'Confirmed', width: 110, filter: false }]),
     ].map((c) => (readOnly ? { ...c, editable: false } : c)),
   }), [locations, locationById, projectId, sceneNumber, readOnly, fs.full]);
@@ -292,50 +300,88 @@ export function ProjectShootDays() {
       editNewRow(() => fsGrid.current, id, 'date');
     }
   }
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    if (!newDate || !confirmDiscard()) return;
-    let id = '';
-    if (await run(async () => { id = (await api.createShootDay(projectId, { shoot_date: newDate })).id; },
-      `Added ${shortDate(newDate)}. Set its locations and times, add scenes and call people in the form below the table.`)) {
-      setNewDate('');
-      open(id);
-    }
+  // Add opens a blank form (no date box beside the table); Create saves it and opens its full form.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
   }
+  async function create(v: Record<string, string>) {
+    let id = '';
+    const ok = await run(async () => {
+      id = (await api.createShootDay(projectId, {
+        shoot_date: v.shoot_date, title: v.title.trim() || null, crew_call: v.crew_call || null,
+        ...(v.location ? { location_ids: [v.location] } : {}),
+      })).id;
+    }, `Added ${shortDate(v.shoot_date)}. Add its scenes and call people in its form.`);
+    if (ok) { setAdding(false); open(id); }
+    return ok;
+  }
+  // A new day starts on the day after the last one (or today).
+  const nextDate = (() => {
+    const last = [...days].map((d) => d.shoot_date).sort().pop();
+    const d = last ? new Date(`${last}T12:00:00`) : new Date();
+    if (last) d.setDate(d.getDate() + 1);
+    return d.toLocaleDateString('en-CA');
+  })();
 
   // The table grows by its open row details (up to a cap, then it scrolls inside).
   const openDetailsHeight = !fs.full ? 0 : Math.min(900, days.filter((d) => openDays.has(d.id))
     .reduce((h, d) => h + (detailHeights.current.get(d.id) ?? detailHeight(d.scene_ids.length + 1)), 0));
   const selected = days.find((d) => d.id === selectedId) ?? null;
   const sent = days.filter((d) => d.version).length;
-  const summary = days.length ? `${days.length} ${days.length === 1 ? 'day' : 'days'}${sent ? `, ${sent} sent` : ''}` : undefined;
+  const sortedDates = days.map((d) => d.shoot_date).sort();
+  const allPages = days.reduce((n, d) => n + (d.pages_eighths || 0), 0);
+  const summary = days.length ? [sortedDates.length > 1 ? dateRange(sortedDates[0], sortedDates[sortedDates.length - 1]) : shortDate(sortedDates[0]),
+    `${days.length} ${days.length === 1 ? 'day' : 'days'}`, allPages ? `${pagesLabel(allPages)} pages` : '', sent ? `${sent} sent` : ''].filter(Boolean).join(' · ') : undefined;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
+  // The days as rows (date tile, location, call/wrap, scenes as strips, confirmations); the next is highlighted.
+  const todayIso = new Date().toLocaleDateString('en-CA');
+  const nextId = [...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).find((d) => d.shoot_date >= todayIso)?.id;
+  const sceneById = new Map(scenes.map((sc) => [sc.id, sc]));
+  const cards = view === 'cards' && !fs.full;
   return (
-    <Section id="project.shootDays" title="Shoot days" summary={summary}>
-      {!readOnly && <form className="form-row mb-2" onSubmit={add}>
-        <input className="field" type="date" aria-label="New shoot day's date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
-        <button type="submit" className="btn" data-pin>Add shoot day</button>
-      </form>}
+    <Section id="project.shootDays" title="Shoot days" summary={summary}
+      actions={<>
+        {days.length > 0 && !fs.full && (
+          <Segmented label="Show the days as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        {!readOnly && <button type="button" className="btn gap-2 !w-auto" data-fab="New shoot day" onClick={startAdd}><Icon name="add" size={18} />New shoot day</button>}
+      </>}>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {!rows.length && !fs.full && (
         <EmptyStart title="No shoot days yet" help="project/shoot-days" helpLabel="How shoot days work">
           {readOnly ? <p>The days of the shoot show here once the crew plans them. Your call for each day is on its call sheet.</p> : <>
             <p>Each day of the shoot: where you are, which scenes you shoot, and who's called when. Each day's call sheet is built from it, ready to send.</p>
-            <p>Pick a date above and tap Add shoot day.</p>
+            <p>Tap <strong>New shoot day</strong> (the floating button at the bottom right) to fill in the first one.</p>
           </>}
         </EmptyStart>
       )}
       {rows.length > 0 && readOnly && <p className="hint mb-2">Open a day's Call sheet to see your call. Crew plan the days.</p>}
-      {rows.length > 0 && !readOnly && (
+      {cards && days.length > 0 && (
+        <div className="day-rows">
+          {[...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).map((d) => (
+            <DayRowCard key={d.id} day={d} projectId={projectId} next={d.id === nextId} selected={d.id === selectedId}
+              onEdit={readOnly ? undefined : () => { if (d.id !== selectedId && confirmDiscard()) open(d.id); }}
+              scenes={d.scene_ids.map((id) => sceneById.get(id)).filter((sc): sc is Scene => !!sc)}
+              places={d.location_ids.map((id) => locations.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l)} />
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && !readOnly && !cards && (
         <TableHint more="Type times like 4:30 PM. Days are numbered by date. Scenes come from the Scenes page.">
           Double-tap (or double-click) a cell to change it, or select a day to plan it.
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        {!cards && <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-schedule]')) e.preventDefault(); }}>
           <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
@@ -345,7 +391,7 @@ export function ProjectShootDays() {
             }} />
           </div>
           )}
-        </FullScreenTable>
+        </FullScreenTable>}
         {[...detailBoxes].map(([id, box]) => {
           const day = fs.full && openDays.has(id) ? days.find((d) => d.id === id) : undefined;
           return day ? createPortal(
@@ -353,33 +399,54 @@ export function ProjectShootDays() {
             box, `${id}:${box.dataset.n ?? ''}`,
           ) : null;
         })}
+        {adding && !selected && !fs.full && !readOnly && (
+          <NewItemForm title="New shoot day" createLabel="Create shoot day" onClose={() => setAdding(false)} onCreate={create}
+            hint="You add its scenes, schedule and calls in its form once it's created."
+            fields={[
+              { key: 'shoot_date', label: 'Date', type: 'date', required: true, initial: nextDate },
+              { key: 'title', label: 'Title', placeholder: 'e.g. Home: kitchen and backyard', maxLength: 120 },
+              { key: 'location', label: 'Main location', type: 'select', options: [['', '—'], ...locations.filter((l) => l.status !== 'not_using').map((l) => [l.id, l.name] as [string, string])] },
+              { key: 'crew_call', label: 'Crew call', type: 'time' },
+            ]} />
+        )}
         {selected && !fs.full && !readOnly && (
           <DayPanel key={selected.id} day={selected} scenes={scenes} run={run} onChanged={load}
             canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)}
-            onScheduleBack={scheduleFrom === selected.id ? backFromSchedule : undefined} />
+            onScheduleBack={scheduleFrom === selected.id ? backFromSchedule : undefined}
+            onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />
         )}
       </div>
     </Section>
   );
 }
 
-function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted, onScheduleBack }: {
-  day: ShootDay; scenes: Scene[]; run: Run; onChanged: () => Promise<void>; canDelete: boolean; onDeleted: () => void;
+function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted, onScheduleBack, onClose }: {
+  day: ShootDay; scenes: Scene[]; run: Run; onChanged: () => Promise<void>; canDelete: boolean; onDeleted: () => void; onClose: () => void;
   /** Set when the schedule was opened from Shoot days' full screen: leaving its full screen goes back there. */
   onScheduleBack?: () => void;
 }) {
   const { projectId, locations, project, isAdmin } = useProject();
+  const where = day.location_ids.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', ');
   async function remove() {
     if (window.confirm(`Delete day ${day.day_number} (${shortDate(day.shoot_date)}) with its schedule and calls?`)
       && await run(() => api.deleteShootDay(day.id), `Deleted day ${day.day_number}.`)) onDeleted();
   }
   return (
-    <aside data-pin-scope data-form-for={day.id} data-form-label={`Day ${day.day_number}, ${shortDate(day.shoot_date)}`} className="card gap-2">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h3>Day {day.day_number} of {day.total_days}: {shortDate(day.shoot_date)}{day.title ? `, ${day.title}` : ''}</h3>
-        <Link className="btn btn-secondary no-underline" to={`/projects/${projectId}/shoot-days/${day.id}`}>Open call sheet</Link>
+    <aside data-pin-scope data-form-for={day.id} data-form-label={`Day ${day.day_number}, ${shortDate(day.shoot_date)}`} className="card item-form gap-3">
+      <div className="item-form-head">
+        <span className="scene-badge" aria-hidden="true">{day.day_number}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 break-words text-xl font-semibold">Shoot day {day.day_number} of {day.total_days}{day.title ? `: ${day.title}` : ''}</h3>
+          <p className="m-0 text-sm text-muted">{longDate(day.shoot_date)}{where ? ` · ${where}` : ''}</p>
+          <span className={`chip-status mt-1 ${day.version ? 'ok' : ''}`}>{day.version ? `Call sheet v${day.version} sent · ${day.confirmed} of ${day.called} confirmed` : 'Call sheet not sent yet'}</span>
+        </div>
+        <FormClose onClose={onClose} />
       </div>
-      <p className="hint">{day.version ? `Call sheet version ${day.version} sent; ${day.confirmed} of ${day.called} confirmed. Changes here reach people when you send it again.` : 'The call sheet hasn\'t been sent yet. Open it to check it and send it.'}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link to={itemPath.callSheet(projectId, day.id)} className="btn btn-tonal !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
+        <Link to={`${itemPath.callSheet(projectId, day.id)}?send=1`} className="btn btn-secondary !w-auto no-underline" title="Send the call sheet or share its link"><Icon name="send" size={20} />Send</Link>
+        <span className="hint">{day.version ? 'Changes here reach people when you send the call sheet again.' : 'Check the call sheet, then send it.'}</span>
+      </div>
       <DayDetails day={day} locations={locations} run={run} />
       <DaySchedule day={day} scenes={scenes} onChanged={onChanged} onBack={onScheduleBack} />
       <DayCalls day={day} onChanged={onChanged} />
@@ -466,7 +533,7 @@ function DayDetails({ day, locations, run }: { day: ShootDay; locations: Locatio
   );
 
   return (
-    <Section id="project.shootDays.details" title="Details" level="h4">
+    <Section id="project.shootDays.details" title="Day details" level="h4" summary="Date, times, locations and weather">
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Date
           <input className="field" type="date" value={draft.shoot_date} required onChange={set('shoot_date')} />
@@ -480,30 +547,38 @@ function DayDetails({ day, locations, run }: { day: ShootDay; locations: Locatio
         <div className="md:col-span-2">
           <DayLocations projectId={projectId} locations={locations} ids={places} saved={day.location_ids} onChange={setPlaces} />
         </div>
-        {timeInput('crew_call', 'General crew call')}
-        {timeInput('shooting_call', 'Shooting call')}
-        {timeInput('lunch', 'Lunch')}
-        {timeInput('wrap', 'Estimated wrap')}
-        <label className="label md:col-span-2">Weather
-          <input className="field" value={draft.weather} maxLength={200} placeholder="Rain likely, 48°F to 55°F" onChange={set('weather')} />
-        </label>
-        {timeInput('sunrise', 'Sunrise')}
-        {timeInput('sunset', 'Sunset')}
-        <div className="flex flex-col gap-1 md:col-span-2">
-          <button type="button" className="btn btn-secondary sm:w-auto sm:self-start" disabled={looking} onClick={lookUp}>
-            {looking ? 'Looking up…' : 'Look up weather, sunrise and sunset'}
-          </button>
-          <span className="hint">Fills in the weather, sunrise and sunset for this date at the main (first) location, from its address, up to about 16 days ahead.</span>
-          {weatherNote && <span className="hint">{weatherNote}</span>}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-4 md:col-span-2">
+          {timeInput('crew_call', 'General crew call')}
+          {timeInput('shooting_call', 'Shooting call')}
+          {timeInput('lunch', 'Lunch')}
+          {timeInput('wrap', 'Estimated wrap')}
+          <span className="hint sm:col-span-2 lg:col-span-4">Lunch defaults to six hours after crew call.</span>
+        </div>
+        <div className="weather-card md:col-span-2">
+          <Icon name="partly_cloudy_day" size={40} />
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-4">
+            <label className="label sm:col-span-2">Weather
+              <input className="field" value={draft.weather} maxLength={200} placeholder="Rain likely, 48°F to 55°F" onChange={set('weather')} />
+            </label>
+            {timeInput('sunrise', 'Sunrise')}
+            {timeInput('sunset', 'Sunset')}
+            <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+              <button type="button" className="btn-link inline-flex min-h-11 items-center gap-1.5 self-start" disabled={looking} onClick={lookUp}
+                title="Fills in the weather, sunrise and sunset for this date at the main (first) location, from its address, up to about 16 days ahead.">
+                <Icon name="refresh" size={20} />{looking ? 'Looking up…' : 'Look up weather, sunrise and sunset'}
+              </button>
+              {weatherNote && <span className="hint">{weatherNote}</span>}
+            </div>
+          </div>
         </div>
         <div className="label md:col-span-2">Notes for the call sheet
           <NoteBox rows={3} label="Notes for the call sheet" value={draft.notes} maxLength={3000} placeholder="Safety, stunts, special equipment, police on set" onChange={(notes) => setDraft({ ...draft, notes })} />
         </div>
-        <div className="flex gap-2 md:col-span-2">
-          <button type="submit" className="btn flex-1 whitespace-nowrap md:flex-none" disabled={!changed} data-pin="2">Save day</button>
-          <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => { setDraft(initial); setPlaces(day.location_ids); }}>Undo changes</button>
+        <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+          <button type="button" className="btn-link inline-flex min-h-11 items-center gap-1.5 px-3" disabled={!changed} onClick={() => { setDraft(initial); setPlaces(day.location_ids); }}><Icon name="undo" size={20} />Undo changes</button>
+          {changed && <span className="hint">Unsaved changes</span>}
+          <button type="submit" className="btn ml-auto !w-auto" disabled={!changed} data-pin="2"><Icon name="check" size={20} />Save day</button>
         </div>
-        {changed && <p className="hint md:col-span-2">Unsaved changes.</p>}
       </form>
     </Section>
   );
@@ -527,21 +602,20 @@ function DayLocations({ projectId, locations, ids, saved, onChange }: {
       {list.length > 0 ? (
         <ol className="flex flex-col divide-y divide-line rounded-md border border-line" aria-label="The day's locations, in order">
           {list.map((l, i) => (
-            <li key={l.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
-              <span className="flex min-w-0 flex-1 items-baseline gap-2">
+            <li key={l.id} className="flex min-w-0 items-start gap-2 py-1.5 pr-1 pl-3">
+              <span className="flex min-w-0 flex-1 items-baseline gap-2 pt-2.5">
                 <span className="w-5 shrink-0 text-sm font-semibold text-muted">{i + 1}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{l.name}</span>
                   {i === 0 && list.length > 1 && <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-accent">Main</span>}
                   {l.address && <span className="block break-words text-sm text-muted">{l.address}</span>}
-                  {/* A little space after the name when there is no address line between them. */}
-                  <span className={l.address ? undefined : "ml-3"}><OpenLink to={itemPath.location(projectId, l.id)}>Open {l.name} on the Locations page</OpenLink></span>
+                  <span className="block"><OpenLink to={itemPath.location(projectId, l.id)} title={`Open ${l.name} on the Locations page`}>Open on the Locations page</OpenLink></span>
                 </span>
               </span>
               <span className="flex shrink-0 gap-1">
-                {i > 0 && <button type="button" className="btn btn-secondary min-h-11 px-3" aria-label={`Move ${l.name} up`} title="Move up" onClick={() => move(i)}>↑</button>}
-                <button type="button" className="btn btn-secondary min-h-11 px-3" aria-label={`Take ${l.name} off this day`} title="Take off this day"
-                  onClick={() => onChange(ids.filter((id) => id !== l.id))}>×</button>
+                {i > 0 && <button type="button" className="icon-btn" aria-label={`Move ${l.name} up`} title="Move up" onClick={() => move(i)}><Icon name="expand_less" /></button>}
+                <button type="button" className="icon-btn" aria-label={`Take ${l.name} off this day`} title="Take off this day (the location itself isn't deleted)"
+                  onClick={() => onChange(ids.filter((id) => id !== l.id))}><Icon name="delete" /></button>
               </span>
             </li>
           ))}
@@ -692,6 +766,8 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   const [error, setError] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const gridRef = useRef<LatticeGridInstance<ItemRow> | null>(null);
+  // Cards every time the form opens (drag to reorder); Table is the switch.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
 
   const load = useCallback(async () => {
     try { setItems((await api.callSheet(day.id)).items); } catch (e) { setError(errorText(e)); }
@@ -731,7 +807,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
 
   const options = useMemo(() => ({
     rowId: (r: ItemRow) => r.id,
-    toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false,
+    toolbar: {}, toolbarButtons: fs.toolbarButtons, groupPanel: false, statusBar: false, searchPlaceholder: 'Search schedule',
     selection: fs.full ? null : 'single', rowClickSelection: true, rowReorder: true,
     emptyMessage: 'Nothing scheduled yet',
     columns: scheduleColumns(projectId),
@@ -767,10 +843,12 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   }
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
+  const cardsView = view === 'cards' && !fs.full;
   const summary = day.scene_ids.length ? `${day.scene_ids.length} ${day.scene_ids.length === 1 ? 'scene' : 'scenes'}, ${pagesLabel(day.pages_eighths)} pages` : undefined;
 
   return (
     <Section id="project.shootDays.schedule" title="Schedule" level="h4" summary={summary}>
+      {rows.length > 0 && <div className="mb-2"><CardsOrTable label="Show the schedule as" value={view} onChange={(v) => { if (v === 'table' || confirmDiscard()) setView(v); }} /></div>}
       <form className="mb-2 flex flex-col gap-2 sm:flex-row" onSubmit={add}>
         <select className="field sm:w-44" aria-label="What to add" value={kind} onChange={(e) => setKind(e.target.value as ShootItemKind)}>
           {SHOOT_ITEM_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
@@ -790,7 +868,12 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
       </form>
       {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
+        {cardsView && rows.length > 0 && (
+          <ScheduleCards rows={rows} selectedId={selectedId}
+            onOpen={(id) => { if (id !== selectedId && confirmDiscard()) setSelectedId(id); }}
+            onOrder={(ids) => run(() => api.orderShootDayItems(day.id, ids))} />
+        )}
+        {!cardsView && <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
             <LatticeGrid stateId="project.shootDays.schedule" options={options} rows={rows} columnsTarget={t.columnsTarget}
               height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
@@ -801,7 +884,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
                 selectionChanged: (r: ItemRow[]) => { if (fs.full) return; const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
               }} />
           )}
-        </FullScreenTable>
+        </FullScreenTable>}
         {pickAt && fs.full && (
           <PickManyMenu single rect={pickAt} selected={[]}
             choices={[
@@ -810,14 +893,52 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
             ]}
             done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
         )}
-        {selected && !fs.full && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} />}
+        {selected && !fs.full && <ItemForm key={selected.id} item={selected} scene={sceneOf(selected.scene_id)} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
-      {rows.length > 0 && <p className="hint mt-2">Drag the handle at the left of a row to change the order. Times are optional, like 10:00 PM for the meal break.</p>}
+      {rows.length > 0 && <p className="hint mt-2">Drag the handle at the left of {cardsView ? 'a card' : 'a row'} to change the order{cardsView ? ', and tap a card to change its time' : ''}. Times are optional, like 10:00 PM for the meal break.</p>}
     </Section>
   );
 }
 
-function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?: Scene; run: Run; onDeleted: () => void }) {
+/**
+ * A day's schedule as cards, in order. Drag a card by its handle (finger, pen or mouse) to
+ * move it; the new order saves when you let go. On a keyboard, the handle's up and down
+ * arrow keys move it one place. Tapping a card opens its form, like tapping its row.
+ */
+function ScheduleCards({ rows, selectedId, onOpen, onOrder }: {
+  rows: ItemRow[]; selectedId: string | null; onOpen: (id: string) => void; onOrder: (ids: string[]) => Promise<unknown>;
+}) {
+  const { order, drag, listRef, handle } = useDragOrder(rows.map((r) => r.id), onOrder);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  return (
+    <ol ref={listRef} className="sched-cards" aria-label="The day's schedule, in order">
+      {order.map((id, i) => {
+        const r = byId.get(id);
+        if (!r) return null;
+        const facts = r.kind === 'scene' ? [r.dn, r.pages ? `${r.pages} pg` : '', r.cast].filter(Boolean).join(' · ') : '';
+        return (
+          <li key={id} className={`card sched-card ${selectedId === id ? 'on' : ''} ${drag === id ? 'dragging' : ''}`}>
+            <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move ${r.what} (drag, or use the up and down arrow keys)`} title="Drag to move">
+              <Icon name="drag_indicator" />
+            </button>
+            <button type="button" className="sched-body" aria-pressed={selectedId === id} onClick={() => onOpen(id)}>
+              <span className="sched-time">{r.time || <span className="text-muted">{i + 1}</span>}</span>
+              <span className="min-w-0 flex-1">
+                <b className="block">{r.kind === 'scene' ? r.what : labelOf(SHOOT_ITEM_KINDS, r.kind)}{r.kind === 'scene' && r.set_name ? <span className="font-normal">{`  ${r.set_name}`}</span> : null}</b>
+                {r.kind !== 'scene' && r.labelRaw && <span className="block text-sm">{notePlain(r.labelRaw)}</span>}
+                {facts && <small className="block text-muted">{facts}</small>}
+                {r.synopsis && <small className="block truncate text-muted">{r.synopsis}</small>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ItemForm({ item, scene, run, onDeleted, onClose }: { item: ShootDayItem; scene?: Scene; run: Run; onDeleted: () => void; onClose: () => void }) {
   const { projectId } = useProject();
   const initial = useMemo(() => ({ time: clockValue(item.at_time), label: item.label ?? '' }), [item]);
   const [draft, setDraft] = useState(initial);
@@ -838,8 +959,11 @@ function ItemForm({ item, scene, run, onDeleted }: { item: ShootDayItem; scene?:
   }
 
   return (
-    <div data-pin-scope data-form-for={item.id} className="flex flex-col gap-2 rounded-md border border-line p-3">
-      <p className="font-semibold">{name}{scene?.set_name ? `  ${scene.set_name}` : ''}</p>
+    <div data-pin-scope data-form-for={item.id} data-form-label={name} className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 flex-1 font-semibold">{name}{scene?.set_name ? `  ${scene.set_name}` : ''}</p>
+        <FormClose onClose={onClose} />
+      </div>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Time
           <input className="field" type="time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} />
@@ -920,7 +1044,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
 
   const options = useMemo(() => ({
     rowId: (r: CallRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, groupPanel: false, statusBar: false, searchPlaceholder: 'Search calls',
     selection: 'single', rowClickSelection: true,
     emptyMessage: 'Nobody called yet',
     columns: [
@@ -997,7 +1121,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
   const summary = calls.length ? `${calls.length} called${cast ? ` (${cast} cast)` : ''}${day.version ? `, ${day.confirmed} confirmed` : ''}` : undefined;
 
   return (
-    <Section id="project.shootDays.calls" title="Who's called" level="h4" summary={summary}>
+    <Section id="project.shootDays.calls" title="Calls" level="h4" summary={summary ? `Who comes when · ${summary}` : 'Who comes when'}>
       <div className="mb-2 flex flex-col gap-2 sm:flex-row">
         <form className="flex flex-1 flex-col gap-2 sm:flex-row" onSubmit={addOne}>
           <select className="field flex-1" aria-label="Person to call" value={addId} onChange={(e) => setAddId(e.target.value)} required>
@@ -1012,12 +1136,12 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
       </div>
       {error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.shootDays.calls" options={options} rows={rows} height={gridHeight(80, rows.length, 400)} reveal={reveal}
+        <LatticeGrid stateId="project.shootDays.calls" options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
           on={{
             cellValueChanged: saveCell,
             selectionChanged: (r: CallRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
           }} />
-        {selected && <CallForm key={selected.user_id} day={day} call={selected} characters={characters} nameOf={nameOf} castAs={castAs} run={run} onRemoved={() => setSelectedId(null)} />}
+        {selected && <CallForm key={selected.user_id} day={day} call={selected} characters={characters} nameOf={nameOf} castAs={castAs} run={run} onRemoved={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
       {rows.length > 0 && (
         <p className="hint mt-2">
@@ -1029,7 +1153,8 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
   );
 }
 
-function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
+function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved, onClose }: {
+  onClose: () => void;
   day: ShootDay; call: ShootDayCall; characters: Character[]; nameOf: (id: string) => string | undefined;
   castAs: (userId: string, ids: string[]) => Promise<void>; run: Run; onRemoved: () => void;
 }) {
@@ -1088,11 +1213,14 @@ function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
   }
 
   return (
-    <div data-pin-scope data-form-for={call.user_id} className="flex flex-col gap-2 rounded-md border border-line p-3">
-      <p className="font-semibold">
-        <Link to={itemPath.teamMember(projectId, call.user_id)} title={`Open ${name} on the Team page`}>{name}</Link>
-        {' '}<span className="font-normal text-muted">({callStatus(day, call)})</span>
-      </p>
+    <div data-pin-scope data-form-for={call.user_id} data-form-label={name} className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 flex-1 font-semibold">
+          <Link to={itemPath.teamMember(projectId, call.user_id)} title={`Open ${name} on the Team page`}>{name}</Link>
+          {' '}<span className="font-normal text-muted">({callStatus(day, call)})</span>
+        </p>
+        <FormClose onClose={onClose} />
+      </div>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <div className="label md:col-span-2">Characters they play (cast only)
           <TagPicker tags={characterChoices(call.user_id, characters, nameOf)} selected={plays} onChange={setPlays}
@@ -1129,4 +1257,15 @@ function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
       <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Remove from this day</button>
     </div>
   );
+}
+
+/**
+ * A shoot day's own page (Edit day on the day rows and the Overview): its details, schedule,
+ * calls, mentions, journal and history, with its call sheet and Send at the top.
+ */
+/** The old page for one shoot day (/shoot-day/<id>): a day has one form, on Shoot days, so it opens there. */
+export function ShootDayPage() {
+  const { projectId } = useProject();
+  const { dayId } = useParams();
+  return <Navigate to={itemPath.shootDay(projectId, dayId ?? '')} replace />;
 }

@@ -1,12 +1,18 @@
+import { Avatar } from '../../components/Avatar';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { LatticeGrid, gridEsc, gridLinkHtml } from '../../components/LatticeGrid';
+import { Link } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
+import { NoteText } from '../../components/NoteText';
+import { Segmented } from '../../components/Segmented';
+import { FeedMore, useServerFeed } from '../../lib/lazyFeed';
+import { LatticeGrid, gridEsc, gridLinkHtml, gridPersonHtml } from '../../components/LatticeGrid';
 import { TableHint } from '../../components/TableHint';
 import { Section } from '../../components/Section';
 import { api, type NoteSource, type ProjectNote, type ProjectNotePage } from '../../lib/api';
 import { setValues, useServerPages, type PageRequest } from '../../lib/serverPages';
-import { displayName } from '../../lib/format';
+import { displayName, postedWhen } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { useProject } from './ProjectLayout';
 import { gridNoteHtml, notePlain } from '../../lib/mentions';
@@ -95,51 +101,60 @@ export function ProjectNotes() {
   byAt.current = useMemo(() => new Map(notes.map((n) => [n.key, n])), [notes]);
 
   // Full screen and Refresh, the standard for every major table.
+  // The feed (each note as a post, loaded 5 at a time) or the table; every visit opens on the feed or cards (Michael, 2026-12-06).
+  const [view, setViewState] = useState<'feed' | 'table'>('feed');
+  const setView = (v: 'feed' | 'table') => { setViewState(v); };
   const fs = useTableFullScreen('mp-project-notes-full', { what: 'notes', section: 'project.notes', refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: NoteRow) => r.id,
-    toolbar: { quickFilter: true },
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search notes',
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
     groupPanel: false, statusBar: false,
     emptyMessage: 'No notes yet',
     columns: [
+      // As the design: the note (taking the spare width), what it's about, who wrote it, when.
       // The note comes first so it's what a phone shows; the rest scrolls sideways.
       {
-        field: 'note', header: 'Note', width: 300, wrap: true, filter: false, sortable: false,
+        field: 'note', header: 'Note', width: 300, flex: 1, minWidth: 260, wrap: true, filter: false, sortable: false,
         render: ({ data }: { data: NoteRow }) => gridNoteHtml(data.raw, projectIdRef.current),
       },
       {
-        field: 'item', header: 'Taken on', width: 210, filter: false, sortable: false,
-        render: ({ data }: { data: NoteRow }) => gridLinkHtml(data.item, data.to, data.title),
-      },
-      { field: 'detail', header: 'Part', width: 150, filter: false, sortable: false },
-      {
-        field: 'where', header: 'Where', width: 120, filter: 'set', sortable: false,
-        setValues: () => facets.current.sources.map((x) => ({ key: x.source, label: NOTE_SOURCES[x.source], count: x.count })),
+        field: 'item', header: 'About', width: 210, filter: false, sortable: false,
+        render: ({ data }: { data: NoteRow }) => gridLinkHtml(data.item, data.to, data.title) + (data.detail ? `<span class="text-muted"> · ${gridEsc(data.detail)}</span>` : ''),
       },
       {
-        field: 'by', header: 'By', width: 140, filter: 'set', sortable: false,
+        field: 'by', header: 'By', width: 170, filter: 'set', sortable: false,
+        render: ({ value }: { value: string }) => (value ? gridPersonHtml(value) : ''),
         setValues: () => facets.current.authors.map((x) => ({ key: x.id, label: x.author ? displayName(x.author) : '(Not recorded)', count: x.count }))
           .sort((a, b) => a.label.localeCompare(b.label)),
       },
       {
-        field: 'at', header: 'When', width: 170, sort: 'desc', filter: false,
+        field: 'at', header: 'Date', width: 160, sort: 'desc', filter: false,
         render: ({ data }: { data: NoteRow }) => {
           const n = byAt.current.get(data.id);
           return n ? gridEsc(`${friendly(n.at)}${n.edited ? ' (edited)' : ''}`) : '';
         },
       },
+      {
+        field: 'where', header: 'Kind', width: 150, filter: 'set', sortable: false,
+        setValues: () => facets.current.sources.map((x) => ({ key: x.source, label: NOTE_SOURCES[x.source], count: x.count })),
+      },
     ],
   }), []);
 
   const sources = facets.current.sources.length;
-  const summary = all ? `${all} ${all === 1 ? 'note' : 'notes'}${sources > 1 ? ` from ${sources} places` : ''}${total !== all ? `, ${total} shown by the filters` : ''}` : undefined;
+  const count = all ? ` · ${all} ${all === 1 ? 'note' : 'notes'}${sources > 1 ? ` from ${sources} places` : ''}${total !== all ? `, ${total} shown by the filters` : ''}` : '';
+  const summary = `Every note from tasks, scenes, characters, people, shoot days, elements and money, in one list${count}`;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   return (
-    <Section id="project.notes" title="Project notes" summary={summary}>
+    <Section id="project.notes" title="Notes" summary={summary}
+      actions={all > 0 && !fs.full ? (
+        <Segmented label="Show notes as" value={view} onChange={setView}
+          options={[{ value: 'feed', label: 'Feed', icon: 'view_agenda' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+      ) : undefined}>
       {error && <p className="error">{error}</p>}
       {!all && !fs.full && (
         <EmptyStart title="No notes yet" help="project/project-notes-and-journal" helpLabel="How notes work">
@@ -147,15 +162,53 @@ export function ProjectNotes() {
           <p>Open a task or scene and add a note there. Type @ in a note to mention someone and they'll get an alert.</p>
         </EmptyStart>
       )}
-      <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
-        Every note on the project, newest first. Tap where a note was taken to open it there and edit it.
-      </TableHint>
-      <FullScreenTable fs={fs} title="Project notes" summary={summary} messages={error && <p className="error">{error}</p>}>
+      {!!all && view === 'feed' && !fs.full && <NotesFeed projectId={projectId} />}
+      {!!all && (view === 'table' || fs.full) && <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
+        Newest first. Tap what a note is about to open it there and edit the note.
+      </TableHint>}
+      {(view === 'table' || fs.full) && <FullScreenTable fs={fs} title="Notes" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
         {(t) => (
           <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
             height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
         )}
-      </FullScreenTable>
+      </FullScreenTable>}
     </Section>
+  );
+}
+
+
+/** Every note as a post, newest first, 5 at a time: more load as you scroll to the bottom. */
+function NotesFeed({ projectId }: { projectId: string }) {
+  const fetch = useCallback((offset: number, limit: number) => api.projectNotesPage(projectId, { offset, limit, order: 'newest' })
+    .then((p) => ({ items: p.notes, total: p.total })), [projectId]);
+  const feed = useServerFeed<ProjectNote>(fetch, projectId);
+  if (!feed.loaded) return <p className="text-muted">Loading…</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {feed.error && <p className="error">{feed.error}</p>}
+      {feed.items.map((n) => {
+        const { to, page } = linkFor(projectId, n);
+        const by = n.author ? displayName(n.author) : 'Not recorded';
+        return (
+          <article key={n.key} className="card journal-post">
+            <header className="flex items-center gap-3">
+              <Avatar id={n.author?.id} name={by} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <b>{by}</b>
+                <small className="text-muted">{postedWhen(n.at)}{n.edited ? ' (edited)' : ''}</small>
+              </span>
+              <span className="chip-status">{NOTE_SOURCES[n.source]}</span>
+            </header>
+            <div className="journal-body"><NoteText text={n.body} /></div>
+            <span className="flex flex-wrap gap-2">
+              <Link to={to} className="chip no-underline" title={`Open ${n.item.label} on the ${page} page`}>
+                <Icon name="link" size={16} />{n.item.label}{n.item.detail ? ` · ${n.item.detail}` : ''}
+              </Link>
+            </span>
+          </article>
+        );
+      })}
+      <FeedMore sentinel={feed.sentinel} hasMore={feed.hasMore} loading={feed.loading} onMore={feed.more} shown={feed.items.length} total={feed.total} />
+    </div>
   );
 }

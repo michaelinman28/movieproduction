@@ -1,3 +1,4 @@
+import { FormTitle } from '../FormTitle';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../LatticeGrid';
 import { ItemHistory } from '../ItemHistory';
@@ -29,7 +30,7 @@ function useSelect() {
 
 /**
  * Add a category to the budget (every version shares it). The new category shows
- * highlighted in Budget detail, where its accounts are added from its + menu.
+ * highlighted in the budget table, where its accounts are added from its + menu.
  */
 export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id: string) => void }) {
   const { projectId, data, canEdit, run } = ctx;
@@ -49,7 +50,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
     let id = '';
     if (await run(async () => {
       id = (await api.createBudgetAccount(projectId, { name: n, number: number.trim() || null, section_id: section || null, sort_order: order })).id;
-    }, `Added the ${n} category. It's highlighted in Budget detail; add its accounts from its + menu.`)) {
+    }, `Added the ${n} category. It's highlighted in the budget table; add its accounts from its + menu.`)) {
       setNumber('');
       setName('');
       onAdded(id);
@@ -57,7 +58,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
   }
 
   return (
-    <Section id="budget.categories" title="Category" summary={categories} bodyClassName="flex flex-col gap-2" startClosed>
+    <Section id="budget.categories" title="Categories and accounts" summary={`An account can be deleted only when no version uses it and nothing was spent on it · ${categories} categor${categories === 1 ? 'y' : 'ies'}`} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="Every version of the budget shares its categories and accounts. Rename, renumber or move a category in Budget detail; add its accounts from the + by its name there.">
         A new category, such as Camera, under one of the top sheet's sections.
       </TableHint>
@@ -124,7 +125,7 @@ export function BudgetGlobals(ctx: BudgetCtx) {
 
   const selected = globals.find((g) => g.id === sel.id) ?? null;
   return (
-    <Section id="budget.globals" title="Globals" summary={globals.length} bodyClassName="flex flex-col gap-2" startClosed>
+    <Section id="budget.globals" title="Globals" summary={`Numbers lines can use in place of an amount, such as Shoot weeks · ${globals.length}`} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="A line that uses a global takes the global's value in place of its amount, so changing Shoot weeks here updates every line that uses it. Shoot days on the schedule counts the project's shoot days. Each version has its own globals.">
         Numbers many lines share, such as Shoot weeks. Double-tap (or double-click) a cell to change it.
       </TableHint>
@@ -151,13 +152,13 @@ export function BudgetGlobals(ctx: BudgetCtx) {
         }} />
       {selected && (
         <GlobalForm key={selected.id} ctx={ctx} global={selected} used={rows.find((r) => r.id === selected.id)?.used ?? 0}
-          onDeleted={() => sel.setId(null)} isAdmin={isAdmin} companyId={companyId} />
+          onDeleted={() => sel.setId(null)} onClose={() => sel.pick(null)} isAdmin={isAdmin} companyId={companyId} />
       )}
     </Section>
   );
 }
 
-function GlobalForm({ ctx, global, used, onDeleted, isAdmin, companyId }: { ctx: BudgetCtx; global: BudgetGlobal; used: number; onDeleted: () => void; isAdmin: boolean; companyId: string }) {
+function GlobalForm({ ctx, global, used, onDeleted, onClose, isAdmin, companyId }: { ctx: BudgetCtx; global: BudgetGlobal; used: number; onDeleted: () => void; onClose: () => void; isAdmin: boolean; companyId: string }) {
   const { linesEditable, run, data } = ctx;
   const initial = useMemo(() => ({ name: global.name, source: global.source as string, value: String(global.value ?? 0) }), [global]);
   const [draft, setDraft] = useState(initial);
@@ -176,7 +177,7 @@ function GlobalForm({ ctx, global, used, onDeleted, isAdmin, companyId }: { ctx:
   }
   return (
     <aside data-pin-scope data-form-for={global.id} data-form-label={global.name} className="card gap-2">
-      <h3>{global.name}</h3>
+      <FormTitle onClose={onClose}>{global.name}</FormTitle>
       <p className="hint">Used by {used} line{used === 1 ? '' : 's'} in this version.</p>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-x-4" onSubmit={save}>
         <label className="label">Name
@@ -264,7 +265,7 @@ export function BudgetMarkups(ctx: BudgetCtx) {
 
   const selected = markups.find((m) => m.id === sel.id) ?? null;
   return (
-    <Section id="budget.markups" title="Markups" summary={markups.length ? fmt(totals.markupTotal) : 0} bodyClassName="flex flex-col gap-2" startClosed>
+    <Section id="budget.markups" title="Markups" summary={`Fringes, contingency and fees added on top of lines · ${markups.length ? fmt(totals.markupTotal) : 'none'}`} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="Each markup is a percent of the sections you pick (all sections when none are picked) and shows on the top sheet under the subtotal. Each version has its own markups.">
         Contingency, fees and insurance added on top. Tap Percent of to pick sections.
       </TableHint>
@@ -289,12 +290,12 @@ export function BudgetMarkups(ctx: BudgetCtx) {
             else if (e.column === 'percent') run(() => api.updateBudgetMarkup(e.data.id, { percent: parseMoney(v) ?? 0 }));
           },
         }} />
-      {selected && <MarkupForm key={selected.id} ctx={ctx} markup={selected} sections={sections} onDeleted={() => sel.setId(null)} isAdmin={isAdmin} companyId={companyId} />}
+      {selected && <MarkupForm key={selected.id} ctx={ctx} markup={selected} sections={sections} onDeleted={() => sel.setId(null)} onClose={() => sel.pick(null)} isAdmin={isAdmin} companyId={companyId} />}
     </Section>
   );
 }
 
-function MarkupForm({ ctx, markup, sections, onDeleted, isAdmin, companyId }: { ctx: BudgetCtx; markup: BudgetMarkup; sections: BudgetSection[]; onDeleted: () => void; isAdmin: boolean; companyId: string }) {
+function MarkupForm({ ctx, markup, sections, onDeleted, onClose, isAdmin, companyId }: { ctx: BudgetCtx; markup: BudgetMarkup; sections: BudgetSection[]; onDeleted: () => void; onClose: () => void; isAdmin: boolean; companyId: string }) {
   const { linesEditable, run, fmt, totals } = ctx;
   const initial = useMemo(() => ({ name: markup.name, percent: String(markup.percent ?? 0), ids: [...(markup.section_ids ?? [])].sort().join(',') }), [markup]);
   const [draft, setDraft] = useState(initial);
@@ -315,7 +316,7 @@ function MarkupForm({ ctx, markup, sections, onDeleted, isAdmin, companyId }: { 
   }
   return (
     <aside data-pin-scope data-form-for={markup.id} data-form-label={markup.name} className="card gap-2">
-      <h3>{markup.name}</h3>
+      <FormTitle onClose={onClose}>{markup.name}</FormTitle>
       <p className="hint">Adds {fmt(totals.markup.get(markup.id) ?? 0)} to this version.</p>
       <form className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-4" onSubmit={save}>
         <label className="label">Name
@@ -403,7 +404,7 @@ export function BudgetSections(ctx: BudgetCtx) {
   }
 
   return (
-    <Section id="budget.sections" title="Sections" summary={sections.length} bodyClassName="flex flex-col gap-2" startClosed>
+    <Section id="budget.sections" title="Sections" summary={`The top sheet's groups, such as Above the line · ${sections.length}`} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more="Every version of the budget shares its sections and categories. Pick each category's section in Budget detail. Drag the handle on the left to change the order on the top sheet.">
         The groups on the top sheet, such as Above the line and Post production.
       </TableHint>
@@ -424,6 +425,7 @@ export function BudgetSections(ctx: BudgetCtx) {
         }} />
       {selected && (
         <div className="card gap-2" data-pin-scope data-form-for={selected.id} data-form-label={selected.name}>
+          <FormTitle onClose={() => { if (confirmDiscard()) sel.pick(null); }}>{selected.name}</FormTitle>
           <span className="hint">{selected.name}: {selRow?.categories ?? 0} categories, {fmt(selRow?.estimate ?? 0)} in this version.</span>
           {canEdit && <RenameForm key={selected.id} label="Section name" value={selected.name} maxLength={60}
             onSave={(n) => run(() => api.updateBudgetSection(selected.id, { name: n }), `Renamed to ${n}.`)} />}
@@ -483,7 +485,7 @@ export function BudgetAccess({ projectId, team, admins }: { projectId: string; t
   }
   const counted = rows.filter((r) => r.level !== NO_ACCESS).length;
   return (
-    <Section id="budget.access" title="Who can see the budget" summary={`${counted} of ${rows.length}`} bodyClassName="flex flex-col gap-2" startClosed>
+    <Section id="budget.access" title="Who can see the budget" summary={`${counted} of ${rows.length} people`} bodyClassName="flex flex-col gap-2" startClosed>
       <TableHint more={<ul className="list-disc pl-5">{BUDGET_LEVELS.map((l) => <li key={l.value}><strong>{l.label}</strong>: {l.hint}.</li>)}<li>Company admins always manage the budget.</li></ul>}>
         Only company admins and the people you pick here see any money. Tap a person's access to change it.
       </TableHint>
@@ -522,7 +524,7 @@ export function BudgetAlerts(ctx: BudgetCtx) {
 
   const summary = `${saved.warn != null ? `${saved.warn}% and ` : ''}${saved.over}%${saved.projected ? ', projected over' : ''}`;
   return (
-    <Section id="budget.alerts" title="Budget alerts" summary={summary} bodyClassName="flex flex-col gap-2" startClosed>
+    <Section id="budget.alerts" title="Budget alerts" summary={`Who hears when a line or section runs hot · ${summary}`} bodyClassName="flex flex-col gap-2" startClosed>
       <p className="hint">
         Budget managers and company admins get an alert under the bell when an account's actual and committed reach these shares of its budget
         (in the baseline version), once for each level; it goes away if the account drops back below. In Budget and the cost report, accounts at the

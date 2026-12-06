@@ -32,7 +32,7 @@ export function rolesByUser(rows: { user_id: string; role_id: string }[] | null)
   return map;
 }
 
-export const profileFields = 'id, full_name, nickname, email, phone, has_account';
+export const profileFields = 'id, full_name, nickname, email, phone, has_account, invited_at';
 
 /** People are read from the "people" view, never from profiles: it leaves out the phone
  * and email of anyone the caller doesn't share a project with (unless they're their admin). */

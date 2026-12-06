@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { FormTitle } from '../../components/FormTitle';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from '../../components/Icon';
+import { usePageHead } from '../../lib/pageHead';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { itemPath } from '../../lib/links';
 import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { Section } from '../../components/Section';
 import { ItemHistory } from '../../components/ItemHistory';
@@ -23,8 +28,9 @@ const statusLabel = (s: BudgetStatus) => BUDGET_STATUSES.find((x) => x.value ===
  * version, then the top sheet, the budget itself as a tree, its globals and markups,
  * the top sheet's sections, and who can see it.
  */
-export function ProjectBudget() {
+export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' | 'cost' | 'top' } = {}) {
   const { project, projectId, isAdmin, team, companyMembers, roles } = useProject();
+  const navigate = useNavigate();
   const [data, setData] = useState<Budget | null>(null);
   const [detail, setDetail] = useState<BudgetVersionDetail | null>(null);
   // A link to a budget line (a note that mentions it, an alert) names its version.
@@ -38,7 +44,7 @@ export function ProjectBudget() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openRequest, setOpenRequest] = useState<{ id: string; n: number } | null>(null);
+  const [openRequest] = useState<{ id: string; n: number } | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
 
   const on = !!project.company.budgeting_enabled && !!project.budgeting_enabled;
@@ -115,20 +121,62 @@ export function ProjectBudget() {
   };
   const admins = new Set(companyMembers.filter((m) => m.is_admin).map((m) => m.user_id));
 
+  const base = `/projects/${projectId}`;
+  const links = (
+    <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Budget pages">
+      {mode !== 'budget' && <Link to={`${base}/budget`}>Budget ›</Link>}
+      {mode !== 'top' && <Link to={`${base}/budget/top-sheet`}>Top sheet ›</Link>}
+      {mode !== 'setup' && !(mode === 'budget' && canEdit) && <Link to={`${base}/budget/setup`}>Budget setup ›</Link>}
+      {mode !== 'cost' && <Link to={`${base}/cost-report`}>Cost report ›</Link>}
+      <Link to={`${base}/spending`}>Spending ›</Link>
+    </nav>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <VersionBar ctx={ctx} versions={data.versions} onChoose={chooseVersion} />
+      <VersionBar ctx={ctx} versions={data.versions} onChoose={chooseVersion}
+        extra={mode === 'setup' ? <Link to={`${base}/budget`} className="btn gap-2 !w-auto no-underline" title="Back to the budget"><Icon name="check" size={18} />Done</Link> : mode === 'budget' && canEdit && <Link to={`${base}/budget/setup`} className="btn btn-secondary gap-2 !w-auto no-underline" title="Categories, top sheet sections, globals, markups, alerts and who can see the budget"><Icon name="tune" size={18} />Setup</Link>} />
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
-      <BudgetTopSheet ctx={ctx} onOpen={(id) => setOpenRequest({ id, n: Date.now() })} />
-      <CostReport ctx={ctx} onOpen={(id) => setOpenRequest({ id, n: Date.now() })} />
-      <BudgetTree {...ctx} openRequest={openRequest} />
-      <BudgetCategories {...ctx} onAdded={(id) => setOpenRequest({ id, n: Date.now() })} />
-      <BudgetSections {...ctx} />
-      <BudgetGlobals {...ctx} />
-      <BudgetMarkups {...ctx} />
-      <BudgetAlerts {...ctx} />
-      {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
+      {mode === 'budget' && <>
+        {links}
+        <BudgetKpis ctx={ctx} />
+        <BudgetTree {...ctx} openRequest={openRequest} />
+      </>}
+      {mode === 'top' && <BudgetTopSheet ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
+      {mode === 'cost' && <CostReport ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
+      {mode === 'setup' && <div className="setup-cards">
+        <BudgetCategories {...ctx} onAdded={(id) => navigate(itemPath.budget(projectId, id))} />
+        <BudgetSections {...ctx} />
+        <BudgetGlobals {...ctx} />
+        <BudgetMarkups {...ctx} />
+        <BudgetAlerts {...ctx} />
+        {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
+      </div>}
+      {mode !== 'budget' && links}
+    </div>
+  );
+}
+
+/** The budget at a glance (Material: four tiles above the budget). */
+function BudgetKpis({ ctx }: { ctx: BudgetCtx }) {
+  const { totals, data, fmt } = ctx;
+  const leaves = data.accounts.filter((a) => !data.accounts.some((c) => c.parent_id === a.id));
+  const committed = leaves.reduce((n, a) => n + (Number(a.committed) || 0), 0);
+  const budget = totals.grandTotal, actual = totals.actualTotal;
+  const left = budget - actual - committed;
+  const pct = (n: number) => (budget ? `${Math.round((n / budget) * 100)}% of budget` : '');
+  const tiles: [string, number, string, string?][] = [
+    ['Budget', budget, `${ctx.detail.version.locked ? 'Locked ' : ''}${ctx.detail.version.name}`],
+    ['Spent', actual, pct(actual)],
+    ['Committed', committed, 'Still open on approved purchase orders'],
+    ['Remaining', left, left < 0 ? 'Over budget' : 'Free to spend', left < 0 ? 'bad' : undefined],
+  ];
+  return (
+    <div className="kpis">
+      {tiles.map(([label, value, note, tone]) => (
+        <div key={label} className={`kpi ${tone ?? ''}`}><span className="lbl">{label}</span><span className="val">{fmt(value)}</span><span className="note">{note}</span></div>
+      ))}
     </div>
   );
 }
@@ -177,7 +225,7 @@ function StartBudget({ projectId, companyId, typeId, onStarted }: { projectId: s
 }
 
 /** The version being looked at, its status, baseline and lock, and its details form. */
-function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: BudgetVersion[]; onChoose: (id: string) => void }) {
+function VersionBar({ ctx, versions, onChoose, extra }: { ctx: BudgetCtx; versions: BudgetVersion[]; onChoose: (id: string) => void; extra?: ReactNode }) {
   const { detail, canEdit, run, totals, fmt, projectId, isAdmin, companyId } = ctx;
   const v = detail.version;
   const initial = useMemo(() => ({ name: v.name, status: v.status as string, estimate_date: v.estimate_date ?? '', currency: v.currency, notes: v.notes ?? '' }), [v]);
@@ -212,29 +260,25 @@ function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: Bud
     if (await run(() => api.deleteBudgetVersion(v.id), `Deleted ${v.name}.`)) onChoose(next.id);
   }
 
-  const summary = `${v.name} · ${statusLabel(v.status)}${v.is_baseline ? ' · Baseline' : ''}${v.locked ? ' · Locked' : ''} · ${fmt(totals.grandTotal)}`;
-  return (
-    <Section id="budget.version" title="Version" summary={summary} bodyClassName="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <label className="label">Showing version
-          <select className="field" value={v.id} onChange={(e) => onChoose(e.target.value)}>
-            {versions.map((x) => (
-              <option key={x.id} value={x.id}>{x.name} ({statusLabel(x.status)}{x.is_baseline ? ', baseline' : ''}{x.locked ? ', locked' : ''})</option>
-            ))}
-          </select>
-        </label>
-        <p className="flex flex-wrap gap-2 text-sm">
-          <span className="task-pill">{statusLabel(v.status)}</span>
-          {v.is_baseline && <span className="task-pill task-pill-done">Baseline</span>}
-          {v.locked && <span className="task-pill task-pill-blocked">Locked</span>}
-          <span className="task-pill">Total {fmt(totals.grandTotal)}</span>
-        </p>
-      </div>
+  const head = usePageHead();
+  const [showDetails, setShowDetails] = useState(false);
+  const chipText = `${v.name}${v.locked ? ' · Locked' : v.is_baseline ? ' · Baseline' : ''}`;
+  // The version picker sits in the page heading, as a chip (Material design).
+  const controls = (
+    <>
+      <Menu label="Budget version" align="right" buttonClass="chip chip-on gap-1.5" title={`Showing ${v.name}: ${statusLabel(v.status)}${v.is_baseline ? ', baseline' : ''}${v.locked ? ', locked' : ''} · ${fmt(totals.grandTotal)}`}
+        button={<>{v.locked && <Icon name="lock" size={16} />}<span className="max-w-48 truncate">{chipText}</span> <span aria-hidden="true">▾</span></>}>
+        {versions.map((x) => (
+          <MenuItem key={x.id} onSelect={() => onChoose(x.id)} hint={`${statusLabel(x.status)}${x.is_baseline ? ' · baseline' : ''}${x.locked ? ' · locked' : ''}`}>
+            {x.id === v.id ? '✓ ' : ''}{x.name}
+          </MenuItem>
+        ))}
+        <MenuDivider />
+        <MenuItem onSelect={() => (canEdit ? setEditing(true) : setShowDetails((o) => !o))}>{canEdit ? 'Edit version details' : 'Version details'}</MenuItem>
+      </Menu>
       {canEdit && (
-        // The version's tools in one menu, so the budget itself starts higher on the page.
-        <Menu label="Version actions" align="left" className="self-start" buttonClass="btn btn-secondary gap-2"
+        <Menu label="Version actions" align="right" buttonClass="btn btn-tonal gap-2 !w-auto"
           button={<>Version actions <span aria-hidden="true">▾</span></>}>
-          {!editing && <MenuItem onSelect={() => setEditing(true)}>Edit version details</MenuItem>}
           <MenuItem onSelect={copy} hint="Start a new version from this one">Copy to a new version</MenuItem>
           {!v.is_baseline && <MenuItem onSelect={() => run(() => api.updateBudgetVersion(v.id, { is_baseline: true }), `${v.name} is now the baseline.`)} hint="The version the Overview and cost report compare against">Make baseline</MenuItem>}
           <MenuItem onSelect={() => run(() => api.updateBudgetVersion(v.id, { locked: !v.locked }), v.locked ? `Unlocked ${v.name}.` : `Locked ${v.name}; its lines can't change until it's unlocked.`)}
@@ -245,7 +289,17 @@ function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: Bud
           <MenuItem danger onSelect={remove}>Delete version</MenuItem>
         </Menu>
       )}
-      {(editing || !canEdit) && <form className="card grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" data-pin-scope data-form-for={v.id} data-form-label={`Version ${v.name}`} onSubmit={save}>
+      {extra}
+    </>
+  );
+  const open = editing || showDetails;
+  const closeDetails = () => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); setShowDetails(false); } };
+  return (
+    <>
+      {head?.actionsSlot ? createPortal(controls, head.actionsSlot) : <div className="flex flex-wrap justify-end gap-2">{controls}</div>}
+      {open && <Section id="budget.version" title="Version details" summary={`${v.name} · ${statusLabel(v.status)}${v.is_baseline ? ' · Baseline' : ''}${v.locked ? ' · Locked' : ''} · ${fmt(totals.grandTotal)}`} bodyClassName="flex flex-col gap-3">
+      <form className="card grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4 md:gap-x-4" data-pin-scope data-form-for={v.id} data-form-label={`Version ${v.name}`} onSubmit={save}>
+        <div className="md:col-span-2 lg:col-span-4"><FormTitle onClose={closeDetails}>Version {v.name}</FormTitle></div>
         <label className="label">Version name
           <input className="field" value={draft.name} maxLength={80} required disabled={!canEdit} onChange={set('name')} />
         </label>
@@ -267,13 +321,13 @@ function VersionBar({ ctx, versions, onChoose }: { ctx: BudgetCtx; versions: Bud
           <div className="flex gap-2 md:col-span-2 lg:col-span-4">
             <button type="submit" className="btn flex-1 md:flex-none" disabled={!changed} data-pin="2">Save</button>
             <button type="button" className="btn btn-secondary" disabled={!changed} onClick={() => setDraft(initial)}>Undo changes</button>
-            <button type="button" className="btn btn-secondary" data-form-close onClick={() => { if (!changed || confirmDiscard()) { setDraft(initial); setEditing(false); } }}>Close</button>
           </div>
         )}
         {changed && <p className="hint md:col-span-2 lg:col-span-4">Unsaved changes.</p>}
-      </form>}
+      </form>
       <p className="hint">Added {longDate(v.created_at.slice(0, 10))}; last changed {longDate(v.updated_at.slice(0, 10))}.</p>
       {isAdmin && <ItemHistory companyId={companyId} kind="budgets" id={v.id} refresh={v.updated_at} />}
-    </Section>
+    </Section>}
+    </>
   );
 }

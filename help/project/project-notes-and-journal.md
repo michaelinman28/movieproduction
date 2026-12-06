@@ -1,7 +1,7 @@
 ---
 title: Project notes and the Journal
 summary: Every note on the project in one list.
-order: 19
+order: 20
 ---
 Notes are written where they belong: on a task, a scene, a shot, a shoot day or a call. **Project notes** gathers them all in one list so nothing gets lost.
 
@@ -9,7 +9,7 @@ Notes are written where they belong: on a task, a scene, a shot, a shoot day or 
 
 ## Project notes
 
-Open **Project notes** in the project's menu. It lists every note on the project, newest first:
+Open **Notes** in the **Plan** area of the project's menu (the page is called Notes; this help calls it Project notes). It lists every note on the project, newest first:
 
 - Task notes and scene notes.
 - Character notes.
@@ -20,9 +20,11 @@ Open **Project notes** in the project's menu. It lists every note on the project
 - Element notes, each element's note for a scene, and each character's look in a scene.
 - Budget notes on categories, accounts and lines, for people who can see the budget, and expense notes (also for whoever submitted the expense).
 
-Each line says who wrote it and when, and where it was taken. Select **Where** to open that item with its form open, and edit the note there.
+Each line shows the **Note**, what it's **About** (the task, scene, day or person it was written on), **By** who and the **Date**. **Kind** says which sort of note it is (Task notes, Shot list, Call…). Tap the item under **About** to open it with its form open, and edit the note there.
 
-Filters and search cover every note, and the list pages under the table.
+Notes opens as a **Feed** each time you come to it: who wrote each one and when, the note, and a link to what it's about. The feed shows 5 notes at a time and loads 5 more as you scroll to the bottom (or tap **Show more**). Tap **Table** at the top right for the table.
+
+In the table, type in **Search notes** to find a note by any word. Filter **By** or **Kind** to narrow the list; filters and search cover every note, and the list pages under the table.
 
 ### Full screen
 

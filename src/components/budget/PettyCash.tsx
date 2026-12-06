@@ -1,6 +1,10 @@
+import { Avatar } from '../Avatar';
+import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FormTitle } from '../FormTitle';
+import { NewItemForm } from '../NewItemForm';
+import { Icon } from '../Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTable';
 import { ItemHistory } from '../ItemHistory';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
@@ -10,11 +14,12 @@ import { OpenLink } from '../OpenLink';
 import { PickManyMenu } from '../PickManyMenu';
 import { SearchSelect } from '../SearchSelect';
 import { Section, openSection } from '../Section';
+import { Segmented } from '../Segmented';
 import { TableHint } from '../TableHint';
 import { api, type Expense, type PettyCashFloat, type PettyCashFloatInput, type PettyCashMove, type PettyCashMoveInput } from '../../lib/api';
 import { EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, labelOf, longDate, shortDate, valueOf } from '../../lib/format';
-import { DETAILS_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
@@ -41,7 +46,9 @@ export function receiptForFloat(f: PettyCashFloat, holder: string | null): strin
  * other. On hand is what the holder should still have: cash given, less cash returned,
  * less receipts. A float closes once nothing is on hand.
  */
-export function PettyCash({ projectId, companyId, level, me, floats, expenses, people, budgetPeople, nameOf, isAdmin, run, reload, onEnterFull, messages }: {
+export function PettyCash({ projectId, companyId, level, me, floats, expenses, people, budgetPeople, nameOf, isAdmin, run, reload, onEnterFull, messages, headless = false }: {
+  /** No heading of its own (Spending's Expenses / POs / Petty cash switch names it). */
+  headless?: boolean;
   projectId: string; companyId: string; level: string | null; me: string | undefined; floats: PettyCashFloat[]; expenses: Expense[];
   people: { id: string; name: string }[];
   /** Who has budget access (managers only know this): only they can hold a float. */
@@ -60,9 +67,6 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   mentionRef.current = mentionables;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [holder, setHolder] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [amount, setAmount] = useState('');
   const tableBoxRef = useRef<HTMLDivElement>(null);
   const holders = useMemo(() => people.filter((p) => budgetPeople.has(p.id)), [people, budgetPeople]);
   const holderName = (id: string | null) => (id ? nameOf.get(id) ?? 'Someone who left the project' : '');
@@ -77,6 +81,8 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   // for them and starts typing what it's for in the new row.
   const [pickAt, setPickAt] = useState<DOMRect | null>(null);
   const gridRef = useRef<unknown>(null);
+  // Cards every visit (not remembered); Table is the switch.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const fs = useTableFullScreen('mp-pettycash-full', {
     what: 'petty cash floats', section: 'project.spending.pettycash', refresh: reload,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); onEnterFull?.(); },
@@ -101,19 +107,14 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     });
     return {
       rowId: (r: FloatRow) => r.id,
-      toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search floats', groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: fs.toolbarButtons,
-      // As with expenses and POs, the Details icon at the left opens a float's form.
+      // Tapping a row opens the float's form below the table.
       selection: null,
       totalsRow: true, totalsLabel: 'Total',
       emptyMessage: 'No petty cash floats yet',
       columns: [
-        {
-          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a float\'s details below the table',
-          render: ({ data: r }: { data: FloatRow }) => (r
-            ? `<button type="button" class="budget-icon" data-float-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.number)}">${DETAILS_ICON}</button>` : ''),
-        },
         { field: 'number', header: 'Float', width: 90, sort: 'desc', filter: 'set' },
         {
           field: 'holder', header: 'Held by', width: 170, filter: 'set',
@@ -166,23 +167,26 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     scrollToForm(id);
   }, 'float');
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const p = purpose.trim();
-    if (!holder) return void run(async () => { throw new Error('Pick who holds the cash.'); });
-    if (!p || !confirmDiscard()) return;
-    const n = amount.trim() ? parseMoney(amount) : null;
-    if (n != null && (Number.isNaN(n) || n < 0)) return void run(async () => { throw new Error('Type the cash given as a number, like 500.'); });
+  // Give float opens a blank form (no boxes above the table); Give float there creates it.
+  const [adding, setAdding] = useState(false);
+  function startAdd() {
+    if (!confirmDiscard()) return;
+    if (fs.full) fs.setFull(false);
+    setSelectedId(null);
+    setAdding(true);
+    window.setTimeout(() => scrollToForm('new'), 50);
+  }
+  async function create(v: Record<string, string>) {
+    const p = v.purpose.trim();
+    const n = v.amount.trim() ? parseMoney(v.amount) : null;
     let id = '';
-    if (await run(async () => { id = (await api.createFloat(projectId, { holder_id: holder, purpose: p, ...(n ? { amount: n, given_on: today() } : {}) })).id; },
-      `Gave ${holderName(holder)} a float for ${p}${n ? ` (${money(n)})` : ''}.`)) {
-      setHolder('');
-      setPurpose('');
-      setAmount('');
-      setSelectedId(id);
-      setReveal({ id, n: Date.now() });
-      scrollToForm(id);
-    }
+    const ok = await run(async () => {
+      if (!v.holder) throw new Error('Pick who holds the cash.');
+      if (n != null && (Number.isNaN(n) || n < 0)) throw new Error('Type the cash given as a number, like 500.');
+      id = (await api.createFloat(projectId, { holder_id: v.holder, purpose: p, ...(n ? { amount: n, given_on: today() } : {}) })).id;
+    }, `Gave ${holderName(v.holder)} a float for ${p}${n ? ` (${money(n)})` : ''}.`);
+    if (ok) { setAdding(false); setSelectedId(id); setReveal({ id, n: Date.now() }); scrollToForm(id); }
+    return !!ok;
   }
 
   function openDetails(id: string) {
@@ -199,16 +203,10 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     if (id) setReveal({ id, n: Date.now() });
     setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   }
-  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
-    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-float-open]');
-    if (!btn || ev.button !== 0) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    openDetails(btn.dataset.floatOpen!);
-  }
 
   const selected = floats.find((f) => f.id === selectedId) ?? null;
   const open = floats.filter((f) => f.status === 'open');
+  const cards = view === 'cards' && !fs.full;
   const onHand = floats.reduce((s, f) => s + Number(f.on_hand), 0);
   const summary = floats.length ? `${open.length} open, ${money(onHand)} on hand` : undefined;
   const mine = !isManager && level !== 'viewer';
@@ -217,41 +215,69 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   if (!floats.length && !isManager) return null;
 
   return (
-    <Section id="project.spending.pettycash" title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} bodyClassName="flex flex-col gap-2">
+    <Section id="project.spending.pettycash" title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} headless={headless} bodyClassName="flex flex-col gap-2">
       {isManager && (
-        <form className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_auto] sm:items-end" onSubmit={add}>
-          <div className="label">Held by
-            <SearchSelect label="Held by" value={holder} choices={[{ id: '', name: NONE }, ...holders]} onChange={setHolder} />
-          </div>
-          <label className="label">What's it for?
-            <input className="field" placeholder="e.g. Art department" value={purpose} maxLength={200} required onChange={(e) => setPurpose(e.target.value)} />
-          </label>
-          <label className="label">Cash given
-            <input className="field" placeholder="0.00" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </label>
-          <button type="submit" className="btn whitespace-nowrap" data-pin>Give float</button>
-        </form>
+        <div className="flex justify-end">
+          <button type="button" className="btn gap-2 sm:w-auto" data-fab="Give a float" onClick={startAdd}><Icon name="add" size={18} />Give a float</button>
+        </div>
       )}
       {isManager && <p className="hint">Only people with budget access can hold a float (Submitter is enough), so they can add their receipts. Give it under Who can see the budget on the Budget page.</p>}
       {mine && <p className="hint">Cash you hold for the production. Add each receipt as an expense on your float; a budget manager approves them.</p>}
-      {rows.length > 0 && (
+      {rows.length > 0 && !fs.full && (
+        <Segmented label="Show the floats as" value={view} onChange={setView} className="self-start"
+          options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+      )}
+      {cards && rows.length > 0 && (
+        <div className="char-cards">
+          {floats.map((f) => {
+            const holder = holderName(f.holder_id);
+            const given = Number(f.given), spent = Number(f.spent);
+            const pct = given > 0 ? Math.min(100, Math.round((spent / given) * 100)) : 0;
+            const add = f.status === 'open' ? receiptForFloat(f, holder || null) : null;
+            return (
+              <article key={f.id} className={`card char-card float-card cursor-pointer ${selectedId === f.id ? 'on' : ''}`}
+                onClick={(e) => { if ((e.target as HTMLElement).closest('a')) return; if (selectedId !== f.id) openDetails(f.id); }}>
+                <button type="button" className="top text-left" title={`Open ${floatNumber(f)}'s cash and receipts`}>
+                  <Avatar id={f.holder_id} name={holder} />
+                  <span className="min-w-0 flex-1"><b>{holder || 'No one'}</b><small>{floatNumber(f)} · {f.purpose}</small></span>
+                  <b className="float-on-hand">{money(Number(f.on_hand))}</b>
+                </button>
+                <span className={`used-cell ${pct >= 80 ? 'warn' : ''}`}><span className="track"><i style={{ width: `${pct}%` }} /></span></span>
+                <small className="text-muted">{money(spent)} spent of a {money(given)} float · {f.receipt_count ? `${f.receipt_count} receipt${f.receipt_count === 1 ? '' : 's'}` : 'no receipts yet'}{f.status === 'closed' ? ' · closed' : ''}</small>
+                {add && <span className="flex flex-wrap gap-2">
+                  <Link to={add} className="btn btn-tonal gap-2 !w-auto no-underline"><Icon name="add" size={18} />Add receipt</Link>
+                </span>}
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {!cards && rows.length > 0 && (
         <TableHint more={isManager ? 'Tap Held by or Status to pick from its list; double-tap (or double-click) What it\'s for or Notes to type a change. On hand is cash given, less receipts (not counting rejected ones), less cash returned. A float closes only when nothing is on hand.' : 'On hand is cash given, less receipts (not counting rejected ones), less cash returned.'}>
-          Tap the Details icon at the left of a float to see its cash and receipts{isManager ? ', top it up or close it' : ' and add a receipt'}.
+          Tap a float to see its cash and receipts{isManager ? ', top it up or close it' : ' and add a receipt'}.
         </TableHint>
       )}
-      <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
+      {!cards && <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
         {(t) => (
-          <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
-            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-float-open]')) e.preventDefault(); }}>
+          <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }}
+            onPointerUp={(e) => { if (fs.full) return; const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); }}>
             <LatticeGrid stateId="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(165, rows.length + 1, 400)} on={{ cellValueChanged: saveCell }} />
           </div>
         )}
-      </FullScreenTable>
+      </FullScreenTable>}
       {pickAt && fs.full && (
         <PickManyMenu single rect={pickAt} choices={holders.map((p) => ({ id: p.id, name: p.name }))} selected={[]}
           done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
+      )}
+      {adding && !selected && !fs.full && (
+        <NewItemForm title="New float" createLabel="Give float" onClose={() => setAdding(false)} onCreate={create}
+          fields={[
+            { key: 'holder', label: 'Held by', type: 'select', required: true, options: [['', 'Pick someone'], ...holders.map((h) => [h.id, h.name] as [string, string])] },
+            { key: 'purpose', label: "What's it for?", required: true, placeholder: 'e.g. Art department', maxLength: 200 },
+            { key: 'amount', label: 'Cash given', placeholder: '0.00' },
+          ]} />
       )}
       {selected && !fs.full && (
         <div className="mt-2">

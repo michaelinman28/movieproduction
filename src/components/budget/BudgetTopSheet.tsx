@@ -6,6 +6,7 @@ import { TableHint } from '../TableHint';
 import type { BudgetCtx } from './context';
 import { TopSheetDocument, printTopSheet } from './TopSheetDocument';
 import { useProject } from '../../pages/project/ProjectLayout';
+import { shortDate } from '../../lib/format';
 
 interface TopRow {
   id: string;
@@ -110,20 +111,31 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
   }, [hasCommitted]);
 
   return (
-    <Section id="budget.topSheet" title="Top sheet" summary={fmt(totals.grandTotal)} bodyClassName="flex flex-col gap-2">
+    <Section id="budget.topSheet" title="Top sheet" summary={`${detail.version.name}${detail.version.locked ? ` · locked ${shortDate(detail.version.updated_at.slice(0, 10))}` : ''} · ${fmt(totals.grandTotal)}`} bodyClassName="flex flex-col gap-2"
+      actions={<button type="button" className="btn-link min-h-11 underline" onClick={printTopSheet}
+        title="Print the top sheet, or save it as a PDF to share">
+        <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
+      </button>}>
       <TableHint more="Each category's estimate is the sum of its accounts. Markups (such as contingency) are a percent of the sections they're set on, in Markups below. Categories without a section aren't counted in the total.">
-        The budget at a glance. Tap a category to find it in Budget detail.
+        The budget at a glance. Tap a category to find it in the budget table.
       </TableHint>
-      <div className="flex justify-end">
-        <button type="button" className="btn-link min-h-11 underline" onClick={printTopSheet}
-          title="Print the top sheet, or save it as a PDF to share">
-          <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print or save as PDF</span>
-        </button>
-      </div>
       {/* The top sheet in a printed layout, printed or saved as a PDF. */}
       <TopSheetDocument rows={rows} fmt={fmt} companyName={project.company.name} projectName={project.name} version={detail.version} showCommitted={hasCommitted} />
-      <LatticeGrid stateId="budget.topSheet" options={options} rows={rows} height={gridHeight(50, rows.length, 900)}
-        onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange }} />
+      <div className="card topsheet-doc">
+        <div className="topsheet-doc-head">
+          <div className="min-w-0">
+            <p className="topsheet-eyebrow">{project.company.name}</p>
+            <p className="topsheet-title">{project.name} · Budget top sheet</p>
+            <p className="hint">{[data.shoot_days ? `${data.shoot_days} shoot ${data.shoot_days === 1 ? 'day' : 'days'}` : '', detail.version.name, detail.version.locked ? 'locked' : ''].filter(Boolean).join(' · ')}</p>
+          </div>
+          <div className="text-right">
+            <p className="topsheet-eyebrow">Grand total</p>
+            <p className="topsheet-total">{fmt(totals.grandTotal)}</p>
+          </div>
+        </div>
+        <LatticeGrid stateId="budget.topSheet" options={options} rows={rows} height={gridHeight(50, rows.length, 900)}
+          onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange }} />
+      </div>
     </Section>
   );
 }

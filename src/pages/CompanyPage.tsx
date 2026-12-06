@@ -1,7 +1,8 @@
+import { FormTitle } from '../components/FormTitle';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableHint } from '../components/TableHint';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LatticeGrid, gridDropdown, gridEsc, gridLink, gridHeight } from '../components/LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridLink, gridHeight, gridPersonHtml } from '../components/LatticeGrid';
 import { Section } from '../components/Section';
 import { ItemHistory } from '../components/ItemHistory';
 import { PersonContacts } from '../components/PersonContacts';
@@ -25,6 +26,14 @@ interface ProjectRow { id: string; name: string; type: string; status: string; l
 const NO_TYPE = 'No type';
 
 export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
+
+import { ProjectCard } from '../components/ProjectCard';
+import { Icon } from '../components/Icon';
+import { FullScreenTable, useTableFullScreen } from '../components/FullScreenTable';
+import { CardsOrTable } from '../components/budget/MoneyCards';
+import { Avatar } from '../components/Avatar';
+
+const ACCOUNT_CLASS: Record<string, string> = { Joined: 'ok', Invited: 'info', 'Not invited': 'warn' };
 
 export function CompanyPage() {
   const { companyId = '' } = useParams();
@@ -106,6 +115,7 @@ export function CompanyPage() {
 
   // ---- Projects ------------------------------------------------------------
   const [projectName, setProjectName] = useState('');
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
   async function createProject(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -179,6 +189,7 @@ export function CompanyPage() {
   }
 
   // ---- People --------------------------------------------------------------
+  const [addOpen, setAddOpen] = useState(false);
   const [newPerson, setNewPerson] = useState({ email: '', name: '', phone: '', title: '', admin: false });
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   // A link such as ?open=<id> (from a project's team) opens that person's form;
@@ -214,37 +225,47 @@ export function CompanyPage() {
     }
   }
 
+  // Cards every visit; Table is the switch.
+  const [peopleView, setPeopleView] = useState<'cards' | 'table'>('cards');
   const peopleRows = useMemo<PersonRow[]>(() => members
     .map((m) => ({
       id: m.user_id, name: displayName(m.profile), nickname: m.profile.nickname ?? '', email: m.profile.email ?? '', phone: m.profile.phone ?? '',
       title: m.title ?? '', roles: roleNames(m.role_ids, roles), admin: m.is_admin,
-      account: m.profile.has_account === false ? 'Not yet' : 'Yes', pending: m.profile.has_account === false,
+      account: m.profile.has_account !== false ? 'Joined' : m.profile.invited_at ? 'Invited' : 'Not invited', pending: m.profile.has_account === false,
     }))
     .sort((a, b) => a.name.localeCompare(b.name)), [members, roles]);
 
+  const peopleFs = useTableFullScreen('mp-company-people-full', {
+    what: 'people', section: 'company.people', refresh: load,
+    enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); },
+    ...(isAdmin ? { add: { label: 'Add person', onAdd: () => { peopleFs.setFull(false); setAddOpen(true); } } } : {}),
+    keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } },
+  });
   const peopleOptions = useMemo(() => ({
     rowId: (r: PersonRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
-    selection: 'single', rowClickSelection: true, readOnly: !isAdmin,
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search people', groupPanel: false, statusBar: false,
+    toolbarButtons: peopleFs.toolbarButtons,
+    selection: peopleFs.full ? null : 'single', rowClickSelection: true, readOnly: !isAdmin,
     // Admins change a person's name and phone; the email is their sign-in, which only
     // they change (on their profile). Someone without an account yet has no sign-in,
     // so an admin can correct their email.
     columns: [
-      { field: 'name', header: 'Name', width: 200, editable: true },
-      { field: 'nickname', header: 'Nickname', width: 130, editable: true },
-      { field: 'title', header: 'Title', width: 170, editable: true },
+      { field: 'name', header: 'Name', width: 210, editable: true, render: ({ value, data }: { value: string; data: PersonRow }) => gridPersonHtml(value, data?.id) },
+      { field: 'nickname', header: 'Nickname', width: 130, editable: true, hidden: true },
+      { field: 'title', header: 'Title', width: 170, editable: true, hidden: true },
       {
         field: 'roles', header: 'Company roles', width: 240, editable: true, filter: 'set', filterSplit: ',',
         tooltip: () => 'Role names separated by commas. Select the person to tick roles from the list.',
       },
-      { field: 'email', header: 'Email', width: 220, editable: (r: PersonRow) => r.pending,
-        tooltip: (r: PersonRow) => r.pending ? 'No account yet: double-tap to correct the email they\'ll sign up with.' : 'Their sign-in email. Only they can change it.' },
-      { field: 'account', header: 'Account', width: 100, filter: 'set',
-        tooltip: (r: PersonRow) => r.pending ? 'Added before signing up. They join when they sign up with this email.' : 'Signed up' },
       { field: 'phone', header: 'Phone', width: 140, editable: true },
+      { field: 'email', header: 'Sign-in email', width: 240, flex: 1, minWidth: 220, editable: (r: PersonRow) => r.pending,
+        tooltip: (r: PersonRow) => r.pending ? 'No account yet: double-tap to correct the email they\'ll sign up with.' : 'Their sign-in email. Only they can change it.' },
+      { field: 'account', header: 'Sign-in', width: 120, filter: 'set',
+        render: ({ value }: { value: string }) => (value ? `<span class="chip-status ${value === 'Joined' ? 'ok' : value === 'Invited' ? 'info' : ''}">${gridEsc(value)}</span>` : ''),
+        tooltip: (r: PersonRow) => r.pending ? 'Added before signing up. They join when they sign up with this email.' : 'Signed up' },
       { field: 'admin', header: 'Admin', type: 'boolean', width: 90, editable: true },
     ],
-  }), [isAdmin]);
+  }), [isAdmin, peopleFs.full]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function savePersonCell(e: { data: PersonRow; column: string; newValue: unknown }) {
     const userId = e.data.id;
@@ -284,7 +305,6 @@ export function CompanyPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <p className="text-sm text-muted"><Link to="/">Your projects</Link> / {company.name}</p>
 
       {editing ? (
         <form className="card w-full max-w-2xl" onSubmit={saveCompany}>
@@ -321,42 +341,39 @@ export function CompanyPage() {
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1>{company.name}</h1>
-            {company.description && <p className="mt-1 text-muted">{company.description}</p>}
+            <p className="page-sub mt-1">{[company.description, `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`, `${members.length} people`, isAdmin ? 'you are an admin' : ''].filter(Boolean).join(' · ')}</p>
           </div>
-          {isAdmin && <button className="btn btn-secondary shrink-0 sm:w-auto" onClick={startEdit}>Edit company</button>}
+          {isAdmin && (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button className="btn btn-tonal gap-2 !w-auto" onClick={startEdit}><Icon name="edit" size={18} />Edit company</button>
+              <button className="btn gap-2 !w-auto" onClick={() => { setNewProjectOpen(true); window.setTimeout(() => document.getElementById('new-project-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); }}><Icon name="add" size={18} />New project</button>
+            </div>
+          )}
         </header>
       )}
-      {/* The company's other pages: a row of links (they wrap on phones) rather than a stack of buttons above the projects. */}
-      {!editing && (
-        <nav aria-label="Company pages" data-no-back className="-mt-3 flex flex-wrap gap-x-5 text-sm">
-          <Link to={`/companies/${companyId}/roles`} className="inline-flex min-h-11 items-center">{isAdmin ? 'Manage roles' : 'Roles'} ›</Link>
-          <Link to={`/companies/${companyId}/task-settings`} className="inline-flex min-h-11 items-center">Task categories and tags ›</Link>
-          {company.budget_level && <Link to={`/companies/${companyId}/vendors`} className="inline-flex min-h-11 items-center">Vendors ›</Link>}
-          {isAdmin && <Link to={`/companies/${companyId}/activity`} className="inline-flex min-h-11 items-center">Activity ›</Link>}
-        </nav>
-      )}
-
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <Section id="company.projects" title="Projects" summary={projectRows.length}>
-        {isAdmin && (
-          <form className="form-row mb-2" onSubmit={createProject}>
-            <input className="field" placeholder="New project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} required />
-            <button type="submit" className="btn" data-pin>Create project</button>
-          </form>
-        )}
-        {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a type or status to pick one.</TableHint>}
-        <LatticeGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
-          on={{ cellValueChanged: saveProjectCell }} />
-        {!isAdmin && <p className="hint mt-2">You see the projects you're assigned to. Company admins see all of them.</p>}
-      </Section>
+      {/* The company's projects as cards, then its people (Material design: no section headings). */}
+      {projects.length > 0 && (
+        <div className="project-cards">
+          {projects.map((p) => <ProjectCard key={p.id} project={p} typeName={types.find((t) => t.id === p.project_type_id)?.name} />)}
+        </div>
+      )}
+      {isAdmin && (newProjectOpen || !projects.length) && (
+        <form className="card flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={createProject}>
+          <label className="label min-w-0 flex-1">New project
+            <input id="new-project-name" className="field" placeholder="Project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} required />
+          </label>
+          <button type="submit" className="btn sm:w-auto">Create project</button>
+          {projects.length > 0 && <button type="button" className="btn btn-secondary sm:w-auto" onClick={() => { setNewProjectOpen(false); setProjectName(''); }}>Cancel</button>}
+        </form>
+      )}
+      {!isAdmin && <p className="hint">You see the projects you're assigned to. Company admins see all of them.</p>}
 
-      {isAdmin && <ProjectTypes companyId={companyId} types={types} reload={load} />}
-
-      <Section id="company.people" title="People" summary={peopleRows.length}>
-        {isAdmin && (
-          <form className="form-row mb-2" onSubmit={addPerson}>
+      <div className="flex flex-col gap-2" data-pin-scope aria-label="People">
+        {isAdmin && addOpen && (
+          <form className="card form-row" onSubmit={addPerson}>
             <label className="label">Email
               <input className="field" type="email" value={newPerson.email}
                 onChange={(e) => setNewPerson({ ...newPerson, email: e.target.value })} required />
@@ -379,25 +396,55 @@ export function CompanyPage() {
               Make admin
             </label>
             <button type="submit" className="btn" data-pin>Add person</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setAddOpen(false)}>Cancel</button>
           </form>
         )}
-        {isAdmin && <p className="hint mt-2">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}
-        {peopleRows.length > 0 && (
-          <TableHint className="mt-2 mb-2" more={isAdmin ? 'Double-tap (or double-click) a title or roles cell to type a change.' : undefined}>
-            Select a person to see their details{isAdmin ? ' and change their roles' : ''}.
-          </TableHint>
-        )}
+        {isAdmin && addOpen && <p className="hint">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {peopleRows.length > 0 && <CardsOrTable label="Show people as" value={peopleView} onChange={setPeopleView} />}
+          {peopleRows.length > 0 && peopleView === 'table' && (
+            <TableHint className="m-0" more={isAdmin ? 'Double-tap (or double-click) a title or roles cell to type a change.' : undefined}>
+              Select a person to see their details{isAdmin ? ' and change their roles' : ''}.
+            </TableHint>
+          )}
+          {isAdmin && !addOpen && <button type="button" className="btn btn-tonal gap-2 sm:w-auto sm:shrink-0" data-pin data-fab="Add person" onClick={() => setAddOpen(true)}><Icon name="person_add" size={18} />Add person</button>}
+        </div>
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid
-            stateId="company.people"
-            options={peopleOptions}
-            rows={peopleRows}
-            reveal={reveal}
-            height={gridHeight(80, peopleRows.length, 420)}
-            on={{ selectionChanged: (rows: PersonRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: savePersonCell }}
-          />
-          {selected && (
+          {peopleView === 'cards' && !peopleFs.full && (
+            <div className="char-cards">
+              {peopleRows.map((r) => (
+                <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
+                  onClick={() => { if (selectedId !== r.id && confirmDiscard()) setSelectedId(r.id); }}>
+                  <span className="top">
+                    <Avatar id={r.id} name={r.name} className="avatar-lg" />
+                    <span className="min-w-0"><b>{r.name}{r.id === me ? ' (you)' : ''}</b>
+                      <small>{[r.title, r.roles].filter(Boolean).join(' · ') || 'No role yet'}</small></span>
+                  </span>
+                  <span className="stats">
+                    {r.phone && <span className="inline-flex items-center gap-1"><Icon name="call" size={16} />{r.phone}</span>}
+                    {r.email && <span className="inline-flex min-w-0 items-center gap-1 break-all"><Icon name="mail" size={16} />{r.email}</span>}
+                    {r.admin && <span className="chip-status info">Admin</span>}
+                    <span className={`chip-status ${ACCOUNT_CLASS[r.account] ?? ''}`}>{r.account}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(peopleView === 'table' || peopleFs.full) && <FullScreenTable fs={peopleFs} title="People" summary={`${peopleRows.length} people`} messages={error && <p className="error">{error}</p>}>
+            {(t) => (
+              <LatticeGrid
+                stateId="company.people"
+                options={peopleOptions}
+                rows={peopleRows}
+                reveal={reveal}
+                columnsTarget={t.columnsTarget}
+                height={t.height ?? gridHeight(130, peopleRows.length, 560)}
+                on={{ selectionChanged: (rows: PersonRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); }, cellValueChanged: savePersonCell }}
+              />
+            )}
+          </FullScreenTable>}
+          {selected && !peopleFs.full && (
             <MemberPanel
               key={selected.user_id}
               companyId={companyId}
@@ -408,16 +455,26 @@ export function CompanyPage() {
               isMe={selected.user_id === me}
               run={run}
               onRemoved={() => { setSelectedId(null); if (selected.user_id === me) navigate('/'); }}
+              onClose={() => { if (confirmDiscard()) setSelectedId(null); }}
             />
           )}
         </div>
+      </div>
+
+      {isAdmin && <ProjectTypes companyId={companyId} types={types} reload={load} />}
+
+      {/* Every project's details in a table, to change them in place. */}
+      <Section id="company.projects" title="All projects" summary={projectRows.length} defaultCollapsed>
+        {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a type or status to pick one.</TableHint>}
+        <LatticeGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
+          on={{ cellValueChanged: saveProjectCell }} />
       </Section>
     </section>
   );
 }
 
-function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run, onRemoved }: {
-  companyId: string; companyName: string; member: CompanyMember; roles: Role[]; isAdmin: boolean; isMe: boolean; run: Run; onRemoved: () => void;
+function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run, onRemoved, onClose }: {
+  companyId: string; companyName: string; member: CompanyMember; roles: Role[]; isAdmin: boolean; isMe: boolean; run: Run; onRemoved: () => void; onClose: () => void;
 }) {
   const name = displayName(member.profile);
   const pending = member.profile.has_account === false;
@@ -464,7 +521,7 @@ function MemberPanel({ companyId, companyName, member, roles, isAdmin, isMe, run
 
   return (
     <aside data-pin-scope data-form-for={member.user_id} data-form-label={name} className="card gap-2">
-      <h3>{name}{member.profile.nickname ? <span className="font-normal text-muted"> ({member.profile.nickname})</span> : null}</h3>
+      <FormTitle onClose={onClose}>{name}{member.profile.nickname ? <span className="font-normal text-muted"> ({member.profile.nickname})</span> : null}</FormTitle>
       <p className="hint mt-2">
         {member.profile.email && <a href={`mailto:${member.profile.email}`}>{member.profile.email}</a>}
         {member.profile.phone ? <><br /><a href={`tel:${member.profile.phone.replace(/[^\d+]/g, '')}`}>{member.profile.phone}</a></> : null}

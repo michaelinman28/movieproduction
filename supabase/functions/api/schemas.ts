@@ -18,6 +18,7 @@ export const Profile = z.object({
   email: nullableText.openapi({ example: 'ava@example.com', description: 'Null unless it\'s you, you\'re their company admin, or you\'re on a project with them' }),
   phone: nullableText.openapi({ example: '404-555-0101', description: 'Null unless it\'s you, you\'re their company admin, or you\'re on a project with them' }),
   has_account: z.boolean().openapi({ description: 'False for someone added by an admin who hasn\'t signed up yet. They join when they sign up with this email.' }),
+  invited_at: z.string().nullable().optional().openapi({ description: 'When someone without an account was last sent an invite from the app' }),
 }).openapi('Profile');
 
 const ProfileFields = z.object({
@@ -26,17 +27,24 @@ const ProfileFields = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
 });
 
+export const AlertGroup = z.enum(['mentioned', 'task_assigned', 'journal_shared', 'expenses', 'budget', 'call_reminder']).openapi('AlertGroup', {
+  description: 'mentioned: @ mentions; task_assigned: tasks given to you; journal_shared: journal entries shared with you; expenses: expenses to approve and yours reviewed; budget: budget levels and projections; call_reminder: reminders to confirm your call',
+});
+
 export const ProfileUpdate = ProfileFields.extend({
   email_alerts: z.boolean().optional().openapi({ description: 'Whether your alerts also come to you by email' }),
+  alert_mutes: z.array(AlertGroup).optional().openapi({ description: 'The kinds of alert you have turned off (they are not made at all)' }),
 }).openapi('ProfileUpdate');
 
 /** Your own profile, with your own settings. */
 export const MyProfile = Profile.extend({
   email_alerts: z.boolean().openapi({ description: 'Whether your alerts also come to you by email (a few minutes after they happen, gathered into one email)' }),
+  alert_mutes: z.array(AlertGroup).openapi({ description: 'The kinds of alert you have turned off' }),
 }).openapi('MyProfile');
 
 export const PersonUpdate = ProfileFields.extend({
   email: z.string().trim().max(254).optional().openapi({ description: 'Only for someone without an account yet (to correct the address they\'ll sign up with).' }),
+  invited: z.literal(true).optional().openapi({ description: 'Records that an invite was just sent to them (sets invited_at to now).' }),
 }).openapi('PersonUpdate');
 
 export const AddPersonResult = z.object({
@@ -226,6 +234,23 @@ export const ProjectTypeInput = z.object({
 }).openapi('ProjectTypeInput');
 
 export const ProjectTypeUpdate = ProjectTypeInput.partial().openapi('ProjectTypeUpdate');
+
+export const ProjectPhase = z.object({
+  id: Uuid,
+  project_id: Uuid,
+  name: z.string().openapi({ example: 'Pre-production' }),
+  start_date: date,
+  end_date: date,
+  sort_order: z.number().int(),
+  created_at: z.string(),
+}).openapi('ProjectPhase');
+export const ProjectPhaseInput = z.object({
+  name: z.string().trim().min(1).max(60).openapi({ example: 'Pre-production' }),
+  start_date: date,
+  end_date: date,
+  sort_order: z.number().int().optional(),
+}).openapi('ProjectPhaseInput');
+export const ProjectPhaseUpdate = ProjectPhaseInput.partial().openapi('ProjectPhaseUpdate');
 
 export const ProjectMember = z.object({
   user_id: Uuid,
@@ -974,7 +999,7 @@ export const ExpenseStatus = z.enum(['submitted', 'approved', 'paid', 'rejected'
 });
 export const Alert = z.object({
   id: Uuid,
-  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed', 'budget_warning', 'budget_over', 'budget_projected']).openapi({ description: 'journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account\'s actual + committed reached the project\'s warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget' }),
+  kind: z.enum(['journal_shared', 'task_assigned', 'mentioned', 'expense_submitted', 'expense_reviewed', 'budget_warning', 'budget_over', 'budget_projected', 'call_reminder']).openapi({ description: 'call_reminder: someone asked you to confirm your call for a shoot day; journal_shared: someone shared a journal entry with you; task_assigned: someone assigned you a task; mentioned: someone mentioned you with @ in a note or journal entry; expense_submitted: an expense waits for your approval; expense_reviewed: your expense was approved, rejected or marked paid; budget_warning, budget_over: a budget account\'s actual + committed reached the project\'s warning or over-budget level (budget managers); budget_projected: its projected cost is over its budget' }),
   project_id: Uuid.nullable(),
   project_name: nullableText,
   item_id: Uuid.openapi({ description: 'What it\'s about: the journal entry, the task, or the note you were mentioned in' }),

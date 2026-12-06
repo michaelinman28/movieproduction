@@ -10,14 +10,23 @@ order: 7
 ## Add a scene
 
 1. Open **Scenes** in the project's menu.
-2. Type the scene number, such as 12 or 12A, and tap **Add scene**.
-3. Its form opens under the table. Fill in the details and tap **Save scene**.
+2. Tap the floating **New scene** button at the bottom right. A blank **New scene** form opens under the table (on a phone, over the whole screen).
+3. The form has every box a scene has: Int / Ext, time of day, set, synopsis, the scene number (the next one is filled in for you; change it to 12A or the like), pages, status, breakdown, location, cast, elements and other needs. Fill in what you know and tap **Create scene**. **Cancel** or **×** closes it without adding anything.
+4. The scene's full form opens, highlighted in the table, with its notes and shot list. Tap **Save** at the bottom of the form after any change, or **Undo changes**.
 
 New scenes go to the end. Drag the handle at the left of a row to change the order.
 
 ## Full screen
 
 Tap the **Full screen** icon at the right of the Scenes table's toolbar to see just the table. There, **+ Add scene** adds the next scene number and you type its set name right in the row. Tap a scene's **Shots** button to open its shot list in full screen; **‹ Scenes** brings you back. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
+
+## Cards or table
+
+Scenes opens as **Cards** each time you come to it: one card per scene with its number on the strip colour, heading, time of day, pages, location, synopsis, characters, shots done, shoot day and status. Tap a card to open the scene's form under the cards. Tap **Table** (at the top right, beside the page title) for the table, where you can change scenes in place, reorder them and use Full screen.
+
+## The table
+
+The table shows each scene's number, heading, pages, characters, shots done, the **Shoot day** it's on (tap **Day 1** to open that day; put scenes on days on the Stripboard), location and synopsis, then I/E, D/N, status, breakdown, shot time, elements and other needs. Search with the **Search scenes** box.
 
 ## What a scene holds
 
@@ -54,8 +63,10 @@ Each scene's form has a **Shot list** and **Notes**. See [Shot lists](/help/proj
 
 A breakdown sheet is one printed page per scene with everything departments need: the scene's Int / Ext, set, time, pages and breakdown status; its location and address; the shoot days it's on; the cast (with how each character looks in the scene); its elements grouped by category, with each one's note for the scene; other needs; the synopsis; and the scene's notes (with who wrote each and when), followed by space for handwritten notes.
 
-1. To print every scene, tap **Print all scenes** at the right above the scenes table. You get one page per scene, all in one PDF.
-2. To print one scene, select it and tap **Print this scene** near the bottom of its form.
+To read them on screen, open **Breakdown sheets** (the button at the top of the Script page, in the **Story** area). Tap a scene chip (**Sc 1**, **Sc 2**…) to see that scene's sheet: a band in the scene's stripboard colour with its number, set, pages and shoot day, then a box for the cast, the location, each element category, other needs and notes. Tap anything in it to open it. **Print scene N** under the sheet prints just that one, and **Print all scenes or save as PDF** at the top prints them all.
+
+1. To print every scene, tap **Print all scenes** at the right above the scenes table (or at the top of **Breakdown sheets**). You get one page per scene, all in one PDF.
+2. To print one scene, select it and tap the printer icon at the top of its form, beside **×**.
 3. Your browser's print window opens. Print, or save a PDF (see [Printing and PDFs](/help/working/theme-and-printing)).
 
 When script import is on, each box has its highlight color along the top, and the Script page can print them too (see [Script](/help/project/script#breakdown-progress)).

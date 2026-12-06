@@ -7,11 +7,20 @@ order: 11
 
 {{shots locations}}
 
+## Cards or Table
+
+Locations opens as **Cards** each time you come to it: one card per location with a pin colored by its status (green Confirmed, amber Considering, gray Not using), its name and address, description, contact, how many tasks use it and its status. Tap a card to open the location's form under the cards. Tap **Table** (at the top right, beside the page title) for the table, where you can change locations in place and use Full screen.
+
+## The map
+
+Above the cards or table, a map shows a pin for each location you're using, placed by its address (amber pins are still being considered). Tap a pin to open the location's form. The map is a drawing, not a street map: it shows where your locations are compared with each other. To get directions, tap **Open in maps** in the location's form. A location only gets a pin once it has an address the app can find; the map says how many are missing.
+
 ## Add a location
 
 1. Open **Locations** in the project's menu.
-2. Type the name and tap **Add location**.
-3. Fill in the form and tap **Save**.
+2. Tap the floating **New location** button at the bottom right. A blank **New location** form opens.
+3. The form has every box a location has: name, status, description, address, parking and basecamp, nearest hospital and the contact's name, email and phone. Fill in what you know and tap **Create location** (**Cancel** or **×** closes it without adding anything). After any later change, tap **Save** at the bottom of its form (or **Undo changes**).
+4. Its full form opens for parking, the nearest hospital and more. Tap **Save** after any change.
 
 ## Full screen
 
@@ -32,7 +41,7 @@ While script import is on, the form also lists where the location is highlighted
 
 ## Not using
 
-Locations marked **Not using** are hidden from the list and aren't offered for tasks. Tick **Show the ones we're not using** to see them again.
+Locations marked **Not using** are hidden from the list and aren't offered for tasks. Hiding them is the table's **Status** filter (everything but Not using): tick **Show the ones we're not using**, or change the Status filter, to see them again.
 
 ## Where locations show up
 

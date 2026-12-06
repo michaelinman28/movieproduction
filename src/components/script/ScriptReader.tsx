@@ -1,9 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ScriptText } from './ScriptText';
 import { BreakdownPrintButton, PrintIcon } from '../BreakdownSheets';
 import { SceneNotes } from '../Notes';
 import { Section } from '../Section';
+import { Icon } from '../Icon';
+import { Menu, MenuItem } from '../Menu';
 import { FloatingWindow } from './FloatingNotes';
 import { useProject } from '../../pages/project/ProjectLayout';
 import { colorFor, CueInfo, itemOf, KIND_NAMES, Popover, TagInfo, tagLabel, TagPicker, typing, useKeyboard, type PopoverAt, type TagItems } from './ScriptTagger';
@@ -19,7 +21,6 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lab = <T extends string>(list: { value: T; label: string }[], v: T | null) => (v ? labelOf(list, v) : '');
 const HIDDEN_KEY = 'mp-script-hidden';
 const PASS_KEY = 'mp-script-pass';
-const DETAILS_KEY = 'mp-collapsed:project.script.scene-details';
 const NOTES_OUT_KEY = 'mp-script-notes-out';
 /** Sent by the Script heading's Add a note link: open the notes window, ready to type. */
 export const ADD_SCENE_NOTE = 'mp:script-add-note';
@@ -44,7 +45,7 @@ type Pop =
 type Undo = { what: 'added'; ids: string[]; text: string; isNew: string | null } | { what: 'removed'; tag: ScriptTag; text: string };
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function ScriptReader({ lines, versionId, projectId, scenes, items, tags, passes, canTag, onChanged }: {
+export function ScriptReader({ lines, versionId, projectId, scenes, items, tags, passes, canTag, onChanged, barStart, sideTop, sideBottom, compare, paper }: {
   lines: ScriptLine[]; versionId: string; projectId: string; scenes: Scene[]; items: TagItems; tags: ScriptTag[];
   /** The scenes each department has checked. */
   passes: ScriptPass[];
@@ -52,6 +53,14 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   canTag: boolean;
   /** Reload the script's highlights, scenes and items after a change. */
   onChanged: () => Promise<void>;
+  /** Chips at the start of the bar above the script (the draft, Compare). */
+  barStart?: ReactNode;
+  /** Cards above and below the scene's breakdown, beside the script. */
+  sideTop?: ReactNode; sideBottom?: ReactNode;
+  /** Shown in place of the script (comparing drafts). */
+  compare?: ReactNode;
+  /** The draft's revision colour (a band across the top of the page) and what to call it. */
+  paper?: { color: string | null; label: string };
 }) {
   const { project, isAdmin } = useProject();
   const heads = useMemo(() => lines.filter((l) => l.kind === 'heading'), [lines]);
@@ -76,27 +85,22 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   }, [lines]);
   const omittedRow = (o: { id: string; number: string }) => (
     <li key={o.id}>
-      <span className="flex min-h-11 w-full items-center gap-2 px-2 text-sm text-muted" title={`Scene ${o.number} was dropped by a later draft`}>
-        <span className="w-8 shrink-0">{o.number}</span><span className="min-w-0 flex-1 truncate tracking-wide">OMITTED</span>
+      <span className="scene-nav-omit" title={`Scene ${o.number} was dropped by a later draft`}>
+        <b>{o.number}</b><span className="min-w-0 flex-1 truncate">Omitted</span>
       </span>
     </li>
   );
   const [at, setAt] = useState<string | null>(heads[0]?.id ?? null);
   const media = (q: string) => window.matchMedia(q);
-  // At 1180px and up the scene's details sit under its name in the scene list.
-  const [wide, setWide] = useState(() => media('(min-width: 1180px)').matches);
   // Highlighting is for iPads and computers; phones read.
   const [big, setBig] = useState(() => media('(min-width: 640px)').matches);
   useEffect(() => {
-    const w = media('(min-width: 1180px)'); const b = media('(min-width: 640px)');
-    const on = () => { setWide(w.matches); setBig(b.matches); };
-    w.addEventListener('change', on); b.addEventListener('change', on);
-    return () => { w.removeEventListener('change', on); b.removeEventListener('change', on); };
+    const b = media('(min-width: 640px)');
+    const on = () => setBig(b.matches);
+    b.addEventListener('change', on);
+    return () => b.removeEventListener('change', on);
   }, []);
   const tagging = canTag && big;
-  // Wide screens: whether the scene's details are folded up into its green header, kept per device.
-  const [detailsOpen, setDetailsOpen] = useState(() => { try { return localStorage.getItem(DETAILS_KEY) !== '1'; } catch { return true; } });
-  const toggleDetails = () => setDetailsOpen((o) => { try { if (o) localStorage.setItem(DETAILS_KEY, '1'); else localStorage.removeItem(DETAILS_KEY); } catch { /* private mode */ } return !o; });
   // The scene's notes in a window floating over the script (iPads and computers), kept per device.
   const [notesOut, setNotesOutState] = useState(() => { try { return localStorage.getItem(NOTES_OUT_KEY) === '1'; } catch { return false; } });
   const setNotesOut = (v: boolean) => { setNotesOutState(v); try { if (v) localStorage.setItem(NOTES_OUT_KEY, '1'); else localStorage.removeItem(NOTES_OUT_KEY); } catch { /* private mode */ } };
@@ -202,9 +206,9 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   useEffect(() => {
     const ol = list.current;
     const row = ol?.querySelector('[aria-current="location"]')?.closest('li');
-    if (!ol || !row || !wide) return;
+    if (!ol || !row) return;
     ol.scrollTo({ top: row.offsetTop - 4 }); // the list is sticky, so rows measure from its top
-  }, [at, wide]);
+  }, [at]);
 
   // ---- Highlighting ----
   const wrap = useRef<HTMLDivElement>(null);
@@ -451,9 +455,9 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
   sceneElements.sort((a, b) => (catOrder.get(a.category_id ?? '') ?? 99) - (catOrder.get(b.category_id ?? '') ?? 99) || a.name.localeCompare(b.name));
 
   const detailsSummary = scene ? `${plural(scene.character_ids.length, 'character')} · ${plural(scene.element_ids.length, 'element')}` : 'not linked to a scene yet';
-  // The scene's details: on wide screens under its name in the scene list, otherwise in the bar at the bottom.
+  // The scene's details: in its breakdown card beside the script, or on phones in the bar at the bottom.
   const details = head && (
-    <div className={`flex flex-col gap-2 ${wide ? '' : 'pt-2'}`}>
+    <div className="flex flex-col gap-2">
       <div className="flex items-start gap-2">
       <p className="m-0 min-w-0 flex-1 text-sm text-muted">
         {[lab(SCENE_INT_EXT, scene?.int_ext ?? null), scene?.set_name ?? readHeading(head.text).set_name, lab(SCENE_TIMES, scene?.time_of_day ?? null),
@@ -516,50 +520,104 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
     </div>
   );
 
+  // ---- Suggestions: words in this scene that match a character, location or element but aren't highlighted ----
+  const dismissKey = `mp-script-dismissed:${versionId}`;
+  const [dismissed, setDismissed] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(dismissKey) ?? '[]') as string[]); } catch { return new Set(); } });
+  const dismiss = (k: string) => setDismissed((d) => { const n = new Set(d); n.add(k); try { localStorage.setItem(dismissKey, JSON.stringify([...n].slice(-400))); } catch { /* private mode */ } return n; });
+  const suggestions = useMemo(() => {
+    if (!head) return [];
+    const from = lineIndex.get(head.id) ?? 0;
+    const next = heads.find((h) => (lineIndex.get(h.id) ?? 0) > from);
+    const sceneLines = lines.slice(from, next ? lineIndex.get(next.id) : lines.length);
+    const covered = (sp: ScriptTagSpan) => tags.some((t) => t.start_line_id === sp.start_line_id && t.start_offset < sp.end_offset && t.end_offset > sp.start_offset);
+    const out: { key: string; kind: ScriptTagKind; itemId: string; name: string; group: string; color: string; spans: ScriptTagSpan[] }[] = [];
+    const add = (kind: ScriptTagKind, id: string, name: string, group: string, color: string) => {
+      if (name.trim().length < 3) return;
+      const key = `${kind}:${id}:${head.scene_id ?? head.id}`;
+      if (dismissed.has(key)) return;
+      const spans = otherMentions(sceneLines, tags, name, (t) => (t.character_id ?? t.location_id ?? t.element_id) === id).filter((sp) => !covered(sp));
+      if (spans.length) out.push({ key, kind, itemId: id, name, group, color, spans });
+    };
+    for (const c of items.characters) add('character', c.id, c.name, 'Character', CHARACTER_COLOR);
+    for (const l of items.locations) add('location', l.id, l.name, 'Location', LOCATION_COLOR);
+    for (const e of items.elements) { const cat = items.categories.find((c) => c.id === e.category_id); add('element', e.id, e.name, cat?.name ?? 'Element', cat?.color ?? PLAIN_COLOR); }
+    return out.slice(0, 8);
+  }, [head, heads, lines, lineIndex, tags, items, dismissed]);
+  async function accept(sg: (typeof suggestions)[number]) {
+    setBusy(true); setError(null);
+    try {
+      const res = await api.addScriptTags(versionId, { kind: sg.kind, item_id: sg.itemId, spans: sg.spans });
+      setUndo((u) => [...u.slice(-19), { what: 'added', ids: res.tags.map((t) => t.id), text: `Highlighted “${sg.spans[0].quote}” as ${sg.name}`, isNew: null }]);
+      await onChanged();
+    } catch (e) { setError(errorText(e)); }
+    setBusy(false);
+  }
+
+  // How many columns fit: the scene list, the script and the scene's breakdown; the script and its breakdown; or the script alone.
+  const reader = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(1);
+  useEffect(() => {
+    const el = reader.current;
+    if (!el) return;
+    const set = () => setCols(el.offsetWidth >= 1040 ? 3 : el.offsetWidth >= 700 ? 2 : 1);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const sceneName = scene ? `Scene ${scene.number}` : head ? `Scene ${number(head) ?? ''}`.trim() : 'Scene';
+
   return (
-    <div className="script-reader">
-      {/* The pass, highlight key and tips sit above both the scene list and the script, so the two start level. */}
-      <div className="script-tools min-w-0">
-        <div className="script-pass-bar">
-          <label className="label">Department pass
-            <select className="field" value={dept?.key ?? ''} onChange={(e) => choosePass(e.target.value)}>
-              <option value="">None: show everything</option>
-              {depts.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-            </select>
-          </label>
-          {dept && (
+    <div className={`script-reader script-cols-${cols}`} ref={reader}>
+      {/* The draft, compare, pass, notes and key: one card above the scene list, the script and its breakdown. */}
+      <div className="card script-bar min-w-0">
+        <div className="sb-row">
+          {barStart}
+          <Menu label="Department pass" align="left" buttonClass={`chip ${dept ? 'chip-on' : ''}`} title="Show one department's highlights and tick off the scenes it has checked"
+            button={<><Icon name="filter_alt" size={18} />Pass: {dept?.label ?? 'Everything'}<Icon name="arrow_drop_down" size={18} /></>}>
+            <MenuItem onSelect={() => choosePass('')}>{!dept ? '✓ ' : ''}Everything</MenuItem>
+            {depts.map((d) => <MenuItem key={d.key} onSelect={() => choosePass(d.key)}>{dept?.key === d.key ? '✓ ' : ''}{d.label}</MenuItem>)}
+          </Menu>
+          {big && (
+            <button type="button" className="chip" aria-pressed={floating} onClick={() => setNotesOut(!floating)} title="The notes of the scene you're reading, in a window you can move and resize">
+              <Icon name="sticky_note_2" size={18} />Scene notes
+            </button>
+          )}
+          <span className="flex-1" />
+          {keys && (
+            <button type="button" className="sb-keys" onClick={() => setShowKeys((v) => !v)} aria-expanded={showKeys} title="Keyboard shortcuts (press ?)">
+              <Icon name="keyboard" size={18} />{tagging ? 'C L E tag' : '] [ scenes'} · {isMac ? '⌘' : 'Ctrl'} Z undo
+            </button>
+          )}
+        </div>
+        {dept ? (
+          <div className="sb-row">
             <p className="m-0 text-sm">
               <span className="color-chip" style={{ background: dept.color }} aria-hidden="true" />
               <span className="font-semibold">{checked.size} of {sceneIds.size} scenes checked</span>
               <span className="text-muted"> for {dept.label}. Only {dept.label} highlights show.</span>
             </p>
-          )}
-        </div>
-        {!dept && <div className="script-key" role="group" aria-label="Show highlights">
-          <span className="text-sm text-muted">Show</span>
-          {groups.map((g) => (
-            <button key={g.key} type="button" aria-pressed={!hidden.has(g.key)} onClick={() => toggle(g.key)}
-              className={`script-key-chip ${hidden.has(g.key) ? 'script-key-off' : ''}`}>
-              <span className="color-chip" style={{ background: g.color }} aria-hidden="true" />{g.label}<span className="text-muted">{g.n}</span>
-            </button>
-          ))}
-        </div>}
-        {tagging
-          ? <p className="hint mb-2 mt-0">Select words to highlight them as a character, location or element. Tap a highlight to see or remove it.</p>
-          : <p className="hint mb-2 mt-0">Tap a highlight to see what it marks.{canTag ? ' Highlight on an iPad or computer.' : ''}</p>}
+          </div>
+        ) : (
+          <div className="sb-row" role="group" aria-label="Show highlights">
+            <span className="text-[13px] text-muted">{tagging ? 'Select words to highlight them. Show:' : 'Show:'}</span>
+            <div className="chips">
+              {groups.map((g) => (
+                <button key={g.key} type="button" aria-pressed={!hidden.has(g.key)} onClick={() => toggle(g.key)}
+                  className={`chip script-key-chip ${hidden.has(g.key) ? 'script-key-off' : ''}`}>
+                  <span className="color-chip" style={{ background: g.color }} aria-hidden="true" />{g.label}<span className="text-muted">{g.n}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {tagging && lastUndo && (
-          <p className="script-undo m-0 mb-2 flex flex-wrap items-center gap-x-2 text-sm" role="status">
+          <p className="script-undo m-0 flex flex-wrap items-center gap-x-2 text-sm" role="status">
             <span>{lastUndo.text}.{lastUndo.what === 'added' && lastUndo.isNew ? ` Undo leaves the new ${lastUndo.isNew}; delete it on its page if you don't need it.` : ''}</span>
             <button type="button" className="btn-link min-h-11" disabled={busy} onClick={undoLast} aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
-            {keys && <span className="text-muted"><kbd className="kbd">{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd className="kbd">Z</kbd></span>}
           </p>
         )}
-        {keys && (
-          <p className="hint m-0 mb-2">
-            <button type="button" className="btn-link" onClick={() => setShowKeys((v) => !v)} aria-expanded={showKeys}>Keyboard shortcuts</button>
-            {!showKeys && <span> (press <kbd className="kbd">?</kbd>)</span>}
-          </p>
-        )}
+        {!tagging && <p className="hint m-0">Tap a highlight to see what it marks.{canTag ? ' Highlight on an iPad or computer.' : ''}</p>}
         {keys && showKeys && (
           <dl className="script-keys">
             {tagging && <><dt><kbd className="kbd">C</kbd> <kbd className="kbd">L</kbd> <kbd className="kbd">E</kbd></dt><dd>After selecting words: highlight them as a Character, Location or Element</dd></>}
@@ -571,58 +629,53 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
             <dt><kbd className="kbd">?</kbd></dt><dd>Show or hide this list</dd>
           </dl>
         )}
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error m-0">{error}</p>}
       </div>
-      {/* Not a <nav>: links in a nav skip "‹ Back to …", and the scene's details here link out to its items. */}
+      {/* Not a <nav>: links in a nav skip "‹ Back to …". */}
       <div role="navigation" className="script-scenes" aria-label="Scenes in the script">
-        <label className="label md:hidden">Go to scene
-          <select className="field" value={at ?? ''} onChange={(e) => jump(e.target.value)}>
-            {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}{dept && h.scene_id && checked.has(h.scene_id) ? ' ✓' : ''}</option>)}
-          </select>
-        </label>
-        <ol ref={list} className="hidden md:flex md:flex-col md:gap-0.5">
-          {heads.map((h) => {
-            const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
-            return (
-              <Fragment key={h.id}>
-              {omittedBefore.get(h.id)?.map(omittedRow)}
-              {/* Wide screens: the scene you're reading is one card, its green name on top and its details under it. */}
-              <li className={wide && h.id === at ? 'script-scene-card' : undefined}>
-                <div className={wide && h.id === at ? `script-scene-card-head flex bg-accent-soft ${detailsOpen ? 'script-scene-card-open' : ''}` : 'flex'}>
-                <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}
-                  className={`flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-left text-sm ${wide && h.id === at ? '' : 'rounded-md'} ${h.id === at ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-bg'}`}>
-                  <span className="w-8 shrink-0 text-muted">{number(h)}</span>
-                  <span className="min-w-0 flex-1 truncate">{s?.set_name || readHeading(h.text).set_name || h.text}</span>
-                  {revisedScenes.has(h.id) && <span className="shrink-0 font-bold" title="Has lines new or changed in this draft">*</span>}
-                  {dept ? (s && checked.has(s.id) ? <span className="shrink-0 text-xs text-accent-strong" title={`${dept.label} checked`}>✓</span> : null)
-                    : s?.breakdown === 'done' ? <span className="shrink-0 text-xs text-accent-strong" title="Broken down">✓</span>
-                    : s?.pages_eighths != null && <span className="shrink-0 text-xs text-muted">{eighthsText(s.pages_eighths)}</span>}
-                </button>
-                {wide && h.id === at && (
-                  // The green header folds the scene's details up into it.
-                  <button type="button" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-accent-strong hover:bg-accent-soft"
-                    aria-expanded={detailsOpen} aria-controls="script-scene-details" onClick={() => toggleDetails()}
-                    title={detailsOpen ? `Fold scene ${number(h) ?? ''}'s details` : `Show scene ${number(h) ?? ''}'s details`}>
-                    <span className={`section-chevron ${detailsOpen ? 'section-chevron-open' : ''}`} style={{ color: 'inherit' }} aria-hidden="true">▸</span>
-                    <span className="sr-only">Scene details</span>
-                  </button>
-                )}
-                </div>
-                {wide && h.id === at && detailsOpen && (
-                  <div className="script-scene-details" id="script-scene-details">{details}</div>
-                )}
-              </li>
-              </Fragment>
-            );
-          })}
-          {omittedBefore.get('')?.map(omittedRow)}
-        </ol>
+        {cols < 3 && (
+          <label className="label">Go to scene
+            <select className="field" value={at ?? ''} onChange={(e) => jump(e.target.value)}>
+              {heads.map((h) => <option key={h.id} value={h.id}>{label(h)}{dept && h.scene_id && checked.has(h.scene_id) ? ' ✓' : ''}</option>)}
+            </select>
+          </label>
+        )}
+        {cols === 3 && (
+          <ol ref={list} className="card scene-nav">
+            {heads.map((h) => {
+              const s = h.scene_id ? sceneOf.get(h.scene_id) : null;
+              return (
+                <Fragment key={h.id}>
+                  {omittedBefore.get(h.id)?.map(omittedRow)}
+                  <li>
+                    <button type="button" onClick={() => jump(h.id)} aria-current={h.id === at ? 'location' : undefined}>
+                      <b>{number(h)}</b>
+                      <span className="min-w-0 flex-1">
+                        <span className="block">{s ? (s.int_ext && !/^(INT|EXT|I\/E)\b/i.test(s.set_name ?? '') ? `${lab(SCENE_INT_EXT, s.int_ext)}. ` : '') + (s.set_name ?? '') : readHeading(h.text).set_name || h.text}
+                          {revisedScenes.has(h.id) && <span className="font-bold" title="Has lines new or changed in this draft"> *</span>}</span>
+                        <small className="text-muted">
+                          {[s?.time_of_day ? lab(SCENE_TIMES, s.time_of_day).toUpperCase() : '', s?.pages_eighths != null ? `${eighthsText(s.pages_eighths)} pp` : ''].filter(Boolean).join(' · ')}
+                        </small>
+                      </span>
+                      {dept ? (s && checked.has(s.id) ? <span className="text-xs text-accent-strong" title={`${dept.label} checked`}>✓</span> : null)
+                        : s?.breakdown === 'done' ? <span className="text-xs text-accent-strong" title="Broken down">✓</span> : null}
+                    </button>
+                  </li>
+                </Fragment>
+              );
+            })}
+            {omittedBefore.get('')?.map(omittedRow)}
+          </ol>
+        )}
       </div>
       <div className="script-page-wrap relative min-w-0" ref={wrap}>
-        <div onClick={onScriptClick}>
-          <ScriptText cueCards revisions omittedBefore={omittedBefore} lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
-            colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
-        </div>
+        {compare ?? (
+          <div onClick={onScriptClick} className={paper?.color ? 'script-paper-rev' : undefined} style={paper?.color ? { ['--rev' as string]: paper.color } : undefined}>
+            {paper?.label && <span className="rev-tag">{paper.label}</span>}
+            <ScriptText cueCards revisions omittedBefore={omittedBefore} lines={lines} projectId={projectId} sceneNumber={number} segments={segments}
+              colorOf={(t) => colorFor(items, t)} labelOf={(t) => tagLabel(items, t)} />
+          </div>
+        )}
         {pop?.mode === 'pick' && (
           <Popover floating={big} at={pop.at} label="Highlight" onClose={() => setPop(null)}>
             <TagPicker key={`${pop.span.start_line_id}:${pop.span.start_offset}:${pop.span.end_offset}`} quote={pop.span.quote} items={items} busy={busy}
@@ -656,19 +709,34 @@ export function ScriptReader({ lines, versionId, projectId, scenes, items, tags,
           </Popover>
         )}
       </div>
-      {!wide && (
-        <aside className="script-breakdown" aria-label="This scene's breakdown">
-          {head && (
-            // iPad portrait and phones: a bar pinned to the bottom of the screen that opens to show the scene's details.
-            <details className="script-breakdown-card">
-              <summary className="script-breakdown-summary">
-                <span className="font-semibold">Scene {scene?.number ?? number(head) ?? ''}{dept && scene && checked.has(scene.id) ? ' ✓' : ''}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{scene ? ` · ${detailsSummary}` : ' · not linked to a scene yet'}</span>
-              </summary>
-              {details}
-            </details>
+      {/* Beside the script from 700px; under it on phones, as cards. */}
+      {(
+        <div className="script-side">
+          {sideTop}
+          {tagging && !compare && head && (
+            <Section id="project.script.side.suggestions" level="h4" title="Suggestions"
+                summary={suggestions.length ? `${plural(suggestions.length, 'word')} to review in ${sceneName.toLowerCase()}` : `None in ${sceneName.toLowerCase()}`}>
+                {suggestions.length ? (
+                  <ul className="sugg m-0 list-none p-0">
+                    {suggestions.map((sg) => (
+                      <li key={sg.key}>
+                        <span className="color-chip" style={{ background: sg.color }} aria-hidden="true" />
+                        <span className="min-w-0 flex-1"><b className="block font-medium">{sg.name}</b><small className="text-muted">{sg.group} · “{sg.spans[0].quote}”{sg.spans.length > 1 ? ` ×${sg.spans.length}` : ''}</small></span>
+                        <button type="button" className="icon-btn" disabled={busy} onClick={() => accept(sg)} aria-label={`Highlight “${sg.spans[0].quote}” as ${sg.name}`} title="Highlight it"><Icon name="check" size={20} /></button>
+                        <button type="button" className="icon-btn" onClick={() => dismiss(sg.key)} aria-label={`Dismiss ${sg.name}`} title="Not this one"><Icon name="close" size={20} /></button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="hint m-0">Words in this scene that match a character, location or element but aren't highlighted yet show here.</p>}
+              </Section>
           )}
-        </aside>
+          {head && (
+            <Section id="project.script.side.breakdown" level="h4" title={`${sceneName} breakdown`} summary={scene ? detailsSummary : 'Not linked to a scene yet'}>
+                {details}
+              </Section>
+          )}
+          {sideBottom}
+        </div>
       )}
       {floating && (
         <FloatingWindow title={scene ? `Scene ${scene.number} notes` : "Scene notes"} onClose={() => setNotesOut(false)}>

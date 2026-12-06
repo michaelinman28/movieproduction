@@ -101,9 +101,10 @@ function announceChange(path: string) {
   window.dispatchEvent(new CustomEvent(DATA_CHANGED, { detail: path }));
 }
 
-export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean }
+export interface Profile { id: string; full_name: string | null; nickname: string | null; email: string | null; phone: string | null; has_account: boolean; /** When someone without an account was last sent an invite from the app. */ invited_at?: string | null }
 /** Your own profile, with your own settings. */
-export interface MyProfile extends Profile { /** Whether your alerts also come to you by email. */ email_alerts: boolean }
+export type AlertGroup = 'mentioned' | 'task_assigned' | 'journal_shared' | 'expenses' | 'budget' | 'call_reminder';
+export interface MyProfile extends Profile { /** Whether your alerts also come to you by email. */ email_alerts: boolean; /** The kinds of alert turned off. */ alert_mutes?: AlertGroup[] }
 /** An email the app sends itself (plain text), to people on your projects. */
 export interface EmailMessage { to: string[]; subject: string; text: string }
 export interface EmailResult { sent: number; failed: { to: string[]; error: string }[] }
@@ -152,6 +153,8 @@ export type ProjectInput = Partial<Pick<Project, 'name' | 'logline' | 'descripti
 export type { DayPart, TaskPriority, TaskStatus };
 export interface Task extends TaskRow { tag_ids: string[] }
 /** A kind of project (Short, Feature…), from the company's list that admins manage. */
+export interface ProjectPhase { id: string; project_id: string; name: string; start_date: string; end_date: string; sort_order: number; created_at: string }
+export type ProjectPhaseInput = { name: string; start_date: string; end_date: string; sort_order?: number };
 export interface ProjectType { id: string; company_id: string; name: string; sort_order: number; projects: number }
 export interface TaskCategory { id: string; company_id: string; name: string; sort_order: number; tasks: number }
 export interface TaskTag { id: string; company_id: string; name: string; tasks: number; /** How many journal entries use it. */ entries?: number }
@@ -175,7 +178,7 @@ export type BudgetAlertKind = 'budget_warning' | 'budget_over' | 'budget_project
 export interface BudgetAlertSettings { warn: number | null; over: number; projected: boolean }
 /** One of your alerts: a journal entry someone shared with you, or a task given to you. */
 export interface Alert {
-  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed' | BudgetAlertKind; project_id: string | null; project_name: string | null;
+  id: string; kind: 'journal_shared' | 'task_assigned' | 'mentioned' | 'expense_submitted' | 'expense_reviewed' | 'call_reminder' | BudgetAlertKind; project_id: string | null; project_name: string | null;
   item_id: string; item_label: string;
   /** What it opens: a journal entry, or the item a note is on (person: the team member a team note is about). */
   open?: { kind: 'journal' | 'task' | 'scene' | 'character' | 'element' | 'shoot_day' | 'person' | 'budget' | 'expense' | 'purchase_order' | 'petty_cash' | 'funding'; id: string };
@@ -568,12 +571,12 @@ const query = (o: object) => {
 
 export const api = {
   me: () => call<MyProfile>('GET', '/me'),
-  updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null; email_alerts?: boolean }) => call<MyProfile>('PATCH', '/me', b),
+  updateMe: (b: { full_name?: string; nickname?: string | null; phone?: string | null; email_alerts?: boolean; alert_mutes?: AlertGroup[] }) => call<MyProfile>('PATCH', '/me', b),
   emailStatus: () => call<{ enabled: boolean }>('GET', '/email/status'),
   /** Sends each message on its own from the app's mail account, with replies to you. */
   sendEmails: (messages: EmailMessage[], forWhat: { company_id?: string; project_id?: string } = {}) => call<EmailResult>('POST', '/emails', { messages, ...forWhat }),
   /** A company admin changes a member's name or phone (or you, your own). */
-  updatePerson: (userId: string, b: { full_name?: string; nickname?: string | null; phone?: string | null; email?: string }) => call<Profile>('PATCH', `/people/${enc(userId)}`, b),
+  updatePerson: (userId: string, b: { full_name?: string; nickname?: string | null; phone?: string | null; email?: string; invited?: true }) => call<Profile>('PATCH', `/people/${enc(userId)}`, b),
   contacts: (userId: string) => call<PersonContact[]>('GET', `/people/${enc(userId)}/contacts`),
   addContact: (userId: string, b: { kind: 'email' | 'phone'; value: string; label?: string | null }) =>
     call<PersonContact>('POST', `/people/${enc(userId)}/contacts`, b),
@@ -655,6 +658,10 @@ export const api = {
   updateVendor: (id: string, b: VendorInput) => call<Vendor>('PATCH', `/vendors/${enc(id)}`, b),
   deleteVendor: (id: string) => call<void>('DELETE', `/vendors/${enc(id)}`),
   importBudget: (budgetId: string, rows: BudgetImportRow[]) => call<{ categories: number; accounts: number; lines: number }>('POST', `/budgets/${enc(budgetId)}/import`, { rows }),
+  phases: (projectId: string) => call<ProjectPhase[]>('GET', `/projects/${enc(projectId)}/phases`),
+  addPhase: (projectId: string, p: ProjectPhaseInput) => call<ProjectPhase>('POST', `/projects/${enc(projectId)}/phases`, p),
+  updatePhase: (id: string, p: Partial<ProjectPhaseInput>) => call<ProjectPhase>('PATCH', `/phases/${enc(id)}`, p),
+  deletePhase: (id: string) => call<void>('DELETE', `/phases/${enc(id)}`),
   projectTypes: (companyId: string) => call<ProjectType[]>('GET', `/companies/${enc(companyId)}/project-types`),
   createProjectType: (companyId: string, name: string) => call<ProjectType>('POST', `/companies/${enc(companyId)}/project-types`, { name }),
   updateProjectType: (id: string, b: { name?: string; sort_order?: number }) => call<ProjectType>('PATCH', `/project-types/${enc(id)}`, b),
@@ -737,10 +744,16 @@ export const api = {
   deleteShot: (id: string) => call<void>('DELETE', `/shots/${enc(id)}`),
   orderShots: (sceneId: string, ids: string[]) => call<void>('PUT', `/scenes/${enc(sceneId)}/shot-order`, { ids }),
 
+  remindUnconfirmed: (dayId: string) => call<{ reminded: number }>('POST', `/shoot-days/${enc(dayId)}/remind`),
   shootDays: (projectId: string) => call<ShootDay[]>('GET', `/projects/${enc(projectId)}/shoot-days`),
   createShootDay: (projectId: string, b: ShootDayInput & { shoot_date: string }) => call<ShootDay>('POST', `/projects/${enc(projectId)}/shoot-days`, b),
   updateShootDay: (id: string, b: ShootDayInput) => call<ShootDay>('PATCH', `/shoot-days/${enc(id)}`, b),
   deleteShootDay: (id: string) => call<void>('DELETE', `/shoot-days/${enc(id)}`),
+  /** Where each location is on a map (worked out from addresses; a few new ones per call). */
+  locationPlaces: (projectId: string) => call<{ location_id: string; latitude: number | null; longitude: number | null }[]>('GET', `/projects/${enc(projectId)}/location-places`),
+  /** How many of each thing the project has, for the menu (open tasks, scenes not omitted, locations in use). */
+  projectCounts: (projectId: string) => call<Record<'tasks' | 'team' | 'scenes' | 'characters' | 'elements' | 'shoot_days' | 'locations', number>>('GET', `/projects/${enc(projectId)}/counts`),
+  allShootDayItems: (projectId: string) => call<ShootDayItem[]>('GET', `/projects/${enc(projectId)}/shoot-day-items`),
   addShootDayItem: (dayId: string, b: { kind: ShootItemKind; scene_id?: string | null; label?: string | null; at_time?: string | null }) =>
     call<ShootDayItem>('POST', `/shoot-days/${enc(dayId)}/items`, b),
   updateShootDayItem: (id: string, b: { label?: string | null; at_time?: string | null }) => call<ShootDayItem>('PATCH', `/shoot-day-items/${enc(id)}`, b),
