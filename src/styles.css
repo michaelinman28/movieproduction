@@ -1572,3 +1572,11 @@ li.ov-row { cursor: default; }
   .grid-fit .lg-root { min-height: 0; }
   .grid-fit .lg-root .lg-viewport { overflow-y: hidden; overscroll-behavior-x: none; overscroll-behavior-y: auto; }
 }
+
+/* Phones: a switch with three or more choices (Full / Cast / Crew / My call) takes the full
+   width and tighter padding, so every choice fits on screen. */
+@media (max-width: 599px) {
+  .page-actions:has(.seg > button:nth-child(3)) { width: 100%; }
+  .seg:has(> button:nth-child(3)) { display: flex; width: 100%; }
+  .seg:has(> button:nth-child(3)) > button { flex: 1 1 auto; padding: 0 8px; gap: 4px; }
+}

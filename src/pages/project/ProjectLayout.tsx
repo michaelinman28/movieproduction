@@ -176,7 +176,7 @@ export function ProjectLayout() {
         <h1>{pageTitle}</h1>
         <p ref={setHeadSlot} className="page-sub empty:hidden" />
       </div>
-        <div ref={setActionsSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
+        <div ref={setActionsSlot} className="page-actions flex max-w-full flex-wrap items-center gap-2 empty:hidden" />
       </div>
       {error && <p className="error">{error}</p>}
       <PageHead.Provider value={{ title: onOverview ? '' : pageTitle, slot: headSlot, actionsSlot, setTitle: setTitleOverride }}>

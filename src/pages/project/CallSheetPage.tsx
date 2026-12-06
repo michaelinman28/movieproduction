@@ -175,7 +175,7 @@ export function CallSheetPage() {
     <div className="call-sheet cs-shared flex flex-col gap-4" data-page-label={`Day ${day.day_number} call sheet`}>
       {head?.slot && createPortal(<span>{shortDate(day.shoot_date)}{day.version ? ` · version ${day.version} sent to ${day.called} · ${day.confirmed} confirmed` : ' · not sent yet'}</span>, head.slot)}
       {head?.actionsSlot && createPortal(
-        <div className="no-print flex flex-col items-end gap-2">
+        <div className="no-print flex w-full flex-col items-center gap-2 rail:w-auto rail:items-end">
           <Segmented label="Call sheet view" value={view} onChange={chooseView}
             options={[
               ...(project.view !== 'cast' ? [{ value: 'full' as const, label: 'Full' }, { value: 'cast' as const, label: 'Cast' }, { value: 'crew' as const, label: 'Crew' }] : []),
@@ -208,9 +208,9 @@ export function CallSheetPage() {
       )}
 
       {mode === 'mine' && (
-        <div className="no-print flex flex-col gap-2 sm:flex-row sm:items-center">
-          <PrintButtons layout={project.call_sheet_layout} />
-          {project.view === 'both' && <p className="hint m-0">Showing only your own call. Choose Full sheet to see everyone and to send or share the sheet.</p>}
+        <div className="no-print flex flex-col gap-1">
+          <span className="flex flex-wrap gap-x-4"><PrintButtons layout={project.call_sheet_layout} className="btn-link min-h-11 underline" /></span>
+          {project.view === 'both' && <p className="hint m-0">Showing only your own call. Choose Full to see everyone and to send or share the sheet.</p>}
         </div>
       )}
 
