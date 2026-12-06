@@ -3,6 +3,7 @@ import { TableHint } from '../components/TableHint';
 import { Link, useParams } from 'react-router-dom';
 import { LatticeGrid, gridHeight } from '../components/LatticeGrid';
 import { Section } from '../components/Section';
+import { Segmented } from '../components/Segmented';
 import { Icon } from '../components/Icon';
 import { api, type Company, type RoleWithUsage } from '../lib/api';
 import { errorText } from '../lib/format';
@@ -53,6 +54,9 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
   const departments = useMemo(() => [...new Set(roles.map((r) => r.department).filter(Boolean) as string[])].sort(), [roles]);
 
   const [adding, setAdding] = useState(false);
+  // Cards (chips by department) or the custom and standard roles tables; kept on this device.
+  const [view, setViewState] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('mp-roles-view') === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } });
+  const setView = (v: 'cards' | 'table') => { if (v !== view && !confirmDiscard()) return; setSelectedId(null); setViewState(v); try { localStorage.setItem('mp-roles-view', v); } catch { /* storage unavailable */ } };
   const OTHER = 'Other';
   // Departments in the order the standard roles list them, then any new ones, then Other.
   const groupsByDept = useMemo(() => {
@@ -173,9 +177,9 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
 
   const customOptions = useMemo(() => ({
     rowId: (r: RoleRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false,
+    toolbar: {}, searchPlaceholder: 'Search custom roles', groupPanel: false, statusBar: false,
     selection: 'single', rowClickSelection: true, readOnly: !isAdmin,
-    emptyMessage: isAdmin ? 'No custom roles yet. Add one above.' : 'This company has no custom roles',
+    emptyMessage: isAdmin ? 'No custom roles yet. Tap New role to add one.' : 'This company has no custom roles',
     columns: [
       { field: 'name', header: 'Role', width: 220, editable: true },
       { field: 'department', header: 'Department', width: 160, editable: true, filter: 'set' },
@@ -186,7 +190,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
 
   const standardOptions = useMemo(() => ({
     rowId: (r: RoleRow) => r.id,
-    toolbar: false, groupPanel: false, statusBar: false, readOnly: true,
+    toolbar: {}, searchPlaceholder: 'Search standard roles', groupPanel: false, statusBar: false, readOnly: true,
     columns: [
       { field: 'name', header: 'Role', width: 220 },
       { field: 'department', header: 'Department', width: 160, filter: 'set' },
@@ -214,8 +218,11 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
+      <Segmented label="Show roles as" value={view} onChange={setView} className="self-start"
+        options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+
       {/* Every role, grouped by department, as chips (Material design). */}
-      <div className="flex flex-col gap-3">
+      {view === 'cards' && <div className="flex flex-col gap-3">
         {groupsByDept.map(([dept, list]) => (
           <Section key={dept} id={`roles.dept.${dept}`} level="h4" title={dept} summary={`${list.length} ${list.length === 1 ? 'role' : 'roles'}`}>
             <div className="flex flex-wrap gap-2">
@@ -234,7 +241,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
             </div>
           </Section>
         ))}
-      </div>
+      </div>}
 
         {isAdmin && adding && (
           <form className="card form-row" onSubmit={addRole} id="new-role">
@@ -294,13 +301,14 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
             </aside>
       ) : null)}
 
-      <Section id="roles.custom" title="Custom roles table" summary={custom.length} defaultCollapsed>
+      {view === 'table' && <>
+      <Section id="roles.custom" title="Custom roles" summary={`${custom.length} of your own`}>
         {isAdmin && custom.length > 0 && (
           <TableHint>Double-tap (or double-click) a cell to rename a role or change its department or description. Select a role to delete it.</TableHint>
         )}
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="roles.custom" options={customOptions} rows={custom} height={gridHeight(100, custom.length, 400)} reveal={reveal}
+          <LatticeGrid stateId="roles.custom" options={customOptions} rows={custom} height={gridHeight(150, custom.length, 450)} reveal={reveal}
             on={{
               cellValueChanged: saveEdit,
               selectionChanged: (rows: RoleRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
@@ -308,9 +316,10 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
         </div>
       </Section>
 
-      <Section id="roles.standard" title="Standard roles table" summary={standard.length} defaultCollapsed>
-        <LatticeGrid stateId="roles.standard" options={standardOptions} rows={standard} height={360} />
+      <Section id="roles.standard" title="Standard roles" summary={`${standard.length} built in`}>
+        <LatticeGrid stateId="roles.standard" options={standardOptions} rows={standard} height={420} />
       </Section>
+      </>}
     </>
   );
   if (embedded) {

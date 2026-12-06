@@ -13,7 +13,7 @@ Open the company's menu and tap **Roles**, or, on a project, tap **Setup** at th
 
 ## Standard roles
 
-Every company gets the same 32 standard film roles, grouped by department: Producing, Directing, Writing, Camera, Lighting, Grip, Art, Wardrobe, Sound, Casting, Locations, Post, Cast and Accounts. They can't be changed or deleted, so every company speaks the same language. Hold the pointer on a chip (on a computer) to read its description, or open **Standard roles table** at the bottom of the page for every description.
+Every company gets the same 32 standard film roles, grouped by department: Producing, Directing, Writing, Camera, Lighting, Grip, Art, Wardrobe, Sound, Casting, Locations, Post, Cast and Accounts. They can't be changed or deleted, so every company speaks the same language. Hold the pointer on a chip (on a computer) to read its description, or tap **Table** at the top for every description under **Standard roles**. **Cards** goes back to the chips; your choice is remembered on your device.
 
 ## Add a custom role
 
@@ -29,7 +29,7 @@ A custom role can't reuse a standard role's name.
 
 - Tap the pencil on a custom role's chip to open its form: change its name, department or description and tap **Save**, or tap **Delete role**.
 - Tap the bin on its chip to delete it straight away. People who had it keep their other roles.
-- You can also change custom roles in place: open **Custom roles table** at the bottom of the page and double-tap (or double-click) a cell.
+- You can also change custom roles in place: tap **Table** at the top and, under **Custom roles**, double-tap (or double-click) a cell.
 
 ## Company roles and project roles
 
