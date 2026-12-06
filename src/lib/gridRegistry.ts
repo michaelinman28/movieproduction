@@ -91,6 +91,26 @@ function idUnder(target: EventTarget | null): string | null {
 let pressed: { id: string | null; x: number; y: number; at: number } = { id: null, x: 0, y: 0, at: 0 };
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', (e) => { pressed = { id: idUnder(e.target), x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+
+  // A tap that opens a form (tapping a row) can open it under the finger: the phone then sends
+  // the tap's mouse events to whatever is there now, such as a box in the new form, which takes
+  // the cursor and pops up the keyboard. Drop mouse events from a touch that started outside a
+  // form and land inside one.
+  let touch: { el: Element | null; at: number } = { el: null, at: 0 };
+  document.addEventListener('pointerdown', (e) => {
+    touch = e.pointerType === 'mouse' ? { el: null, at: 0 } : { el: e.target as Element | null, at: Date.now() };
+  }, true);
+  const ghost = (e: Event) => {
+    if (!touch.el || Date.now() - touch.at > 1000) return;
+    const t = e.target as Node | null;
+    if (!t || touch.el === t || touch.el.contains(t) || (t instanceof Element && t.contains(touch.el))) return;
+    const form = t instanceof Element ? t.closest('[data-form-for]') : null;
+    if (form && !form.contains(touch.el)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  for (const type of ['mousedown', 'mouseup', 'click']) document.addEventListener(type, ghost, true);
 }
 
 /**
