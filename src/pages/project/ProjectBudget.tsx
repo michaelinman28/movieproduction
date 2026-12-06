@@ -125,7 +125,7 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
     <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Budget pages">
       {mode !== 'budget' && <Link to={`${base}/budget`}>Budget ›</Link>}
       {mode !== 'top' && <Link to={`${base}/budget/top-sheet`}>Top sheet ›</Link>}
-      {mode !== 'setup' && <Link to={`${base}/budget/setup`}>Budget setup ›</Link>}
+      {mode !== 'setup' && !(mode === 'budget' && canEdit) && <Link to={`${base}/budget/setup`}>Budget setup ›</Link>}
       {mode !== 'cost' && <Link to={`${base}/cost-report`}>Cost report ›</Link>}
       <Link to={`${base}/spending`}>Spending ›</Link>
     </nav>
@@ -144,14 +144,14 @@ export function ProjectBudget({ mode = 'budget' }: { mode?: 'budget' | 'setup' |
       </>}
       {mode === 'top' && <BudgetTopSheet ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
       {mode === 'cost' && <CostReport ctx={ctx} onOpen={(id) => navigate(itemPath.budget(projectId, id))} />}
-      {mode === 'setup' && <>
+      {mode === 'setup' && <div className="setup-cards">
         <BudgetCategories {...ctx} onAdded={(id) => navigate(itemPath.budget(projectId, id))} />
         <BudgetSections {...ctx} />
         <BudgetGlobals {...ctx} />
         <BudgetMarkups {...ctx} />
         <BudgetAlerts {...ctx} />
         {isAdmin && <BudgetAccess projectId={projectId} team={team} admins={admins} />}
-      </>}
+      </div>}
       {mode !== 'budget' && links}
     </div>
   );
@@ -166,10 +166,10 @@ function BudgetKpis({ ctx }: { ctx: BudgetCtx }) {
   const left = budget - actual - committed;
   const pct = (n: number) => (budget ? `${Math.round((n / budget) * 100)}% of budget` : '');
   const tiles: [string, number, string, string?][] = [
-    ['Budget', budget, `${ctx.detail.version.name}${ctx.detail.version.locked ? ', locked' : ''}`],
+    ['Budget', budget, `${ctx.detail.version.locked ? 'Locked ' : ''}${ctx.detail.version.name}`],
     ['Spent', actual, pct(actual)],
-    ['Committed', committed, 'Open on approved purchase orders'],
-    ['Left', left, left < 0 ? 'Over budget' : pct(left), left < 0 ? 'bad' : undefined],
+    ['Committed', committed, 'Still open on approved purchase orders'],
+    ['Remaining', left, left < 0 ? 'Over budget' : 'Free to spend', left < 0 ? 'bad' : undefined],
   ];
   return (
     <div className="kpis">

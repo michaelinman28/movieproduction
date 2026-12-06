@@ -226,7 +226,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
   // Setup (the heading's Setup button): the company's team note types.
   if (setup) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="setup-cards">
         {error && <p className="error">{error}</p>}
         <RolesPage companyId={project.company_id} embedded />
         {isAdmin ? <NoteTypes companyId={project.company_id} types={types} reload={loadTypes} open /> : <p className="hint">Only company admins can change the team note types.</p>}

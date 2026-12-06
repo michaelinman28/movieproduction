@@ -1521,3 +1521,22 @@ li.ov-row { cursor: default; }
 /* The day's weather, sunrise and sunset, in a tinted card as in the design. */
 .weather-card { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; border-radius: 16px; background: var(--color-surface-high); }
 @media (max-width: 39.99rem) { .weather-card > svg { display: none; } }
+
+/* Budget: the Used column's bar (actual + committed as a share of the estimate). */
+.used-cell { display: flex; align-items: center; gap: 8px; width: 100%; }
+.used-cell .track { flex: 1; height: 6px; border-radius: 3px; background: var(--color-line); overflow: hidden; }
+.used-cell .track i { display: block; height: 100%; border-radius: 3px; background: var(--color-accent); }
+.used-cell b { min-width: 3.2em; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.used-cell.warn .track i { background: var(--color-warn); }
+.used-cell.over .track i { background: var(--color-danger); }
+.used-cell.over b { color: var(--color-danger); }
+.seg.seg-sm > button { min-height: 36px; padding: 0 14px; }
+@media (pointer: coarse) { .seg.seg-sm > button { min-height: 44px; } }
+
+/* Setup pages (Budget setup, Team setup…): each section is a card, its summary under its title. */
+.setup-cards { display: flex; flex-direction: column; gap: 12px; }
+.setup-cards .mp-sec-h2 { border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); padding: 8px 16px; min-width: 0; }
+.setup-cards .mp-sec-h2 > h2 { font-size: 1.125rem; }
+.setup-cards .mp-sec-h2 > h2 .section-toggle { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 4px 0; }
+.setup-cards .mp-sec-h2 > h2 .section-chevron { grid-row: span 2; }
+.setup-cards .mp-sec-h2 > h2 .section-summary { grid-column: 2; margin: 0; text-align: left; font-size: 0.8125rem; }

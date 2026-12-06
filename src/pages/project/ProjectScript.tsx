@@ -177,7 +177,7 @@ export function ProjectScript({ setup = false }: { setup?: boolean } = {}) {
   // Script setup (the heading's Setup button): every draft, its revision colour, and deleting drafts or the script.
   if (setup) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="setup-cards">
         {error && <p className="error">{error}</p>}
         {notice && <p className="notice">{notice}</p>}
         {done.length ? (

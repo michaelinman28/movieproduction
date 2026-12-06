@@ -36,11 +36,13 @@ Every version shares the same sections, categories and accounts. Each version ha
 
 ## Budget pages
 
-**Budget** opens with the version you're looking at in a chip at the top right (for example **First draft · Baseline ▾**), then four tiles: the budget's **Budget** (grand total), **Spent**, **Committed** (open on approved purchase orders) and **Left**, then the budget table. Links under the heading take you to the budget's other pages:
+**Budget** opens with the version you're looking at in a chip at the top right (for example **First draft · Baseline ▾**), and a line under the heading with the version, how many categories and accounts it has, and when budget alerts go off (for example **alerts at 80% and 100%**). Then come four tiles: the budget's **Budget** (grand total), **Spent**, **Committed** (still open on approved purchase orders) and **Remaining** (what's free to spend), then the budget table. Links under the heading take you to the budget's other pages:
 
 - **Top sheet**: the top sheet on its own page, to read or print.
 - **Cost report**: also in the **Money** area.
-- **Budget setup** (also the **Setup** button at the top right, for budget managers): categories and accounts, top sheet sections, globals, markups, budget alerts and who can see the budget. Tap **Done** at the top to go back to the budget.
+- **Spending**: expenses, purchase orders and petty cash.
+
+**Budget setup** is the **Setup** button at the top right (for budget managers; people who can only see the budget get a **Budget setup ›** link). It holds categories and accounts, top sheet sections, globals, markups, budget alerts and who can see the budget, each as a card that starts folded: tap a card to open it. Tap **Done** at the top to go back to the budget.
 
 ## The top sheet
 
@@ -137,7 +139,7 @@ Only budget managers change these; viewers can see them.
 
 The table is where you build the budget. Double-tap (or double-click) a cell to type in it; it saves as soon as you finish. Tapping a row only selects it, so you can work down the table without a form opening.
 
-1. In the budget table, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row under **Expand** and **Collapse**). The page remembers your choice on this device.
+1. In the budget table, tap **Simple** or **Detailed** in the middle of the table's top bar (on a phone or iPad in portrait, they sit on their own row). The page remembers your choice on this device. **Simple** shows the money columns: the number, **Units** and **Rate**, then **Estimate**, **Actual**, **Committed**, **Remaining** and **Used** (a bar of how much of the estimate is spent or promised: amber at the budget alerts' warning level, red when over). **Detailed** adds **Section**, **Unit type**, **Role**, **Filled by**, **Vendor**, **Variance** and **Notes**; in **Simple** you can show any of them with the **Columns** button (the bars icon in the table's top bar).
 2. To add a category, open **Budget setup** (the **Setup** button), then **Categories and accounts** (tap its heading: **Categories and accounts**, **Sections**, **Globals**, **Markups**, **Budget alerts** and **Who can see the budget** are folded each time you open the page), pick its **Section**, type a **Number** if you use them and a name in **New category**, then tap **Add category**. The new category shows highlighted in the table. Under it are **Sections**, then **Globals** and **Markups**.
 3. Tap the **+** on a row to add below it:
    - On a category: **Account in this category**.
@@ -186,16 +188,16 @@ Any number box in the budget (Units, Amount, X, Rate, Actual, a global's value, 
 
 The last row of the table, **Total**, adds up **Estimate**, **Actual** and **Variance**. It stays in view as you scroll. When the version has markups it reads **Total before markups**, since markups are added on the top sheet. When you filter the table, it adds up only the rows you can see, counting each category once.
 
-Tap the round arrow (**Refresh**) beside **Collapse** at any time to load the latest numbers, such as expenses approved since you opened the page.
+Tap the round arrow (**Refresh**) at the top right of the table at any time to load the latest numbers, such as expenses approved since you opened the page.
 
 ## Full screen
 
 To work on just the table:
 
-1. In the budget table, tap the full screen button (four corners) beside **Collapse** at the top of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
+1. In the budget table, tap the full screen button (four corners) at the top right of the table. The table fills the screen, with the version's name and total above it and **Columns** at the right of that row.
 2. Switch between **Simple** and **Detailed** in the middle of the table's top bar.
 3. Double-tap a cell to change it, and tap **+** on a row to add or delete rows. There are no Details forms in full screen, so everything is done in the table.
-4. Tap the round arrow (**Refresh**) beside **Collapse** to load the latest numbers, such as expenses approved since you opened it. **Refreshing…** shows at the bottom of the screen, then **Up to date**. Reloading the page in the browser keeps full screen on too.
+4. Tap the round arrow (**Refresh**) to load the latest numbers, such as expenses approved since you opened it. **Refreshing…** shows at the bottom of the screen, then **Up to date**. Reloading the page in the browser keeps full screen on too.
 5. Tap the full screen button (four corners, at the right of the table's top bar) again, or press Escape on a keyboard, to go back to the page.
 
 ## Details form
@@ -304,7 +306,7 @@ Keep several versions, such as a first draft, a bid and the approved budget.
 
 ## Import and export
 
-**Export CSV** and **Import CSV** are links above the budget table, beside **Columns**.
+**Export CSV** (the down arrow) and **Import CSV** (the up arrow) are buttons in the budget table's top bar, beside **Columns**. **Import CSV** shows only while the version isn't locked.
 
 - **Export CSV** saves the version as a spreadsheet file, one row per line.
 - **Import CSV** reads a spreadsheet saved as CSV: this page's own export, or a sheet laid out like a Google Sheet budget, with a letter row (A, B…) starting each category and columns such as Description, Units, Rate, Estimate and Actual. Categories and accounts the budget doesn't have yet are added, and total rows are skipped.

@@ -250,7 +250,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
   const categoriesSection = <ElementCategories companyId={project.company_id} categories={categories} elements={elements} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} open={setup} />;
   if (setup) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="setup-cards">
         <p className="text-muted">The categories every element is sorted into, shared by all the company's projects{project.company.script_enabled && project.script_enabled ? ', with the colour each one is highlighted in on the Script' : ''}.</p>
         {isAdmin ? categoriesSection : <p className="hint">Only company admins can change the element categories.</p>}
         <nav className="flex gap-5 text-sm"><Link to={`/projects/${projectId}/elements`}>Elements ›</Link></nav>
