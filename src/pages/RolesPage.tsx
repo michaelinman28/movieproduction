@@ -17,8 +17,13 @@ const toRow = (r: RoleWithUsage): RoleRow => ({
   id: r.id, name: r.name, department: r.department ?? '', description: r.description ?? '', people: r.people,
 });
 
-export function RolesPage() {
-  const { companyId = '' } = useParams();
+/**
+ * The company's roles. Also shown inside a project's Team setup (`embedded`): there it's one
+ * section, without its own page heading or floating button.
+ */
+export function RolesPage({ companyId: given, embedded = false }: { companyId?: string; embedded?: boolean } = {}) {
+  const { companyId: fromPath = '' } = useParams();
+  const companyId = given ?? fromPath;
   const [company, setCompany] = useState<Company | null>(null);
   const [roles, setRoles] = useState<RoleWithUsage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -193,19 +198,18 @@ export function RolesPage() {
   if (!loaded) return <p className="text-muted">Loading…</p>;
   if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
-  return (
-    <section className="flex flex-col gap-6">
-      <header>
+  const subline = `${standard.length} standard roles and ${custom.length} of your own · grouped by department${isAdmin ? '' : ' · admins add custom roles'}`;
+  const body = (
+    <>
+      {!embedded && <header>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1>Roles</h1>
-            <p className="page-sub mt-1">
-              {standard.length} standard roles and {custom.length} of your own · grouped by department{isAdmin ? '' : ' · admins add custom roles'}
-            </p>
+            <p className="page-sub mt-1">{subline}</p>
           </div>
           {isAdmin && <button type="button" className="btn gap-2 shrink-0 sm:w-auto" data-pin data-fab="New role" onClick={() => startAdd('')}><Icon name="add" size={18} />New role</button>}
         </div>
-      </header>
+      </header>}
 
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
@@ -307,6 +311,15 @@ export function RolesPage() {
       <Section id="roles.standard" title="Standard roles table" summary={standard.length} defaultCollapsed>
         <LatticeGrid stateId="roles.standard" options={standardOptions} rows={standard} height={360} />
       </Section>
-    </section>
+    </>
   );
+  if (embedded) {
+    return (
+      <Section id="team.setup.roles" title="Roles" summary={subline} bodyClassName="flex flex-col gap-6"
+        actions={isAdmin ? <button type="button" className="btn gap-2 !w-auto" onClick={() => startAdd('')}><Icon name="add" size={18} />New role</button> : undefined}>
+        {body}
+      </Section>
+    );
+  }
+  return <section className="flex flex-col gap-6">{body}</section>;
 }

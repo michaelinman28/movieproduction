@@ -2,6 +2,7 @@ import { PickManyMenu } from '../../components/PickManyMenu';
 import { Icon } from '../../components/Icon';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { Segmented } from '../../components/Segmented';
+import { RolesPage } from '../RolesPage';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { Link } from 'react-router-dom';
@@ -227,6 +228,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
     return (
       <div className="flex flex-col gap-4">
         {error && <p className="error">{error}</p>}
+        <RolesPage companyId={project.company_id} embedded />
         {isAdmin ? <NoteTypes companyId={project.company_id} types={types} reload={loadTypes} open /> : <p className="hint">Only company admins can change the team note types.</p>}
         <nav className="flex gap-5 text-sm"><Link to={`/projects/${projectId}/team`}>Team ›</Link></nav>
       </div>
@@ -240,8 +242,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
 
       <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'} on ${project.name}${notJoined.length ? ` · ${notJoined.length} ${notJoined.length === 1 ? 'has' : 'have'} no login yet` : ''}`}
         actions={<>
-          <Link to={`/companies/${project.company_id}/roles`} className="btn btn-tonal gap-2 !w-auto no-underline"><Icon name="badge" size={18} />Roles</Link>
-          {isAdmin && <Link to={`/projects/${projectId}/team/setup`} className="btn btn-secondary !w-auto no-underline" title="Team note types"><Icon name="tune" size={18} />Setup</Link>}
+          <Link to={`/projects/${projectId}/team/setup`} className="btn btn-secondary !w-auto no-underline" title="Roles and team note types"><Icon name="tune" size={18} />Setup</Link>
           {isAdmin && <InviteAllButton people={notJoined} company={project.company?.name ?? ''} project={project.name} sentFor={{ project_id: projectId }} onInvited={() => void load()} />}
           {isAdmin && <button type="button" className="btn gap-2 !w-auto" data-fab="Add people" data-fab-icon="person_add" onClick={startAdd}><Icon name="person_add" size={18} />Add people</button>}
         </>}>

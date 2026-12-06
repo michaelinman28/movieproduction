@@ -9,7 +9,7 @@ Roles say what people do: Director, Gaffer, Script Supervisor and so on. They gr
 
 ## Where to find it
 
-Open the company's menu and tap **Roles**. Every role shows as a chip, in one card per department (tap a department's heading to fold it).
+Open the company's menu and tap **Roles**, or, on a project, tap **Setup** at the top of the Team page. Every role shows as a chip, in one card per department (tap a department's heading to fold it).
 
 ## Standard roles
 

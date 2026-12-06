@@ -17,7 +17,7 @@ Company admins:
 4. Fill in what you know: **Project roles** (someone from the company starts with their company roles), the characters they **Play**, and **Dietary needs**.
 5. Tap **Add to project**. Their form opens.
 
-At the top right of Team, **Roles** opens the company's roles, and **Invite all not joined** (admins, when the app can send email) emails an invite to everyone on the project who hasn't signed up yet.
+At the top right of Team, **Setup** opens Team setup, with the company's **Roles** and the **Team note types**, and **Invite all not joined** (admins, when the app can send email) emails an invite to everyone on the project who hasn't signed up yet.
 
 ## Full screen
 
@@ -48,7 +48,7 @@ Tap **Save** to keep changes, or **Undo changes**.
 
 ## Team note types
 
-Admins keep the list of note types (General, Availability and so on) on the Team setup page: tap **Setup** at the top of the Team page. Type a name in **New note type** and tap **Add**, or tap the pencil to rename a type and the bin to delete it.
+Admins keep the list of note types (General, Availability and so on) on the Team setup page (tap **Setup** at the top of the Team page), under the roles. Type a name in **New note type** and tap **Add**, or tap the pencil to rename a type and the bin to delete it.
 
 ## Take someone off the project
 
