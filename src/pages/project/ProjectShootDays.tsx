@@ -11,7 +11,8 @@ import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Segmented } from '../../components/Segmented';
-import { Icon } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
+import { Avatar } from '../../components/Avatar';
 import { NewItemForm } from '../../components/NewItemForm';
 import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
@@ -1008,6 +1009,8 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
   const [addId, setAddId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
+  // Cards every visit; Table is the switch.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
 
   const load = useCallback(async () => {
     try {
@@ -1074,7 +1077,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
       { field: 'pickup', header: 'Pickup', width: 100, editable: true },
       { field: 'makeup', header: 'Makeup', width: 100, editable: true },
       { field: 'note', header: 'Note', width: 200, editable: true, render: ({ data }: { data: CallRow }) => gridNoteHtml(data.noteRaw, projectId) },
-      { field: 'status', header: 'Call sheet', width: 130, filter: 'set' },
+      { field: 'status', header: 'Call sheet', width: 130, filter: 'set', render: ({ value }: { value: string }) => `<span class="chip-status ${CALL_STATUS_CLASS[value] ?? ''}">${gridEsc(value)}</span>` },
     ],
   }), [crewCall, projectId, characters, nameOf]);
 
@@ -1121,7 +1124,8 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
   const summary = calls.length ? `${calls.length} called${cast ? ` (${cast} cast)` : ''}${day.version ? `, ${day.confirmed} confirmed` : ''}` : undefined;
 
   return (
-    <Section id="project.shootDays.calls" title="Calls" level="h4" summary={summary ? `Who comes when · ${summary}` : 'Who comes when'}>
+    <Section id="project.shootDays.calls" title="Calls" level="h4" summary={summary ? `Who comes when · ${summary}` : 'Who comes when'}
+      actions={rows.length > 0 ? <CardsOrTable label="Show the calls as" value={view} onChange={setView} /> : undefined}>
       <div className="mb-2 flex flex-col gap-2 sm:flex-row">
         <form className="flex flex-1 flex-col gap-2 sm:flex-row" onSubmit={addOne}>
           <select className="field flex-1" aria-label="Person to call" value={addId} onChange={(e) => setAddId(e.target.value)} required>
@@ -1136,20 +1140,66 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
       </div>
       {error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
-        <LatticeGrid stateId="project.shootDays.calls" options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
-          on={{
-            cellValueChanged: saveCell,
-            selectionChanged: (r: CallRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
-          }} />
+        {view === 'cards' && rows.length > 0 && (
+          <CallCards rows={rows} crewCall={crewCall} selectedId={selectedId}
+            onOpen={(id) => { if (id !== selectedId && confirmDiscard()) setSelectedId(id); }} />
+        )}
+        {(view === 'table' || !rows.length) && (
+          <LatticeGrid stateId="project.shootDays.calls" options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
+            on={{
+              cellValueChanged: saveCell,
+              selectionChanged: (r: CallRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
+            }} />
+        )}
         {selected && <CallForm key={selected.user_id} day={day} call={selected} characters={characters} nameOf={nameOf} castAs={castAs} run={run} onRemoved={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
       {rows.length > 0 && (
         <p className="hint mt-2">
-          A blank call means the general crew call{crewCall ? ` (${crewCall})` : ''}. Pick an actor's characters and they're listed as cast; it's the same casting as on the Characters and Team pages.
+          {view === 'cards' ? 'Tap a card to change their times, characters or note. ' : ''}A blank call means the general crew call{crewCall ? ` (${crewCall})` : ''}. Pick an actor's characters and they're listed as cast; it's the same casting as on the Characters and Team pages.
           Add people to the project on the Team page first.
         </p>
       )}
     </Section>
+  );
+}
+
+const CALL_STATUS_CLASS: Record<string, string> = { Confirmed: 'ok', Viewed: 'info', Waiting: 'warn', 'Confirmed an old version': 'warn' };
+
+/**
+ * Who is called, as cards (cast first, then by department, like the table): avatar, name,
+ * the characters they play or their roles, their times and where they stand with the sent
+ * call sheet. Tapping a card opens its form, like tapping its row.
+ */
+function CallCards({ rows, crewCall, selectedId, onOpen }: {
+  rows: CallRow[]; crewCall: string; selectedId: string | null; onOpen: (id: string) => void;
+}) {
+  return (
+    <div className="char-cards" role="list" aria-label="Who is called">
+      {rows.map((r) => {
+        const times = ([
+          { icon: 'schedule', label: 'Call', value: r.call || (crewCall ? `${crewCall} (crew)` : '') },
+          { icon: 'person_pin_circle', label: 'Pickup', value: r.pickup },
+          { icon: 'theater_comedy', label: 'Makeup', value: r.makeup },
+        ] as { icon: IconName; label: string; value: string }[]).filter((t) => t.value);
+        return (
+          <button key={r.id} type="button" role="listitem" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
+            onClick={() => onOpen(r.id)}>
+            <span className="top">
+              <Avatar id={r.id} name={r.name} className="avatar-lg" />
+              <span className="min-w-0">
+                <b>{r.name}</b>
+                <small>{[r.department, r.character ? `plays ${r.character}` : r.roles].filter(Boolean).join(' · ') || 'No role yet'}</small>
+              </span>
+            </span>
+            <span className="stats">
+              {times.map((t) => <span key={t.label} className="inline-flex items-center gap-1" title={t.label}><Icon name={t.icon} size={16} />{t.label} {t.value}</span>)}
+              <span className={`chip-status ${CALL_STATUS_CLASS[r.status] ?? ''}`}>{r.status}</span>
+            </span>
+            {r.note && <span className="desc">{r.note}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

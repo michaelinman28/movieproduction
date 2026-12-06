@@ -78,7 +78,9 @@ Add people from the team one by one, or tap **Call everyone**. For each person:
 - **Characters** they play, which makes them cast.
 - **Pickup** and **makeup** times, and a **note**.
 
-Each line also shows whether they've viewed and confirmed the sent sheet: Waiting, Viewed, Confirmed, or Confirmed an old version.
+Each person also shows whether they've viewed and confirmed the sent sheet: Waiting, Viewed, Confirmed, or Confirmed an old version.
+
+Calls open as **Cards** every time, cast first and then crew by department: each card shows the person's picture and name, their department and the characters they play (or their roles), their call, pickup and makeup times, where they stand with the call sheet, and their note. Tap a card to open their call's form; **×** closes it. Tap **Table** at the right of the Calls heading to see them as a table instead, where you can also type a time or note straight into a cell.
 
 ## Next
 
