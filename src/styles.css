@@ -1519,6 +1519,9 @@ main [data-fab] { display: none !important; }
 [data-theme="dark"] .task-chip-in_progress { background: #004a77; color: #cde5ff; }
 [data-theme="dark"] .task-chip-blocked { background: #93000a; color: #ffdad6; }
 .cell-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.avatar-img:has(img) { background: none; overflow: hidden; padding: 0; }
+.avatar-img img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.cell-person img { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .cell-person i { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-style: normal; font-size: 10px; font-weight: 700; }
 .task-pri-urgent { color: var(--color-danger); font-weight: 600; }
 .lg-btn.tb-tonal { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-weight: 500; }

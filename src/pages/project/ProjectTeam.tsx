@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { FormClose } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
@@ -36,7 +37,6 @@ const SIGN_IN_CLASS: Record<string, string> = { Joined: 'ok', Invited: 'info', '
 /** Their departments, from their project roles (standard roles have one). */
 const departmentsOf = (roleIds: string[], roles: Role[]) =>
   [...new Set(roleIds.map((id) => roles.find((r) => r.id === id)).filter((r): r is Role => !!r).map((r) => (r.company_id ? '' : r.department ?? '')).filter(Boolean))].join(', ');
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 /** Dietary needs picked from a short list on the form; anything else goes under Other. */
 const DIETS = ['Vegetarian', 'Vegan', 'Gluten free', 'Dairy free', 'Nut allergy', 'Halal', 'Kosher'];
@@ -145,7 +145,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
     // Name, email and phone belong to each person's own profile. Admins set roles;
     // admins and each person set their own dietary needs.
     columns: [
-      { field: 'name', header: 'Name', width: 210, render: ({ value }: { value: string }) => gridPersonHtml(value) },
+      { field: 'name', header: 'Name', width: 210, render: ({ value, data }: { value: string; data: TeamRow }) => gridPersonHtml(value, data?.id) },
       {
         field: 'roles', header: 'Project roles', width: 200, editable: isAdmin, filter: 'set', filterSplit: ',',
         tooltip: () => 'Role names separated by commas. Select the person to pick roles from the list.',
@@ -259,7 +259,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
                 <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
                   onClick={() => { if (selectedId !== r.id && confirmDiscard()) opened(r.id); }}>
                   <span className="top">
-                    <span className="avatar-lg" aria-hidden="true">{initialsOf(r.name)}</span>
+                    <Avatar id={r.id} name={r.name} className="avatar-lg" />
                     <span className="min-w-0"><b>{r.name}{r.id === me ? ' (you)' : ''}</b>
                       <small>{r.roles || 'No project role yet'}</small></span>
                   </span>
@@ -442,7 +442,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
   return (
     <aside data-pin-scope data-form-for={member?.user_id ?? 'new'} data-form-label={member ? name : 'Add people'} className="item-form">
       <div className="item-form-head">
-        {member && <span className="avatar-lg" aria-hidden="true">{initialsOf(name)}</span>}
+        {member && <Avatar id={member.user_id} name={name} className="avatar-lg" />}
         <div className="min-w-0 flex-1">
           <h3 className="m-0 truncate text-xl font-semibold">{member ? name : 'Add people'}</h3>
           <p className="m-0 text-sm text-muted">

@@ -1,3 +1,4 @@
+import { avatarUri } from '../lib/avatar';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tableDate } from '../lib/format';
@@ -95,8 +96,10 @@ export function gridHeight(chrome: number, rows: number, max: number) {
 const MIN_GRID_HEIGHT = 240;
 
 /** React wrapper around Michael's lattice-grid library. */
-/** A person in a table cell: their initials in a small circle, then their name. */
-export const gridPersonHtml = (name: string) => `<span class="cell-person"><i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>${gridEsc(name)}</span>`;
+/** A person in a table cell: their avatar (or, without their id, their initials) in a small circle, then their name. */
+export const gridPersonHtml = (name: string, id?: string | null) => `<span class="cell-person">${id
+  ? `<img src="${avatarUri(id)}" alt="" aria-hidden="true">`
+  : `<i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>`}${gridEsc(name)}</span>`;
 
 export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget }: Props<Row>) {
   const pagingRef = useRef(paging);

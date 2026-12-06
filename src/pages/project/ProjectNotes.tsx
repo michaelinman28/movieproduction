@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar';
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -175,7 +176,6 @@ export function ProjectNotes() {
   );
 }
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 /** Every note as a post, newest first, 5 at a time: more load as you scroll to the bottom. */
 function NotesFeed({ projectId }: { projectId: string }) {
@@ -192,7 +192,7 @@ function NotesFeed({ projectId }: { projectId: string }) {
         return (
           <article key={n.key} className="card journal-post">
             <header className="flex items-center gap-3">
-              <span className="avatar-sm" aria-hidden="true">{initials(by)}</span>
+              <Avatar id={n.author?.id} name={by} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <b>{by}</b>
                 <small className="text-muted">{postedWhen(n.at)}{n.edited ? ' (edited)' : ''}</small>

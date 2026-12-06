@@ -175,7 +175,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
         },
         {
           field: 'owner', header: 'Owner', width: 160, editable: true, editor: 'select', editorOptions: withNone(people.map((p) => p.name)),
-          render: ({ value, data }: { value: string; data: ElementRow }) => gridDropdown(value ? gridPersonHtml(value) : gridEsc(NONE),
+          render: ({ value, data }: { value: string; data: ElementRow }) => gridDropdown(value ? gridPersonHtml(value, data.ownerId) : gridEsc(NONE),
             data.ownerId && nameOf.has(data.ownerId) ? { to: itemPath.teamMember(projectId, data.ownerId), title: `Open ${value} on the Team page` } : null),
         },
         {

@@ -1,3 +1,4 @@
+import { Avatar } from '../Avatar';
 import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -237,7 +238,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
               <article key={f.id} className={`card char-card float-card cursor-pointer ${selectedId === f.id ? 'on' : ''}`}
                 onClick={(e) => { if ((e.target as HTMLElement).closest('a')) return; if (selectedId !== f.id) openDetails(f.id); }}>
                 <button type="button" className="top text-left" title={`Open ${floatNumber(f)}'s cash and receipts`}>
-                  <span className="avatar-sm" aria-hidden="true">{(holder || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
+                  <Avatar id={f.holder_id} name={holder} />
                   <span className="min-w-0 flex-1"><b>{holder || 'No one'}</b><small>{floatNumber(f)} · {f.purpose}</small></span>
                   <b className="float-on-hand">{money(Number(f.on_hand))}</b>
                 </button>

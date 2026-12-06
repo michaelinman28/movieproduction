@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Section } from '../../components/Section';
@@ -10,7 +11,6 @@ import type { Role } from '../../lib/database.types';
 import { audienceFor, plainText } from '../../lib/journal';
 import { changesText, entryLink, friendlyTime, sentence as activitySentence } from '../../lib/activity';
 import { pathOf, sentence } from '../AlertsPage';
-import { initials } from './OverviewTop';
 
 /** 'YYYY-MM-DD' to e.g. 'Mon, Dec 7'. */
 const dayLabel = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -129,7 +129,7 @@ export function JournalLatest({ projectId, journal, me }: { projectId: string; j
             <li key={e.id}>
               <Link to={itemPath.journal(projectId, e.id)} className="ov-entry">
                 <span className="flex items-center gap-3">
-                  <span className="avatar">{initials(displayName(e.author))}</span>
+                  <Avatar id={e.author_id} name={displayName(e.author)} className="avatar" />
                   <span className="flex min-w-0 flex-col"><b className="font-medium">{displayName(e.author)}</b><small className="text-sm text-muted">{dayLabel(e.entry_date)} · {audienceFor(e, me)}</small></span>
                 </span>
                 {e.title && <b className="font-semibold">{e.title}</b>}
@@ -200,7 +200,7 @@ function ActivityList({ projectId, companyId }: { projectId: string; companyId: 
       {entries.map((e) => {
         const link = entryLink(e, companyId);
         const detail = changesText(e);
-        return <OvRow key={e.id} to={link?.to} chevron={false} lead={<span className="avatar sm">{initials(e.actor.name)}</span>}
+        return <OvRow key={e.id} to={link?.to} chevron={false} lead={<Avatar id={e.actor.id} name={e.actor.name} className="avatar sm" />}
           title={activitySentence(e, false)} sub={[friendlyTime(e.at), detail.length > 90 ? `${detail.slice(0, 90)}…` : detail].filter(Boolean).join(' · ')} />;
       })}
     </ul>

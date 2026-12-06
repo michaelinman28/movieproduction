@@ -31,9 +31,9 @@ import { ProjectCard } from '../components/ProjectCard';
 import { Icon } from '../components/Icon';
 import { FullScreenTable, useTableFullScreen } from '../components/FullScreenTable';
 import { CardsOrTable } from '../components/budget/MoneyCards';
+import { Avatar } from '../components/Avatar';
 
 const ACCOUNT_CLASS: Record<string, string> = { Joined: 'ok', Invited: 'info', 'Not invited': 'warn' };
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 export function CompanyPage() {
   const { companyId = '' } = useParams();
@@ -250,7 +250,7 @@ export function CompanyPage() {
     // they change (on their profile). Someone without an account yet has no sign-in,
     // so an admin can correct their email.
     columns: [
-      { field: 'name', header: 'Name', width: 210, editable: true, render: ({ value }: { value: string }) => gridPersonHtml(value) },
+      { field: 'name', header: 'Name', width: 210, editable: true, render: ({ value, data }: { value: string; data: PersonRow }) => gridPersonHtml(value, data?.id) },
       { field: 'nickname', header: 'Nickname', width: 130, editable: true, hidden: true },
       { field: 'title', header: 'Title', width: 170, editable: true, hidden: true },
       {
@@ -417,7 +417,7 @@ export function CompanyPage() {
                 <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
                   onClick={() => { if (selectedId !== r.id && confirmDiscard()) setSelectedId(r.id); }}>
                   <span className="top">
-                    <span className="avatar-lg" aria-hidden="true">{initialsOf(r.name)}</span>
+                    <Avatar id={r.id} name={r.name} className="avatar-lg" />
                     <span className="min-w-0"><b>{r.name}{r.id === me ? ' (you)' : ''}</b>
                       <small>{[r.title, r.roles].filter(Boolean).join(' · ') || 'No role yet'}</small></span>
                   </span>

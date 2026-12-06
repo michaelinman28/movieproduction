@@ -1,3 +1,4 @@
+import { Avatar } from '../components/Avatar';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type AlertGroup } from '../lib/api';
 import { useTheme } from '../lib/theme';
@@ -97,8 +98,8 @@ export function ProfilePage() {
           <Section id="profile.about" title="About you" summary="Name, nickname and phone">
             <form className="flex flex-col gap-3" onSubmit={save}>
               <div className="flex items-center gap-3">
-                <span className="avatar-lg" aria-hidden="true">{initials || '?'}</span>
-                <span className="text-sm text-muted">People see your initials beside your name.</span>
+                <Avatar id={me || null} name={initials} className="avatar-lg" />
+                <span className="text-sm text-muted">People see this face beside your name. The app draws one for everyone; it stays the same everywhere.</span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="label">Full name<input className="field" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required autoComplete="name" /></label>

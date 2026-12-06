@@ -1,3 +1,4 @@
+import { Avatar } from './Avatar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LatticeGrid, gridEsc, gridLinkHtml, gridPersonHtml } from './LatticeGrid';
@@ -149,7 +150,6 @@ export function ActivityLog({ companyId, projectId, projects, setup = false, set
   );
 }
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 /** The log as posts, newest first, 5 at a time: more load as you scroll to the bottom. */
 function ActivityFeed({ fetchPage, companyId, showProject, resetKey }: {
@@ -172,7 +172,7 @@ function ActivityFeed({ fetchPage, companyId, showProject, resetKey }: {
         return (
           <article key={e.id} className="card journal-post">
             <header className="flex items-center gap-3">
-              <span className="avatar-sm" aria-hidden="true">{initials(who)}</span>
+              <Avatar id={e.actor.id} name={who} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <b>{who}</b>
                 <small className="text-muted">{postedWhen(e.at)}{showProject && e.project_name ? ` · ${e.project_name}` : ''}</small>

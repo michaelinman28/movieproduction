@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { FormClose } from '../../components/FormTitle';
 import { EmptyStart } from '../../components/EmptyStart';
@@ -376,7 +377,7 @@ export function ProjectJournal() {
                 <article className={`card journal-post ${selectedId === e.id ? 'on' : ''}`}
                   onClick={(ev) => { if (!(ev.target as HTMLElement).closest('a, button, [role="menu"]')) toggle(); }}>
                   <header className="flex items-center gap-3">
-                    <span className="avatar-sm" aria-hidden="true">{initialsOf(displayName(e.author))}</span>
+                    <Avatar id={e.author_id} name={displayName(e.author)} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <b>{displayName(e.author)}{mine ? ' (you)' : ''}</b>
                       <small className="text-muted">{postedWhen(e.created_at, e.entry_date)}</small>
@@ -442,7 +443,7 @@ function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags,
   return (
     <aside data-pin-scope data-form-for={e.id} data-form-label={name} className="item-form">
       <div className="item-form-head">
-        <span className="avatar-lg" aria-hidden="true">{initialsOf(displayName(e.author))}</span>
+        <Avatar id={e.author_id} name={displayName(e.author)} className="avatar-lg" />
         <div className="min-w-0 flex-1">
           <h3 className="m-0 break-words text-xl font-semibold">{name}</h3>
           <p className="m-0 text-sm text-muted">{displayName(e.author)}{mine ? ' (you)' : ''} · {postedWhen(e.created_at, e.entry_date)}</p>
@@ -468,7 +469,6 @@ function EntryPanel({ entry: e, me, isAdmin, companyId, projectId, people, tags,
 }
 
 /** The items an entry mentions, each linking to its page. */
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
 /** What an entry mentions, as small link chips under a post in the feed. */
 function MentionChips({ html, projectId, mentionables }: { html: string; projectId: string; mentionables: Mentionable[] | null }) {

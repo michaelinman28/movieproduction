@@ -13,6 +13,10 @@ Tap your name (the person icon) at the top right of any page, then **Your profil
 
 Your profile is in four parts: **About you**, **Sign-in**, **Alerts** and **Appearance**.
 
+## Your face in the app
+
+The app draws a cartoon face for everyone, made from who you are, so it's always the same face on the Team and People cards, tables, the journal and the activity log. Your own shows at the top of **About you**. You can't pick a different one yet.
+
 ## Change your details
 
 1. Under **About you**, change your **Full name**, **Nickname** or **Phone number**.

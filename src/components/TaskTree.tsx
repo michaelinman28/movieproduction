@@ -339,7 +339,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       {
         field: 'assignee', header: 'Assigned to', width: 170, editable: true, editor: 'select',
         editorOptions: [UNASSIGNED, ...people.map((p) => p.name)],
-        render: ({ value, data }: { value: string; data: TaskRow }) => dropdown(value === UNASSIGNED ? `<span class="text-muted">${esc(value)}</span>` : personHtml(value), openTo(data, 'assignee_id', value)),
+        render: ({ value, data }: { value: string; data: TaskRow }) => dropdown(value === UNASSIGNED ? `<span class="text-muted">${esc(value)}</span>` : personHtml(value, byIdRef.current.get(data.id)?.assignee_id), openTo(data, 'assignee_id', value)),
       },
       { field: 'due', header: 'Due', type: 'date', width: 120, editable: true, render: overdueText },
       {
