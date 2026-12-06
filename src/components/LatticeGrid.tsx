@@ -113,6 +113,41 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   handlersRef.current = on;
   const stateIdRef = useRef(stateId);
   stateIdRef.current = stateId;
+  // Phones: the table grows to show all its rows, so the page scrolls rather than a box inside
+  // it (Michael: scrolling inside a table is hard on a phone). Full screen keeps its own height.
+  const [fitH, setFitH] = useState<number | null>(null);
+  useEffect(() => {
+    const box = containerRef.current;
+    if (!box) return;
+    const phone = window.matchMedia('(max-width: 599px)');
+    let raf = 0;
+    const fit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const on = phone.matches && !box.closest('[aria-modal="true"]') && !box.parentElement?.closest('[data-lattice]');
+        box.classList.toggle('grid-fit', on);
+        const root = box.querySelector<HTMLElement>('.lg-root');
+        const vp = box.querySelector<HTMLElement>('.lg-viewport');
+        const canvas = box.querySelector<HTMLElement>('.lg-canvas');
+        if (!on || !root || !vp || !canvas) { setFitH(null); return; }
+        const h = Math.max(160, Math.ceil(root.offsetHeight - vp.clientHeight + canvas.offsetHeight));
+        setFitH((cur) => (cur != null && Math.abs(cur - h) < 2 ? cur : h));
+      });
+    };
+    const ro = new ResizeObserver(fit);
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(box);
+      box.querySelectorAll('.lg-root, .lg-canvas').forEach((el) => ro.observe(el));
+      fit();
+    };
+    // The table is rebuilt when its options change: watch the new one.
+    const mo = new MutationObserver((list) => { if (list.some((m) => m.target === box)) watch(); });
+    mo.observe(box, { childList: true });
+    watch();
+    phone.addEventListener('change', fit);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); phone.removeEventListener('change', fit); };
+  }, [height]);
   // The table's own columns (not the tree or tick-box columns) for the Columns button.
   const [chooser, setChooser] = useState<ChooserColumn[]>([]);
   // The open pick-many dropdown, if any.
@@ -498,7 +533,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
         return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
       })()}
       <div ref={containerRef} data-lattice className={className}
-        style={{ height: typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height }}
+        style={{ height: fitH ?? (typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height) }}
         onMouseDownCapture={onMouseDown} onClick={onClick} />
       {paging && <ServerPager {...paging} />}
       {picker && <PickManyMenu {...picker} />}

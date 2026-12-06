@@ -19,7 +19,7 @@ The app is built for an iPad first and works on a phone. Nothing needs installin
 
 - The project's five areas are in a bar along the bottom. The pages of the area you're in are tabs along the top; swipe them sideways to see them all. The menu icon at the top left opens the full menu, with the company's pages at the bottom.
 - Your account and **Sign out** are in the person icon at the top right, beside light or dark mode and Alerts.
-- Tables scroll sideways as a whole; no column stays put. Swipe the table to see more columns.
+- Tables show all their rows, so you scroll the page up and down as usual, even with your finger on a table. Swipe a table sideways to see more columns; it moves as a whole and no column stays put. **Full screen** gives a table the whole screen with its own scrolling.
 - Tapping a row opens its form over the whole screen, with its name, **Save** and **×** in the bar at the top. Tap **‹** or **›** there to step to the previous or next row, and **×** to go back to the table. Fields stack in one column.
 - The page's main **Add** button floats at the bottom right, above the bar.
 - The calendar shows a count per day; tap a day to see its tasks.

@@ -1565,3 +1565,10 @@ li.ov-row { cursor: default; }
 .stack-heads .mp-sec-h2 > h2 .section-toggle { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 4px 0; }
 .stack-heads .mp-sec-h2 > h2 .section-chevron { grid-row: span 2; }
 .stack-heads .mp-sec-h2 > h2 .section-summary { grid-column: 2; margin: 0; text-align: left; font-size: 0.8125rem; }
+
+/* Phones: a table shows all its rows (LatticeGrid sets its height) and the page does the
+   scrolling; the table itself only scrolls sideways. */
+@media (max-width: 599px) {
+  .grid-fit .lg-root { min-height: 0; }
+  .grid-fit .lg-root .lg-viewport { overflow-y: hidden; overscroll-behavior-x: none; overscroll-behavior-y: auto; }
+}
