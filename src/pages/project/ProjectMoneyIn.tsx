@@ -74,9 +74,9 @@ export function ProjectMoneyIn() {
   const messages = <>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Section id="project.money" title="Money in" summary="Where the money comes from, and what has actually landed" bodyClassName="flex flex-col gap-4">
       {messages}
-      <CashPosition data={data} isManager={isManager} reload={load} messages={messages} />
+      <MoneyKpis data={data} />
       {isManager
         ? <>
           <FundingSources projectId={projectId} companyId={project.company_id} sources={data.sources} isAdmin={isAdmin} run={run} reload={load} messages={messages}
@@ -86,6 +86,46 @@ export function ProjectMoneyIn() {
             onOpenSource={(source, payment) => setJump((j) => ({ source, payment, full: true, n: (j?.n ?? 0) + 1, to: 'source' }))} backToAll={backToAll} />
         </>
         : <p className="hint">Only budget managers see where the money comes from. You see the totals.</p>}
+      <CashPosition data={data} isManager={isManager} reload={load} messages={messages} />
+    </Section>
+  );
+}
+
+/** Money in at a glance (Material: three tiles under the heading). */
+function MoneyKpis({ data }: { data: MoneyIn }) {
+  const s = cashSummary(data.flow);
+  const live = data.sources.filter((x) => counts(x.status));
+  const pledged = live.reduce((n, x) => n + Number(x.pledged), 0);
+  const tiles: [string, number, string, boolean?][] = data.sources.length
+    ? [['Pledged', pledged, `${live.length} funding source${live.length === 1 ? '' : 's'}`],
+      ['Received', s.received, pledged ? `${Math.round((s.received / pledged) * 100)}% of pledged` : 'From all funding'],
+      ['Cash on hand', s.onHand, 'Received minus spent', s.onHand < 0]]
+    : [['Received', s.received, 'From all funding'], ['Cash on hand', s.onHand, 'Received minus spent', s.onHand < 0], ['Free cash', s.free, 'Less bills and open POs', s.free < 0]];
+  return (
+    <div className="kpis kpis-3">
+      {tiles.map(([label, value, note, bad]) => (
+        <div key={label} className={`kpi ${bad ? 'bad' : ''}`}><span className="lbl">{label}</span><span className="val">{money(value)}</span><span className="note">{note}</span></div>
+      ))}
+    </div>
+  );
+}
+
+/** Each source's money received out of what it pledged, as a bar. */
+function FundingBars({ sources }: { sources: FundingSource[] }) {
+  if (!sources.length) return null;
+  return (
+    <div className="hbars">
+      {sources.map((s) => {
+        const pledged = Number(s.pledged);
+        const pct = pledged > 0 ? Math.min(100, (s.received / pledged) * 100) : 0;
+        return (
+          <div key={s.id} className="hb">
+            <div className="top"><b>{s.name} <span className="chip-status">{labelOf(FUNDING_KINDS, s.kind)}</span>{s.status !== 'signed' && <span className="text-muted font-normal"> · {labelOf(FUNDING_STATUSES, s.status)}</span>}</b>
+              <span>{money(s.received)} of {money(pledged)}</span></div>
+            <div className="track"><i style={{ width: `${pct}%` }} /></div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -233,7 +273,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
     });
     return {
       rowId: (r: SourceRow) => r.id,
-      toolbar: { quickFilter: true }, groupPanel: true, statusBar: false, selection: null,
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search sources', groupPanel: false, statusBar: false, selection: null,
       toolbarButtons: fs.toolbarButtons,
       totalsRow: true, totalsLabel: 'Total',
       emptyMessage: 'No funding sources yet',
@@ -444,20 +484,20 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   const received = sources.reduce((n, s) => n + s.received, 0);
   // Signed deals apart: a pledge can still fall through, a signed deal is money to count on.
   const signedTotal = sources.filter((s) => s.status === 'signed').reduce((n, s) => n + Number(s.pledged), 0);
-  const summary = sources.length ? `${money(signedTotal)} signed of ${money(pledgedTotal)} pledged, ${money(received)} received` : undefined;
+  const summary = sources.length ? `${money(Math.max(0, pledgedTotal - received))} still to come · ${money(signedTotal)} signed of ${money(pledgedTotal)} pledged` : undefined;
 
   return (
     <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2"
       actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New source" onClick={startAdd}><Icon name="add" size={18} />New source</button>}>
-      <p className="hint">Only company admins and budget managers see this list. Budget viewers see the cash position, never who put in what.</p>
+      {!fs.full && <FundingBars sources={sources} />}
       {!rows.length && !fs.full && (
         <EmptyStart title="No funding sources yet" help="project/money-in" helpLabel="How money in works">
-          <p>Who's paying for the film: investors, grants, crowdfunding, tax credits, your own money. Each source has its payments, so the cash position above shows what's in the bank and what's still to come.</p>
+          <p>Who's paying for the film: investors, grants, crowdfunding, tax credits, your own money. Each source has its payments, so the cash position below shows what's in the bank and what's still to come.</p>
           <p>Tap <strong>New source</strong> to fill in the first one, then add its payments in its form.</p>
         </EmptyStart>
       )}
       {rows.length > 0 && (
-        <TableHint more="Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Drag a column header to the bar above the table to group by it, for example by Kind. Tap a Next due date to see the source's payments. In full screen, each row has a trash can and a Payments button.">
+        <TableHint more="Only company admins and budget managers see this list; budget viewers see the cash position, never who put in what. Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Tap a Next due date to see the source's payments. In full screen, each row has a trash can and a Payments button.">
           Tap the Details icon at the left of a source to see and add its payments.
         </TableHint>
       )}
@@ -807,7 +847,7 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
   const toolbarButtons = useMemo(() => fs.toolbarButtons.map((b) => (b.className.includes('fs-add') ? { ...b, className: `${b.className} fs-add-always` } : b)), [fs.toolbarButtons]);
   const options = useMemo(() => ({
     rowId: (r: AllPaymentRow) => r.id,
-    toolbar: { quickFilter: true }, groupPanel: true, statusBar: false, selection: null,
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search payments', groupPanel: false, statusBar: false, selection: null,
     toolbarButtons,
     totalsRow: true, totalsLabel: 'Total',
     emptyMessage: 'No payments yet',

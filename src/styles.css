@@ -1544,3 +1544,13 @@ li.ov-row { cursor: default; }
 .float-card .top { display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; color: inherit; }
 .float-card .top small { display: block; color: var(--color-muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .float-card .float-on-hand { font-size: 20px; font-variant-numeric: tabular-nums; }
+
+/* Money in: three tiles, and each funding source's received of pledged as a bar. */
+@media (min-width: 56.25rem) { .kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.kpi.bad .val { color: var(--color-danger); }
+.hbars { display: flex; flex-direction: column; gap: 12px; }
+.hb .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; font-size: 14px; }
+.hb .top b { min-width: 0; }
+.hb .top > span { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.hb .track { height: 10px; border-radius: 5px; background: var(--color-line); overflow: hidden; }
+.hb .track i { display: block; height: 100%; border-radius: 5px; background: var(--color-accent); }

@@ -9,9 +9,15 @@ The **Money in** page shows where the production's money comes from and how much
 
 **Money in** is in the project's menu while budgeting is on. Funding is private: only company admins and people with **Manager** budget access see the funding sources and their terms. People with **Viewer** access see the cash position only, never who put in what, since a viewer may be one of your investors. Submitters don't see the page. See [Who can see the budget](/help/project/budget#who-can-see-the-budget).
 
+## At the top
+
+Three tiles under the heading sum it up: **Pledged** (from sources marked **Pledged** or **Signed**), **Received** (and what share of the pledges that is) and **Cash on hand** (received minus spent). People who can't see the funding sources see **Received**, **Cash on hand** and **Free cash** instead.
+
+Then come **Funding sources** (each with a bar of what it has paid of what it pledged, over its table), **All payments** and, at the bottom, **The cash position**.
+
 ## The cash position
 
-The boxes at the top add it all up:
+The boxes at the top of **Cash position** add it all up:
 
 - **Received**: money that has come in from all your funding sources.
 - **Spent**: paid expenses, actuals typed straight into the budget, and petty cash handed out (less any cash handed back). Receipts on a petty cash float don't count again, since the cash already left when the float was given.
@@ -48,7 +54,7 @@ Tap the **Full screen** icon to see the whole table, and **Refresh** to load the
 
 The kinds are **Investor (equity)**, **Loan**, **Grant**, **Sponsor or product placement**, **Tax credit or rebate**, **Pre-sale**, **Crowdfunding**, **Own money** and **Other**.
 
-You can change any of these straight in the table too: tap **Kind** or **Status** to pick from a list, or double-tap (or double-click) a cell to type. Drag a column header, such as **Kind**, to the bar above the table to group the sources by it. Tap a **Next due** date to see that source's payments.
+You can change any of these straight in the table too: tap **Kind** or **Status** to pick from a list, or double-tap (or double-click) a cell to type. Tap a **Next due** date to see that source's payments.
 
 ### Work in full screen
 
