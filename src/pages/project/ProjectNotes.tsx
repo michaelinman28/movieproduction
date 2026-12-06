@@ -1,7 +1,7 @@
 import { FullScreenTable, useTableFullScreen } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { LatticeGrid, gridEsc, gridLinkHtml } from '../../components/LatticeGrid';
+import { LatticeGrid, gridEsc, gridLinkHtml, gridPersonHtml } from '../../components/LatticeGrid';
 import { TableHint } from '../../components/TableHint';
 import { Section } from '../../components/Section';
 import { api, type NoteSource, type ProjectNote, type ProjectNotePage } from '../../lib/api';
@@ -98,43 +98,45 @@ export function ProjectNotes() {
   const fs = useTableFullScreen('mp-project-notes-full', { what: 'notes', section: 'project.notes', refresh: reload });
   const options = useMemo(() => ({
     rowId: (r: NoteRow) => r.id,
-    toolbar: { quickFilter: true },
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search notes',
     // Refresh and Full screen sit at the right of the toolbar (the full screen standard).
     toolbarButtons: fs.toolbarButtons,
     groupPanel: false, statusBar: false,
     emptyMessage: 'No notes yet',
     columns: [
+      // As the design: the note (taking the spare width), what it's about, who wrote it, when.
       // The note comes first so it's what a phone shows; the rest scrolls sideways.
       {
-        field: 'note', header: 'Note', width: 300, wrap: true, filter: false, sortable: false,
+        field: 'note', header: 'Note', width: 300, flex: 1, minWidth: 260, wrap: true, filter: false, sortable: false,
         render: ({ data }: { data: NoteRow }) => gridNoteHtml(data.raw, projectIdRef.current),
       },
       {
-        field: 'item', header: 'Taken on', width: 210, filter: false, sortable: false,
-        render: ({ data }: { data: NoteRow }) => gridLinkHtml(data.item, data.to, data.title),
-      },
-      { field: 'detail', header: 'Part', width: 150, filter: false, sortable: false },
-      {
-        field: 'where', header: 'Where', width: 120, filter: 'set', sortable: false,
-        setValues: () => facets.current.sources.map((x) => ({ key: x.source, label: NOTE_SOURCES[x.source], count: x.count })),
+        field: 'item', header: 'About', width: 210, filter: false, sortable: false,
+        render: ({ data }: { data: NoteRow }) => gridLinkHtml(data.item, data.to, data.title) + (data.detail ? `<span class="text-muted"> · ${gridEsc(data.detail)}</span>` : ''),
       },
       {
-        field: 'by', header: 'By', width: 140, filter: 'set', sortable: false,
+        field: 'by', header: 'By', width: 170, filter: 'set', sortable: false,
+        render: ({ value }: { value: string }) => (value ? gridPersonHtml(value) : ''),
         setValues: () => facets.current.authors.map((x) => ({ key: x.id, label: x.author ? displayName(x.author) : '(Not recorded)', count: x.count }))
           .sort((a, b) => a.label.localeCompare(b.label)),
       },
       {
-        field: 'at', header: 'When', width: 170, sort: 'desc', filter: false,
+        field: 'at', header: 'Date', width: 160, sort: 'desc', filter: false,
         render: ({ data }: { data: NoteRow }) => {
           const n = byAt.current.get(data.id);
           return n ? gridEsc(`${friendly(n.at)}${n.edited ? ' (edited)' : ''}`) : '';
         },
       },
+      {
+        field: 'where', header: 'Kind', width: 150, filter: 'set', sortable: false,
+        setValues: () => facets.current.sources.map((x) => ({ key: x.source, label: NOTE_SOURCES[x.source], count: x.count })),
+      },
     ],
   }), []);
 
   const sources = facets.current.sources.length;
-  const summary = all ? `${all} ${all === 1 ? 'note' : 'notes'}${sources > 1 ? ` from ${sources} places` : ''}${total !== all ? `, ${total} shown by the filters` : ''}` : undefined;
+  const count = all ? ` · ${all} ${all === 1 ? 'note' : 'notes'}${sources > 1 ? ` from ${sources} places` : ''}${total !== all ? `, ${total} shown by the filters` : ''}` : '';
+  const summary = `Every note from tasks, scenes, characters, people, shoot days, elements and money, in one list${count}`;
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
@@ -147,10 +149,10 @@ export function ProjectNotes() {
           <p>Open a task or scene and add a note there. Type @ in a note to mention someone and they'll get an alert.</p>
         </EmptyStart>
       )}
-      <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
-        Every note on the project, newest first. Tap where a note was taken to open it there and edit it.
-      </TableHint>
-      <FullScreenTable fs={fs} title="Notes" summary={summary} messages={error && <p className="error">{error}</p>}>
+      {!!all && <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
+        Newest first. Tap what a note is about to open it there and edit the note.
+      </TableHint>}
+      <FullScreenTable fs={fs} title="Notes" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
         {(t) => (
           <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
             height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
