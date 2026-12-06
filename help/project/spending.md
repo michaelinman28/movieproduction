@@ -15,6 +15,10 @@ Three buttons at the top right of Spending switch between **Expenses**, **POs** 
 
 The floating button at the bottom right follows the view: **New expense** on Expenses, **New PO** (or **Request a PO**) on POs and **Give a float** on Petty cash.
 
+### Cards or Table
+
+Expenses and POs open as **Cards** every time, newest first. Each card shows what it was for, the date, who was paid, the amount, its status and its account (a PO card also shows how much is still open). The first 5 show, and 5 more load as you scroll to the bottom (or tap **Show more**). Tap **Table** beside **Cards** to see them as a table instead, with filters, totals and full screen. A link that finds expenses or POs for you, such as an account's Actual or Committed on the Budget page or **Show it** for expenses that need an account, opens the table.
+
 ## Add an expense
 
 1. Open **Spending** in the project's menu.
@@ -37,7 +41,7 @@ Budget managers can also start an expense from its account or line on the Budget
 
 ### Open an expense's form
 
-Tap an expense in the table to open its form under it; the page scrolls down to it. Tap **×** at the top of the form to go back to the row in the table. The same goes for purchase orders, petty cash floats and funding sources.
+Tap an expense's card, or its row in the table, to open its form under it; the page scrolls down to it. Tap **×** at the top of the form to close it. The **‹** and **›** arrows in the bar at the top step to the previous and next expense. The same goes for purchase orders, petty cash floats and funding sources.
 
 You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **PO**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
@@ -57,7 +61,7 @@ Full screen has no forms, so to approve an expense or see its History, leave ful
 
 ### Find expenses
 
-Type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. Tap the round arrow (**Refresh**) at the right of the table's toolbar to load expenses other people added or changed. See [Filter and sort](/help/working/tables#filter-and-sort).
+In **Table**, type in **Quick filter** above the table to show only the expenses with that word anywhere in them, such as a vendor or **drone**. Each column also has its own filter under its header. **Clear filters** above the table takes them all off. Tap the round arrow (**Refresh**) at the right of the table's toolbar to load expenses other people added or changed. See [Filter and sort](/help/working/tables#filter-and-sort).
 
 ### Expenses that need an account
 
@@ -138,7 +142,7 @@ A purchase order (PO) is money promised to a vendor before the bill comes, such 
 
 {{shots purchase-orders}}
 
-The **Purchase orders** section is under the expenses. Each PO gets a number in order, **PO-001**, **PO-002** and so on, which never changes.
+Tap **POs** at the top of Spending to see them, as cards or a table (see [Cards or Table](#cards-or-table)). Each PO gets a number in order, **PO-001**, **PO-002** and so on, which never changes.
 
 ### Add a purchase order
 

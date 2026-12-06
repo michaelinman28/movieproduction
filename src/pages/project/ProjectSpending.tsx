@@ -18,7 +18,7 @@ import { RoomLine } from '../../components/budget/RoomLine';
 import { api, refreshing, type Expense, type ExpenseAccount, type ExpenseInput, type ExpenseMethod, type ExpenseStatus, type PettyCashFloat, type PurchaseOrder, type Spending, type Vendor } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { EXPENSE_METHODS, EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
-import { NONE, displayName, errorText, labelOf, longDate, valueOf } from '../../lib/format';
+import { NONE, displayName, errorText, labelOf, longDate, shortDate, valueOf } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { FULL_ICON, MONEY_FULL_KEY, PLUS_ICON, PO_FULL_KEY, REFRESH_ICON, TRASH_ICON, useFullScreen } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
@@ -31,6 +31,7 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 import { PettyCash } from '../../components/budget/PettyCash';
 import { PurchaseOrders } from '../../components/budget/PurchaseOrders';
 import { Segmented } from '../../components/Segmented';
+import { CardsOrTable, MoneyCards } from '../../components/budget/MoneyCards';
 import type { PickChoice } from '../../components/PickManyMenu';
 import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, roomLong, statusPill, today, useBudgetRoom, type BudgetRoom, type Room } from '../../lib/spending';
 
@@ -197,6 +198,12 @@ export function ProjectSpending() {
   useEffect(() => { const p = partFor(params); if (p) setPart(p); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (poFull.full) setPart('pos'); }, [poFull.full]);
   useEffect(() => { if (full) setPart('expenses'); }, [full]);
+  // Cards (newest first, loading more as you scroll) or Table: Cards every visit, except when a
+  // link filters the table (a budget row's Actual, an account), which needs the table.
+  const wantsTable = (q: URLSearchParams) => q.has('actual') || q.has('account') || q.get('full') === '1';
+  const [view, setView] = useState<'cards' | 'table'>(() => (wantsTable(params) ? 'table' : 'cards'));
+  useEffect(() => { if (wantsTable(params)) setView('table'); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cardsView = view === 'cards' && !full;
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
@@ -519,7 +526,8 @@ export function ProjectSpending() {
   }
   /** Show just the expenses with no account (Account filtered to blank). */
   function showUncoded() {
-    grid?.setFilterModel({ account: { type: 'set', values: ['(Blanks)'] } });
+    setView('table');
+    window.setTimeout(() => gridNow.current?.setFilterModel({ account: { type: 'set', values: ['(Blanks)'] } }), 50);
   }
   function enterFull() {
     if (!confirmDiscard()) return;
@@ -535,6 +543,7 @@ export function ProjectSpending() {
   if (!data) return error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>;
 
   const selected = expenses.find((x) => x.id === selectedId) ?? null;
+  const cardRows = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const waiting = expenses.filter((x) => x.status === 'submitted').length;
   const counted = expenses.filter((x) => x.status === 'approved' || x.status === 'paid').reduce((s, x) => s + Number(x.amount), 0);
   const summary = expenses.length
@@ -591,12 +600,25 @@ export function ProjectSpending() {
             </> : <p>Every receipt and bill for the project shows here once someone adds one.</p>}
           </EmptyStart>
         )}
-        {!full && rows.length > 0 && (
+        {!full && rows.length > 0 && <CardsOrTable label="Show expenses as" value={view} onChange={setView} />}
+        {cardsView && rows.length > 0 && (
+          <MoneyCards items={cardRows} selectedId={selectedId} onOpen={openDetails} render={(r) => (<>
+            <span className="top">
+              <span className="min-w-0 flex-1"><b>{r.description}</b><small>{[r.date && shortDate(r.date), r.paidTo].filter(Boolean).join(' · ')}</small></span>
+              <b className="shrink-0">{money(r.amount)}</b>
+            </span>
+            <span className="stats">
+              <span className={`task-pill task-pill-ex-${valueOf(EXPENSE_STATUSES, r.status) ?? 'submitted'}`}>{r.status}</span>
+              <span className="min-w-0 truncate">{r.account || 'Needs an account'}{r.po ? ` · ${r.po}` : ''}{r.float ? ` · ${r.float}` : ''}</span>
+            </span>
+          </>)} />
+        )}
+        {!full && !cardsView && rows.length > 0 && (
           <TableHint more={`Tap Paid to, Account${isManager ? ', Status' : ''} or Paid by to pick from its list. Double-tap (or double-click) any other cell to type a change; amounts take sums like 40 + 12.50. ${isManager ? 'Approved and paid expenses add to their account\'s Actual on the Budget page. ' : ''}The total row leaves out rejected expenses and follows the filters.`}>
             Tap an expense to see and change everything about it{isManager ? ', or approve it' : ''}.
           </TableHint>
         )}
-        <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
+        <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : cardsView ? 'hidden' : ''} onMouseDownCapture={onTableDown}
           onPointerUp={(e) => { if (!full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('[data-expense-delete]')) { e.preventDefault(); return; }
