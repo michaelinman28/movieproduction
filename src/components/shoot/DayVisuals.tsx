@@ -81,10 +81,11 @@ export function SheetChip({ day }: { day: ShootDay }) {
  * One shoot day as a row (Shoot days page): date tile, location, call/wrap/pages/weather,
  * its scenes as a strip bar, confirmations, and Call sheet / Edit day. The next day is highlighted.
  */
-export function DayRow({ day, scenes, places, projectId, next }: { day: ShootDay; scenes: Scene[]; places: Location[]; projectId: string; next: boolean }) {
+/** A shoot day as a card row. With onEdit (Shoot days), Edit day opens its form below the cards; otherwise it links there. */
+export function DayRow({ day, scenes, places, projectId, next, selected, onEdit }: { day: ShootDay; scenes: Scene[]; places: Location[]; projectId: string; next: boolean; selected?: boolean; onEdit?: () => void }) {
   const base = `/projects/${projectId}`;
   return (
-    <article className={`day-row ${next ? 'is-next' : ''}`}>
+    <article className={`day-row ${next ? 'is-next' : ''} ${selected ? 'is-selected' : ''}`}>
       <DateTile date={day.shoot_date} filled={next} />
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
@@ -103,7 +104,9 @@ export function DayRow({ day, scenes, places, projectId, next }: { day: ShootDay
         <Confirmations day={day} />
         <div className="flex flex-wrap gap-1">
           <Link to={`${base}/shoot-days/${day.id}`} className="btn btn-tonal !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
-          <Link to={itemPath.shootDayPage(projectId, day.id)} className="btn-link gap-1.5 px-3 no-underline"><Icon name="edit" size={18} />Edit day</Link>
+          {onEdit
+            ? <button type="button" className="btn-link gap-1.5 px-3 no-underline" aria-pressed={selected} onClick={onEdit}><Icon name="edit" size={18} />Edit day</button>
+            : <Link to={itemPath.shootDay(projectId, day.id)} className="btn-link gap-1.5 px-3 no-underline"><Icon name="edit" size={18} />Edit day</Link>}
         </div>
       </div>
     </article>

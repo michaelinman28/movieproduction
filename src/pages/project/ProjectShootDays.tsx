@@ -6,10 +6,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from 'react-dom';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { Segmented } from '../../components/Segmented';
 import { Icon } from '../../components/Icon';
 import { NewItemForm } from '../../components/NewItemForm';
-import { usePageTitle } from '../../lib/pageHead';
 import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { TagPicker } from '../../components/TagPicker';
@@ -21,7 +21,7 @@ import {
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import {
-  NONE, SCENE_INT_EXT, SCENE_TIMES, SHOOT_ITEM_KINDS, castLabel, clockLabel, dateRange, clockValue, displayName, errorText, labelOf, pagesLabel, parseTime, shortDate,
+  NONE, SCENE_INT_EXT, SCENE_TIMES, SHOOT_ITEM_KINDS, castLabel, clockLabel, dateRange, clockValue, displayName, errorText, labelOf, pagesLabel, parseTime, shortDate, longDate,
 } from '../../lib/format';
 import type { Role } from '../../lib/database.types';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
@@ -138,6 +138,8 @@ export function ProjectShootDays() {
     openSchedule(b.dataset.openSchedule!);
   }
 
+  // Cards every visit (not remembered); Table is the switch. Both open the same day form below.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   /** Selects a day, highlights it and opens its form. */
   function open(id: string) {
     fs.setFull(false);
@@ -339,19 +341,16 @@ export function ProjectShootDays() {
   const todayIso = new Date().toLocaleDateString('en-CA');
   const nextId = [...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).find((d) => d.shoot_date >= todayIso)?.id;
   const sceneById = new Map(scenes.map((sc) => [sc.id, sc]));
+  const cards = view === 'cards' && !fs.full;
   return (
-    <>
-    {days.length > 0 && !fs.full && (
-      <div className="day-rows">
-        {[...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).map((d) => (
-          <DayRowCard key={d.id} day={d} projectId={projectId} next={d.id === nextId}
-            scenes={d.scene_ids.map((id) => sceneById.get(id)).filter((sc): sc is Scene => !!sc)}
-            places={d.location_ids.map((id) => locations.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l)} />
-        ))}
-      </div>
-    )}
     <Section id="project.shootDays" title="Shoot days" summary={summary}
-      actions={!readOnly && <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New shoot day" onClick={startAdd}><Icon name="add" size={18} />New shoot day</button>}>
+      actions={<>
+        {days.length > 0 && !fs.full && (
+          <Segmented label="Show the days as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        {!readOnly && <button type="button" className="btn gap-2 !w-auto" data-fab="New shoot day" onClick={startAdd}><Icon name="add" size={18} />New shoot day</button>}
+      </>}>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       {!rows.length && !fs.full && (
@@ -363,13 +362,23 @@ export function ProjectShootDays() {
         </EmptyStart>
       )}
       {rows.length > 0 && readOnly && <p className="hint mb-2">Open a day's Call sheet to see your call. Crew plan the days.</p>}
-      {rows.length > 0 && !readOnly && (
+      {cards && days.length > 0 && (
+        <div className="day-rows">
+          {[...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).map((d) => (
+            <DayRowCard key={d.id} day={d} projectId={projectId} next={d.id === nextId} selected={d.id === selectedId}
+              onEdit={readOnly ? undefined : () => { if (d.id !== selectedId && confirmDiscard()) open(d.id); }}
+              scenes={d.scene_ids.map((id) => sceneById.get(id)).filter((sc): sc is Scene => !!sc)}
+              places={d.location_ids.map((id) => locations.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l)} />
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && !readOnly && !cards && (
         <TableHint more="Type times like 4:30 PM. Days are numbered by date. Scenes come from the Scenes page.">
           Double-tap (or double-click) a cell to change it, or select a day to plan it.
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
-        <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
+        {!cards && <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-schedule]')) e.preventDefault(); }}>
           <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
@@ -379,7 +388,7 @@ export function ProjectShootDays() {
             }} />
           </div>
           )}
-        </FullScreenTable>
+        </FullScreenTable>}
         {[...detailBoxes].map(([id, box]) => {
           const day = fs.full && openDays.has(id) ? days.find((d) => d.id === id) : undefined;
           return day ? createPortal(
@@ -400,31 +409,41 @@ export function ProjectShootDays() {
         {selected && !fs.full && !readOnly && (
           <DayPanel key={selected.id} day={selected} scenes={scenes} run={run} onChanged={load}
             canDelete={isAdmin || selected.created_by === me} onDeleted={() => setSelectedId(null)}
-            onScheduleBack={scheduleFrom === selected.id ? backFromSchedule : undefined} />
+            onScheduleBack={scheduleFrom === selected.id ? backFromSchedule : undefined}
+            onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />
         )}
       </div>
     </Section>
-    </>
   );
 }
 
-function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted, onScheduleBack }: {
-  day: ShootDay; scenes: Scene[]; run: Run; onChanged: () => Promise<void>; canDelete: boolean; onDeleted: () => void;
+function DayPanel({ day, scenes, run, onChanged, canDelete, onDeleted, onScheduleBack, onClose }: {
+  day: ShootDay; scenes: Scene[]; run: Run; onChanged: () => Promise<void>; canDelete: boolean; onDeleted: () => void; onClose: () => void;
   /** Set when the schedule was opened from Shoot days' full screen: leaving its full screen goes back there. */
   onScheduleBack?: () => void;
 }) {
   const { projectId, locations, project, isAdmin } = useProject();
+  const where = day.location_ids.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', ');
   async function remove() {
     if (window.confirm(`Delete day ${day.day_number} (${shortDate(day.shoot_date)}) with its schedule and calls?`)
       && await run(() => api.deleteShootDay(day.id), `Deleted day ${day.day_number}.`)) onDeleted();
   }
   return (
-    <aside data-pin-scope data-form-for={day.id} data-form-label={`Day ${day.day_number}, ${shortDate(day.shoot_date)}`} className="card gap-2">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h3>Day {day.day_number} of {day.total_days}: {shortDate(day.shoot_date)}{day.title ? `, ${day.title}` : ''}</h3>
-        <Link className="btn btn-secondary no-underline" to={`/projects/${projectId}/shoot-days/${day.id}`}>Open call sheet</Link>
+    <aside data-pin-scope data-form-for={day.id} data-form-label={`Day ${day.day_number}, ${shortDate(day.shoot_date)}`} className="card item-form gap-3">
+      <div className="item-form-head">
+        <span className="scene-badge" aria-hidden="true">{day.day_number}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 break-words text-xl font-semibold">Shoot day {day.day_number} of {day.total_days}{day.title ? `: ${day.title}` : ''}</h3>
+          <p className="m-0 text-sm text-muted">{longDate(day.shoot_date)}{where ? ` · ${where}` : ''}</p>
+          <span className={`chip-status mt-1 ${day.version ? 'ok' : ''}`}>{day.version ? `Call sheet v${day.version} sent · ${day.confirmed} of ${day.called} confirmed` : 'Call sheet not sent yet'}</span>
+        </div>
+        <button type="button" className="icon-btn" data-form-close aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
       </div>
-      <p className="hint">{day.version ? `Call sheet version ${day.version} sent; ${day.confirmed} of ${day.called} confirmed. Changes here reach people when you send it again.` : 'The call sheet hasn\'t been sent yet. Open it to check it and send it.'}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link to={itemPath.callSheet(projectId, day.id)} className="btn btn-tonal !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
+        <Link to={`${itemPath.callSheet(projectId, day.id)}?send=1`} className="btn btn-secondary !w-auto no-underline" title="Send the call sheet or share its link"><Icon name="send" size={20} />Send</Link>
+        <span className="hint">{day.version ? 'Changes here reach people when you send the call sheet again.' : 'Check the call sheet, then send it.'}</span>
+      </div>
       <DayDetails day={day} locations={locations} run={run} />
       <DaySchedule day={day} scenes={scenes} onChanged={onChanged} onBack={onScheduleBack} />
       <DayCalls day={day} onChanged={onChanged} />
@@ -1188,61 +1207,9 @@ function CallForm({ day, call, characters, nameOf, castAs, run, onRemoved }: {
  * A shoot day's own page (Edit day on the day rows and the Overview): its details, schedule,
  * calls, mentions, journal and history, with its call sheet and Send at the top.
  */
+/** The old page for one shoot day (/shoot-day/<id>): a day has one form, on Shoot days, so it opens there. */
 export function ShootDayPage() {
-  const { projectId, isAdmin, project, locations, reloadLocations } = useProject();
+  const { projectId } = useProject();
   const { dayId } = useParams();
-  const { session } = useAuth();
-  const me = session?.user.id;
-  const navigate = useNavigate();
-  const [days, setDays] = useState<ShootDay[]>([]);
-  const [scenes, setScenes] = useState<Scene[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      const [d, s] = await Promise.all([api.shootDays(projectId), api.scenes(projectId)]);
-      setDays(d); setScenes(s);
-    } catch (e) { setError(errorText(e)); }
-    setLoaded(true);
-  }, [projectId]);
-  useEffect(() => { load(); reloadLocations(); }, [load, reloadLocations]);
-  const run: Run = async (fn, ok) => {
-    setError(null); setNotice(null);
-    try { await fn(); } catch (e) { setError(errorText(e)); await load(); return false; }
-    if (ok) setNotice(ok);
-    await load();
-    return true;
-  };
-  const day = days.find((d) => d.id === dayId) ?? null;
-  const title = day ? `Shoot day ${day.day_number} · ${shortDate(day.shoot_date)}` : 'Shoot day';
-  usePageTitle(title);
-  if (!loaded) return <p className="text-muted">Loading…</p>;
-  if (!day) return <p>{error ?? 'That shoot day was deleted.'} <Link to={`/projects/${projectId}/shoot-days`}>Back to Shoot days</Link></p>;
-  const where = day.location_ids.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', ');
-  const summary = [day.title || where, day.version ? `call sheet v${day.version} sent` : 'call sheet not sent yet', day.called ? `${day.confirmed} of ${day.called} confirmed` : ''].filter(Boolean).join(' · ');
-  const canDelete = isAdmin || day.created_by === me;
-  async function remove() {
-    if (window.confirm(`Delete day ${day!.day_number} (${shortDate(day!.shoot_date)}) with its schedule and calls?`)
-      && await run(() => api.deleteShootDay(day!.id), `Deleted day ${day!.day_number}.`)) navigate(`/projects/${projectId}/shoot-days`);
-  }
-  return (
-    <Section id="project.shootDay" title={title} summary={summary} bodyClassName="flex flex-col gap-4"
-      actions={<>
-        <Link to={itemPath.callSheet(projectId, day.id)} className="btn !w-auto no-underline"><Icon name="assignment" size={20} />Call sheet</Link>
-        <Link to={`${itemPath.callSheet(projectId, day.id)}?send=1`} className="btn btn-tonal !w-auto no-underline" title="Send the call sheet or share its link"><Icon name="send" size={20} />Send</Link>
-      </>}>
-      {error && <p className="error">{error}</p>}
-      {notice && <p className="notice">{notice}</p>}
-      <div data-form-for={day.id} data-form-label={`Day ${day.day_number}, ${shortDate(day.shoot_date)}`} className="flex flex-col gap-4">
-        <DayDetails day={day} locations={locations} run={run} />
-        <DaySchedule day={day} scenes={scenes} onChanged={load} />
-        <DayCalls day={day} onChanged={load} />
-        <ItemMentions projectId={day.project_id} kind="shoot_day" id={day.id} />
-        <ItemJournal projectId={day.project_id} kind="shoot_day" id={day.id} />
-        {isAdmin && <ItemHistory companyId={project.company_id} kind="shoot_days" id={day.id} refresh={day.updated_at} />}
-        {canDelete && <button className="btn btn-danger sm:w-auto sm:self-start" onClick={remove}>Delete shoot day</button>}
-      </div>
-    </Section>
-  );
+  return <Navigate to={itemPath.shootDay(projectId, dayId ?? '')} replace />;
 }

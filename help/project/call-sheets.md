@@ -16,7 +16,7 @@ The page heading names the day (**Call sheet · Day 1**), with the date, who it 
 - **Full**, **Cast**, **Crew** and **My call** switch the view: the whole sheet, the sheet with only the cast list, the sheet with only the crew list, or just your own call. (Cast see only My call; crew don't get My call.)
 - **‹ Day 1** and **Day 3 ›** go to the days before and after.
 
-Under the heading: **Send update** (or **Send** before the first version) opens **Send and share**; **Copy share link** copies the shared link once it's on (**Shared link** turns it on); the **Print or save as PDF** link prints it; **Edit day ›** opens the shoot day's page to change it.
+Under the heading: **Send update** (or **Send** before the first version) opens **Send and share**; **Copy share link** copies the shared link once it's on (**Shared link** turns it on); the **Print or save as PDF** link prints it; **Edit day ›** opens the shoot day's form on **Shoot days** to change it.
 
 ## What's on it
 

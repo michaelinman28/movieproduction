@@ -1224,6 +1224,7 @@ a.mention:hover { text-decoration: underline; }
   .day-rows { display: flex; flex-direction: column; gap: 10px; }
   .day-row { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px 16px; padding: 16px; border-radius: 16px; background: var(--color-surface); border: 1px solid var(--color-line); }
   .day-row.is-next { border-color: var(--color-accent); box-shadow: inset 4px 0 0 var(--color-accent); }
+  .day-row.is-selected { outline: 2px solid var(--color-accent); outline-offset: -1px; }
   .day-side { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
   @media (min-width: 56.25rem) {
     .day-row { grid-template-columns: 68px minmax(0, 1fr) minmax(220px, 280px); padding: 18px 20px; }
