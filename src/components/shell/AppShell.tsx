@@ -4,6 +4,7 @@ import { Icon } from '../Icon';
 import { findHere, subPageTitle, lastShellNav, useShellNav, type NavHub, type ShellNav } from '../../lib/shellNav';
 import { AlertBell } from '../AlertBell';
 import { HeaderAccount } from '../HeaderAccount';
+import { helpUrl } from '../HelpLink';
 import { GlobalSearch } from './GlobalSearch';
 import { QuickAdd } from './QuickAdd';
 
@@ -128,7 +129,7 @@ function TopBar({ email, nav, here, account, drawer, onMenu }: { email: string |
           )}
         </Link>
         {nav && <GlobalSearch />}
-        <Link to="/help" className="icon-btn" data-no-back aria-label="Help" title="Help"><Icon name="help" /></Link>
+        <a href={helpUrl()} target="_blank" rel="noopener" className="icon-btn" data-no-back aria-label="Help (opens in a new tab)" title="Help"><Icon name="help" /></a>
         <AlertBell />
         <HeaderAccount email={email} />
       </div>
@@ -257,7 +258,7 @@ function Drawer({ nav, onCollapse, onClose }: { nav: ShellNav; onCollapse?: () =
         </>
       )}
       <span className="flex-1" />
-      <Link to="/help" className="drawer-item sub mt-3" data-no-back><Icon name="help" size={20} />Help</Link>
+      <a href={helpUrl()} target="_blank" rel="noopener" className="drawer-item sub mt-3" data-no-back><Icon name="help" size={20} />Help</a>
     </div>
   );
 }
