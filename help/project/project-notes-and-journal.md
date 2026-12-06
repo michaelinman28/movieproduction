@@ -22,7 +22,9 @@ Open **Notes** in the **Plan** area of the project's menu (the page is called No
 
 Each line shows the **Note**, what it's **About** (the task, scene, day or person it was written on), **By** who and the **Date**. **Kind** says which sort of note it is (Task notes, Shot list, Call…). Tap the item under **About** to open it with its form open, and edit the note there.
 
-Type in **Search notes** to find a note by any word. Filter **By** or **Kind** to narrow the list; filters and search cover every note, and the list pages under the table.
+Tap **Feed** at the top right to see the notes as posts instead: who wrote each one and when, the note, and a link to what it's about. The feed shows 5 notes at a time and loads 5 more as you scroll to the bottom (or tap **Show more**). **Table** goes back to the table; your choice is remembered on your device.
+
+In the table, type in **Search notes** to find a note by any word. Filter **By** or **Kind** to narrow the list; filters and search cover every note, and the list pages under the table.
 
 ### Full screen
 

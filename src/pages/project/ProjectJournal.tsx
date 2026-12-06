@@ -7,6 +7,7 @@ import type { IconName } from '../../lib/iconPaths';
 import { FilterChips, Segmented } from '../../components/Segmented';
 import { Menu, MenuItem } from '../../components/Menu';
 import { useQuickFilters } from '../../lib/quickFilters';
+import { FeedMore, useFeedCount } from '../../lib/lazyFeed';
 import { ItemHistory } from '../../components/ItemHistory';
 import { JournalText } from '../../components/JournalText';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/LatticeGrid';
@@ -127,7 +128,10 @@ export function ProjectJournal() {
   const shown = useMemo(() => entries.filter((e) => show === 'all'
     || (show === 'public' && e.visibility === 'public')
     || (show === 'private' && e.visibility === 'private')
-    || (show === 'mentions' && mentionsIn(e.body).some((m) => m.key === myKey))), [entries, show, myKey]);
+    || (show === 'mentions' && mentionsIn(e.body).some((m) => m.key === myKey)))
+    .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at)), [entries, show, myKey]);
+  // The feed shows 5 posts at a time, and 5 more as you scroll to the bottom.
+  const feed = useFeedCount(shown.length, show);
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', section: 'project.journal', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
@@ -361,7 +365,7 @@ export function ProjectJournal() {
         {view === 'feed' && !fs.full && entries.length > 0 && (
           <div className="flex flex-col gap-3">
             {!shown.length && <p className="text-muted">No entries to show.</p>}
-            {[...shown].sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at)).map((e) => {
+            {shown.slice(0, Math.max(feed.count, shown.findIndex((x) => x.id === selectedId) + 1)).map((e) => {
               const tag = visTag(e, me);
               const mine = e.author_id === me;
               const toggle = () => { if (selectedId === e.id) { if (confirmDiscard()) setSelectedId(null); } else if (confirmDiscard()) open(e.id); };
@@ -398,6 +402,7 @@ export function ProjectJournal() {
               </div>
               );
             })}
+            <FeedMore sentinel={feed.sentinel} hasMore={feed.hasMore} onMore={feed.more} shown={feed.count} total={shown.length} />
           </div>
         )}
         {(view === 'table' || fs.full) && (
