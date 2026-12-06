@@ -37,7 +37,7 @@ Select a person to open their form. Company admins can change:
 
 Everyone in the company sees each other's names. Phone numbers and emails show only to admins and to people on a project with that person; others see a blank.
 
-Tap **Save** when you're done. Title and roles can also be changed in the table.
+Tap **Save** when you're done. Title and roles can also be changed in the table (show **Title** with **Columns** first).
 
 Only the person can change their sign-in email, from [Your profile](/help/company/your-profile).
 
@@ -49,4 +49,5 @@ In their form, tap **Remove from company**. They come off all of the company's p
 
 - Give people their company roles before putting them on a project. Their roles are copied to the project when they're added.
 - Phone numbers are stored as 919-555-0123. Numbers outside the US start with +.
-- The **Account** column shows **Signed up** or **Not yet**, so you can see who still needs an invite.
+- The **Sign-in** column shows **Joined**, **Invited** (sent an invite but not signed up yet) or **Not invited**, so you can see who still needs an invite.
+- The table shows each person's **Name**, **Company roles**, **Phone**, **Sign-in email**, **Sign-in** and **Admin**. **Nickname** and **Title** are under **Columns** (the bars icon) if you want them in the table.

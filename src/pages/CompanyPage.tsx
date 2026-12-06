@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableHint } from '../components/TableHint';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LatticeGrid, gridDropdown, gridEsc, gridLink, gridHeight } from '../components/LatticeGrid';
+import { LatticeGrid, gridDropdown, gridEsc, gridLink, gridHeight, gridPersonHtml } from '../components/LatticeGrid';
 import { Section } from '../components/Section';
 import { ItemHistory } from '../components/ItemHistory';
 import { PersonContacts } from '../components/PersonContacts';
@@ -224,7 +224,7 @@ export function CompanyPage() {
     .map((m) => ({
       id: m.user_id, name: displayName(m.profile), nickname: m.profile.nickname ?? '', email: m.profile.email ?? '', phone: m.profile.phone ?? '',
       title: m.title ?? '', roles: roleNames(m.role_ids, roles), admin: m.is_admin,
-      account: m.profile.has_account === false ? 'Not yet' : 'Yes', pending: m.profile.has_account === false,
+      account: m.profile.has_account !== false ? 'Joined' : m.profile.invited_at ? 'Invited' : 'Not invited', pending: m.profile.has_account === false,
     }))
     .sort((a, b) => a.name.localeCompare(b.name)), [members, roles]);
 
@@ -236,25 +236,26 @@ export function CompanyPage() {
   });
   const peopleOptions = useMemo(() => ({
     rowId: (r: PersonRow) => r.id,
-    toolbar: {}, groupPanel: false, statusBar: false,
+    toolbar: { quickFilter: true }, searchPlaceholder: 'Search people', groupPanel: false, statusBar: false,
     toolbarButtons: peopleFs.toolbarButtons,
     selection: peopleFs.full ? null : 'single', rowClickSelection: true, readOnly: !isAdmin,
     // Admins change a person's name and phone; the email is their sign-in, which only
     // they change (on their profile). Someone without an account yet has no sign-in,
     // so an admin can correct their email.
     columns: [
-      { field: 'name', header: 'Name', width: 200, editable: true },
-      { field: 'nickname', header: 'Nickname', width: 130, editable: true },
-      { field: 'title', header: 'Title', width: 170, editable: true },
+      { field: 'name', header: 'Name', width: 210, editable: true, render: ({ value }: { value: string }) => gridPersonHtml(value) },
+      { field: 'nickname', header: 'Nickname', width: 130, editable: true, hidden: true },
+      { field: 'title', header: 'Title', width: 170, editable: true, hidden: true },
       {
         field: 'roles', header: 'Company roles', width: 240, editable: true, filter: 'set', filterSplit: ',',
         tooltip: () => 'Role names separated by commas. Select the person to tick roles from the list.',
       },
-      { field: 'email', header: 'Email', width: 220, editable: (r: PersonRow) => r.pending,
-        tooltip: (r: PersonRow) => r.pending ? 'No account yet: double-tap to correct the email they\'ll sign up with.' : 'Their sign-in email. Only they can change it.' },
-      { field: 'account', header: 'Account', width: 100, filter: 'set',
-        tooltip: (r: PersonRow) => r.pending ? 'Added before signing up. They join when they sign up with this email.' : 'Signed up' },
       { field: 'phone', header: 'Phone', width: 140, editable: true },
+      { field: 'email', header: 'Sign-in email', width: 240, flex: 1, minWidth: 220, editable: (r: PersonRow) => r.pending,
+        tooltip: (r: PersonRow) => r.pending ? 'No account yet: double-tap to correct the email they\'ll sign up with.' : 'Their sign-in email. Only they can change it.' },
+      { field: 'account', header: 'Sign-in', width: 120, filter: 'set',
+        render: ({ value }: { value: string }) => (value ? `<span class="chip-status ${value === 'Joined' ? 'ok' : value === 'Invited' ? 'info' : ''}">${gridEsc(value)}</span>` : ''),
+        tooltip: (r: PersonRow) => r.pending ? 'Added before signing up. They join when they sign up with this email.' : 'Signed up' },
       { field: 'admin', header: 'Admin', type: 'boolean', width: 90, editable: true },
     ],
   }), [isAdmin, peopleFs.full]); // eslint-disable-line react-hooks/exhaustive-deps
