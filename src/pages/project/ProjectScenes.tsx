@@ -1,6 +1,7 @@
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
+import { Segmented } from '../../components/Segmented';
 import { StripLegend, stripColor } from '../../components/shoot/DayVisuals';
 import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -86,6 +87,8 @@ export function ProjectScenes() {
   const [dayItems, setDayItems] = useState<ShootDayItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Cards (like the stripboard's strips) or the table; every visit opens on the cards (Michael, 2026-12-06).
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -290,6 +293,10 @@ export function ProjectScenes() {
   return (
     <Section id="project.scenes" title="Scenes" summary={summary}
       actions={<>
+        {rows.length > 0 && !fs.full && (
+          <Segmented label="Show scenes as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
         <Link to={`/projects/${projectId}/stripboard`} className="btn btn-tonal !w-auto no-underline"><Icon name="view_timeline" size={18} />Stripboard</Link>
         <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New scene" onClick={startAdd}><Icon name="add" size={18} />New scene</button>
       </>}>
@@ -308,12 +315,39 @@ export function ProjectScenes() {
           <p>{showScript(project) ? 'Import the script to build them all at once, or tap' : 'Tap'} <strong>New scene</strong> (the floating button at the bottom right) to fill in the first one.</p>
         </EmptyStart>
       )}
-      {rows.length > 0 && (
+      {rows.length > 0 && view === 'table' && (
         <TableHint more="Drag the handle at the left of a row to change the order (clear any sort or filter first). Pages are in eighths, like 1 3/8.">
           Double-tap (or double-click) a cell to change it, or select a scene to edit it and its shot list.
         </TableHint>
       )}
       <div className="flex flex-col gap-4">
+        {view === 'cards' && !fs.full && rows.length > 0 && (
+          <div className="char-cards">
+            {scenes.map((sc) => {
+              const r = rows.find((x) => x.id === sc.id)!;
+              const omit = sc.status === 'omitted';
+              return (
+                <button key={sc.id} type="button" className={`card char-card scene-card ${selectedId === sc.id ? 'on' : ''} ${omit ? 'opacity-60' : ''}`} aria-pressed={selectedId === sc.id}
+                  style={{ ['--strip' as string]: r.strip }}
+                  onClick={() => { if (selectedId !== sc.id && confirmDiscard()) open(sc.id); }}>
+                  <span className="top">
+                    <span className="scene-badge" style={{ background: r.strip }}>{sc.number}</span>
+                    <span className="min-w-0"><b className={omit ? 'line-through' : ''}>{sc.set_name || 'No heading yet'}</b>
+                      <small>{[r.time_of_day, r.pages && `${r.pages} pg`, r.location].filter(Boolean).join(' · ')}</small></span>
+                  </span>
+                  {sc.synopsis && <span className="desc">{sc.synopsis}</span>}
+                  {r.characters && <span className="text-[13px] text-muted">{r.characters}</span>}
+                  <span className="stats">
+                    <span><b>{sc.shots_done}/{sc.shots}</b>shots</span>
+                    {r.dayText && <span><b>{r.dayText}</b></span>}
+                    <span className={`chip-status ${STATUS_TONE[sc.status] ?? ''}`}>{r.status}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-shots]')) e.preventDefault(); }}>
@@ -327,6 +361,7 @@ export function ProjectScenes() {
           </div>
           )}
         </FullScreenTable>
+        )}
         {adding && !selected && !fs.full && (
           <ScenePanel key="new" scene={null} nextNumber={nextNumber} days={[]} locations={locations} characters={characters} elements={elements} run={run} reloadCharacters={load}
             isAdmin={isAdmin} canDelete={false} onDeleted={() => undefined} onShotsChanged={load} onCreated={created} onClose={() => setAdding(false)} />

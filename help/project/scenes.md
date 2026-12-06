@@ -20,6 +20,10 @@ New scenes go to the end. Drag the handle at the left of a row to change the ord
 
 Tap the **Full screen** icon at the right of the Scenes table's toolbar to see just the table. There, **+ Add scene** adds the next scene number and you type its set name right in the row. Tap a scene's **Shots** button to open its shot list in full screen; **‹ Scenes** brings you back. **Refresh** loads changes other people made. See [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
 
+## Cards or table
+
+Scenes opens as **Cards** each time you come to it: one card per scene with its number on the strip colour, heading, time of day, pages, location, synopsis, characters, shots done, shoot day and status. Tap a card to open the scene's form under the cards. Tap **Table** (at the top right, beside the page title) for the table, where you can change scenes in place, reorder them and use Full screen.
+
 ## The table
 
 The table shows each scene's number, heading, pages, characters, shots done, the **Shoot day** it's on (tap **Day 1** to open that day; put scenes on days on the Stripboard), location and synopsis, then I/E, D/N, status, breakdown, shot time, elements and other needs. Search with the **Search scenes** box.
