@@ -99,8 +99,9 @@ function TopBar({ email, nav, here, account, drawer, onMenu }: { email: string |
     const row = tabsRef.current, t = row?.querySelector<HTMLElement>('.tab.on');
     if (row && t && (t.offsetLeft < row.scrollLeft || t.offsetLeft + t.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = t.offsetLeft - 16;
   }, [onTab]);
+  // The header is z-[25]: above the pinned bar and a phone's form sheet, so its menus open over them.
   return (
-    <header ref={headerRef} className="no-print sticky top-0 z-10 bg-bg">
+    <header ref={headerRef} className="no-print sticky top-0 z-[25] bg-bg">
       <div className="flex min-h-16 items-center gap-1 px-2 rail:gap-2 rail:px-4">
         {nav && (
           <button type="button" onClick={onMenu} aria-label="Open the menu" className="icon-btn rail:hidden">
