@@ -37,9 +37,9 @@ On **Tasks**, add what has to happen first: "Get a filming permit for Umstead", 
 
 On **Shoot days**, add December 7. In its form:
 
-1. **Details**: crew call, shooting call, lunch and wrap. Add the home as the location, then **Look up weather, sunrise and sunset**, and **Save day**.
+1. **Day details**: crew call, shooting call, lunch and wrap. Add the home as the location, then **Look up weather, sunrise and sunset**, and **Save day**.
 2. **Schedule**: add scenes 1, 2 and 7, with lunch between them. Each scene becomes **Scheduled**.
-3. **Who's called**: add the cast and crew. A person with a character is listed as cast. Give each a call time, and pickup or makeup times for the cast.
+3. **Calls**: add the cast and crew. A person with a character is listed as cast. Give each a call time, and pickup or makeup times for the cast.
 
 ## 7. Send it and watch it come back
 

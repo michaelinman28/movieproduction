@@ -20,7 +20,7 @@ Different people live on different pages. This page shows where each role usuall
 
 ## The day before
 
-1. The AD checks the day's **Schedule** and **Who's called**, and taps **Look up weather, sunrise and sunset** again for a fresh forecast.
+1. The AD checks the day's **Schedule** and **Calls**, and taps **Look up weather, sunrise and sunset** again for a fresh forecast.
 2. **Open call sheet**, check it, and **Send version N**.
 3. Send **Personal links**, or turn on the day's **Shared link** for people without one.
 4. Watch confirmations come in on the call sheet page, and nudge anyone still Waiting.

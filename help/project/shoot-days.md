@@ -12,7 +12,7 @@ Each shoot day is one date on the schedule. You set its times and locations, put
 1. Open **Shoot days** in the project's menu.
 2. Tap the floating **New shoot day** button at the bottom right. A blank **New shoot day** form opens, its date set to the day after the last shoot day.
 3. Change the date if you need to, and add a title, the main location and the crew call if you know them. Tap **Create shoot day** (**Cancel** or **×** closes it without adding anything).
-4. The day's full form opens under the table, with three parts: Details, Schedule and Who's called.
+4. The day's full form opens under the table, with three parts: Day details, Schedule and Calls.
 
 Days are numbered by date: "Day 1 of 3".
 
@@ -34,9 +34,9 @@ In the Shoot days table's full screen, tap the arrow (**▸**) beside a day's nu
 
 ## The shoot day page
 
-Tap **Edit day** on a day's row (or on the Overview's **Up next** card) to open that day on its own page, headed **Shoot day 1 · Mon, Dec 7** with its location, call sheet version and confirmations under it. At the top right, **Call sheet** opens the day's call sheet and **Send** opens it ready to send. The page has the day's **Details**, **Schedule**, **Who's called**, **Mentioned in**, **Journal**, **History** (admins) and **Delete day**. Selecting a day on **Shoot days** opens the same parts under the table.
+Tap **Edit day** on a day's row (or on the Overview's **Up next** card) to open that day on its own page, headed **Shoot day 1 · Mon, Dec 7** with its location, call sheet version and confirmations under it. At the top right, **Call sheet** opens the day's call sheet and **Send** opens it ready to send. The page has the day's **Day details**, **Schedule**, **Calls**, **Mentioned in**, **Journal**, **History** (admins) and **Delete day**. Selecting a day on **Shoot days** opens the same parts under the table.
 
-## Details
+## Day details
 
 Changes here wait for **Save day**.
 
@@ -64,7 +64,7 @@ The day's run, in order. Add scenes from the Scenes page, meal breaks, company m
 From the Shoot days table in full screen, tap a day's **Schedule** button to go straight to its schedule in full screen. **‹ Shoot days** (or the Full screen icon, or **Esc**) takes you back to the Shoot days table, still in full screen.
 
 See also [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).
-## Who's called
+## Calls
 
 Add people from the team one by one, or tap **Call everyone**. For each person:
 

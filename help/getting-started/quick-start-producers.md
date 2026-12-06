@@ -44,7 +44,7 @@ On **Tasks**, add what needs doing before the shoot, with sub-tasks, due dates a
 1. On **Shoot days**, tap **New shoot day**, pick the date and tap **Create shoot day**.
 2. In the day's form, fill in **Details** (times and locations), tap **Look up weather, sunrise and sunset**, and tap **Save day**.
 3. Under **Schedule**, add the day's scenes in order, plus meal breaks and company moves.
-4. Under **Who's called**, add people one by one, or tap **Call everyone**. Give each person a call time.
+4. Under **Calls**, add people one by one, or tap **Call everyone**. Give each person a call time.
 5. Tap **Open call sheet**, check it, and tap **Send version 1**.
 6. People called get their own link by email as you send it. To send it again, tap **Email everyone again**, or send one person their link under **Send and share**, **Personal links**.
 

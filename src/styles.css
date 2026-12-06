@@ -1517,3 +1517,7 @@ li.ov-row { cursor: default; }
 [data-theme="dark"] .chip-status.info { background: #004a77; color: #cde5ff; }
 /* A scene's number on its strip colour, at the head of its form. */
 .scene-badge { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--color-line); color: #1b1c18; font-size: 18px; font-weight: 700; align-self: center; }
+
+/* The day's weather, sunrise and sunset, in a tinted card as in the design. */
+.weather-card { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; border-radius: 16px; background: var(--color-surface-high); }
+@media (max-width: 39.99rem) { .weather-card > svg { display: none; } }
