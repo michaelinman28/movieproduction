@@ -1560,3 +1560,8 @@ li.ov-row { cursor: default; }
    drop under the title and summary instead of covering them. */
 .mp-sec > :is(h2, h4).flex { flex-wrap: wrap; row-gap: 4px; }
 .mp-sec > :is(h2, h4).flex > .section-toggle:not(.shrink-0) { width: auto; flex: 1 1 14rem; min-width: 0; }
+/* Card sections with the summary under the title (Profile; setup pages use the same through .setup-cards). */
+.stack-heads .mp-sec-h2 > h2 { font-size: 1.125rem; }
+.stack-heads .mp-sec-h2 > h2 .section-toggle { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 4px 0; }
+.stack-heads .mp-sec-h2 > h2 .section-chevron { grid-row: span 2; }
+.stack-heads .mp-sec-h2 > h2 .section-summary { grid-column: 2; margin: 0; text-align: left; font-size: 0.8125rem; }

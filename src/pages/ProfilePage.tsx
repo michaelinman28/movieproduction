@@ -92,7 +92,7 @@ export function ProfilePage() {
         <h1>Your profile</h1>
         <p className="page-sub">How the team sees and reaches you</p>
       </div>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="stack-heads grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="card flex flex-col gap-3">
           <Section id="profile.about" title="About you" summary="Name, nickname and phone">
             <form className="flex flex-col gap-3" onSubmit={save}>
