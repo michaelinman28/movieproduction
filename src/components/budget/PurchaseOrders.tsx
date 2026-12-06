@@ -1,3 +1,4 @@
+import { tappedRowId } from '../../lib/gridRegistry';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -17,7 +18,7 @@ import { TableHint } from '../TableHint';
 import { api, type Expense, type ExpenseAccount, type PurchaseOrder, type PurchaseOrderInput, type PurchaseOrderStatus, type Vendor } from '../../lib/api';
 import { EXPENSE_STATUSES, PO_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, labelOf, longDate, valueOf } from '../../lib/format';
-import { DETAILS_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { FULL_ICON, PLUS_ICON, REFRESH_ICON, TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, showTableFirst, useOpenFromLink } from '../../lib/reveal';
@@ -151,21 +152,17 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         { label: 'Refresh', title: 'Refresh: load the latest purchase orders, including changes other people made', className: 'budget-fs', html: REFRESH_ICON, onClick: () => refreshRef.current() },
         { label: 'Full screen', title: 'Full screen on or off (Esc leaves it)', className: 'budget-fs', html: FULL_ICON, onClick: () => fullToggle.current() },
       ],
-      // As on the Budget page, tapping a row doesn't open its form: the Details icon at its left
-      // does (full screen has no forms, so a trash can there deletes the row instead).
+      // Tapping a row opens its form below; full screen has no forms, so a trash can there
+      // deletes the row instead.
       selection: null,
       totalsRow: true, totalsLabel: 'Total (not counting cancelled)',
       emptyMessage: 'No purchase orders yet',
       columns: [
-        full ? {
+        ...(full ? [{
           field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Delete a purchase order',
           render: ({ data: r }: { data: PoRow }) => (r && (isManager || (r.canChange && r.status === 'Requested'))
             ? `<button type="button" class="budget-icon budget-icon-danger" data-po-delete="${gridEsc(r.id)}" title="Delete this purchase order" aria-label="Delete ${gridEsc(r.number)}">${TRASH_ICON}</button>` : ''),
-        } : {
-          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a purchase order\'s details below the table',
-          render: ({ data: r }: { data: PoRow }) => (r
-            ? `<button type="button" class="budget-icon" data-po-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.number)}">${DETAILS_ICON}</button>` : ''),
-        },
+        }] : []),
         { field: 'number', header: 'PO', width: 100, sort: 'desc', filter: 'set' },
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: PoRow) => r.canChange },
         { field: 'description', header: 'Description', width: 220, editable: (r: PoRow) => r.canChange },
@@ -350,7 +347,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
     if (!window.confirm(`Delete the purchase order ${label}?`)) return;
     if (await runHere(() => api.deletePurchaseOrder(id), `Deleted ${label}.`) && selectedId === id) setSelectedId(null);
   }
-  // A row's Details icon opens its form below (again: brings it into view); Close goes back to the row.
+  // Tapping a row opens its form below; × goes back to the row.
   function openDetails(id: string) {
     if (id === selectedId) { scrollToForm(id); return; }
     if (!confirmDiscard()) return;
@@ -366,13 +363,6 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   }
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
     const el = ev.target as HTMLElement;
-    const openBtn = el.closest<HTMLElement>('[data-po-open]');
-    if (openBtn && ev.button === 0) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      openDetails(openBtn.dataset.poOpen!);
-      return;
-    }
     const del = el.closest<HTMLElement>('[data-po-delete]');
     if (del && ev.button === 0) {
       ev.preventDefault();
@@ -384,8 +374,9 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   // expense's form filled in from the PO.
   function onTableClick(ev: React.MouseEvent<HTMLDivElement>) {
     const el = ev.target as HTMLElement;
-    if (el.closest('[data-po-delete], [data-po-open]')) { ev.preventDefault(); return; }
-    if (el.closest('[data-po-expense]')) fs.exit();
+    if (el.closest('[data-po-delete]')) { ev.preventDefault(); return; }
+    if (el.closest('[data-po-expense]')) { fs.exit(); return; }
+
   }
 
   const selected = pos.find((p) => p.id === selectedId) ?? null;
@@ -415,10 +406,11 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         {!full && level === 'submitter' && <p className="hint">You see only the purchase orders you've requested. A budget manager approves them.</p>}
         {!full && rows.length > 0 && (
           <TableHint more={`Tap Vendor, Account${isManager ? ', Status' : ''} or Budget line to pick from its list. Double-tap (or double-click) any other cell to type a change. An approved PO's Open amount shows as Committed on the Budget page until expenses against it are approved, or it's closed. The totals leave out cancelled POs. Full screen (the square icon at the right of the toolbar) shows just this table.`}>
-            Tap the Details icon at the left of a purchase order to see it, {isManager ? 'approve it, ' : ''}print it or add an expense against it.
+            Tap a purchase order to see it, {isManager ? 'approve it, ' : ''}print it or add an expense against it.
           </TableHint>
         )}
-        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}>
+        <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}
+          onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}>
           <LatticeGrid stateId="project.spending.pos" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, fs.screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 480)}
             on={{

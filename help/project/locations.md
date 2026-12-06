@@ -7,9 +7,13 @@ order: 11
 
 {{shots locations}}
 
+## Cards or Table
+
+Locations opens as **Cards** each time you come to it: one card per location with a pin colored by its status (green Confirmed, amber Considering, gray Not using), its name and address, description, contact, how many tasks use it and its status. Tap a card to open the location's form under the cards. Tap **Table** (at the top right, beside the page title) for the table, where you can change locations in place and use Full screen.
+
 ## The map
 
-Above the table, a map shows a pin for each location you're using, placed by its address (amber pins are still being considered). Tap a pin to open the location's form. The map is a drawing, not a street map: it shows where your locations are compared with each other. To get directions, tap **Open in maps** in the location's form. A location only gets a pin once it has an address the app can find; the map says how many are missing.
+Above the cards or table, a map shows a pin for each location you're using, placed by its address (amber pins are still being considered). Tap a pin to open the location's form. The map is a drawing, not a street map: it shows where your locations are compared with each other. To get directions, tap **Open in maps** in the location's form. A location only gets a pin once it has an address the app can find; the map says how many are missing.
 
 ## Add a location
 

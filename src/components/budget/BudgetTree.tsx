@@ -1,3 +1,4 @@
+import { tappedRowId } from '../../lib/gridRegistry';
 import type React from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -14,7 +15,7 @@ import { budgetCsvRows, downloadText, readBudgetCsv, toCsv } from '../../lib/bud
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { displayName } from '../../lib/format';
 import { itemPath } from '../../lib/links';
-import { DETAILS_ICON, DOWNLOAD_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, UPLOAD_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
+import { DOWNLOAD_ICON, FULL_ICON, PLUS_ICON, REFRESH_ICON, UPLOAD_ICON, MONEY_FULL_KEY, startFull } from '../../lib/fullScreen';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
@@ -365,7 +366,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       // The drag grip sits at the start of the name, lined up on every row.
       // Details (opens the row's form below) and + (add or delete rows) sit as icons at the right of
       // the name. Full screen has no forms, so only + shows there.
-      treeCellEnd: (d: TreeRow) => `<span class="budget-row-actions">${full ? '' : `<button type="button" class="budget-icon" data-budget-open="${gridEsc(d.id)}" title="Open details below" aria-label="Details for ${gridEsc(d.name || 'this row')}">${DETAILS_ICON}</button>`}${
+      treeCellEnd: (d: TreeRow) => `<span class="budget-row-actions">${
         canAdd(d) ? `<button type="button" class="budget-icon" data-budget-add="${gridEsc(d.id)}" title="Add or delete rows here" aria-label="Add or delete rows at ${gridEsc(d.name || 'this row')}">${PLUS_ICON}</button>` : ''}</span>`,
       treeCellStart: (d: TreeRow) => (canMove(d) ? `<button type="button" class="budget-drag" data-budget-drag="${gridEsc(d.id)}" title="Drag to move" aria-label="Drag to move ${gridEsc(d.name || 'this row')}">${DRAG_ICON}</button>` : ''),
       // The name filter is a dropdown of categories and accounts (in budget order); picking one
@@ -637,8 +638,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     }
   }
 
-  // The table is where the budget is typed, so tapping a row only selects it. A row's
-  // Details button opens its form below (and closing the form goes back to the table).
+  // Tapping a row opens its form below (and closing the form goes back to the table).
   function openDetails(id: string) {
     if (id === selectedId) { scrollToForm(id); return; }
     if (confirmDiscard()) open(id);
@@ -658,11 +658,6 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       setMenu({ id: add.dataset.budgetAdd!, rect: add.getBoundingClientRect() });
       return;
     }
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-budget-open]');
-    if (!b || e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openDetails(b.dataset.budgetOpen!);
   }
   /** Simple: show an account's lines by switching to Detailed, with the account in view. */
   function showLines(id: string) {
@@ -1062,16 +1057,17 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
         <p>Actual is what's been spent on each account so far. Variance is Estimate minus Actual, and shows red when an account is over.</p>
         {!linesEditable && canEdit && <p>This version is locked, so its lines can't change. Unlock it in Version above.</p>}
       </>}>
-        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap the Details icon by a row\'s name for its full form below.' : 'Tap the Details icon by a row\'s name to see everything about it below.'}
+        {canEdit ? 'Double-tap (or double-click) a cell to change it. Tap a row for its full form below.' : 'Tap a row to see everything about it below.'}
       </TableHint>}
       {/* Import CSV's file picker (its button is in the table's toolbar). */}
       {linesEditable && <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />}
-      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown} onClick={(e) => {
+      <div ref={tableRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : 'scroll-mt-24'} onMouseDownCapture={onDetailsDown} onPointerDownCapture={onDragDown}
+        onPointerUp={(e) => { if (!full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }} onClick={(e) => {
           const t = e.target as HTMLElement;
           const m = t.closest<HTMLElement>('[data-budget-mode]')?.dataset.budgetMode as Mode | undefined;
           if (m) { pickMode(m); return; }
-          if (t.closest('[data-budget-open],[data-budget-add]')) e.preventDefault();
+          if (t.closest('[data-budget-add]')) { e.preventDefault(); return; }
         }}>
         <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}

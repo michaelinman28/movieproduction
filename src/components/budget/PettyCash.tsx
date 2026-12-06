@@ -1,3 +1,4 @@
+import { tappedRowId } from '../../lib/gridRegistry';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FormTitle } from '../FormTitle';
@@ -17,7 +18,7 @@ import { TableHint } from '../TableHint';
 import { api, type Expense, type PettyCashFloat, type PettyCashFloatInput, type PettyCashMove, type PettyCashMoveInput } from '../../lib/api';
 import { EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { NONE, labelOf, longDate, shortDate, valueOf } from '../../lib/format';
-import { DETAILS_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
@@ -108,16 +109,11 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
       toolbar: { quickFilter: true }, searchPlaceholder: 'Search floats', groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: fs.toolbarButtons,
-      // As with expenses and POs, the Details icon at the left opens a float's form.
+      // Tapping a row opens the float's form below the table.
       selection: null,
       totalsRow: true, totalsLabel: 'Total',
       emptyMessage: 'No petty cash floats yet',
       columns: [
-        {
-          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, headerTooltip: 'Open a float\'s details below the table',
-          render: ({ data: r }: { data: FloatRow }) => (r
-            ? `<button type="button" class="budget-icon" data-float-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.number)}">${DETAILS_ICON}</button>` : ''),
-        },
         { field: 'number', header: 'Float', width: 90, sort: 'desc', filter: 'set' },
         {
           field: 'holder', header: 'Held by', width: 170, filter: 'set',
@@ -206,13 +202,6 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     if (id) setReveal({ id, n: Date.now() });
     setTimeout(() => tableBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   }
-  function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
-    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-float-open]');
-    if (!btn || ev.button !== 0) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    openDetails(btn.dataset.floatOpen!);
-  }
 
   const selected = floats.find((f) => f.id === selectedId) ?? null;
   const open = floats.filter((f) => f.status === 'open');
@@ -264,13 +253,13 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
       )}
       {!cards && rows.length > 0 && (
         <TableHint more={isManager ? 'Tap Held by or Status to pick from its list; double-tap (or double-click) What it\'s for or Notes to type a change. On hand is cash given, less receipts (not counting rejected ones), less cash returned. A float closes only when nothing is on hand.' : 'On hand is cash given, less receipts (not counting rejected ones), less cash returned.'}>
-          Tap the Details icon at the left of a float to see its cash and receipts{isManager ? ', top it up or close it' : ' and add a receipt'}.
+          Tap a float to see its cash and receipts{isManager ? ', top it up or close it' : ' and add a receipt'}.
         </TableHint>
       )}
       {!cards && <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
         {(t) => (
-          <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
-            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-float-open]')) e.preventDefault(); }}>
+          <div ref={tableBoxRef}
+            onPointerUp={(e) => { if (fs.full) return; const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); }}>
             <LatticeGrid stateId="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(165, rows.length + 1, 400)} on={{ cellValueChanged: saveCell }} />

@@ -73,3 +73,33 @@ export function unselectFormRow(form: HTMLElement | null) {
     if (node && grid.selected?.has(node.id)) unselectRow(grid, at!);
   }, 0);
 }
+
+/** The row id under `target`, while it is still in the page. */
+function idUnder(target: EventTarget | null): string | null {
+  const el = target as HTMLElement | null;
+  if (!el?.closest || el.closest('a, button, input, select, textarea, label, [data-toggle], .lg-header, .lg-editor, .lg-footer')) return null;
+  const row = el.closest<HTMLElement>('.lg-body .lg-row');
+  const box = row?.closest('[data-lattice]');
+  const grid = box ? grids.get(box) : undefined;
+  if (!row || !grid) return null;
+  const id = grid.display?.[Number(row.dataset.r)]?.node?.data?.id;
+  return id == null ? null : String(id);
+}
+
+// The table redraws its rows when a press focuses a cell, so the browser sends no click for
+// the press: a tap is a press and release on the same row without moving.
+let pressed: { id: string | null; x: number; y: number; at: number } = { id: null, x: 0, y: 0, at: 0 };
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => { pressed = { id: idUnder(e.target), x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+}
+
+/**
+ * The id of the row a tap landed on, for a table's `onPointerUp`: null for the header, a group
+ * row, a button, link or box inside a cell, a drag or a long press. Tables open a row's form with it.
+ */
+export function tappedRowId(e: { target: EventTarget | null; clientX: number; clientY: number; button?: number }): string | null {
+  if (e.button) return null;
+  const id = idUnder(e.target);
+  if (!id || id !== pressed.id || Date.now() - pressed.at > 800 || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 10) return null;
+  return id;
+}

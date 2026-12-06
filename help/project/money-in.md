@@ -66,7 +66,7 @@ Tap the **Full screen** icon at the right of the table's toolbar to see just the
 
 ### Payments
 
-Each source's money comes in as one or more payments. Tap the **Details** icon at the left of a source, then under **Payments**:
+Each source's money comes in as one or more payments. Tap a source in the table, then under **Payments**:
 
 1. Type the **Amount** and the date it's **Expected on** (leave it empty if there's no date yet).
 2. Tick **Already received** if the money is already in, and the date becomes **Received on**.

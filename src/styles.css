@@ -1583,3 +1583,11 @@ li.ov-row { cursor: default; }
   .seg:has(> button:nth-child(3)) { display: flex; width: 100%; }
   .seg:has(> button:nth-child(3)) > button { flex: 1 1 auto; padding: 0 8px; gap: 4px; }
 }
+
+/* Location cards: a pin badge coloured by status. */
+.char-card .loc-badge { background: #b26a00; }
+.char-card .loc-badge.confirmed { background: var(--color-accent); color: var(--color-accent-fg); }
+.char-card .loc-badge.not_using { background: var(--color-muted); }
+.char-card .stats > span:has(> svg) { display: inline-flex; align-items: center; gap: 4px; }
+/* A filter chip's colour (an element category's highlight colour). */
+.chip .chip-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; }

@@ -37,7 +37,7 @@ Budget managers can also start an expense from its account or line on the Budget
 
 ### Open an expense's form
 
-Tap the **Details** icon (a small panel) at the left of an expense to open its form under the table; the page scrolls down to it. Tapping elsewhere in the row doesn't open the form, so you can edit cells without the page moving. Tap **×** at the top of the form to go back to the row in the table. The same goes for purchase orders.
+Tap an expense in the table to open its form under it; the page scrolls down to it. Tap **×** at the top of the form to go back to the row in the table. The same goes for purchase orders, petty cash floats and funding sources.
 
 You can also change any of these straight in the table: tap **Paid to**, **Account**, **Budget line**, **PO**, **Status** or **Paid by** to pick from a list, or double-tap (or double-click) any other cell to type.
 
@@ -51,9 +51,9 @@ To enter a batch of expenses, such as a stack of receipts, work right in the tab
 4. Repeat for each expense. Tap the **Refresh** icon to load changes other people made.
 5. Tap the **Full screen** icon again (or press **Esc** on a keyboard) to go back. Full screen stays on if you reload the page.
 
-In full screen each row has a trash can at the far left in place of the Details icon. Tap it to delete that expense (it asks first). Budget managers can delete any expense; anyone else only their own until it's reviewed.
+In full screen each row has a trash can at the far left. Tap it to delete that expense (it asks first). Budget managers can delete any expense; anyone else only their own until it's reviewed.
 
-Full screen has no forms, so to approve an expense or see its History, leave full screen and tap its **Details** icon.
+Full screen has no forms, so to approve an expense or see its History, leave full screen and tap it.
 
 ### Find expenses
 
@@ -96,7 +96,7 @@ An expense a budget manager adds can start as Approved or Paid. One a Submitter 
 
 To review one:
 
-1. Tap the alert, or tap the expense's **Details** icon in the table.
+1. Tap the alert, or tap the expense in the table.
 2. Check its account and amount, then tap **Approve** or **Reject** at the top of its form. Once it's approved, **Mark paid** appears there too.
 
 The person who submitted it gets an alert saying it was approved, rejected or marked paid. The form shows who reviewed it and when. Managers can also change **Status** in the table or the form at any time.
@@ -125,7 +125,7 @@ A budget account with expenses can't be deleted. Move its expenses to another ac
 
 An account can hold several lines, such as **DP** and **DP prep** under Director of photography. To see what each line has cost, tag the expense to its line:
 
-1. Tap the expense's **Details** icon, then pick its **Account**.
+1. Tap the expense in the table, then pick its **Account**.
 2. Pick the line in **Budget line (optional)**, then tap **Save expense**. In the table, tap the **Budget line** cell instead.
 
 The list shows the lines of the baseline version (or the newest version when none is the baseline). Lines with the same name are numbered, such as **Driver (2)**. Picking another account clears the line, since each line belongs to one account.
@@ -163,7 +163,7 @@ To approve one, a budget manager selects it and taps **Approve** at the top of i
 
 When the bill comes, add it as an expense against the PO:
 
-1. Tap the PO's **Details** icon and tap **Add expense against this PO** (under **Expenses against it**). The PO must be approved.
+1. Tap the PO in the table and tap **Add expense against this PO** (under **Expenses against it**). The PO must be approved.
 2. A **New expense** form opens, filled in with the PO's description, vendor, account and line. Beside **Amount** it shows what's **Open on this PO**.
 3. Type the amount, then tap **Save expense**.
 
@@ -177,7 +177,7 @@ A PO with expenses against it can't be deleted; close or cancel it instead.
 
 To send a vendor the purchase order:
 
-1. Tap the PO's **Details** icon in the table to open its form.
+1. Tap the PO in the table to open its form.
 2. Tap **Print or save as PDF**, the link at the top of the form beside **×** (**Print / PDF** on a phone). Your device's print screen opens.
 3. Print it, or choose to save it as a PDF. On an iPad, tap the **Share** icon in the print screen and **Save to Files** (or send it straight from there).
 
@@ -223,7 +223,7 @@ The holder sees only their own floats, under **My petty cash**, with every recei
 
 The holder (or a budget manager) adds each receipt as an expense on the float:
 
-1. Tap the float's **Details** icon, then **Add a receipt** (under **Receipts**).
+1. Tap the float, then **Add a receipt** (under **Receipts**).
 2. A **New expense** form opens with the float picked and **Paid by** set to **Petty cash**. Beside **Amount** it shows what's **On hand on this float**.
 3. Type what it was for and the amount, pick who was paid and the account, then tap **Save expense**.
 
@@ -244,7 +244,7 @@ A float can be closed only when nothing is on hand: record the cash returned, or
 1. Tap the **Full screen** icon (four corners) at the right of the Petty cash table's toolbar.
 2. Budget managers tap **+ Give float** (just **+** on a phone), then tap who holds it in the list (type to search). A float named New float is added; type what it's for right in the row. Add the cash given in its details, after you leave full screen.
 3. Tap the round arrow (**Refresh**) to load changes other people made.
-4. Tap a float's **Details** icon to leave full screen and open its form.
+4. Leave full screen and tap a float to open its form.
 5. Tap the **Full screen** icon again (or press **Esc**) to go back.
 
 Only one Spending table is full screen at a time. See also [Full screen and Refresh](/help/working/tables#full-screen-and-refresh).

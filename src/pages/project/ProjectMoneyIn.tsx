@@ -1,3 +1,4 @@
+import { tappedRowId } from '../../lib/gridRegistry';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { EmptyStart } from '../../components/EmptyStart';
 import { helpUrl } from '../../components/HelpLink';
@@ -14,7 +15,7 @@ import { api, type FundingKind, type FundingPayment, type FundingPaymentInput, t
 import { money, parseCell, parseMoney } from '../../lib/budgetMath';
 import { emailProblem, formatPhone } from '../../lib/contact';
 import { errorText, labelOf, longDate, shortDate, tableDate, valueOf } from '../../lib/format';
-import { DETAILS_ICON, TRASH_ICON } from '../../lib/fullScreen';
+import { TRASH_ICON } from '../../lib/fullScreen';
 import { itemPath } from '../../lib/links';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { Icon } from '../../components/Icon';
@@ -279,17 +280,13 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       emptyMessage: 'No funding sources yet',
       columns: [
         // Full screen has no forms: a trash can deletes the row, and Payments opens its payments
-        // in full screen. Otherwise the Details icon opens the source's form under the table.
-        fs.full ? {
+        // in full screen. Otherwise tapping a row opens the source's form under the table.
+        ...(fs.full ? [{
           field: 'del', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, totalValue: BLANK,
           render: ({ data: r }: { data: SourceRow }) => (!r ? '' : r.canDelete
             ? `<button type="button" class="budget-icon budget-icon-danger" data-source-delete="${gridEsc(r.id)}" title="Delete this source" aria-label="Delete ${gridEsc(r.name)}">${TRASH_ICON}</button>`
             : `<span class="budget-icon opacity-40" title="Money has come in from it, so it can't be deleted. Mark it Declined instead.">${TRASH_ICON}</span>`),
-        } : {
-          field: 'open', header: '', width: 52, pinned: 'left', filter: false, sortable: false, resizable: false, totalValue: BLANK, headerTooltip: 'Open a source\'s details below the table',
-          render: ({ data: r }: { data: SourceRow }) => (r
-            ? `<button type="button" class="budget-icon" data-source-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.name)}">${DETAILS_ICON}</button>` : ''),
-        },
+        }] : []),
         { field: 'name', header: 'Source', width: 190, editable: true, totalValue: () => 'Total' },
         ...(fs.full ? [{
           field: 'pay', header: 'Payments', width: 140, filter: false, sortable: false,
@@ -467,14 +464,12 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   function onTableDown(ev: React.MouseEvent<HTMLDivElement>) {
     if (ev.button !== 0) return;
     const el = ev.target as HTMLElement;
-    const open = el.closest<HTMLElement>('[data-source-open]');
     const pay = el.closest<HTMLElement>('[data-open-payments]');
     const del = el.closest<HTMLElement>('[data-source-delete]');
-    if (!open && !pay && !del) return;
+    if (!pay && !del) return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (open) openDetails(open.dataset.sourceOpen!);
-    else if (pay) openPayments(pay.dataset.openPayments!);
+    if (pay) openPayments(pay.dataset.openPayments!);
     else if (del) removeRow(del.dataset.sourceDelete!);
   }
 
@@ -498,13 +493,16 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
       )}
       {rows.length > 0 && (
         <TableHint more="Only company admins and budget managers see this list; budget viewers see the cash position, never who put in what. Tap Kind or Status to pick from its list; double-tap (or double-click) any other white cell to type a change. Tap a Next due date to see the source's payments. In full screen, each row has a trash can and a Payments button.">
-          Tap the Details icon at the left of a source to see and add its payments.
+          Tap a source to see and add its payments.
         </TableHint>
       )}
       <FullScreenTable fs={fs} title="Funding sources" summary={summary} messages={messages}>
         {(t) => (
           <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
-            onClick={(e) => { if ((e.target as HTMLElement).closest('[data-source-open],[data-open-payments],[data-source-delete]')) e.preventDefault(); }}>
+            onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('[data-open-payments],[data-source-delete]')) { e.preventDefault(); return; }
+            }}>
             <LatticeGrid stateId="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), rows.length + 1, 440)} on={{ cellValueChanged: saveCell }} />

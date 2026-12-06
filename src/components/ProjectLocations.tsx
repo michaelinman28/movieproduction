@@ -1,4 +1,5 @@
 import { useQuickFilters } from '../lib/quickFilters';
+import { Segmented } from './Segmented';
 import { FormClose } from './FormTitle';
 import { LocationMap } from './LocationMap';
 import { Icon } from './Icon';
@@ -59,6 +60,8 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
   const { session } = useAuth();
   const me = session?.user.id;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Cards or the table; every visit opens on the cards (Michael, 2026-12-06).
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -167,12 +170,18 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
   const selected = locations.find((l) => l.id === selectedId) ?? null;
   const count = (v: string) => locations.filter((l) => l.status === v).length;
   const summary = locations.length ? [count('confirmed') && `${count('confirmed')} confirmed`, count('considering') && `${count('considering')} being considered`,
-    unused && `${unused} not using`, 'tap a pin or a row for details'].filter(Boolean).join(' · ') : undefined;
+    unused && `${unused} not using`, view === 'cards' ? 'tap a pin or a card for details' : 'tap a pin or a row for details'].filter(Boolean).join(' · ') : undefined;
 
   return (
     <Section id="project.locations" title="Locations"
       summary={summary}
-      actions={<button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New location" onClick={startAdd}><Icon name="add" size={18} />New location</button>}>
+      actions={<>
+        {locations.length > 0 && !fs.full && (
+          <Segmented label="Show locations as" value={view} onChange={setView}
+            options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+        )}
+        <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New location" onClick={startAdd}><Icon name="add" size={18} />New location</button>
+      </>}>
       {!fs.full && locations.length > 0 && <LocationMap projectId={projectId} locations={locations} selectedId={selectedId}
         onOpen={(id) => { if (id === selectedId) { scrollToForm(id); return; } if (confirmDiscard()) open(id); }} />}
       {unused > 0 && (
@@ -190,16 +199,37 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
           <p>Tap <strong>New location</strong> (the floating button at the bottom right) to fill in the first one. Mark places you're still scouting as Considering.</p>
         </EmptyStart>
       )}
-      {rows.length > 0 && (
+      {rows.length > 0 && view === 'table' && (
         <TableHint more="Assign tasks to a location on the Tasks page.">Double-tap (or double-click) a cell to change it, or select a location to edit it in a form.</TableHint>
       )}
       <div className="flex flex-col gap-4">
+        {view === 'cards' && !fs.full && locations.length > 0 && (
+          <div className="char-cards">
+            {locations.filter((l) => showUnused || l.status !== 'not_using').map((l) => (
+              <button key={l.id} type="button" className={`card char-card ${selectedId === l.id ? 'on' : ''}`} aria-pressed={selectedId === l.id}
+                onClick={() => { if (selectedId === l.id) { scrollToForm(l.id); return; } if (confirmDiscard()) open(l.id); }}>
+                <span className="top">
+                  <span className={`badge loc-badge ${l.status}`}><Icon name="location_on" size={22} /></span>
+                  <span className="min-w-0"><b>{l.name}</b><small>{l.address || 'No address yet'}</small></span>
+                </span>
+                {l.description && <span className="desc">{l.description}</span>}
+                <span className="stats">
+                  {l.contact_name && <span><Icon name="person" size={16} />{l.contact_name}{l.contact_phone ? ` · ${formatPhone(l.contact_phone)}` : ''}</span>}
+                  <span><b>{l.tasks}</b>{l.tasks === 1 ? 'task' : 'tasks'}</span>
+                  <span className={`chip-status ${LOC_TONE[l.status] ?? ''}`}>{labelOf(LOCATION_STATUSES, l.status)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Locations" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <LatticeGrid stateId="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; unusedFilter.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
             on={{ filterChanged: unusedFilter.onFilterChanged, cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
           )}
         </FullScreenTable>
+        )}
         {adding && !selected && !fs.full && (
           <LocationPanel key="new" location={null} projectId={projectId} run={run} canDelete={false} onDeleted={() => undefined}
             onCreated={created} onClose={() => setAdding(false)} />

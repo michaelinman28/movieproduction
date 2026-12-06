@@ -285,7 +285,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
         <div className="flex flex-col gap-4">
           {usedCats.length > 1 && !fs.full && (
             <FilterChips label="Show a category" value={view === 'cards' ? cardCat : catChips.value ?? 'custom'} onChange={view === 'cards' ? setCardCat : catChips.pick}
-              options={[{ value: 'all', label: 'All', count: rows.length }, ...usedCats.map(([name, n]) => ({ value: `c:${name}`, label: name || 'No category', count: n }))]} />
+              options={[{ value: 'all', label: 'All', count: rows.length }, ...usedCats.map(([name, n]) => ({ value: `c:${name}`, label: name || 'No category', count: n, color: categories.find((c) => c.name === name)?.color }))]} />
           )}
           {view === 'cards' && !fs.full && rows.length > 0 && (
             <div className="flex flex-col gap-4">

@@ -18,7 +18,7 @@ You can also add one by name from a scene's form.
 
 Elements opens as **Cards** each time you come to it, grouped under each category with its colour: each card shows the element's name, scenes, character, status, how many are needed and its owner. Tap a card to open its form. Tap **Table** (at the top right, beside the page title) for the table, where you change elements in place and can use Full screen.
 
-The chips above the cards and the table (**All**, **Props**, **Wardrobe**…) show one category at a time, with how many elements each has. In the table each sets its **Category** filter, which you can change under its header; the table is grouped by category, and a group's arrow folds it.
+The chips above the cards and the table (**All**, **Props**, **Wardrobe**…) show one category at a time, with its color dot and how many elements each has. In the table each sets its **Category** filter, which you can change under its header; the table is grouped by category, and a group's arrow folds it.
 
 ## Full screen
 
