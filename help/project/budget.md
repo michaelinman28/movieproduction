@@ -79,7 +79,7 @@ Then the table. For each category and account it shows:
 - **To complete**: what's still to spend beyond actual and committed.
 - **Projected**: Actual + Committed + To complete, what the account is going to cost.
 - **Over / under**: Budget minus Projected. Red means it's heading over.
-- **% used**: actual and committed as a share of the budget. It turns amber when the account reaches the warning level of the [budget alerts](#budget-alerts) (80% unless you change it) and red at the over level (100%).
+- **Used**: actual and committed as a share of the budget, as a bar with the percentage. It turns amber when the account reaches the warning level of the [budget alerts](#budget-alerts) (80% unless you change it) and red at the over level (100%).
 
 Sections, categories, the **Subtotal**, markups and the **Grand total** add up as on the top sheet. Markups such as contingency are projected as the same percent of the projected cost.
 
@@ -124,7 +124,7 @@ Each account alerts once for each level. If the account drops back below a level
 
 Tap the alert to open the **Cost report** with that account highlighted. The alert shows where the account is now, such as "$8,500 of $10,000 spent or committed (85%)".
 
-In the budget table and the cost report, an account at the warning level shows its **Actual** or **% used** in amber, and one at the over level in red.
+In the budget table and the cost report, an account at the warning level shows its **Actual** or **Used** in amber, and one at the over level in red.
 
 ### Change the levels
 

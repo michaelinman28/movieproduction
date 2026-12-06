@@ -88,7 +88,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
     });
     return {
       rowId: (r: CostReportRow) => r.id,
-      toolbar: {},
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search cost report',
       toolbarButtons: fs.toolbarButtons,
       // Grouped by section, then category: each group adds up its accounts. Drag a header into the
       // bar above the table to group differently, or drag a group out to list the accounts flat.
@@ -142,7 +142,13 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
         money('projected', 'Projected', { width: 130, cellClass: () => 'font-semibold', headerTooltip: 'Actual + committed + to complete: what it\'s going to cost' }),
         money('overUnder', 'Over / under', { width: 140, cellClass: red, groupCellClass: true, headerTooltip: 'Budget minus projected. Red means it\'s heading over budget' }),
         {
-          field: 'used', header: '% used', type: 'number', width: 115, format: (v: unknown) => (v == null ? '' : `${v}%`),
+          field: 'used', header: 'Used', type: 'number', width: 150, format: (v: unknown) => (v == null ? '' : `${v}%`),
+          // A bar, as on the Budget page: amber at the warning level, red when over.
+          render: ({ value, data: d }: { value: unknown; data?: CostReportRow }) => {
+            if (value == null || value === '') return '';
+            const n = Number(value), l = levelOf(d);
+            return `<span class="used-cell ${l ?? ''}"><span class="track"><i style="width:${Math.max(0, Math.min(100, n))}%"></i></span><b>${gridEsc(`${Math.round(n)}%`)}</b></span>`;
+          },
           headerTooltip: 'Actual and committed as a share of the budget. Amber at the budget alerts\' warning level (80% unless changed), red at the over level',
           cellClass: ({ data: d }: { data?: CostReportRow }) => {
             const l = levelOf(d);
