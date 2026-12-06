@@ -1269,6 +1269,15 @@ a.mention:hover { text-decoration: underline; }
   .sched-body:hover { background: var(--color-surface-low); }
   .sched-cards.label-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
   .sched-time { flex: none; width: 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* A scene's shot cards: a drag handle down the left, the shot beside it (drag to reorder). */
+  .shot-cards { margin: 0; padding: 0; list-style: none; }
+  .char-card.shot-card { flex-direction: row; gap: 0; align-items: stretch; padding: 0; overflow: hidden; transition: box-shadow .15s; }
+  .char-card.shot-card:hover { background: none; }
+  .shot-card.is-done .shot-body { opacity: .7; }
+  .shot-card.dragging { position: relative; z-index: 2; box-shadow: 0 6px 18px rgb(0 0 0 / .22); background: var(--color-surface-high); }
+  .shot-card.dragging .sched-handle { cursor: grabbing; color: var(--color-accent); }
+  .shot-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 10px; padding: 14px 16px; cursor: pointer; }
+  .shot-body:hover { background: var(--color-surface-low); }
   /* Character cards. */
   .char-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
   .char-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; text-align: left; color: var(--color-fg); }

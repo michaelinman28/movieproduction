@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 
 /**
- * Drag-to-reorder for a list of cards (a shoot day's schedule, task categories). Put `listRef`
+ * Drag-to-reorder for a list of cards (a shoot day's schedule, task categories, a scene's
+ * shots). Cards may sit in one column or wrap into several (a grid). Put `listRef`
  * on the list (its children are the cards, in `order`) and spread `handle(id)` on each card's
  * handle button. Works with a finger, pen or mouse (the page scrolls when you drag near the
  * top or bottom), and the handle's up and down arrow keys move a card one place. The new
@@ -16,11 +17,20 @@ export function useDragOrder(saved: string[], onOrder: (ids: string[]) => unknow
   const orderRef = useRef(order);
   orderRef.current = order;
 
-  function place(id: string, y: number) {
+  function place(id: string, x: number, y: number) {
     const items = [...(listRef.current?.children ?? [])] as HTMLElement[];
+    // Cards that wrap into columns: a card is before the pointer when its row is above it, or
+    // it's in the pointer's row and left of it. One column: only the height counts.
+    const tops = new Set(items.map((el) => Math.round(el.getBoundingClientRect().top)));
+    const columns = tops.size < items.length;
+    const before = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      if (!columns) return r.top + r.height / 2 < y;
+      return r.bottom < y || (r.top <= y && r.left + r.width / 2 < x);
+    };
     setOrder((was) => {
       const others = items.filter((_, i) => was[i] !== id);
-      const at = others.filter((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 < y; }).length;
+      const at = others.filter(before).length;
       const rest = was.filter((x) => x !== id);
       rest.splice(at, 0, id);
       return rest.join() === was.join() ? was : rest;
@@ -42,7 +52,7 @@ export function useDragOrder(saved: string[], onOrder: (ids: string[]) => unknow
     if (e.button > 0) return;
     e.preventDefault();
     setDrag(id);
-    const onMove = (ev: PointerEvent) => { if (ev.pointerId === e.pointerId) { ev.preventDefault(); place(id, ev.clientY); } };
+    const onMove = (ev: PointerEvent) => { if (ev.pointerId === e.pointerId) { ev.preventDefault(); place(id, ev.clientX, ev.clientY); } };
     const onEnd = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
       window.removeEventListener('pointermove', onMove);
