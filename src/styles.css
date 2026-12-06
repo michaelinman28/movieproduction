@@ -1554,3 +1554,8 @@ li.ov-row { cursor: default; }
 .hb .top > span { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .hb .track { height: 10px; border-radius: 5px; background: var(--color-line); overflow: hidden; }
 .hb .track i { display: block; height: 100%; border-radius: 5px; background: var(--color-accent); }
+
+/* A section heading with actions (a Cards / Table switch, buttons): on a narrow screen the actions
+   drop under the title and summary instead of covering them. */
+.mp-sec > :is(h2, h4).flex { flex-wrap: wrap; row-gap: 4px; }
+.mp-sec > :is(h2, h4).flex > .section-toggle:not(.shrink-0) { width: auto; flex: 1 1 14rem; min-width: 0; }
