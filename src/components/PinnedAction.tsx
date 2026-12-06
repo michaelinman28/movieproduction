@@ -45,9 +45,12 @@ function cardsNear(form: HTMLElement) {
   // Not for a blank New form, or a form inside another item's form (a source's payment).
   if ((form.dataset.formFor ?? '').startsWith('new') || form.parentElement?.closest('[data-form-for]')) return null;
   const main = form.closest('main') ?? document;
-  const cards = [...main.querySelectorAll<HTMLElement>('.char-card')].filter((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
-  const at = cards.findIndex((c) => c.classList.contains('on'));
-  if (at < 0) return null;
+  const on = [...main.querySelectorAll<HTMLElement>('.char-card.on')].find((c) => !form.contains(c) && !c.closest('[data-form-for]') && c.offsetParent);
+  if (!on) return null;
+  // Only the cards of the same list (Money in has two lists of cards).
+  const list = on.closest('.char-cards') ?? main;
+  const cards = [...list.querySelectorAll<HTMLElement>('.char-card')].filter((c) => !c.closest('[data-form-for]') && c.offsetParent);
+  const at = cards.indexOf(on);
   return { prev: cards[at - 1] ?? null, next: cards[at + 1] ?? null };
 }
 /** Open a card's form, as tapping it would. */
