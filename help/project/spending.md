@@ -11,7 +11,9 @@ The **Spending** page holds the project's expenses: what was bought, from whom, 
 
 ## Expenses, POs and Petty cash
 
-Three buttons at the top of Spending switch between **Expenses**, **POs** ([purchase orders](#purchase-orders)) and **Petty cash**. A link to a purchase order or a float switches to it for you.
+Three buttons at the top right of Spending switch between **Expenses**, **POs** ([purchase orders](#purchase-orders)) and **Petty cash**. A link to a purchase order or a float switches to it for you. The line under the heading counts the expenses, what's approved, how many are waiting, and the purchase orders and petty cash floats.
+
+The floating button at the bottom right follows the view: **New expense** on Expenses, **New PO** (or **Request a PO**) on POs and **Give a float** on Petty cash.
 
 ## Add an expense
 
@@ -140,7 +142,7 @@ The **Purchase orders** section is under the expenses. Each PO gets a number in 
 
 ### Add a purchase order
 
-1. Under **Purchase orders**, tap **New PO** (Submitters see **Request a PO**). A blank form opens: type **What's it for?** and the **Amount**, pick the **Vendor** and the date, and tap **Create PO** (or **Request PO**).
+1. On **POs**, tap the floating **New PO** button (Submitters see **Request a PO**). A blank form opens: type **What's it for?** and the **Amount**, pick the **Vendor** and the date, and tap **Create PO** (or **Request PO**).
 2. Its full form opens under the table. Pick the **Account** (and the **Budget line**, if it pays for one line), and add any **Notes**, such as the quote number.
 3. Tap **Save PO**.
 
@@ -202,7 +204,7 @@ A petty cash float is cash handed to one person on the production, such as the a
 
 {{shots petty-cash}}
 
-The **Petty cash** section is under the purchase orders. Each float gets a number in order, **PC-01**, **PC-02** and so on. Its table shows, for each float:
+Tap **Petty cash** at the top of Spending. The floats open as cards every time: each shows who holds it, its number and what it's for, the cash **on hand** at the right, a bar of how much of the float is spent, and **Add receipt** and **Details** buttons. Tap a card's name or **Details** to open its form under the cards. Tap **Table** to see them as a table instead. Each float gets a number in order, **PC-01**, **PC-02** and so on. The table shows, for each float:
 
 - **Given**: all the cash handed over, top-ups included.
 - **Receipts**: the expenses on it, not counting rejected ones.
@@ -213,7 +215,7 @@ The holder sees only their own floats, under **My petty cash**, with every recei
 
 ### Give someone a float (budget managers)
 
-1. Under **Petty cash**, tap **Give a float**. In the blank form, pick who holds it in **Held by**. Only people with budget access are listed; **Submitter** is enough (see [Who can see the budget](/help/project/budget#who-can-see-the-budget)).
+1. On **Petty cash**, tap the floating **Give a float** button. In the blank form, pick who holds it in **Held by**. Only people with budget access are listed; **Submitter** is enough (see [Who can see the budget](/help/project/budget#who-can-see-the-budget)).
 2. Type **What's it for?** (for example "Art department") and the **Cash given**.
 3. Tap **Give float**. Its full form opens under the table.
 

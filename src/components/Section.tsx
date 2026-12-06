@@ -26,7 +26,7 @@ export function openSection(id: string) {
  * A page section whose heading opens and closes it. Whether it's closed is
  * remembered on this device, per `id` (e.g. "project.tasks").
  */
-export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false }: {
+export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false, headless = false }: {
   id: string; title: string; summary?: ReactNode; children: ReactNode;
   /** Small links beside the heading (outside the toggle), such as Pop out. */
   actions?: ReactNode;
@@ -46,6 +46,8 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   className?: string;
   /** Print (and save as PDF) with the section open even when it's closed on screen, e.g. on a call sheet. */
   printOpen?: boolean;
+  /** No heading of its own: a view picked by a switch in the page heading (Spending's Expenses / POs / Petty cash), which names it. */
+  headless?: boolean;
 }) {
   const Heading = level;
   const key = `mp-collapsed:${id}`;
@@ -65,6 +67,14 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   // The page's main section (same title as the page): no heading of its own, always open,
   // its summary and actions under the page heading.
   const head = usePageHead();
+  if (headless) {
+    return (
+      <section className={`mp-sec flex flex-col ${className}`} data-pin-scope aria-label={title}>
+        <div className={bodyClassName}>{children}</div>
+      </section>
+    );
+  }
+
   if (head && level === 'h2' && head.title.trim().toLowerCase() === title.trim().toLowerCase()) {
     return (
       <section className={`mp-sec mp-sec-lead flex flex-col ${className}`} data-pin-scope aria-label={title}>

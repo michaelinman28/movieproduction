@@ -16,7 +16,7 @@ export function PageFab() {
   const fab = useDraggableFab();
   useEffect(() => {
     const find = () => {
-      const b = document.querySelector<HTMLElement>('main [data-fab]');
+      const b = pageAdd();
       const formOpen = !!document.querySelector('main [data-form-for]');
       const full = !!document.querySelector('.budget-full');
       setLabel(b && !formOpen && !full ? b.dataset.fab || 'Add' : null);
@@ -44,7 +44,7 @@ export function PageFab() {
 
 /** Do what the page's main Add does: open its section, show it, and type in it or press it. */
 export function startAdd() {
-  const b = document.querySelector<HTMLButtonElement>('main [data-fab]');
+  const b = pageAdd();
   if (!b) return false;
   // A folded section opens first.
   const sec = b.closest('section');
@@ -56,4 +56,9 @@ export function startAdd() {
   if (box) window.setTimeout(() => box.focus({ preventScroll: true }), 250);
   else if (!b.disabled) b.click();
   return true;
+}
+
+/** The page's main Add: the first data-fab button that isn't in a hidden view (Spending's POs and Petty cash each have their own). */
+function pageAdd() {
+  return [...document.querySelectorAll<HTMLButtonElement>('main [data-fab]')].find((el) => !el.closest('[hidden]')) ?? null;
 }

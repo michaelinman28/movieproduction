@@ -288,7 +288,7 @@ export function ProjectSpending() {
       (r && roomRef.current ? roomLong(r, roomRef.current.fmt) : '');
     return {
       rowId: (r: ExpenseRow) => r.id,
-      toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search expenses', groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: [
         ...(full && canAdd ? [{ label: 'Add expense', title: 'Add an expense as a new row, then type its details in the table', className: 'budget-fs fs-add', html: `${PLUS_ICON}<span class="fs-add-label">Add expense</span>`, onClick: () => addRef.current() }] : []),
@@ -311,19 +311,9 @@ export function ProjectSpending() {
             ? `<button type="button" class="budget-icon" data-expense-open="${gridEsc(r.id)}" title="Open details below" aria-label="Details for ${gridEsc(r.description)}">${DETAILS_ICON}</button>` : ''),
         },
         { field: 'date', header: 'Date', type: 'date', width: 130, editable: (r: ExpenseRow) => r.canChange, sort: 'desc' },
-        {
-          field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
-          // Flags a possible duplicate (same date, amount and paid to as another).
-          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.dup
-            ? `<span class="expense-dup" title="Possible duplicate: another expense has the same date, amount and paid to">⚠</span> ${gridEsc(value)}` : gridEsc(value)),
-        },
-        {
-          field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
-          editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
-        },
         // Paid to, Account and Budget line pick from long lists, so each opens a list with a search box.
         {
-          field: 'paidTo', header: 'Paid to', width: 180,
+          field: 'paidTo', header: 'Paid to', width: 180, cellClass: 'font-semibold',
           pickMany: { single: true, editable: (r: ExpenseRow) => r.canChange, choices: () => paidToChoices, selected: (r: ExpenseRow) => [r.paidToId] },
           // Someone on the team links to them on the Team page.
           render: ({ value, data: r }: { value: string; data: ExpenseRow }) => {
@@ -334,6 +324,12 @@ export function ProjectSpending() {
             if (r?.canChange) return gridDropdown(gridEsc(value || NONE), to);
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },
+        },
+        {
+          field: 'description', header: 'Description', width: 220, editable: (r: ExpenseRow) => r.canChange,
+          // Flags a possible duplicate (same date, amount and paid to as another).
+          render: ({ value, data: r }: { value: string; data: ExpenseRow }) => (r?.dup
+            ? `<span class="expense-dup" title="Possible duplicate: another expense has the same date, amount and paid to">⚠</span> ${gridEsc(value)}` : gridEsc(value)),
         },
         {
           field: 'account', header: 'Account', width: 200,
@@ -363,6 +359,10 @@ export function ProjectSpending() {
             return to ? gridLinkHtml(value, to.to, to.title) : gridEsc(value);
           },
           headerTooltip: 'Optional: the line in the account\'s budget it pays for, which then shows its own Actual',
+        },
+        {
+          field: 'amount', header: 'Amount', type: 'number', width: 120, format: (v: number) => money(v), parse: parseCell, inputMode: 'text',
+          editable: (r: ExpenseRow) => r.canChange, totalValue: sum, headerTooltip: 'The whole amount, tax included. A refund is negative',
         },
         ...(pos.length ? [{
           field: 'po', header: 'PO', width: 110,
@@ -551,6 +551,11 @@ export function ProjectSpending() {
     ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}, ${money(counted)} approved${waiting ? `, ${waiting} waiting` : ''}`
     : undefined;
   const mineOnly = level === 'submitter';
+  const pageSummary = mineOnly ? summary : [
+    `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}`, `${money(counted)} approved`,
+    ...(waiting ? [`${waiting} waiting`] : []), `${pos.length} purchase order${pos.length === 1 ? '' : 's'}`,
+    ...(floats.length ? [`${floats.length} petty cash float${floats.length === 1 ? '' : 's'}`] : []),
+  ].join(' · ');
   const uncodedNote = uncoded > 0 && !mineOnly && (
     <p className={`hint ${full ? '' : 'mb-2'}`}>
       {uncoded === 1 ? '1 expense needs an account' : `${uncoded} expenses need an account`}, so {uncoded === 1 ? 'it isn\'t' : 'they aren\'t'} in any Actual on the budget yet.{' '}
@@ -559,13 +564,13 @@ export function ProjectSpending() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      {!mineOnly && (
-        <Segmented label="Show" value={part} onChange={setPart} className="self-start"
+    <Section id="project.spending" title="Spending" summary={pageSummary} bodyClassName="flex flex-col gap-4"
+      actions={!mineOnly && !full && !poFull.full && (
+        <Segmented label="Show" value={part} onChange={setPart}
           options={[{ value: 'expenses', label: 'Expenses' }, { value: 'pos', label: 'POs' }, { value: 'petty', label: 'Petty cash' }]} />
-      )}
+      )}>
       <div hidden={!mineOnly && part !== 'expenses'} className="contents">
-      <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary}>
+      <Section id="project.spending.expenses" title={mineOnly ? 'My expenses' : 'Expenses'} summary={summary} headless={!mineOnly}>
         <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
           aria-modal={full || undefined} aria-label={full ? 'Expenses, full screen' : undefined}>
         {full && (
@@ -631,12 +636,12 @@ export function ProjectSpending() {
       {(
         <PurchaseOrders projectId={projectId} companyId={project.company_id} companyName={project.company.name} projectName={project.name} level={level} me={me} pos={pos} vendors={vendors} accounts={accounts}
           lineChoices={lineChoices} expenses={expenses} nameOf={nameOf} isAdmin={isAdmin} run={run} seesBudget={seesBudget} room={room}
-          fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
+          headless={!mineOnly} fs={{ full: poFull.full, screenH: poFull.screenH, enter: () => { setFull(false); poFull.setFull(true); }, exit: () => poFull.setFull(false) }}
           reload={() => refreshing(load)} />
       )}
       </div>
       <div hidden={!mineOnly && part !== 'petty'} className="contents">
-      <PettyCash projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
+      <PettyCash headless={!mineOnly} projectId={projectId} companyId={project.company_id} level={level} me={me} floats={floats} expenses={expenses}
         people={people} budgetPeople={budgetPeople} nameOf={nameOf} isAdmin={isAdmin} run={run} reload={load}
         onEnterFull={() => { setFull(false); poFull.setFull(false); }}
         messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>} />
@@ -647,7 +652,7 @@ export function ProjectSpending() {
           Who gets paid is kept on the company's <Link to={`/companies/${project.company_id}/vendors`}>Vendors</Link> page.
         </p>
       )}
-    </div>
+    </Section>
   );
 }
 

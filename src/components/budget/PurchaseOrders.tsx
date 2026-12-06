@@ -60,7 +60,9 @@ export function expenseFromPo(po: PurchaseOrder): string | null {
  * Committed on the budget, until it's fully billed or closed. Like the expenses table, it
  * has a full screen of its own (no forms there: rows are added, changed and deleted in place).
  */
-export function PurchaseOrders({ projectId, companyId, companyName, projectName, level, me, pos, vendors, accounts, lineChoices, expenses, nameOf, isAdmin, run, seesBudget, fs, reload, room }: {
+export function PurchaseOrders({ projectId, companyId, companyName, projectName, level, me, pos, vendors, accounts, lineChoices, expenses, nameOf, isAdmin, run, seesBudget, fs, reload, room, headless = false }: {
+  /** No heading of its own (Spending's Expenses / POs / Petty cash switch names it). */
+  headless?: boolean;
   projectId: string; companyId: string; companyName: string; projectName: string; level: string | null; me: string | undefined; pos: PurchaseOrder[]; vendors: Vendor[]; accounts: ExpenseAccount[];
   lineChoices: Map<string, { key: string; label: string }[]>; expenses: Expense[]; nameOf: Map<string, string>; isAdmin: boolean; run: Run; seesBudget: boolean;
   fs: PoFullScreen;
@@ -142,7 +144,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
     const sum = (field: 'amount' | 'billed' | 'open') => (list: PoRow[]) => list.reduce((s, r) => s + (r.status === 'Cancelled' ? 0 : r[field]), 0);
     return {
       rowId: (r: PoRow) => r.id,
-      toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search purchase orders', groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: [
         ...(full && canAdd ? [{ label: isManager ? 'Add PO' : 'Request PO', title: 'Add a purchase order as a new row, then type its details in the table', className: 'budget-fs fs-add', html: `${PLUS_ICON}<span class="fs-add-label">${isManager ? 'Add PO' : 'Request PO'}</span>`, onClick: () => addRef.current() }] : []),
@@ -392,7 +394,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   const summary = pos.length ? `${pos.length} ${pos.length === 1 ? 'PO' : 'POs'}, ${money(committed)} committed${waiting ? `, ${waiting} waiting` : ''}` : undefined;
 
   return (
-    <Section id="project.spending.pos" title="Purchase orders" summary={summary} bodyClassName="flex flex-col gap-2">
+    <Section id="project.spending.pos" title="Purchase orders" summary={summary} headless={headless} bodyClassName="flex flex-col gap-2">
       <div className={full ? 'budget-full fixed inset-0 z-30 flex flex-col bg-bg' : 'contents'} role={full ? 'dialog' : undefined}
         aria-modal={full || undefined} aria-label={full ? 'Purchase orders, full screen' : undefined}>
         {full && (
@@ -407,7 +409,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         )}
         {canAdd && !full && (
           <div className="flex justify-end">
-            <button type="button" className="btn gap-2 sm:w-auto" data-pin onClick={startAdd}><Icon name="add" size={18} />{isManager ? 'New PO' : 'Request a PO'}</button>
+            <button type="button" className="btn gap-2 sm:w-auto" data-fab={isManager ? 'New PO' : 'Request a PO'} onClick={startAdd}><Icon name="add" size={18} />{isManager ? 'New PO' : 'Request a PO'}</button>
           </div>
         )}
         {!full && level === 'submitter' && <p className="hint">You see only the purchase orders you've requested. A budget manager approves them.</p>}

@@ -12,6 +12,7 @@ import { OpenLink } from '../OpenLink';
 import { PickManyMenu } from '../PickManyMenu';
 import { SearchSelect } from '../SearchSelect';
 import { Section, openSection } from '../Section';
+import { Segmented } from '../Segmented';
 import { TableHint } from '../TableHint';
 import { api, type Expense, type PettyCashFloat, type PettyCashFloatInput, type PettyCashMove, type PettyCashMoveInput } from '../../lib/api';
 import { EXPENSE_STATUSES, money, parseCell, parseMoney } from '../../lib/budgetMath';
@@ -43,7 +44,9 @@ export function receiptForFloat(f: PettyCashFloat, holder: string | null): strin
  * other. On hand is what the holder should still have: cash given, less cash returned,
  * less receipts. A float closes once nothing is on hand.
  */
-export function PettyCash({ projectId, companyId, level, me, floats, expenses, people, budgetPeople, nameOf, isAdmin, run, reload, onEnterFull, messages }: {
+export function PettyCash({ projectId, companyId, level, me, floats, expenses, people, budgetPeople, nameOf, isAdmin, run, reload, onEnterFull, messages, headless = false }: {
+  /** No heading of its own (Spending's Expenses / POs / Petty cash switch names it). */
+  headless?: boolean;
   projectId: string; companyId: string; level: string | null; me: string | undefined; floats: PettyCashFloat[]; expenses: Expense[];
   people: { id: string; name: string }[];
   /** Who has budget access (managers only know this): only they can hold a float. */
@@ -76,6 +79,8 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   // for them and starts typing what it's for in the new row.
   const [pickAt, setPickAt] = useState<DOMRect | null>(null);
   const gridRef = useRef<unknown>(null);
+  // Cards every visit (not remembered); Table is the switch.
+  const [view, setView] = useState<'cards' | 'table'>('cards');
   const fs = useTableFullScreen('mp-pettycash-full', {
     what: 'petty cash floats', section: 'project.spending.pettycash', refresh: reload,
     enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); onEnterFull?.(); },
@@ -100,7 +105,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
     });
     return {
       rowId: (r: FloatRow) => r.id,
-      toolbar: { quickFilter: true }, groupPanel: false, statusBar: false,
+      toolbar: { quickFilter: true }, searchPlaceholder: 'Search floats', groupPanel: false, statusBar: false,
       // Refresh and Full screen sit at the right of the table's toolbar.
       toolbarButtons: fs.toolbarButtons,
       // As with expenses and POs, the Details icon at the left opens a float's form.
@@ -211,6 +216,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
 
   const selected = floats.find((f) => f.id === selectedId) ?? null;
   const open = floats.filter((f) => f.status === 'open');
+  const cards = view === 'cards' && !fs.full;
   const onHand = floats.reduce((s, f) => s + Number(f.on_hand), 0);
   const summary = floats.length ? `${open.length} open, ${money(onHand)} on hand` : undefined;
   const mine = !isManager && level !== 'viewer';
@@ -219,20 +225,49 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   if (!floats.length && !isManager) return null;
 
   return (
-    <Section id="project.spending.pettycash" title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} bodyClassName="flex flex-col gap-2">
+    <Section id="project.spending.pettycash" title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} headless={headless} bodyClassName="flex flex-col gap-2">
       {isManager && (
         <div className="flex justify-end">
-          <button type="button" className="btn gap-2 sm:w-auto" data-pin onClick={startAdd}><Icon name="add" size={18} />Give a float</button>
+          <button type="button" className="btn gap-2 sm:w-auto" data-fab="Give a float" onClick={startAdd}><Icon name="add" size={18} />Give a float</button>
         </div>
       )}
       {isManager && <p className="hint">Only people with budget access can hold a float (Submitter is enough), so they can add their receipts. Give it under Who can see the budget on the Budget page.</p>}
       {mine && <p className="hint">Cash you hold for the production. Add each receipt as an expense on your float; a budget manager approves them.</p>}
-      {rows.length > 0 && (
+      {rows.length > 0 && !fs.full && (
+        <Segmented label="Show the floats as" value={view} onChange={setView} className="self-start"
+          options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
+      )}
+      {cards && rows.length > 0 && (
+        <div className="char-cards">
+          {floats.map((f) => {
+            const holder = holderName(f.holder_id);
+            const given = Number(f.given), spent = Number(f.spent);
+            const pct = given > 0 ? Math.min(100, Math.round((spent / given) * 100)) : 0;
+            const add = f.status === 'open' ? receiptForFloat(f, holder || null) : null;
+            return (
+              <article key={f.id} className={`card char-card float-card ${selectedId === f.id ? 'on' : ''}`}>
+                <button type="button" className="top text-left" onClick={() => openDetails(f.id)} title={`Open ${floatNumber(f)}'s cash and receipts`}>
+                  <span className="avatar-sm" aria-hidden="true">{(holder || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1"><b>{holder || 'No one'}</b><small>{floatNumber(f)} · {f.purpose}</small></span>
+                  <b className="float-on-hand">{money(Number(f.on_hand))}</b>
+                </button>
+                <span className={`used-cell ${pct >= 80 ? 'warn' : ''}`}><span className="track"><i style={{ width: `${pct}%` }} /></span></span>
+                <small className="text-muted">{money(spent)} spent of a {money(given)} float · {f.receipt_count ? `${f.receipt_count} receipt${f.receipt_count === 1 ? '' : 's'}` : 'no receipts yet'}{f.status === 'closed' ? ' · closed' : ''}</small>
+                <span className="flex flex-wrap gap-2">
+                  {add && <Link to={add} className="btn btn-tonal gap-2 !w-auto no-underline"><Icon name="add" size={18} />Add receipt</Link>}
+                  <button type="button" className="btn btn-secondary !w-auto" onClick={() => openDetails(f.id)}>Details</button>
+                </span>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {!cards && rows.length > 0 && (
         <TableHint more={isManager ? 'Tap Held by or Status to pick from its list; double-tap (or double-click) What it\'s for or Notes to type a change. On hand is cash given, less receipts (not counting rejected ones), less cash returned. A float closes only when nothing is on hand.' : 'On hand is cash given, less receipts (not counting rejected ones), less cash returned.'}>
           Tap the Details icon at the left of a float to see its cash and receipts{isManager ? ', top it up or close it' : ' and add a receipt'}.
         </TableHint>
       )}
-      <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
+      {!cards && <FullScreenTable fs={fs} title={mine ? 'My petty cash' : 'Petty cash'} summary={summary} messages={messages}>
         {(t) => (
           <div ref={tableBoxRef} onMouseDownCapture={onTableDown}
             onClick={(e) => { if ((e.target as HTMLElement).closest('[data-float-open]')) e.preventDefault(); }}>
@@ -241,7 +276,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
               height={t.height ?? gridHeight(165, rows.length + 1, 400)} on={{ cellValueChanged: saveCell }} />
           </div>
         )}
-      </FullScreenTable>
+      </FullScreenTable>}
       {pickAt && fs.full && (
         <PickManyMenu single rect={pickAt} choices={holders.map((p) => ({ id: p.id, name: p.name }))} selected={[]}
           done={(ids) => { setPickAt(null); if (ids?.[0]) void addInTable(ids[0]); }} />
