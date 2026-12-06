@@ -8,6 +8,7 @@ import { Icon } from '../../components/Icon';
 import { Menu, MenuDivider, MenuItem } from '../../components/Menu';
 import { TableHint } from '../../components/TableHint';
 import { EmptyStart } from '../../components/EmptyStart';
+import { Section } from '../../components/Section';
 import { StripLegend, stripColor } from '../../components/shoot/DayVisuals';
 
 const UNSCHEDULED = 'none';
@@ -98,10 +99,8 @@ export function ProjectStripboard() {
         onDragOver={overOn(dayId, index)} onDrop={dropOn(dayId, index)}>
         {!readOnly && <span className="grip" aria-hidden="true"><Icon name="drag_indicator" size={20} /></span>}
         <Link to={itemPath.scene(projectId, scene.id)} className="sc" title={`Open scene ${scene.number}`}>{scene.number}</Link>
-        <span className="ie">{ie}</span>
-        <span className="set">{(scene.set_name ?? '').replace(/^(INT|EXT|INT\/EXT|I\/E)\.?\s*/i, '')}{scene.synopsis && <small>{scene.synopsis}</small>}</span>
-        <span className="tod">{tod}</span>
-        <span className="cast" title="Cast numbers">{cast.join(', ')}</span>
+        <span className="set">{[/^(INT|EXT|I\/E)\b/i.test(scene.set_name ?? '') ? scene.set_name : [ie && `${ie}.`, scene.set_name].filter(Boolean).join(' '), tod.toUpperCase()].filter(Boolean).join(' · ')}{scene.synopsis && <small>{scene.synopsis}</small>}</span>
+        <span className="cast" title="Cast numbers">{cast.map((n) => <i key={n}>{n}</i>)}</span>
         <span className="pg">{pagesLabel(scene.pages_eighths)}</span>
         {!readOnly && (<span className="grid">
           <Menu label={`Move scene ${scene.number}`} button={<Icon name="more_vert" size={20} />} buttonClass="icon-btn !h-10 !w-10">
@@ -127,15 +126,15 @@ export function ProjectStripboard() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="flex-1 text-muted">{days.length} shoot {days.length === 1 ? 'day' : 'days'} · {pagesLabel(total) || 0} pages · {unscheduled.length} not scheduled</p>
+    <Section id="project.stripboard" title="Stripboard" bodyClassName="flex flex-col gap-4"
+      summary={`${days.length} shoot ${days.length === 1 ? 'day' : 'days'} · ${pagesLabel(total) || 0} pages · ${unscheduled.length} not scheduled · drag strips to reschedule`}
+      actions={<>
         <Link to={`/projects/${projectId}/shoot-days`} className="btn btn-tonal !w-auto no-underline"><Icon name="calendar_month" size={20} />Shoot days</Link>
         <button type="button" className="btn-link min-h-11 underline" title="Print the stripboard, or save it as a PDF" onClick={() => window.print()}>
           <span className="hidden sm:inline">Print or save as PDF</span><span className="sm:hidden">Print / PDF</span>
         </button>
         <button type="button" className="icon-btn" aria-label="Refresh" title="Refresh" onClick={() => refreshing(load)}><Icon name="refresh" /></button>
-      </div>
+      </>}>
       <StripLegend />
       {!readOnly && <TableHint more="The numbers on the right are the cast numbers. Tap a scene number to open the scene.">
         Drag a strip to move it, or tap its ⋮ to move it to another day.
@@ -156,10 +155,10 @@ export function ProjectStripboard() {
           return (
             <section key={d.id} className="board-day" aria-label={`Day ${d.day_number}`}>
               <Link to={itemPath.callSheet(projectId, d.id)} className="day-break">
-                <b>Day {d.day_number} of {d.total_days}</b><span>{shortDate(d.shoot_date)}</span>
-                {place && <span>{place.name}</span>}
-                <span className="ml-auto">{pagesLabel(pages) || 0} pages</span>
-                {d.crew_call && <span>Call {clockLabel(d.crew_call)}</span>}
+                <Icon name="movie" size={20} />
+                <b>Day {d.day_number} · {shortDate(d.shoot_date)}</b>
+                <span className="opacity-75 text-[13px]">{[place?.name, d.crew_call && `call ${clockLabel(d.crew_call)}`, `day ${d.day_number} of ${d.total_days}`].filter(Boolean).join(' · ')}</span>
+                <b className="ml-auto">{pagesLabel(pages) || 0} pages</b>
               </Link>
               {sceneItems.map((i, k) => strip(sceneById.get(i.scene_id!)!, i, d.id, k))}
               {!readOnly && dropZone(d.id, sceneItems.length)}
@@ -173,6 +172,6 @@ export function ProjectStripboard() {
           {!readOnly && dropZone(UNSCHEDULED, unscheduled.length)}
         </section>
       </div>
-    </div>
+    </Section>
   );
 }
