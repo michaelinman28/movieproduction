@@ -182,8 +182,8 @@ export function CallSheetPage() {
               ...(project.view !== 'crew' ? [{ value: 'mine' as const, label: 'My call' }] : []),
             ]} />
           <nav className="flex gap-4 text-sm" aria-label="Other days">
-            {days.prev ? <Link to={itemPath.callSheet(projectId, days.prev.id)} className="inline-flex min-h-11 items-center gap-1"><Icon name="chevron_left" size={18} />Day {days.prev.day_number}</Link> : null}
-            {days.next ? <Link to={itemPath.callSheet(projectId, days.next.id)} className="inline-flex min-h-11 items-center gap-1">Day {days.next.day_number}<Icon name="chevron_right" size={18} /></Link> : null}
+            {days.prev ? <Link to={itemPath.callSheet(projectId, days.prev.id)} className="inline-flex min-h-11 items-center gap-1"><Icon name="chevron_left" size={18} />Day {days.prev.day_number}</Link> : <span className="inline-flex min-h-11 items-center gap-1 text-muted"><Icon name="chevron_left" size={18} />Previous day</span>}
+            {days.next ? <Link to={itemPath.callSheet(projectId, days.next.id)} className="inline-flex min-h-11 items-center gap-1">Day {days.next.day_number}<Icon name="chevron_right" size={18} /></Link> : <span className="inline-flex min-h-11 items-center gap-1 text-muted">Next day<Icon name="chevron_right" size={18} /></span>}
           </nav>
         </div>, head.actionsSlot)}
       {mode === 'full' && (
@@ -191,8 +191,8 @@ export function CallSheetPage() {
           <button type="button" className="btn gap-2 !w-auto" onClick={openSend}><Icon name="send" size={18} />{day.version ? 'Send update' : 'Send'}</button>
           {day.share_token
             ? <button type="button" className="btn btn-tonal gap-2 !w-auto" onClick={() => copyShared(day.share_token!)}><Icon name="link" size={18} />Copy share link</button>
-            : <button type="button" className="btn btn-tonal gap-2 !w-auto" onClick={openSend} title="Turn on the shared link under Send and share">Share link</button>}
-          <PrintButtons layout={project.call_sheet_layout} className="btn btn-secondary gap-2 !w-auto" short />
+            : <button type="button" className="btn btn-tonal gap-2 !w-auto" onClick={openSend} title="Turn on the shared link under Send and share"><Icon name="link" size={18} />Shared link</button>}
+          <PrintButtons layout={project.call_sheet_layout} className="btn-link min-h-11 underline" />
           <Link to={itemPath.shootDayPage(projectId, day.id)} className="btn-link min-h-11 underline" title="Change this day's details, schedule and calls">Edit day ›</Link>
           {shareNote && <span className="hint">{shareNote}</span>}
         </div>
