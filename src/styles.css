@@ -865,7 +865,7 @@
   border: 1px solid var(--color-field-line); border-radius: 0.375rem; background: var(--color-surface); color: var(--color-fg);
 }
 .journal-editor:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-.journal-editor p.is-editor-empty:first-child::before { content: 'Write your entry. Type @ to mention a scene, shoot day, person…'; color: var(--color-muted); float: left; height: 0; pointer-events: none; }
+.journal-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--color-muted); float: left; height: 0; pointer-events: none; }
 .rt-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; min-width: 2.5rem; padding: 0 0.6rem;
   border: 1px solid var(--color-field-line); border-radius: 0.375rem; background: var(--color-surface); color: var(--color-fg); font-size: 0.875rem; cursor: pointer;
@@ -1015,6 +1015,7 @@ a.mention:hover { text-decoration: underline; }
 @media (max-width: 37.49rem) { .script-breakdown { bottom: 5.5rem; } }
 .journal-compose { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; margin-bottom: 12px; }
 .journal-compose .rich-text { min-height: 5rem; }
+.journal-editor-compact { min-height: 5.5rem; }
 /* Breakdown sheets on screen: a band in the scene's strip colour, then a box per department. */
 .bdv { border: 1px solid var(--color-line); border-radius: 16px; overflow: hidden; background: var(--color-surface); }
 .bdv-top { display: flex; flex-wrap: wrap; gap: 12px 28px; padding: 14px 20px; color: #1b1c18; }

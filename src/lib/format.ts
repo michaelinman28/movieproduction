@@ -315,3 +315,18 @@ export const SHOOT_ITEM_KINDS: { value: 'scene' | 'meal' | 'move' | 'note'; labe
   { value: 'move', label: 'Company move' },
   { value: 'note', label: 'Note' },
 ];
+
+/**
+ * When a post was written, the way a feed says it: 'Today, 9:12 AM', 'Yesterday, 6:40 PM',
+ * 'Thu, Dec 3, 9:12 AM'. `day` (a YYYY-MM-DD the post is about) wins when it isn't the day it was written.
+ */
+export function postedWhen(createdAt: string, day?: string) {
+  const at = new Date(createdAt);
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (day && day !== ymd(at)) return shortDate(day);
+  const now = new Date();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const date = ymd(at) === ymd(now) ? 'Today' : ymd(at) === ymd(yesterday) ? 'Yesterday' : shortDate(ymd(at));
+  return `${date}, ${time}`;
+}

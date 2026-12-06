@@ -1,7 +1,7 @@
 // Builds src/lib/iconPaths.ts from Material Symbols (Rounded, weight 400) SVGs.
 // Only the icons listed here are bundled. Add a name, then run: node tools/icons.mjs
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-const NAMES = `account_balance_wallet add add_a_photo add_business add_card add_location_alt add_task alarm alternate_email arrow_back arrow_drop_down
+const NAMES = `account_balance_wallet add group add_a_photo add_business add_card add_location_alt add_task alarm alternate_email arrow_back arrow_drop_down
 arrow_forward arrow_outward assignment attach_file auto_awesome auto_stories badge bar_chart bedtime block business calendar_month call category check
 check_circle checklist chevron_left chevron_right child_care close compare compare_arrows content_copy dark_mode delete delete_sweep description done_all
 drag_indicator grid_view view_agenda edit edit_calendar edit_note error event expand_less expand_more filter_alt flag forward_to_inbox fullscreen fullscreen_exit groups help history
