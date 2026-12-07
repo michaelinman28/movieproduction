@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => ({
     __DEPLOY_CONTEXT__: JSON.stringify(process.env.CONTEXT ?? ''),
     __REVIEW_ID__: JSON.stringify(process.env.REVIEW_ID ?? ''),
     __APP_VERSION__: JSON.stringify(appVersion()),
+    // The commit a Deploy Preview was built from, so each new push to the PR shows as a new build.
+    __BUILD_REF__: JSON.stringify((process.env.COMMIT_REF ?? '').slice(0, 7)),
   },
   // Two pages: the app, and the API's Swagger UI at /api-docs/ (see api-docs/index.html).
   build: {
