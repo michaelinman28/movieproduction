@@ -1,4 +1,6 @@
 import { FormTitle } from './FormTitle';
+import { usePageAdds } from '../lib/pageAdds';
+import { goToAddForm } from './shell/PageFab';
 import { useMemo, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridHeight } from './LatticeGrid';
 import { ItemHistory } from './ItemHistory';
@@ -22,6 +24,7 @@ const plural = (n: number) => `${n} project${n === 1 ? '' : 's'}`;
 export function ProjectTypes({ companyId, types, reload }: { companyId: string; types: ProjectType[]; reload: () => Promise<void> }) {
   const [newName, setNewName] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  usePageAdds([{ key: 'project-type', label: 'New project type', menuLabel: 'Project type', sub: 'Such as Documentary', icon: 'label', order: 60, go: () => goToAddForm('company.projectTypes', 'new-project-type') }]);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export function ProjectTypes({ companyId, types, reload }: { companyId: string; 
       <TableHint className="" more="Drag the handle on the left to change the order people see when they pick a type. Deleting a type leaves its projects with no type.">
         The types you pick from for each project. Double-tap (or double-click) a name to rename it, or select it to edit it below.
       </TableHint>
-      <form className="form-row" onSubmit={add}>
+      <form id="new-project-type" className="form-row" onSubmit={add}>
         <input className="field" placeholder="New type, e.g. Documentary" aria-label="New project type" value={newName} maxLength={60} required
           onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" className="btn btn-secondary" data-pin>Add type</button>

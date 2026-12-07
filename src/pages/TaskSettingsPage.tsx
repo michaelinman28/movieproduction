@@ -12,6 +12,8 @@ import { errorText } from '../lib/format';
 import { CardsOrTable } from '../components/budget/MoneyCards';
 import { Icon } from '../components/Icon';
 import { useDragOrder } from '../lib/dragOrder';
+import { usePageAdds } from '../lib/pageAdds';
+import { goToAddForm } from '../components/shell/PageFab';
 
 interface LabelRow { id: string; name: string; tasks: number; entries?: number }
 
@@ -178,6 +180,12 @@ export function TaskSettingsPage() {
     if (window.confirm(msg) && await run(() => api.deleteTaskTag(t.id), `Deleted the ${t.name} tag.`)) setSelTag(null);
   }
 
+  // The floating Add asks which: a category (admins) or a tag (anyone).
+  usePageAdds(!loaded || !company ? [] : [
+    ...(isAdmin ? [{ key: 'category', label: 'New category', menuLabel: 'Category', sub: 'The one kind each task is, such as Locations', icon: 'category' as const, go: () => goToAddForm('settings.categories', 'new-task-category') }] : []),
+    { key: 'tag', label: 'New tag', menuLabel: 'Tag', sub: 'A label a task can have any number of, such as night shoot', icon: 'label', go: () => goToAddForm('settings.tags', 'new-task-tag') },
+  ]);
+
   if (!loaded) return <p className="text-muted">Loading…</p>;
   if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
@@ -214,7 +222,7 @@ export function TaskSettingsPage() {
               selectionChanged: (rows: LabelRow[]) => setSelCat(rows[0]?.id ?? null),
             }} />}
           {isAdmin && (
-            <form className="form-row" onSubmit={addCategory}>
+            <form id="new-task-category" className="form-row" onSubmit={addCategory}>
               <input className="field" placeholder="New category, e.g. Stunts" value={newCategory} maxLength={60}
                 onChange={(e) => setNewCategory(e.target.value)} required />
               <button type="submit" className="btn" data-pin>Add category</button>
@@ -248,7 +256,7 @@ export function TaskSettingsPage() {
                 run(() => api.updateTaskTag(e.data.id, String(e.newValue ?? '').trim())),
               selectionChanged: (rows: LabelRow[]) => setSelTag(rows[0]?.id ?? null),
             }} />}
-          <form className="form-row" onSubmit={addTag}>
+          <form id="new-task-tag" className="form-row" onSubmit={addTag}>
             <input className="field" placeholder="New tag, e.g. night shoot" value={newTag} maxLength={40}
               onChange={(e) => setNewTag(e.target.value)} required />
             <button type="submit" className="btn btn-secondary" data-pin>Add tag</button>

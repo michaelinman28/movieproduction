@@ -1,7 +1,9 @@
 import { FormTitle } from '../components/FormTitle';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableHint } from '../components/TableHint';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { usePageAdds } from '../lib/pageAdds';
+import { goToAddForm } from '../components/shell/PageFab';
 import { LatticeGrid, gridDropdown, gridEsc, gridLink, gridHeight, gridPersonHtml } from '../components/LatticeGrid';
 import { Section } from '../components/Section';
 import { ItemHistory } from '../components/ItemHistory';
@@ -300,6 +302,21 @@ export function CompanyPage() {
 
   const selected = members.find((m) => m.user_id === selectedId) ?? null;
 
+  // The floating Add asks what to add: a project, a person, or (ProjectTypes adds it) a project type.
+  const startProject = () => { setNewProjectOpen(true); goToAddForm(null, 'new-project-form'); };
+  usePageAdds(loaded && isAdmin ? [
+    { key: 'project', label: 'New project', menuLabel: 'Project', icon: 'movie', order: 10, go: startProject },
+    { key: 'person', label: 'Add person', menuLabel: 'Person', sub: 'By email, with or without a login', icon: 'person_add', order: 20, go: () => { if (!confirmDiscard()) return; peopleFs.setFull(false); setAddOpen(true); goToAddForm(null, 'new-person-form'); } },
+  ] : []);
+  // Home's floating Add (New project) opens this page with ?new=project.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (!loaded || !isAdmin || params.get('new') !== 'project') return;
+    const next = new URLSearchParams(params); next.delete('new');
+    setParams(next, { replace: true, state: window.history.state?.usr });
+    startProject();
+  }, [loaded, isAdmin, params]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!loaded) return <p className="text-muted">Loading…</p>;
   if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
@@ -346,7 +363,6 @@ export function CompanyPage() {
           {isAdmin && (
             <div className="flex shrink-0 flex-wrap gap-2">
               <button className="btn btn-tonal gap-2 !w-auto" onClick={startEdit}><Icon name="edit" size={18} />Edit company</button>
-              <button className="btn gap-2 !w-auto" onClick={() => { setNewProjectOpen(true); window.setTimeout(() => document.getElementById('new-project-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); }}><Icon name="add" size={18} />New project</button>
             </div>
           )}
         </header>
@@ -361,7 +377,7 @@ export function CompanyPage() {
         </div>
       )}
       {isAdmin && (newProjectOpen || !projects.length) && (
-        <form className="card flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={createProject}>
+        <form id="new-project-form" className="card flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={createProject}>
           <label className="label min-w-0 flex-1">New project
             <input id="new-project-name" className="field" placeholder="Project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} required />
           </label>
@@ -373,7 +389,8 @@ export function CompanyPage() {
 
       <div className="flex flex-col gap-2" data-pin-scope aria-label="People">
         {isAdmin && addOpen && (
-          <form className="card form-row" onSubmit={addPerson}>
+          <form id="new-person-form" className="card grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-x-4" onSubmit={addPerson}>
+            <div className="md:col-span-2"><FormTitle onClose={() => setAddOpen(false)}>Add person</FormTitle></div>
             <label className="label">Email
               <input className="field" type="email" value={newPerson.email}
                 onChange={(e) => setNewPerson({ ...newPerson, email: e.target.value })} required />
@@ -390,13 +407,15 @@ export function CompanyPage() {
               <input className="field" value={newPerson.title}
                 onChange={(e) => setNewPerson({ ...newPerson, title: e.target.value })} />
             </label>
-            <label className="check-field">
+            <label className="check-field md:col-span-2 sm:self-start">
               <input type="checkbox" checked={newPerson.admin}
                 onChange={(e) => setNewPerson({ ...newPerson, admin: e.target.checked })} />
               Make admin
             </label>
-            <button type="submit" className="btn" data-pin>Add person</button>
-            <button type="button" className="btn btn-secondary" onClick={() => setAddOpen(false)}>Cancel</button>
+            <div className="flex flex-col gap-2 sm:flex-row md:col-span-2">
+              <button type="submit" className="btn sm:w-auto" data-pin>Add person</button>
+              <button type="button" className="btn btn-secondary sm:w-auto" onClick={() => setAddOpen(false)}>Cancel</button>
+            </div>
           </form>
         )}
         {isAdmin && addOpen && <p className="hint">Add someone by email. If they haven't signed up yet, add their name too: they're added now, you can give them tasks, and they join automatically when they sign up with that email. Their form has an invite you can send.</p>}
@@ -407,7 +426,6 @@ export function CompanyPage() {
               Select a person to see their details{isAdmin ? ' and change their roles' : ''}.
             </TableHint>
           )}
-          {isAdmin && !addOpen && <button type="button" className="btn btn-tonal gap-2 sm:w-auto sm:shrink-0" data-pin data-fab="Add person" onClick={() => setAddOpen(true)}><Icon name="person_add" size={18} />Add person</button>}
         </div>
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">

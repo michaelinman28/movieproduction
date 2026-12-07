@@ -1626,3 +1626,9 @@ li.ov-row { cursor: default; }
 .char-card .stats > span:has(> svg) { display: inline-flex; align-items: center; gap: 4px; }
 /* A filter chip's colour (an element category's highlight colour). */
 .chip .chip-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; }
+
+/* The small add form the floating Add button just brought into view (goToAddForm in PageFab.tsx). */
+@keyframes fab-flash { from { box-shadow: 0 0 0 3px var(--color-primary); } to { box-shadow: 0 0 0 3px transparent; } }
+.fab-flash { animation: fab-flash 1.6s ease-out; border-radius: 12px; }
+/* Room at the bottom of a page with a floating Add, so it can scroll clear of the button. */
+body.has-fab main { padding-bottom: 88px; }

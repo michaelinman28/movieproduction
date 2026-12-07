@@ -9,7 +9,7 @@ The **Journal** is a free log for the production: what happened on a day, worrie
 
 ## Write an entry
 
-1. Open **Journal** in the project's menu. **New entry** is at the top of the page.
+1. Open **Journal** in the project's menu. **New entry** is at the top of the page; further down, the floating **New entry** button brings you back to it.
 2. Tap the box and write what happened. While you write, buttons under the text give you **B** (bold), **I** (italic), **U** (underline), **Heading**, **• List**, **1. List**, **Quote**, **Link** and **@ Mention**, and a **Title (optional)** box appears.
 3. Pick who sees it: **Public** (everyone on the project), **Private** (only you), or **Share with…**.
 4. Tap **Post**. It's dated today and shows at the top of the feed.

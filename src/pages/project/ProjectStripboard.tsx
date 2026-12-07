@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { usePageAdds } from '../../lib/pageAdds';
 import { api, refreshing, type Character, type Scene, type ShootDay, type ShootDayItem } from '../../lib/api';
 import { clockLabel, errorText, pagesLabel, shortDate, SCENE_INT_EXT, SCENE_TIMES } from '../../lib/format';
 import { itemPath } from '../../lib/links';
@@ -22,6 +23,9 @@ const UNSCHEDULED = 'none';
 export function ProjectStripboard() {
   const { projectId, project, locations } = useProject();
   const readOnly = project.view === 'cast';
+  const navigate = useNavigate();
+  // A new day opens its blank form on the Shoot days page; its strips are then dragged in here.
+  usePageAdds(readOnly ? [] : [{ key: 'shoot-day', label: 'New shoot day', icon: 'calendar_month', go: () => navigate(`/projects/${projectId}/shoot-days?add=1`) }]);
   const [days, setDays] = useState<ShootDay[] | null>(null);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [items, setItems] = useState<ShootDayItem[]>([]);

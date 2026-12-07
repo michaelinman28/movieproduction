@@ -9,8 +9,8 @@ A project is one film, short or series. Each has its own team, tasks, scenes, lo
 
 ## Create a project
 
-1. On the company page, under **Projects**, type the name in **New project name**.
-2. Tap **Create project**.
+1. On the company page (or on **Your projects**), tap the floating **New…** button at the bottom right, then **Project**.
+2. Type the name in **New project** and tap **Create project**.
 3. The project opens with **Edit project**. Fill in what you know and tap **Save**.
 
 Only company admins create projects.

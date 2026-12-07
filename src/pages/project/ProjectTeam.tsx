@@ -1,4 +1,6 @@
 import { Avatar } from '../../components/Avatar';
+import { usePageAdds } from '../../lib/pageAdds';
+import { goToAddForm } from '../../components/shell/PageFab';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { FormClose } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
@@ -569,6 +571,7 @@ function TeamPanel({ projectId, companyId, companyName, projectName, member, rol
 function NoteTypes({ companyId, types, reload, open = false }: { companyId: string; types: TeamNoteType[]; reload: () => Promise<void>; open?: boolean }) {
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  usePageAdds([{ key: 'note-type', label: 'New note type', menuLabel: 'Team note type', sub: 'A kind of note about people, such as Pets', icon: 'sticky_note_2', order: 60, go: () => goToAddForm('project.team.noteTypes', 'new-note-type') }]);
   const [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -619,7 +622,7 @@ function NoteTypes({ companyId, types, reload, open = false }: { companyId: stri
         ))}
         {!types.length && <li className="hint">No note types yet.</li>}
       </ul>
-      <form className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={add}>
+      <form id="new-note-type" className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={add}>
         <label className="label min-w-0 flex-1">New note type
           <input className="field" placeholder="e.g. Pets" value={newName} maxLength={40} onChange={(e) => setNewName(e.target.value)} />
         </label>

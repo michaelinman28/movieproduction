@@ -27,6 +27,8 @@ import {
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
 import { useProject } from './ProjectLayout';
+import { usePageAdds } from '../../lib/pageAdds';
+import { goToAddForm } from '../../components/shell/PageFab';
 
 // The editor is big, so it loads only when someone opens their own entry.
 const JournalEditor = lazy(() => import('../../components/JournalEditor').then((m) => ({ default: m.JournalEditor })));
@@ -315,6 +317,8 @@ export function ProjectJournal() {
   }, [startKey, loaded, mentionables]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = entries.find((x) => x.id === selectedId) ?? null;
+  // The floating Add brings the New entry box (at the top of the feed) into view, ready to type.
+  usePageAdds(loaded ? [{ key: 'journal-entry', label: 'New entry', icon: 'edit_note', go: () => goToAddForm(null, 'journal-compose') }] : []);
 
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
@@ -327,7 +331,7 @@ export function ProjectJournal() {
             options={[{ value: 'feed', label: 'Feed', icon: 'view_agenda' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
         ) : undefined}>
         {/* Write an entry straight into the feed: who sees it is picked here; Share with… opens it to pick the people. */}
-        <form className="card journal-compose" onSubmit={post} onFocus={() => setComposing(true)}>
+        <form id="journal-compose" className="card journal-compose" onSubmit={post} onFocus={() => setComposing(true)}>
           <span className="label" id="journal-new-label">New entry</span>
           <Suspense fallback={<textarea className="field" readOnly rows={3} aria-labelledby="journal-new-label" />}>
             <JournalEditor key={composeKey} value={newBody} onChange={setNewBody} mentionables={mentionables} compact control={composer}
