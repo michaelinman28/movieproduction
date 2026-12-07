@@ -6,18 +6,20 @@ import { Icon } from './Icon';
  * with the table (`useCardSearch` + LatticeGrid `searchKey`), so switching views keeps it.
  * While searching it says how many match; with none it says so, with a way to clear it.
  */
-export function CardSearch({ text, onChange, shown, total, what, placeholder = 'Search' }: {
+export function CardSearch({ text, onChange, shown, total, what, placeholder = 'Search', className = '' }: {
   text: string; onChange: (t: string) => void; shown: number;
   /** How many there are in all; -1 when the server searches and only the matches' count is known. */
   total: number;
   /** Plural, for the messages: 'characters'. */
   what: string;
   placeholder?: string;
+  /** Extra classes, e.g. a margin where its parent spaces things differently. */
+  className?: string;
 }) {
   const searching = !!text.trim();
   return (
     <>
-      <div className="card-search" role="search">
+      <div className={`card-search ${className}`} role="search">
         <div className="card-search-box">
           <Icon name="search" size={20} className="card-search-icon" />
           <input type="text" className="card-search-input" value={text} placeholder={placeholder} aria-label={`Search the ${what}`}

@@ -1416,6 +1416,14 @@ a.mention:hover { text-decoration: underline; }
 .card-search-clear { position: absolute; right: 2px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--color-muted); cursor: pointer; }
 .card-search-clear:hover, .card-search-clear:focus-visible { background: var(--color-accent-soft); color: var(--color-fg); }
 .card-search-count { flex: none; font-size: 0.875rem; color: var(--color-muted); }
+/* Always 16px from what's above and below it, whatever its parent's spacing: a flex column with
+   gap-2 (8px) or gap-6 (24px), or a section body whose items sit in a display: contents box. */
+.gap-2 > .card-search, .gap-2 > .card-search-none, .gap-2 > .contents > .card-search, .gap-2 > .contents > .card-search-none { margin-block: 8px; }
+.gap-3 > .card-search, .gap-3 > .card-search-none { margin-block: 4px; }
+.gap-3 > .card-search:first-child { margin-top: 0; }
+.gap-6 > .card-search, .gap-6 > .card-search-none { margin-block: -8px; }
+.section-body > .contents > * + * { margin-top: 16px; }
+.section-body > .contents > :is([data-fab], [hidden], .sr-only) + * { margin-top: 0; }
 @media (pointer: coarse) { .card-search-input { height: 44px; font-size: 16px; } .card-search-clear { width: 40px; height: 40px; } }
 @media (max-width: 639px) { .card-search-box { max-width: none; } }
 

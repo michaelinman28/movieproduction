@@ -417,7 +417,7 @@ export function CompanyPage() {
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
           {peopleView === 'cards' && !peopleFs.full && peopleRows.length > 0 && (
-            <CardSearch text={peopleSearch.text} onChange={peopleSearch.setText} shown={peopleSearch.shown.length} total={peopleRows.length} what="people" placeholder="Search people" />
+            <CardSearch text={peopleSearch.text} onChange={peopleSearch.setText} shown={peopleSearch.shown.length} total={peopleRows.length} what="people" placeholder="Search people" className="mt-2" />
           )}
           {peopleView === 'cards' && !peopleFs.full && peopleSearch.shown.length > 0 && (
             <div className="char-cards">

@@ -562,7 +562,7 @@ export function ProjectSpending() {
     ...(floats.length ? [`${floats.length} petty cash float${floats.length === 1 ? '' : 's'}`] : []),
   ].join(' · ');
   const uncodedNote = uncoded > 0 && !mineOnly && (
-    <p className={`hint ${full ? '' : 'mb-2'}`}>
+    <p className="hint">
       {uncoded === 1 ? '1 expense needs an account' : `${uncoded} expenses need an account`}, so {uncoded === 1 ? 'it isn\'t' : 'they aren\'t'} in any Actual on the budget yet.{' '}
       <button type="button" className="btn-link text-sm" onClick={showUncoded}>Show {uncoded === 1 ? 'it' : 'them'}</button>
     </p>
@@ -590,14 +590,14 @@ export function ProjectSpending() {
           </div>
         )}
         {canAdd && !full && (
-          <div className="mb-2 flex justify-end">
+          <div className="flex justify-end">
             <button type="button" className="btn gap-2 sm:w-auto" data-pin data-fab="New expense" onClick={startAdd}><Icon name="add" size={18} />New expense</button>
           </div>
         )}
         {!full && error && <p className="error">{error}</p>}
         {!full && notice && <p className="notice">{notice}</p>}
         {!full && uncodedNote}
-        {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
+        {!full && mineOnly && <p className="hint">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
         {!full && !rows.length && (
           <EmptyStart title={mineOnly ? "You haven't added any expenses" : 'No expenses yet'} help="project/spending" helpLabel="How spending works">
             {canAdd ? <>
