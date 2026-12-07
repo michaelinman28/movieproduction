@@ -233,7 +233,7 @@ export function ProjectScript({ setup = false }: { setup?: boolean } = {}) {
                 ? 'Import the script to build this project\'s scenes from its scene headings and its characters from the names above dialogue. You can then read it here, with each scene\'s breakdown beside it.'
                 : 'There\'s no script yet. A company admin imports it.'}
             </p>
-            {isAdmin && <button type="button" className="btn sm:self-start" data-pin onClick={() => setStarting(true)}>Import script</button>}
+            {isAdmin && <button type="button" className="btn sm:self-start" data-fab="Import script" data-fab-icon="upload_file" onClick={() => setStarting(true)}>Import script</button>}
             <p className="hint m-0"><a href={helpUrl('project/script')} target="_blank" rel="noopener">How script import works</a></p>
           </div>
         </Section>
@@ -242,7 +242,7 @@ export function ProjectScript({ setup = false }: { setup?: boolean } = {}) {
         <Section id="project.script" title="Script" summary={`${project.name} · ${current.page_count ?? '?'} pages${revisedCount ? ` · ${revisedCount} revised ${revisedCount === 1 ? 'line' : 'lines'}` : ''}${big ? ' · highlight words to tag them' : ''}`}
           bodyClassName="flex flex-col gap-3"
           actions={<>
-            {isAdmin && !importing && <button type="button" className="btn btn-tonal !w-auto" onClick={() => setStarting(true)}><Icon name="upload_file" size={20} />Import new draft</button>}
+            {isAdmin && !importing && <button type="button" className="btn btn-tonal !w-auto" data-fab="Import new draft" data-fab-icon="upload_file" onClick={() => setStarting(true)}><Icon name="upload_file" size={20} />Import new draft</button>}
             <Link to={`/projects/${projectId}/breakdown`} className="btn btn-secondary !w-auto no-underline"><Icon name="description" size={20} />Breakdown sheets</Link>
             {isAdmin && <Link to={`/projects/${projectId}/script/setup`} className="btn btn-secondary !w-auto no-underline" title="Drafts, revision colours and deleting the script"><Icon name="tune" size={20} />Setup</Link>}
             <button type="button" className="icon-btn" onClick={() => refreshing(load)} title="Refresh: load the latest script, highlights and notes" aria-label="Refresh"><Icon name="refresh" size={22} /></button>

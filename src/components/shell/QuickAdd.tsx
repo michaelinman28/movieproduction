@@ -31,6 +31,8 @@ export function QuickAdd({ variant }: { variant: 'rail' | 'fab' }) {
   const base = pathname.match(/^\/projects\/[^/]+/)?.[0];
   useEffect(() => { setOpen(false); }, [pathname]);
   if (!base || !nav) return null;
+  // Notes and Activity only gather what's written elsewhere: nothing is added there, so no +.
+  if (/^\/projects\/[^/]+\/(notes|activity)(\/|$)/.test(pathname)) return null;
   // Only what this person can reach (Spending only with budget access, and so on).
   const reachable = new Set(nav.hubs.flatMap((h) => h.pages.map((p) => p.to)));
   const adds = ADDS.filter((a) => reachable.has(`${base}/${a.page}`));

@@ -1,4 +1,6 @@
 import { FormTitle } from '../FormTitle';
+import { usePageAdds } from '../../lib/pageAdds';
+import { goToAddForm } from '../shell/PageFab';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../LatticeGrid';
 import { ItemHistory } from '../ItemHistory';
@@ -40,6 +42,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
   const [name, setName] = useState('');
   useEffect(() => { if (!section && sections[0]) setSection(sections[0].id); }, [sections, section]);
   const categories = data.accounts.filter((a) => !a.parent_id).length;
+  usePageAdds(canEdit ? [{ key: 'budget-category', label: 'New category', menuLabel: 'Category', sub: 'Such as Camera, under a top sheet section', icon: 'category', go: () => goToAddForm('budget.categories', 'new-budget-category') }] : []);
   if (!canEdit) return null;
 
   async function add(e: FormEvent) {
@@ -62,7 +65,7 @@ export function BudgetCategories({ onAdded, ...ctx }: BudgetCtx & { onAdded: (id
       <TableHint more="Every version of the budget shares its categories and accounts. Rename, renumber or move a category in Budget detail; add its accounts from the + by its name there.">
         A new category, such as Camera, under one of the top sheet's sections.
       </TableHint>
-      <form className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={add}>
+      <form id="new-budget-category" className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,7rem)_minmax(0,2fr)_auto] md:items-end" onSubmit={add}>
         <label className="label">Section
           <select className="field" value={section} onChange={(e) => setSection(e.target.value)}>
             {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -88,6 +91,7 @@ interface GlobalRow { id: string; name: string; source: string; value: number; u
 /** Named numbers (Shoot weeks, Prep weeks…) that lines use in place of an amount. */
 export function BudgetGlobals(ctx: BudgetCtx) {
   const { detail, data, linesEditable, run, isAdmin, companyId } = ctx;
+  usePageAdds(linesEditable ? [{ key: 'budget-global', label: 'New global', menuLabel: 'Global', sub: 'A number many lines share, such as Shoot weeks', icon: 'tune', go: () => goToAddForm('budget.globals', 'new-budget-global') }] : []);
   const sel = useSelect();
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
@@ -130,7 +134,7 @@ export function BudgetGlobals(ctx: BudgetCtx) {
         Numbers many lines share, such as Shoot weeks. Double-tap (or double-click) a cell to change it.
       </TableHint>
       {linesEditable && (
-        <form className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
+        <form id="new-budget-global" className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
           <label className="label">New global
             <input className="field" value={name} maxLength={60} required placeholder="e.g. Shoot weeks" onChange={(e) => setName(e.target.value)} />
           </label>
@@ -216,6 +220,7 @@ interface MarkupRow { id: string; name: string; percent: number; on: string; amo
 /** Percent lines under the subtotal: contingency, production fee, insurance… */
 export function BudgetMarkups(ctx: BudgetCtx) {
   const { detail, data, totals, linesEditable, run, fmt, isAdmin, companyId } = ctx;
+  usePageAdds(linesEditable ? [{ key: 'budget-markup', label: 'New markup', menuLabel: 'Markup', sub: 'Contingency, fees or insurance on top', icon: 'request_quote', go: () => goToAddForm('budget.markups', 'new-budget-markup') }] : []);
   const sel = useSelect();
   const [name, setName] = useState('');
   const [percent, setPercent] = useState('');
@@ -270,7 +275,7 @@ export function BudgetMarkups(ctx: BudgetCtx) {
         Contingency, fees and insurance added on top. Tap Percent of to pick sections.
       </TableHint>
       {linesEditable && (
-        <form className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
+        <form id="new-budget-markup" className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={add}>
           <label className="label">New markup
             <input className="field" value={name} maxLength={60} required placeholder="e.g. Contingency" onChange={(e) => setName(e.target.value)} />
           </label>
@@ -357,6 +362,7 @@ interface SectionRow { id: string; name: string; categories: number; estimate: n
 /** The top sheet's groups (Above the line, Production…), shared by every version. */
 export function BudgetSections(ctx: BudgetCtx) {
   const { data, totals, canEdit, run, fmt, projectId, isAdmin, companyId } = ctx;
+  usePageAdds(canEdit ? [{ key: 'budget-section', label: 'New section', menuLabel: 'Section', sub: 'A top sheet group, such as Above the line', icon: 'table_rows', go: () => goToAddForm('budget.sections', 'new-budget-section') }] : []);
   const sel = useSelect();
   const [name, setName] = useState('');
   const sections = useMemo(() => [...data.sections].sort(byOrder), [data.sections]);
@@ -409,7 +415,7 @@ export function BudgetSections(ctx: BudgetCtx) {
         The groups on the top sheet, such as Above the line and Post production.
       </TableHint>
       {canEdit && (
-        <form className="form-row" onSubmit={add}>
+        <form id="new-budget-section" className="form-row" onSubmit={add}>
           <input className="field" placeholder="New section, e.g. Marketing" aria-label="New section" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
           <button type="submit" className="btn btn-secondary" data-pin>Add section</button>
         </form>
@@ -530,7 +536,7 @@ export function BudgetAlerts(ctx: BudgetCtx) {
         (in the baseline version), once for each level; it goes away if the account drops back below. In Budget and the cost report, accounts at the
         warning level show amber, and over red.
       </p>
-      <form className="card grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-x-4" data-pin-scope data-form-for="budget-alerts" data-form-label="Budget alerts" onSubmit={save}>
+      <form className="card grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-x-4" data-pin-scope data-form-for="budget-alerts" data-fab-stays data-form-label="Budget alerts" onSubmit={save}>
         <label className="label">Warn at (% of budget)
           <input className="field" inputMode="numeric" value={draft.warn} disabled={!canEdit} placeholder="No warning"
             onChange={(e) => setDraft({ ...draft, warn: e.target.value.replace(/[^\d]/g, '') })} />

@@ -326,7 +326,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
   if (embedded) {
     return (
       <Section id="team.setup.roles" title="Roles" summary={subline} bodyClassName="flex flex-col gap-6"
-        actions={isAdmin ? <button type="button" className="btn gap-2 !w-auto" onClick={() => startAdd('')}><Icon name="add" size={18} />New role</button> : undefined}>
+        actions={isAdmin ? <button type="button" className="btn gap-2 !w-auto" data-fab="New role" data-fab-menu="Role" onClick={() => startAdd('')}><Icon name="add" size={18} />New role</button> : undefined}>
         {body}
       </Section>
     );

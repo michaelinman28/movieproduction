@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { usePageAdds } from '../../lib/pageAdds';
+import { goToAddForm } from '../../components/shell/PageFab';
 import { FormClose, FormTitle } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
@@ -555,6 +557,7 @@ function ElementCategories({ companyId, categories, elements, reload, colors, op
   }, [elements]);
   const [newName, setNewName] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  usePageAdds(open ? [{ key: 'element-category', label: 'New category', menuLabel: 'Element category', icon: 'category', go: () => goToAddForm('project.elements.categories', 'new-element-category') }] : []);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>) => {
@@ -606,7 +609,7 @@ function ElementCategories({ companyId, categories, elements, reload, colors, op
       <p className="hint">{colors
         ? 'The kinds of elements, shared by every project in the company, each with its own highlight color on the Script page. Double-tap (or double-click) a category to rename it, tap its color to change it, or select it to change or delete it below.'
         : 'The kinds of elements, shared by every project in the company. Double-tap (or double-click) a category to rename it, or select it to change or delete it below.'}</p>
-      <form className="form-row" onSubmit={add}>
+      <form id="new-element-category" className="form-row" onSubmit={add}>
         <input className="field" placeholder="New category, e.g. Drones" aria-label="New element category" value={newName} maxLength={60} required onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" className="btn btn-secondary">Add category</button>
       </form>

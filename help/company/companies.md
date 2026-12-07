@@ -13,7 +13,7 @@ A company holds your people, your roles and lists, and all your projects. You ca
 
 ## Create a company
 
-1. At the bottom of **Your projects**, tap **Start another production company**. (If you're in no company yet, the page shows the **Company name** box straight away.)
+1. At the bottom of **Your projects**, tap the floating **New…** button, then **Production company**. (If you're in no company yet, the page shows the **Company name** box straight away.)
 2. Type the name and tap **Create company**.
 3. The company opens with its details form. Add a description and tap **Save**.
 
@@ -30,7 +30,7 @@ You become the company's first admin.
 
 The company page (**Projects and people** in the company's menu) shows, from the top:
 
-- **Project cards**: every project the company runs, with its type, status, dates and logline. Tap one to open it. Admins see them all; everyone else sees the projects they're on. Admins add one with **New project** at the top. See [Projects and the Overview](/help/project/projects-and-overview).
+- **Project cards**: every project the company runs, with its type, status, dates and logline. Tap one to open it. Admins see them all; everyone else sees the projects they're on. Admins add one with the floating **New…** button, then **Project**. See [Projects and the Overview](/help/project/projects-and-overview).
 - **People**: everyone in the company, in a table with Search, Columns, Refresh and Full screen. Admins add someone with **Add person**. See [People and invites](/help/company/people).
 - **Project types** (admins only, folded): the list of types projects pick from. See [Project types](/help/company/project-types).
 - **All projects** (folded): every project's details in a table, to change them in place.

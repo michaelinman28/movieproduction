@@ -15,7 +15,7 @@ Open the company's menu and tap **Task settings**. **Categories** and **Tags** a
 
 A task has one category, such as Locations, Casting or Camera. Each company starts with 12, and admins manage the list:
 
-- **Add**: type a name in the box under the list and tap **Add category**.
+- **Add**: tap the floating **New…** button at the bottom right, then **Category**, type the name in the box and tap **Add category**.
 - **Rename**: tap its card (or its row in the table) and change the name in its form, or double-tap (or double-click) the name in the table.
 - **Reorder**: press the handle (six dots) on the left of a card or row and drag it up or down. Pick-lists show categories in this order.
 - **Delete**: tap it and tap **Delete category**. Its tasks keep everything else and show no category.
@@ -25,7 +25,7 @@ A task has one category, such as Locations, Casting or Camera. Each company star
 A task can have several tags, such as urgent, permits or vendor. [Journal](/help/project/journal) entries use the same tags, and the list shows how many tasks and journal entries use each one.
 
 - **Anyone in the company** adds a tag by typing a new name in a task's tag box and pressing Enter, or by typing it in the Tags cell of the task table.
-- On this page anyone can also type a new tag in the box under the tags and tap **Add tag**.
+- On this page anyone can also tap the floating **New…** button (or **New tag**, for people who aren't admins), then **Tag**, type the name and tap **Add tag**.
 - **Admins** rename tags here, or select one and tap **Delete tag**.
 
 ## Using them

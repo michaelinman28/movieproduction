@@ -33,7 +33,7 @@ Page counts come straight from a PDF. For the other formats the app lays the scr
 
 The import has three steps. You can stop at any point and pick up where you left off later: the Script page opens at the step you reached.
 
-1. **Upload.** Tap **Import script**, give the draft a name (such as White draft) and pick the file. Check the summary of pages, scenes and speaking characters, then tap **Next: check scenes**.
+1. **Upload.** Tap the floating **Import script** button, give the draft a name (such as White draft) and pick the file. Check the summary of pages, scenes and speaking characters, then tap **Next: check scenes**.
 2. **Check scenes.** The table lists each scene heading with its number, inside or outside, set, time of day and length. Double-tap (or double-click) a number or set to change it, and tap a dropdown to pick. The last column says whether it **adds** a new scene or **matches** one the project already has with the same number. If a heading was missed or something that isn't a heading was taken for one, open **Fix scene headings** and tap **Make heading** or **Not a heading** beside the line. That change saves straight away. Tap **Save scenes and continue**.
 3. **Confirm characters.** The table lists the names above dialogue and how many speeches each has. Tap a dropdown to match a name to an existing character (for example DALE to Ranger Dale), give a new one a better name, or untick **Use** to leave a name out. Tap **Save characters and finish**.
 
@@ -45,7 +45,7 @@ The scenes and characters are added to the Scenes and Characters pages, and each
 
 The script is set out like a printed screenplay, on paper the colour of its revision, with page numbers between pages. At the top of the page:
 
-- **Import new draft** (company admins), **Breakdown sheets** (see [Breakdown sheets](/help/project/scenes#breakdown-sheets)) and Refresh.
+- **Breakdown sheets** (see [Breakdown sheets](/help/project/scenes#breakdown-sheets)) and Refresh. Company admins import a new draft with the floating **Import new draft** button.
 - A bar of chips over the script: the draft you're reading (for example **Draft 4 · Blue ▾**, see [New drafts](#new-drafts)), **Compare with** the draft before (see [See what changed](#see-what-changed)), **Pass: Everything ▾** (see [Department passes](#department-passes)) and **Scene notes** (see [Scene notes](#scene-notes)). On a computer, the keyboard hint at the right lists the [shortcuts](#keyboard-shortcuts).
 - Under it, **Show:** with a chip for each kind of highlight (see [Colors and Show](#colors-and-show)).
 
@@ -173,7 +173,7 @@ Each department's pass is separate, and everyone sees the same ticks. On a phone
 
 ## New drafts
 
-When the script changes, a company admin taps **Import new draft** at the top of the page (or in the draft chip's list) and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
+When the script changes, a company admin taps the floating **Import new draft** button (or **Import a new draft** in the draft chip's list) and goes through the same steps. A new draft matches scenes by number and characters by name, so the links you've made stay. The newest finished draft is the one shown.
 
 ### Revision colors
 

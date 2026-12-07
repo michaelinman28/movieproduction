@@ -17,6 +17,7 @@ interface CompanyProjects { company: Company; projects: Project[] }
  * two ways in. Starting a new company is at the bottom: most people join one, few start one.
  */
 import { ProjectCard } from '../components/ProjectCard';
+import { usePageAdds } from '../lib/pageAdds';
 
 export function Home() {
   const navigate = useNavigate();
@@ -62,6 +63,12 @@ export function Home() {
     </form>
   );
 
+  // The floating Add: a project at each company you run (its company page opens with New project), and a new company.
+  const admin = (data ?? []).filter((d) => d.company.is_admin);
+  usePageAdds(admin.map(({ company }) => ({
+    key: `project-${company.id}`, label: 'New project', menuLabel: admin.length > 1 ? `Project at ${company.name}` : 'Project',
+    icon: 'movie' as const, go: () => navigate(`/companies/${company.id}?new=project`),
+  })));
   if (!data) return <section className="flex flex-col gap-5"><h1>Your projects</h1>{error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>}</section>;
 
   // No company yet: say what happens next, both ways.
@@ -133,7 +140,7 @@ export function Home() {
       ))}
       <div className="flex flex-col gap-3 border-t border-line pt-4">
         {starting ? startForm : (
-          <button type="button" className="btn-link self-start" onClick={() => setStarting(true)}>+ Start another production company</button>
+          <button type="button" className="btn-link self-start" data-fab="New company" data-fab-menu="Production company" data-fab-icon="add_business" onClick={() => setStarting(true)}>+ Start another production company</button>
         )}
       </div>
     </section>
