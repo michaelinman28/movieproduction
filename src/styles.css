@@ -1406,6 +1406,19 @@ a.mention:hover { text-decoration: underline; }
 .lg-toolbar .lg-quick-wrap { flex: 1 1 160px; min-width: 0; max-width: 320px; }
 .lg-toolbar .lg-quick-wrap .lg-input { width: 100%; }
 
+/* Search above a Cards or Feed view (CardSearch): the table toolbar's pill search box. */
+.card-search { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.card-search-box { position: relative; display: flex; align-items: center; flex: 1 1 160px; min-width: 0; max-width: 320px; }
+.card-search-input { width: 100%; min-width: 0; height: 40px; border: 0; border-radius: 999px; padding: 0 40px 0 44px; background: var(--color-surface-high); color: var(--color-fg); font: inherit; }
+.card-search-input::placeholder { color: var(--color-muted); }
+.card-search-input:focus { outline: 2px solid var(--color-accent); outline-offset: -1px; }
+.card-search-icon { position: absolute; left: 14px; color: var(--color-muted); pointer-events: none; }
+.card-search-clear { position: absolute; right: 2px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--color-muted); cursor: pointer; }
+.card-search-clear:hover, .card-search-clear:focus-visible { background: var(--color-accent-soft); color: var(--color-fg); }
+.card-search-count { flex: none; font-size: 0.875rem; color: var(--color-muted); }
+@media (pointer: coarse) { .card-search-input { height: 44px; font-size: 16px; } .card-search-clear { width: 40px; height: 40px; } }
+@media (max-width: 639px) { .card-search-box { max-width: none; } }
+
 /* Phones: a row's form opens as a full-screen sheet under the header and its title bar (the
    pinned bar: ‹ name ›, Save, ×), scrolling on its own; iPads and computers open it under the table. */
 @media (max-width: 599.98px) {

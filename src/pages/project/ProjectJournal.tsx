@@ -10,6 +10,8 @@ import { FilterChips, Segmented } from '../../components/Segmented';
 import { Menu, MenuItem } from '../../components/Menu';
 import { useQuickFilters } from '../../lib/quickFilters';
 import { FeedMore, useFeedCount } from '../../lib/lazyFeed';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 import { ItemHistory } from '../../components/ItemHistory';
 import { JournalText } from '../../components/JournalText';
 import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/LatticeGrid';
@@ -132,8 +134,6 @@ export function ProjectJournal() {
     || (show === 'private' && e.visibility === 'private')
     || (show === 'mentions' && mentionsIn(e.body).some((m) => m.key === myKey)))
     .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at)), [entries, show, myKey]);
-  // The feed shows 5 posts at a time, and 5 more as you scroll to the bottom.
-  const feed = useFeedCount(shown.length, show);
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-journal-full', { what: 'journal entries', section: 'project.journal', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add entry', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
@@ -153,6 +153,12 @@ export function ProjectJournal() {
       mine: e.author_id === me, sharedIds: e.shared_with, mentionKeys: mentions,
     };
   }), [entries, nameOf, tagName, byKey, me]);
+  // The feed's search, shared with the table's: every column of the entry's row (its whole text,
+  // title, author, tags, mentions, who sees it), not the HTML it's stored as.
+  const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const search = useCardSearch('project.journal', shown, (e) => rowById.get(e.id), true);
+  // The feed shows 5 posts at a time, and 5 more as you scroll to the bottom.
+  const feed = useFeedCount(search.shown.length, `${show}|${search.text}`);
 
   const options = useMemo(() => ({
     rowId: (r: EntryRow) => r.id,
@@ -365,9 +371,12 @@ export function ProjectJournal() {
           </EmptyStart>
         )}
         {view === 'feed' && !fs.full && entries.length > 0 && (
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={shown.length} what="entries" placeholder="Search entries" />
+        )}
+        {view === 'feed' && !fs.full && entries.length > 0 && (
           <div className="flex flex-col gap-3">
             {!shown.length && <p className="text-muted">No entries to show.</p>}
-            {shown.slice(0, Math.max(feed.count, shown.findIndex((x) => x.id === selectedId) + 1)).map((e) => {
+            {search.shown.slice(0, Math.max(feed.count, search.shown.findIndex((x) => x.id === selectedId) + 1)).map((e) => {
               const tag = visTag(e, me);
               const mine = e.author_id === me;
               const toggle = () => { if (selectedId === e.id) { if (confirmDiscard()) setSelectedId(null); } else if (confirmDiscard()) open(e.id); };
@@ -404,14 +413,14 @@ export function ProjectJournal() {
               </div>
               );
             })}
-            <FeedMore sentinel={feed.sentinel} hasMore={feed.hasMore} onMore={feed.more} shown={feed.count} total={shown.length} />
+            <FeedMore sentinel={feed.sentinel} hasMore={feed.hasMore} onMore={feed.more} shown={feed.count} total={search.shown.length} />
           </div>
         )}
         {(view === 'table' || fs.full) && (
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; quick.onReady(g); }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
+            <LatticeGrid stateId="project.journal" searchKey="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; quick.onReady(g); }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
               on={{
                 filterChanged: quick.onFilterChanged,
                 cellValueChanged: saveCell,

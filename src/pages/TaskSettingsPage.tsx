@@ -9,6 +9,8 @@ import { LatticeGrid, gridHeight } from '../components/LatticeGrid';
 import { Section } from '../components/Section';
 import { api, type Company, type TaskCategory, type TaskTag } from '../lib/api';
 import { errorText } from '../lib/format';
+import { CardSearch } from '../components/CardSearch';
+import { useCardSearch } from '../lib/cardSearch';
 import { CardsOrTable } from '../components/budget/MoneyCards';
 import { Icon } from '../components/Icon';
 import { useDragOrder } from '../lib/dragOrder';
@@ -24,7 +26,9 @@ const tagUse = (t: TaskTag) => [t.tasks ? plural(t.tasks) : '', t.entries ? entr
  * Categories or tags as cards: name and how much uses it; tap a card to open its form. With
  * `onOrder` (admins, categories) each card has a handle to drag it to a new place in the order.
  */
-function LabelCards({ rows, what, selectedId, onOpen, onOrder }: {
+function LabelCards({ rows, only, what, selectedId, onOpen, onOrder }: {
+  /** While searching: the ones that match (the rest are hidden, and the order can't be changed). */
+  only?: Set<string> | null;
   rows: LabelRow[]; what: string; selectedId: string | null; onOpen: (id: string) => void; onOrder?: (ids: string[]) => unknown;
 }) {
   const { order, drag, listRef, handle } = useDragOrder(rows.map((r) => r.id), onOrder ?? (() => undefined));
@@ -34,11 +38,11 @@ function LabelCards({ rows, what, selectedId, onOpen, onOrder }: {
     <ol ref={listRef} className={`sched-cards ${onOrder ? '' : 'label-grid'}`} aria-label={onOrder ? `The ${what}, in order` : `The ${what}`}>
       {(onOrder ? order : rows.map((r) => r.id)).map((id) => {
         const r = byId.get(id);
-        if (!r) return null;
+        if (!r || (only && !only.has(id))) return null;
         const use = [r.tasks ? plural(r.tasks) : '', r.entries ? entryPlural(r.entries) : ''].filter(Boolean).join(' · ') || 'Not used yet';
         return (
           <li key={id} className={`card sched-card ${selectedId === id ? 'on' : ''} ${drag === id ? 'dragging' : ''}`}>
-            {onOrder && (
+            {onOrder && !only && (
               <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move ${r.name} (drag, or use the up and down arrow keys)`} title="Drag to move">
                 <Icon name="drag_indicator" />
               </button>
@@ -95,6 +99,9 @@ export function TaskSettingsPage() {
   const isAdmin = Boolean(company?.is_admin);
   const catRows = useMemo<LabelRow[]>(() => categories.map(({ id, name, tasks }) => ({ id, name, tasks })), [categories]);
   const tagRows = useMemo<LabelRow[]>(() => tags.map(({ id, name, tasks, entries }) => ({ id, name, tasks, entries: entries ?? 0 })), [tags]);
+  // The cards' searches, shared with the tables'.
+  const catSearch = useCardSearch('taskSettings.categories', catRows);
+  const tagSearch = useCardSearch('taskSettings.tags', tagRows);
 
   const catOptions = useMemo(() => ({
     rowId: (r: LabelRow) => r.id,
@@ -201,12 +208,15 @@ export function TaskSettingsPage() {
               ? <p className="hint">Tap a category to rename or delete it. Drag the handle on the left to change the order people see.</p>
               : <TableHint className="" more="Drag the handle on the left to change the order people see.">Double-tap (or double-click) a name to rename it, or select it to edit it below.</TableHint>
             : <p className="hint">Only admins can change the categories.</p>}
-          {catView === 'cards' && (
-            <LabelCards rows={catRows} what="categories" selectedId={isAdmin ? selCat : null}
+          {catView === 'cards' && catRows.length > 0 && (
+            <CardSearch text={catSearch.text} onChange={catSearch.setText} shown={catSearch.shown.length} total={catRows.length} what="categories" placeholder="Search categories" />
+          )}
+          {catView === 'cards' && (!catSearch.searching || catSearch.shown.length > 0) && (
+            <LabelCards rows={catRows} only={catSearch.searching ? new Set(catSearch.shown.map((r) => r.id)) : null} what="categories" selectedId={isAdmin ? selCat : null}
               onOpen={(id) => { if (isAdmin && id !== selCat && confirmDiscard()) setSelCat(id); }}
               onOrder={isAdmin ? (ids) => orderCategories(ids) : undefined} />
           )}
-          {catView === 'table' && <LatticeGrid stateId="taskSettings.categories" options={catOptions} rows={catRows} height={gridHeight(136, catRows.length, 480)} reveal={revealCat}
+          {catView === 'table' && <LatticeGrid stateId="taskSettings.categories" searchKey="taskSettings.categories" options={catOptions} rows={catRows} height={gridHeight(136, catRows.length, 480)} reveal={revealCat}
             on={{
               cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
                 run(() => api.updateTaskCategory(e.data.id, { name: String(e.newValue ?? '').trim() })),
@@ -238,11 +248,14 @@ export function TaskSettingsPage() {
             : <TableHint className="" more="A tag added while editing a task shows up here too, with how many tasks and journal entries use it.">
                 {isAdmin ? 'Double-tap (or double-click) a tag to rename it, or select it to rename or delete it below.' : 'Type a new tag under the table to add it.'}
               </TableHint>}
-          {tagView === 'cards' && (
-            <LabelCards rows={tagRows} what="tags" selectedId={isAdmin ? selTag : null}
+          {tagView === 'cards' && tagRows.length > 0 && (
+            <CardSearch text={tagSearch.text} onChange={tagSearch.setText} shown={tagSearch.shown.length} total={tagRows.length} what="tags" placeholder="Search tags" />
+          )}
+          {tagView === 'cards' && (!tagSearch.searching || tagSearch.shown.length > 0) && (
+            <LabelCards rows={tagRows} only={tagSearch.searching ? new Set(tagSearch.shown.map((r) => r.id)) : null} what="tags" selectedId={isAdmin ? selTag : null}
               onOpen={(id) => { if (isAdmin && id !== selTag && confirmDiscard()) setSelTag(id); }} />
           )}
-          {tagView === 'table' && <LatticeGrid stateId="taskSettings.tags" options={tagOptions} rows={tagRows} height={gridHeight(136, tagRows.length, 480)} reveal={revealTag}
+          {tagView === 'table' && <LatticeGrid stateId="taskSettings.tags" searchKey="taskSettings.tags" options={tagOptions} rows={tagRows} height={gridHeight(136, tagRows.length, 480)} reveal={revealTag}
             on={{
               cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
                 run(() => api.updateTaskTag(e.data.id, String(e.newValue ?? '').trim())),

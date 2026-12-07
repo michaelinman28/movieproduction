@@ -25,6 +25,8 @@ import { scrollToForm, useOpenFromLink } from '../lib/reveal';
 import { LOCATION_STATUSES, errorText, labelOf, valueOf } from '../lib/format';
 import { ItemMentions } from './ItemMentions';
 import { ScriptAppearances } from './script/ScriptAppearances';
+import { CardSearch } from '../components/CardSearch';
+import { useCardSearch } from '../lib/cardSearch';
 
 interface LocationRow {
   id: string; name: string; description: string; address: string;
@@ -167,6 +169,11 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
     open(id);
   });
 
+  // The Cards view's search, shared with the table's: everything about the location and its row.
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const listed = locations.filter((l) => showUnused || l.status !== 'not_using');
+  const search = useCardSearch('project.locations', listed, (l) => rowById.get(l.id));
+
   const selected = locations.find((l) => l.id === selectedId) ?? null;
   const count = (v: string) => locations.filter((l) => l.status === v).length;
   const summary = locations.length ? [count('confirmed') && `${count('confirmed')} confirmed`, count('considering') && `${count('considering')} being considered`,
@@ -204,8 +211,11 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
       )}
       <div className="flex flex-col gap-4">
         {view === 'cards' && !fs.full && locations.length > 0 && (
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={listed.length} what="locations" placeholder="Search locations" />
+        )}
+        {view === 'cards' && !fs.full && search.shown.length > 0 && (
           <div className="char-cards">
-            {locations.filter((l) => showUnused || l.status !== 'not_using').map((l) => (
+            {search.shown.map((l) => (
               <button key={l.id} type="button" className={`card char-card ${selectedId === l.id ? 'on' : ''}`} aria-pressed={selectedId === l.id}
                 onClick={() => { if (selectedId === l.id) { scrollToForm(l.id); return; } if (confirmDiscard()) open(l.id); }}>
                 <span className="top">
@@ -225,7 +235,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Locations" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; unusedFilter.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+          <LatticeGrid stateId="project.locations" searchKey="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; unusedFilter.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
             on={{ filterChanged: unusedFilter.onFilterChanged, cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
           )}
         </FullScreenTable>

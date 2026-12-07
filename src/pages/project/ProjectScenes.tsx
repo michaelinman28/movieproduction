@@ -31,6 +31,8 @@ import { showScript, useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 /** A value's label, or '' for none. */
 const lab = <T extends string>(list: { value: T; label: string }[], v: string | null | undefined) => (v ? list.find((x) => x.value === v)?.label ?? '' : '');
@@ -290,6 +292,10 @@ export function ProjectScenes() {
     ? `${live.length} ${live.length === 1 ? 'scene' : 'scenes'}${pages ? ` · ${pagesLabel(pages)} pages` : ''}${shots ? ` · ${shots} ${shots === 1 ? 'shot' : 'shots'}` : ''}${omitted ? ` · ${omitted} omitted` : ''} · open a scene to see its shot list`
     : undefined;
 
+  // The Cards view's search, shared with the table's: everything in the row, as the table searches it.
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const search = useCardSearch('project.scenes', scenes, (sc) => rowById.get(sc.id));
+
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   return (
@@ -324,8 +330,11 @@ export function ProjectScenes() {
       )}
       <div className="flex flex-col gap-4">
         {view === 'cards' && !fs.full && rows.length > 0 && (
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={scenes.length} what="scenes" placeholder="Search scenes" />
+        )}
+        {view === 'cards' && !fs.full && search.shown.length > 0 && (
           <div className="char-cards">
-            {scenes.map((sc) => {
+            {search.shown.map((sc) => {
               const r = rows.find((x) => x.id === sc.id)!;
               const omit = sc.status === 'omitted';
               return (
@@ -353,7 +362,7 @@ export function ProjectScenes() {
         <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-shots]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <LatticeGrid stateId="project.scenes" searchKey="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             onReady={(g) => { gridRef.current = g; fsGrid.current = g; }}
             on={{
               cellValueChanged: saveCell,
@@ -734,6 +743,8 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
   const done = shots.filter((s) => s.done).length;
   const minutes = shots.reduce((n, s) => n + (s.est_minutes ?? 0), 0);
   const summary = shots.length ? `${done} of ${shots.length} done${minutes ? `, about ${minutesLabel(minutes)}` : ''}` : undefined;
+  // The cards' search, shared with the table's (per scene); a shot keeps its number while searching.
+  const search = useCardSearch(`project.scenes.shots.${scene.id}`, rows);
 
   return (
     <Section id="project.scenes.shots" title="Shot list" level="h4" summary={summary}
@@ -749,13 +760,16 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
       {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
         {view === 'cards' && !fs.full && rows.length > 0 && (
-          <ShotCards shots={shots} selectedId={selectedId} run={run} onOrder={(ids) => run(() => api.orderShots(scene.id, ids))}
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={shots.length} what="shots" />
+        )}
+        {view === 'cards' && !fs.full && search.shown.length > 0 && (
+          <ShotCards shots={shots} only={search.searching ? new Set(search.shown.map((r) => r.id)) : null} selectedId={selectedId} run={run} onOrder={(ids) => run(() => api.orderShots(scene.id, ids))}
             onOpen={(id) => { if (selectedId !== id && confirmDiscard()) { setSelectedId(id); scrollToForm(id); } }} />
         )}
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title={`Shot list, scene ${scene.number}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
-            <LatticeGrid stateId="project.scenes.shots" options={options} rows={rows} columnsTarget={t.columnsTarget}
+            <LatticeGrid stateId="project.scenes.shots" searchKey={`project.scenes.shots.${scene.id}`} options={options} rows={rows} columnsTarget={t.columnsTarget}
               height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
               onReady={(g) => { gridRef.current = g; }}
               on={{
@@ -768,7 +782,7 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
         )}
         {selected && !fs.full && <ShotForm key={selected.id} shot={selected} n={index + 1} run={run} onDeleted={() => setSelectedId(null)} onClose={() => { if (confirmDiscard()) setSelectedId(null); }} />}
       </div>
-      {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{` Drag the handle at the left of a ${view === 'table' ? 'row' : 'card'} to change the shooting order; the shot numbers follow.`}{view === 'cards' ? ' Tap a shot to change it.' : ''}</p>}
+      {rows.length > 0 && <p className="hint mt-2">Tick Done as each shot is captured.{view === 'cards' && search.searching ? ' Clear the search to change the shooting order.' : ` Drag the handle at the left of a ${view === 'table' ? 'row' : 'card'} to change the shooting order; the shot numbers follow.`}{view === 'cards' ? ' Tap a shot to change it.' : ''}</p>}
     </Section>
   );
 }
@@ -778,7 +792,9 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
  * mouse) to move it; the new order saves when you let go and the numbers follow. On a
  * keyboard, the handle's up and down arrow keys move it one place. Tap a card to open it.
  */
-function ShotCards({ shots, selectedId, run, onOpen, onOrder }: {
+function ShotCards({ shots, only, selectedId, run, onOpen, onOrder }: {
+  /** While searching: the shots that match (the rest are hidden, and the order can't be changed). */
+  only: Set<string> | null;
   shots: Shot[]; selectedId: string | null; run: Run; onOpen: (id: string) => void; onOrder: (ids: string[]) => Promise<unknown>;
 }) {
   const { order, drag, listRef, handle } = useDragOrder(shots.map((s) => s.id), onOrder);
@@ -787,12 +803,14 @@ function ShotCards({ shots, selectedId, run, onOpen, onOrder }: {
     <ol ref={listRef} className="char-cards shot-cards" aria-label="Shots, in shooting order">
       {order.map((id, i) => {
         const sh = byId.get(id);
-        if (!sh) return null;
+        if (!sh || (only && !only.has(id))) return null;
         return (
           <li key={id} className={`card char-card shot-card ${selectedId === id ? 'on' : ''} ${drag === id ? 'dragging' : ''} ${sh.done ? 'is-done' : ''}`}>
-            <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move shot ${i + 1} (drag, or use the up and down arrow keys)`} title="Drag to move">
-              <Icon name="drag_indicator" />
-            </button>
+            {!only && (
+              <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move shot ${i + 1} (drag, or use the up and down arrow keys)`} title="Drag to move">
+                <Icon name="drag_indicator" />
+              </button>
+            )}
             <div role="button" tabIndex={0} className="shot-body" aria-pressed={selectedId === id}
               onClick={() => onOpen(id)}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(id); } }}>

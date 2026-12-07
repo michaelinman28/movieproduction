@@ -10,6 +10,7 @@ import { confirmDiscard } from '../lib/unsaved';
 import { linkOut, wantsBack } from '../lib/backLink';
 import { mapsUrl, openMaps } from '../lib/maps';
 import { PAGE_SIZE, readGridView, saveGridView } from '../lib/gridView';
+import { getSharedSearch, setSharedSearch, subscribeSharedSearch } from '../lib/cardSearch';
 import { ServerPager, type ServerPaging } from './ServerPager';
 import { ColumnChooser, type ChooserColumn } from './ColumnChooser';
 import '../vendor/lattice-grid/lattice-grid.js';
@@ -72,6 +73,11 @@ interface Props<Row> {
    * `paging.onQuery`. See ServerPaging.
    */
   paging?: ServerPaging;
+  /**
+   * Shares the table's search box with the page's Cards or Feed view (`useCardSearch` with the
+   * same key in `src/lib/cardSearch.ts`), so switching views keeps the search.
+   */
+  searchKey?: string;
 }
 
 /** Whether the main pointer is a finger (iPad, phone) rather than a mouse. */
@@ -101,7 +107,9 @@ export const gridPersonHtml = (name: string, id?: string | null) => `<span class
   ? `<img src="${avatarUri(id)}" alt="" aria-hidden="true">`
   : `<i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>`}${gridEsc(name)}</span>`;
 
-export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget }: Props<Row>) {
+export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget, searchKey }: Props<Row>) {
+  const searchKeyRef = useRef(searchKey);
+  searchKeyRef.current = searchKey;
   const pagingRef = useRef(paging);
   pagingRef.current = paging;
   const server = !!paging;
@@ -428,6 +436,12 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       if (Object.keys(model).length) grid.setFilterModel(model);
       if (kept.quick) grid.setQuickFilter(kept.quick);
     }
+    // The search the Cards view had (shared text), and every change to it after.
+    if (searchKeyRef.current) {
+      const shared = getSharedSearch(searchKeyRef.current);
+      if (shared && shared !== ((grid as unknown as { quickFilter?: string }).quickFilter ?? '')) grid.setQuickFilter(shared);
+      grid.on('filterChanged', () => { if (searchKeyRef.current) setSharedSearch(searchKeyRef.current, (grid as unknown as { quickFilter?: string }).quickFilter ?? ''); });
+    }
 
     if (phone.matches) applyPins();
     phone.addEventListener('change', applyPins);
@@ -451,6 +465,16 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   useEffect(() => {
     gridRef.current?.setRows(rows);
   }, [rows]);
+
+  // Another view of the same list changed the shared search (Roles' two tables): follow it.
+  useEffect(() => {
+    if (!searchKey) return;
+    return subscribeSharedSearch(() => {
+      const g = gridRef.current as unknown as { quickFilter?: string; setQuickFilter?: (t: string) => void } | null;
+      const want = getSharedSearch(searchKey).trim();
+      if (g?.setQuickFilter && (g.quickFilter ?? '') !== want) g.setQuickFilter(want);
+    });
+  }, [searchKey]);
 
   // Highlight a newly added row. `nodeById`, `display`, `visible`, `selected`,
   // `_setRange` and `_renderRows` are lattice-grid internals outside its type declarations.

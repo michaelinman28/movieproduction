@@ -28,6 +28,8 @@ import {
 } from '../../lib/spending';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { PoDocument, printPo } from './PoDocument';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -389,8 +391,11 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   }
 
   const selected = pos.find((p) => p.id === selectedId) ?? null;
+  // The Cards view's search, shared with the table's: the row and the PO itself.
+  const poById = new Map(pos.map((p) => [p.id, p]));
+  const search = useCardSearch('project.spending.pos', rows, (r) => [poById.get(r.id), money(r.amount), money(r.billed), money(r.open)]);
   const cardsView = view === 'cards' && !full;
-  const cardRows = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.n - a.n);
+  const cardRows = [...search.shown].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.n - a.n);
   const committed = pos.reduce((s, p) => s + poOpen(p), 0);
   const waiting = pos.filter((p) => p.status === 'draft').length;
   const summary = pos.length ? `${pos.length} ${pos.length === 1 ? 'PO' : 'POs'}, ${money(committed)} committed${waiting ? `, ${waiting} waiting` : ''}` : undefined;
@@ -417,7 +422,10 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         {!full && level === 'submitter' && <p className="hint">You see only the purchase orders you've requested. A budget manager approves them.</p>}
         {!full && rows.length > 0 && <CardsOrTable label="Show purchase orders as" value={view} onChange={setView} />}
         {cardsView && rows.length > 0 && (
-          <MoneyCards items={cardRows} selectedId={selectedId} onOpen={openDetails} render={(r) => (<>
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={rows.length} what="purchase orders" placeholder="Search purchase orders" />
+        )}
+        {cardsView && cardRows.length > 0 && (
+          <MoneyCards items={cardRows} resetKey={search.text} selectedId={selectedId} onOpen={openDetails} render={(r) => (<>
             <span className="top">
               <span className="min-w-0 flex-1"><b>{r.number} · {r.description}</b><small>{[r.date && shortDate(r.date), r.vendor].filter(Boolean).join(' · ')}</small></span>
               <b className="shrink-0">{money(r.amount)}</b>
@@ -435,7 +443,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         )}
         <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : cardsView ? 'hidden' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}
           onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}>
-          <LatticeGrid stateId="project.spending.pos" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
+          <LatticeGrid stateId="project.spending.pos" searchKey="project.spending.pos" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, fs.screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 480)}
             on={{
               cellValueChanged: saveCell,

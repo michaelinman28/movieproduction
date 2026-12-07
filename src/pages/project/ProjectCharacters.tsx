@@ -3,6 +3,8 @@ import { FormClose } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Segmented } from '../../components/Segmented';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 /** A cast number's colour on a character card (repeats every eight). */
 const CAST_COLORS = ['#1b6d3c', '#7a4f9a', '#b04a2f', '#2f6aa6', '#8a6d00', '#00796b', '#a33a6b', '#5d6b2f'];
@@ -127,6 +129,10 @@ export function ProjectCharacters() {
     elements: elements.filter((e) => e.character_id === c.id).map((e) => e.name).join(', '), continuity: c.continuity ?? '',
     actorId: c.actor_id, standInId: c.stand_in_id, doubleId: c.double_id,
   })), [chars, who, sceneById, elements]);
+
+  // The Cards view's search, shared with the table's: everything in the row, as the table searches it.
+  const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const search = useCardSearch('project.characters', chars, (c) => rowById.get(c.id));
 
   // Full screen and Refresh, the standard for every major table.
   const fs = useTableFullScreen('mp-characters-full', { what: 'characters', section: 'project.characters', refresh: load, enter: () => { if (!confirmDiscard()) return false; setSelectedId(null); }, add: { label: 'Add character', onAdd: () => void addInTable() }, keep: { selected: selectedId, select: (id) => { setSelectedId(id); setReveal({ id, n: Date.now() }); } } });
@@ -257,8 +263,11 @@ export function ProjectCharacters() {
       )}
       <div className="flex flex-col gap-4">
         {view === 'cards' && !fs.full && rows.length > 0 && (
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={chars.length} what="characters" />
+        )}
+        {view === 'cards' && !fs.full && search.shown.length > 0 && (
           <div className="char-cards">
-            {chars.map((c) => {
+            {search.shown.map((c) => {
               const r = rows.find((x) => x.id === c.id)!;
               const els = elements.filter((e) => e.character_id === c.id).length;
               return (
@@ -280,7 +289,7 @@ export function ProjectCharacters() {
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <LatticeGrid stateId="project.characters" searchKey="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: CharRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

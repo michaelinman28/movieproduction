@@ -28,6 +28,8 @@ import { useProject } from './ProjectLayout';
 import { ItemMentions } from '../../components/ItemMentions';
 import { ItemHistory } from '../../components/ItemHistory';
 import { SearchSelect } from '../../components/SearchSelect';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 interface TeamRow { id: string; name: string; nickname: string; roles: string; dept: string; email: string; phone: string; joined: string; signin: string; dietary: string; allergy: string; plays: string }
 
@@ -221,6 +223,10 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
     scrollToForm(id);
   });
 
+  // The Cards view's search, shared with the table's: the row and the person's own details.
+  const memberById = new Map(team.map((t) => [t.user_id, t]));
+  const search = useCardSearch('project.team', teamRows, (r) => memberById.get(r.id));
+
   const notJoined = team.filter((t) => t.profile.has_account === false).map((t) => ({ id: t.user_id, name: displayName(t.profile), email: t.profile.email ?? '' }));
   const panel = { projectId, companyId: project.company_id, companyName: project.company?.name ?? '', projectName: project.name, roles, types, characters, nameOf, isAdmin, run };
 
@@ -254,8 +260,11 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
           {view === 'cards' && !fs.full && teamRows.length > 0 && (
+            <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={teamRows.length} what="people" placeholder="Search people" />
+          )}
+          {view === 'cards' && !fs.full && search.shown.length > 0 && (
             <div className="char-cards">
-              {teamRows.map((r) => (
+              {search.shown.map((r) => (
                 <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
                   onClick={() => { if (selectedId !== r.id && confirmDiscard()) opened(r.id); }}>
                   <span className="top">
@@ -277,6 +286,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
             {(t) => (
             <LatticeGrid
               stateId="project.team"
+              searchKey="project.team"
               options={teamOptions}
               rows={teamRows}
               reveal={reveal}

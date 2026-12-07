@@ -14,6 +14,8 @@ import { mapsLinkProps } from '../../lib/maps';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { CardsOrTable, MoneyCards } from './MoneyCards';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -121,13 +123,19 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
   }
 
   const selected = vendors.find((v) => v.id === selectedId) ?? null;
+  // The Cards view's search, shared with the table's: the row and the vendor itself.
+  const vendorById = new Map(vendors.map((v) => [v.id, v]));
+  const search = useCardSearch('company.vendors', rows, (r) => vendorById.get(r.id));
   return (
     <Section id="company.vendors" title="Vendors" summary={vendors.length || undefined} bodyClassName="flex flex-col gap-2" headless>
       {isManager && <button type="button" className="btn gap-2 !w-auto" data-fab="New vendor" onClick={startAdd}><Icon name="add" size={18} />New vendor</button>}
       {error && <p className="error">{error}</p>}
       {rows.length > 0 && !fs.full && <CardsOrTable label="Show vendors as" value={view} onChange={setView} />}
       {view === 'cards' && !fs.full && rows.length > 0 && (
-        <MoneyCards items={rows} selectedId={selectedId} onOpen={(id) => { if (confirmDiscard()) { setAdding(false); setSelectedId(id); } }}
+        <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={rows.length} what="vendors" placeholder="Search vendors" />
+      )}
+      {view === 'cards' && !fs.full && search.shown.length > 0 && (
+        <MoneyCards items={search.shown} resetKey={search.text} selectedId={selectedId} onOpen={(id) => { if (confirmDiscard()) { setAdding(false); setSelectedId(id); } }}
           render={(r) => (<>
             <span className="flex items-start gap-3">
               <span className="min-w-0 flex-1"><b>{r.name}</b><small>{[r.supplies, r.contact].filter(Boolean).join(' · ') || 'No details yet'}</small></span>
@@ -147,7 +155,7 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
       )}
       {(view === 'table' || fs.full || !rows.length) && <FullScreenTable fs={fs} title="Vendors" summary={`${vendors.length} vendor${vendors.length === 1 ? '' : 's'}`} messages={error && <p className="error">{error}</p>}>
         {(t) => (
-          <LatticeGrid stateId="company.vendors" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget} onReady={(g) => { gridRef.current = g; }}
+          <LatticeGrid stateId="company.vendors" searchKey="company.vendors" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget} onReady={(g) => { gridRef.current = g; }}
             height={t.height ?? gridHeight(136, rows.length, 520)}
             on={{
               cellValueChanged: saveCell,

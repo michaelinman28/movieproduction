@@ -36,6 +36,8 @@ import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
 import { ItemMentions } from '../../components/ItemMentions';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -339,6 +341,11 @@ export function ProjectShootDays() {
   const summary = days.length ? [sortedDates.length > 1 ? dateRange(sortedDates[0], sortedDates[sortedDates.length - 1]) : shortDate(sortedDates[0]),
     `${days.length} ${days.length === 1 ? 'day' : 'days'}`, allPages ? `${pagesLabel(allPages)} pages` : '', sent ? `${sent} sent` : ''].filter(Boolean).join(' · ') : undefined;
 
+  // The Cards view's search, shared with the table's: the day, its row, and its scenes' and locations' names.
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const search = useCardSearch('project.shootDays', days, (d) => [rowById.get(d.id),
+    d.scene_ids.map((id) => scenes.find((sc) => sc.id === id)?.set_name), d.location_ids.map((id) => locations.find((l) => l.id === id)?.address)]);
+
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   // The days as rows (date tile, location, call/wrap, scenes as strips, confirmations); the next is highlighted.
@@ -367,8 +374,11 @@ export function ProjectShootDays() {
       )}
       {rows.length > 0 && readOnly && <p className="hint mb-2">Open a day's Call sheet to see your call. Crew plan the days.</p>}
       {cards && days.length > 0 && (
+        <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={days.length} what="shoot days" placeholder="Search shoot days" />
+      )}
+      {cards && search.shown.length > 0 && (
         <div className="day-rows">
-          {[...days].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).map((d) => (
+          {[...search.shown].sort((a, b) => a.shoot_date.localeCompare(b.shoot_date)).map((d) => (
             <DayRowCard key={d.id} day={d} projectId={projectId} next={d.id === nextId} selected={d.id === selectedId}
               onEdit={readOnly ? undefined : () => { if (d.id !== selectedId && confirmDiscard()) open(d.id); }}
               scenes={d.scene_ids.map((id) => sceneById.get(id)).filter((sc): sc is Scene => !!sc)}
@@ -385,7 +395,7 @@ export function ProjectShootDays() {
         {!cards && <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-schedule]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
+          <LatticeGrid stateId="project.shootDays" searchKey="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
@@ -845,6 +855,8 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const cardsView = view === 'cards' && !fs.full;
+  // The cards' search, shared with the table's (per day); while searching the order can't be dragged.
+  const search = useCardSearch(`project.shootDays.schedule.${day.id}`, rows);
   const summary = day.scene_ids.length ? `${day.scene_ids.length} ${day.scene_ids.length === 1 ? 'scene' : 'scenes'}, ${pagesLabel(day.pages_eighths)} pages` : undefined;
 
   return (
@@ -870,13 +882,16 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
       {!fs.full && error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
         {cardsView && rows.length > 0 && (
-          <ScheduleCards rows={rows} selectedId={selectedId}
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={rows.length} what="items" placeholder="Search schedule" />
+        )}
+        {cardsView && search.shown.length > 0 && (
+          <ScheduleCards rows={rows} only={search.searching ? new Set(search.shown.map((r) => r.id)) : null} selectedId={selectedId}
             onOpen={(id) => { if (id !== selectedId && confirmDiscard()) setSelectedId(id); }}
             onOrder={(ids) => run(() => api.orderShootDayItems(day.id, ids))} />
         )}
         {!cardsView && <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
-            <LatticeGrid stateId="project.shootDays.schedule" options={options} rows={rows} columnsTarget={t.columnsTarget}
+            <LatticeGrid stateId="project.shootDays.schedule" searchKey={`project.shootDays.schedule.${day.id}`} options={options} rows={rows} columnsTarget={t.columnsTarget}
               height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
               onReady={(g) => { gridRef.current = g; }}
               on={{
@@ -906,7 +921,9 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
  * move it; the new order saves when you let go. On a keyboard, the handle's up and down
  * arrow keys move it one place. Tapping a card opens its form, like tapping its row.
  */
-function ScheduleCards({ rows, selectedId, onOpen, onOrder }: {
+function ScheduleCards({ rows, only, selectedId, onOpen, onOrder }: {
+  /** While searching: the items that match (the rest are hidden, and the order can't be changed). */
+  only: Set<string> | null;
   rows: ItemRow[]; selectedId: string | null; onOpen: (id: string) => void; onOrder: (ids: string[]) => Promise<unknown>;
 }) {
   const { order, drag, listRef, handle } = useDragOrder(rows.map((r) => r.id), onOrder);
@@ -916,13 +933,15 @@ function ScheduleCards({ rows, selectedId, onOpen, onOrder }: {
     <ol ref={listRef} className="sched-cards" aria-label="The day's schedule, in order">
       {order.map((id, i) => {
         const r = byId.get(id);
-        if (!r) return null;
+        if (!r || (only && !only.has(id))) return null;
         const facts = r.kind === 'scene' ? [r.dn, r.pages ? `${r.pages} pg` : '', r.cast].filter(Boolean).join(' · ') : '';
         return (
           <li key={id} className={`card sched-card ${selectedId === id ? 'on' : ''} ${drag === id ? 'dragging' : ''}`}>
-            <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move ${r.what} (drag, or use the up and down arrow keys)`} title="Drag to move">
-              <Icon name="drag_indicator" />
-            </button>
+            {!only && (
+              <button type="button" className="sched-handle" {...handle(id)} aria-label={`Move ${r.what} (drag, or use the up and down arrow keys)`} title="Drag to move">
+                <Icon name="drag_indicator" />
+              </button>
+            )}
             <button type="button" className="sched-body" aria-pressed={selectedId === id} onClick={() => onOpen(id)}>
               <span className="sched-time">{r.time || <span className="text-muted">{i + 1}</span>}</span>
               <span className="min-w-0 flex-1">
@@ -1122,6 +1141,9 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
   const selected = calls.find((c) => c.user_id === selectedId) ?? null;
   const cast = calls.filter((c) => castLabel(c)).length;
   const summary = calls.length ? `${calls.length} called${cast ? ` (${cast} cast)` : ''}${day.version ? `, ${day.confirmed} confirmed` : ''}` : undefined;
+  // The cards' search, shared with the table's (per day): the row and the call itself.
+  const callById = new Map(calls.map((c) => [c.user_id, c]));
+  const search = useCardSearch(`project.shootDays.calls.${day.id}`, rows, (r) => callById.get(r.id));
 
   return (
     <Section id="project.shootDays.calls" title="Calls" level="h4" summary={summary ? `Who comes when · ${summary}` : 'Who comes when'}
@@ -1141,11 +1163,14 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
       {error && <p className="error">{error}</p>}
       <div className="flex flex-col gap-4">
         {view === 'cards' && rows.length > 0 && (
-          <CallCards rows={rows} crewCall={crewCall} selectedId={selectedId}
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={rows.length} what="people" placeholder="Search calls" />
+        )}
+        {view === 'cards' && search.shown.length > 0 && (
+          <CallCards rows={search.shown} crewCall={crewCall} selectedId={selectedId}
             onOpen={(id) => { if (id !== selectedId && confirmDiscard()) setSelectedId(id); }} />
         )}
         {(view === 'table' || !rows.length) && (
-          <LatticeGrid stateId="project.shootDays.calls" options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
+          <LatticeGrid stateId="project.shootDays.calls" searchKey={`project.shootDays.calls.${day.id}`} options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: CallRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

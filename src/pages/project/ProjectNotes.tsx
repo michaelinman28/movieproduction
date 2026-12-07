@@ -16,6 +16,8 @@ import { displayName, postedWhen } from '../../lib/format';
 import { itemPath } from '../../lib/links';
 import { useProject } from './ProjectLayout';
 import { gridNoteHtml, notePlain } from '../../lib/mentions';
+import { CardSearch } from '../../components/CardSearch';
+import { useSharedSearchText } from '../../lib/cardSearch';
 
 /** Where each kind of note was taken, as shown in the Where column. */
 export const NOTE_SOURCES: Record<NoteSource, string> = {
@@ -143,6 +145,9 @@ export function ProjectNotes() {
     ],
   }), []);
 
+  // The feed's search, shared with the table's; the server searches every note, as for the table.
+  const [searchText, setSearchText, searched] = useSharedSearchText('project.notes');
+
   const sources = facets.current.sources.length;
   const count = all ? ` · ${all} ${all === 1 ? 'note' : 'notes'}${sources > 1 ? ` from ${sources} places` : ''}${total !== all ? `, ${total} shown by the filters` : ''}` : '';
   const summary = `Every note from tasks, scenes, characters, people, shoot days, elements and money, in one list${count}`;
@@ -162,13 +167,13 @@ export function ProjectNotes() {
           <p>Open a task or scene and add a note there. Type @ in a note to mention someone and they'll get an alert.</p>
         </EmptyStart>
       )}
-      {!!all && view === 'feed' && !fs.full && <NotesFeed projectId={projectId} />}
+      {!!all && view === 'feed' && !fs.full && <NotesFeed projectId={projectId} q={searched} text={searchText} onText={setSearchText} />}
       {!!all && (view === 'table' || fs.full) && <TableHint more={<>It gathers notes on tasks and scenes, shot notes, a shoot day's title note, call sheet notes, notes in a day's schedule and notes on people's calls. Filters and search cover every note.</>}>
         Newest first. Tap what a note is about to open it there and edit the note.
       </TableHint>}
       {(view === 'table' || fs.full) && <FullScreenTable fs={fs} title="Notes" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
         {(t) => (
-          <LatticeGrid stateId="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
+          <LatticeGrid stateId="project.notes" searchKey="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
             height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
         )}
       </FullScreenTable>}
@@ -178,13 +183,14 @@ export function ProjectNotes() {
 
 
 /** Every note as a post, newest first, 5 at a time: more load as you scroll to the bottom. */
-function NotesFeed({ projectId }: { projectId: string }) {
-  const fetch = useCallback((offset: number, limit: number) => api.projectNotesPage(projectId, { offset, limit, order: 'newest' })
-    .then((p) => ({ items: p.notes, total: p.total })), [projectId]);
-  const feed = useServerFeed<ProjectNote>(fetch, projectId);
-  if (!feed.loaded) return <p className="text-muted">Loading…</p>;
+function NotesFeed({ projectId, q, text, onText }: { projectId: string; q: string; text: string; onText: (t: string) => void }) {
+  const fetch = useCallback((offset: number, limit: number) => api.projectNotesPage(projectId, { offset, limit, order: 'newest', q: q || undefined })
+    .then((p) => ({ items: p.notes, total: p.total })), [projectId, q]);
+  const feed = useServerFeed<ProjectNote>(fetch, `${projectId}|${q}`);
   return (
     <div className="flex flex-col gap-3">
+      <CardSearch text={text} onChange={onText} shown={feed.total} total={-1} what="notes" placeholder="Search notes" />
+      {!feed.loaded && <p className="text-muted">Loading…</p>}
       {feed.error && <p className="error">{feed.error}</p>}
       {feed.items.map((n) => {
         const { to, page } = linkFor(projectId, n);

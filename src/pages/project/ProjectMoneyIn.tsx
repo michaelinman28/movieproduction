@@ -25,6 +25,8 @@ import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { today } from '../../lib/spending';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
 import { showBudget, useProject } from './ProjectLayout';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 /** Open a payment in its source's Payments table, from All payments. */
 interface Jump { source: string; payment: string; full: boolean; n: number; to?: 'payments' | 'source' }
@@ -471,6 +473,10 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
   const signedTotal = sources.filter((s) => s.status === 'signed').reduce((n, s) => n + Number(s.pledged), 0);
   const summary = sources.length ? `${money(Math.max(0, pledgedTotal - received))} still to come · ${money(signedTotal)} signed of ${money(pledgedTotal)} pledged` : undefined;
 
+  // The Cards view's search, shared with the table's: the source (its payments included) and its row.
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const search = useCardSearch('project.money.sources', sources, (s) => [rowById.get(s.id), money(Number(s.pledged)), money(s.received)]);
+
   return (
     <Section id="project.money.sources" title="Funding sources" summary={summary} bodyClassName="flex flex-col gap-2"
       actions={<>
@@ -488,8 +494,11 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
         </EmptyStart>
       )}
       {rows.length > 0 && view === 'cards' && !fs.full && (
+        <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={sources.length} what="funding sources" placeholder="Search sources" />
+      )}
+      {search.shown.length > 0 && view === 'cards' && !fs.full && (
         <div className="char-cards">
-          {sources.map((src) => {
+          {search.shown.map((src) => {
             const pledged = Number(src.pledged);
             const pct = pledged > 0 ? Math.min(100, Math.round((src.received / pledged) * 100)) : 0;
             return (
@@ -521,7 +530,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('[data-open-payments],[data-source-delete]')) { e.preventDefault(); return; }
             }}>
-            <LatticeGrid stateId="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <LatticeGrid stateId="project.money.sources" searchKey="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), rows.length + 1, 440)} on={{ cellValueChanged: saveCell }} />
           </div>
@@ -1069,6 +1078,9 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
     ? [soon ? `${money(soon)} in the next 30 days` : '', overdue ? `${money(overdue)} overdue` : ''].filter(Boolean).join(', ') || `${rows.length} payment${rows.length === 1 ? '' : 's'}`
     : undefined;
 
+  // The Cards view's search, shared with the table's: the payment's row and its amount as shown.
+  const search = useCardSearch('project.money.payments', rows, (r) => money(r.amount));
+
   return (
     <Section id="project.money.payments" title="All payments" summary={summary} bodyClassName="flex flex-col gap-2"
       actions={<>
@@ -1079,8 +1091,11 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
         {sources.length > 0 && <button type="button" className="btn btn-secondary gap-2 !w-auto" data-pin onClick={() => openPayment('new')}><Icon name="add" size={18} />New payment</button>}
       </>}>
       {rows.length > 0 && view === 'cards' && !fs.full && (
+        <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={rows.length} what="payments" placeholder="Search payments" />
+      )}
+      {search.shown.length > 0 && view === 'cards' && !fs.full && (
         <div className="char-cards">
-          {rows.map((r) => (
+          {search.shown.map((r) => (
             <button key={r.id} type="button" className={`card char-card ${openPay === r.id ? 'on' : ''}`} aria-pressed={openPay === r.id}
               onClick={() => { if (openPay !== r.id) openPayment(r.id); }}>
               <span className="top">
@@ -1101,7 +1116,7 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
         {(t) => (
           <div data-all-payments ref={rowOpener((id) => openPayment(id))} onMouseDownCapture={onDown}
             onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== openPay) openPayment(id); } }} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
-            <LatticeGrid stateId="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <LatticeGrid stateId="project.money.payments" searchKey="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), Math.max(rows.length, 1) + 1, 440)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />
           </div>
