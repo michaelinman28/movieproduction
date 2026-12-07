@@ -22,7 +22,8 @@ export function PageFab() {
   const registered = useRegisteredAdds();
   const fab = useDraggableFab();
   useEffect(() => {
-    let sig = '';
+    // A new page starts from nothing: no Add from the page before (Tasks' New task on Notes) may carry over.
+    let sig: string | null = null;
     const find = () => {
       // One entry per label (a page can show the same Add twice, e.g. in a heading and an empty state).
       const els = pageAddButtons().filter((b, i, all) => all.findIndex((x) => x.dataset.fab === b.dataset.fab) === i);
