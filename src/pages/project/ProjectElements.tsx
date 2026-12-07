@@ -27,6 +27,8 @@ import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '..
 import { ItemMentions } from '../../components/ItemMentions';
 import { ScriptAppearances } from '../../components/script/ScriptAppearances';
 import { HIGHLIGHT_COLORS, colorName, colorsTaken } from '../../lib/script/colors';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type Person = { id: string; name: string };
@@ -248,6 +250,11 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
   const ready = elements.filter((x) => x.status === 'ready').length;
   const summary = elements.length ? `${elements.length} ${elements.length === 1 ? 'element' : 'elements'} · ${ready} ready · everything the script needs: props, wardrobe, vehicles, effects` : undefined;
 
+  // The Cards view's search, shared with the table's: everything in the element and its row.
+  const elById = new Map(elements.map((x) => [x.id, x]));
+  const search = useCardSearch('project.elements', rows, (r) => elById.get(r.id));
+  const matched = new Set(search.shown.map((r) => r.id));
+
   if (!loaded) return <p className="text-muted">Loading…</p>;
 
   const categoriesSection = <ElementCategories companyId={project.company_id} categories={categories} elements={elements} reload={load} colors={!!project.company.script_enabled && !!project.script_enabled} open={setup} />;
@@ -290,8 +297,15 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
               options={[{ value: 'all', label: 'All', count: rows.length }, ...usedCats.map(([name, n]) => ({ value: `c:${name}`, label: name || 'No category', count: n, color: categories.find((c) => c.name === name)?.color }))]} />
           )}
           {view === 'cards' && !fs.full && rows.length > 0 && (
+            <CardSearch text={search.text} onChange={search.setText} shown={search.shown.filter((r) => cardCat === 'all' || cardCat === `c:${r.category}`).length}
+              total={cardCat === 'all' ? rows.length : rows.filter((r) => cardCat === `c:${r.category}`).length} what="elements" placeholder="Search elements" />
+          )}
+          {view === 'cards' && !fs.full && rows.length > 0 && (
             <div className="flex flex-col gap-4">
-              {usedCats.filter(([name]) => cardCat === 'all' || cardCat === `c:${name}`).map(([name, n]) => {
+              {usedCats.filter(([name]) => cardCat === 'all' || cardCat === `c:${name}`).map(([name, all]) => {
+                const inCat = rows.filter((r) => r.category === name && matched.has(r.id));
+                const n = search.searching ? inCat.length : all;
+                if (!n) return null;
                 const color = categories.find((c) => c.name === name)?.color;
                 return (
                   <section key={name || '-'} className="flex flex-col gap-2" aria-label={name || 'No category'}>
@@ -299,7 +313,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
                       {color && <span className="color-chip" style={{ background: color }} aria-hidden="true" />}{name || 'No category'}<span className="text-sm font-normal text-muted">{n}</span>
                     </h3>
                     <div className="char-cards">
-                      {rows.filter((r) => r.category === name).map((r) => (
+                      {inCat.map((r) => (
                         <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
                           onClick={() => { if (selectedId !== r.id && confirmDiscard()) open(r.id); }}>
                           <span className="top">
@@ -324,7 +338,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
           {(view === 'table' || fs.full) && (
           <FullScreenTable fs={fs} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; catChips.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            <LatticeGrid stateId="project.elements" searchKey="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; catChips.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
               on={{
                 filterChanged: catChips.onFilterChanged,
                 cellValueChanged: saveCell,

@@ -13,6 +13,8 @@ import { api, type AuditEntry, type CompanyMember } from '../lib/api';
 import { setValues, useServerPages, type PageRequest } from '../lib/serverPages';
 import { ACTION_LABELS, KIND_LABELS, changesText, entryLink, friendlyTime, itemText, kindLabel, sortableTime } from '../lib/activity';
 import { displayName, errorText } from '../lib/format';
+import { CardSearch } from '../components/CardSearch';
+import { useSharedSearchText } from '../lib/cardSearch';
 
 interface Row { id: string; at: string; who: string; action: string; kind: string; item: string; to: string; title: string; changes: string; project: string }
 
@@ -111,6 +113,9 @@ export function ActivityLog({ companyId, projectId, projects, setup = false, set
     ],
   }), [projectId]);
 
+  // The feed's search, shared with the table's; the server searches the whole log, as for the table.
+  const [searchText, setSearchText, searched] = useSharedSearchText(stateId);
+
   if (setup) {
     return (
       <div className="flex flex-col gap-4">
@@ -134,14 +139,15 @@ export function ActivityLog({ companyId, projectId, projects, setup = false, set
       </> : undefined}>
       {error && <p className="error">{error}</p>}
       {view === 'feed' && !fs.full ? (
-        <ActivityFeed fetchPage={fetchPage} companyId={companyId} showProject={!projectId} resetKey={`${companyId}:${projectId ?? ''}`} />
+        <ActivityFeed fetchPage={fetchPage} companyId={companyId} showProject={!projectId} resetKey={`${companyId}:${projectId ?? ''}`}
+          q={searched} text={searchText} onText={setSearchText} />
       ) : <>
         <TableHint more={<>Every add, change and delete{projectId ? ' in this project' : ' in the company and its projects, plus sign-ins'}, and each time a call sheet is opened. Private journal entries show only that something happened, never what they say. Filters and search cover the whole log; the search looks in item names, who did it and the changes.</>}>
           Newest first. Tap an item to open it, if it still exists.
         </TableHint>
         <FullScreenTable fs={fs} title="Activity" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
           {(t) => (
-            <LatticeGrid stateId={stateId} options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
+            <LatticeGrid stateId={stateId} searchKey={stateId} options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
               height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
           )}
         </FullScreenTable>
@@ -152,17 +158,20 @@ export function ActivityLog({ companyId, projectId, projects, setup = false, set
 
 
 /** The log as posts, newest first, 5 at a time: more load as you scroll to the bottom. */
-function ActivityFeed({ fetchPage, companyId, showProject, resetKey }: {
+function ActivityFeed({ fetchPage, companyId, showProject, resetKey, q, text, onText }: {
   fetchPage: (r: PageRequest) => Promise<{ items: AuditEntry[]; total: number }>; companyId: string; showProject: boolean; resetKey: string;
+  /** The search sent to the server (settled), and the box's text. */
+  q: string; text: string; onText: (t: string) => void;
 }) {
   const fetch = useCallback((offset: number, limit: number) => fetchPage({
-    offset, limit, query: { quick: '', sorts: [{ id: 'at', dir: 'desc' }], filters: {} },
-  }), [fetchPage]);
-  const feed = useServerFeed<AuditEntry>(fetch, resetKey);
+    offset, limit, query: { quick: q, sorts: [{ id: 'at', dir: 'desc' }], filters: {} },
+  }), [fetchPage, q]);
+  const feed = useServerFeed<AuditEntry>(fetch, `${resetKey}|${q}`);
   if (!feed.loaded) return <p className="text-muted">Loading…</p>;
-  if (!feed.total) return <p className="text-muted">Nothing logged yet.</p>;
+  if (!feed.total && !q && !text.trim()) return <p className="text-muted">Nothing logged yet.</p>;
   return (
     <div className="flex flex-col gap-3">
+      <CardSearch text={text} onChange={onText} shown={feed.total} total={-1} what="entries" placeholder="Search activity" />
       {feed.error && <p className="error">{feed.error}</p>}
       {feed.items.map((e) => {
         const link = entryLink(e, companyId);

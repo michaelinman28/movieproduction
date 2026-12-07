@@ -35,6 +35,16 @@ Tap a row to select it. Its form opens under the table, and the page scrolls dow
 - While any filter is on, **Clear filters** shows above the table. Tap it to see every row again. Filters stay on while you edit the table.
 - Tap a column header to sort by it; tap again to reverse.
 
+## Search in Cards and Feed views
+
+Pages that show a list as **Cards** or a **Feed** (Scenes, Characters, Elements, Team, Shoot days, Locations, the Journal, Notes, Activity, Spending, Money in, Vendors, Roles and more) have the same **Search** box above the cards.
+
+- It looks through everything about each item, not only what the card shows: for example a location's parking notes or nearest hospital, or a team member's email.
+- Every word you type must match. The count beside the box says how many match, such as **2 of 8**.
+- The search is shared with the table: switch to **Table** and the same search is already in its Search box, and back again. It clears when you leave the page.
+- Tap **×** in the box (or press **Esc**) to clear it.
+- While you search a list you can drag into order (a scene's shots, a shoot day's schedule, task categories), the drag handles hide; clear the search to change the order.
+
 ## Choose your columns
 
 Tap the **Columns** icon (three bars) at the right of a table's toolbar, beside Refresh, to show or hide columns, or **Show all columns**. Drag a header to move a column, or its edge to resize it. Your view of each table is kept until you close the browser tab.

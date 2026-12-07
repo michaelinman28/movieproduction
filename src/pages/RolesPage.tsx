@@ -10,6 +10,8 @@ import { api, type Company, type RoleWithUsage } from '../lib/api';
 import { errorText } from '../lib/format';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { scrollToForm } from '../lib/reveal';
+import { CardSearch } from '../components/CardSearch';
+import { useCardSearch } from '../lib/cardSearch';
 
 const NEW_DEPT = '__new__';
 
@@ -200,6 +202,10 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
     ],
   }), []);
 
+  // The cards' search, shared with both tables': a role's name, department and description.
+  const search = useCardSearch('roles', roles, (r) => (r.is_custom ? 'custom' : 'standard'));
+  const matched = new Set(search.shown.map((r) => r.id));
+
   if (!loaded) return <p className="text-muted">Loading…</p>;
   if (!company) return <p>{error ?? "That company doesn't exist or you don't have access."} <Link to="/">Back to your projects</Link></p>;
 
@@ -223,9 +229,16 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
         options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
 
       {/* Every role, grouped by department, as chips (Material design). */}
+      {view === 'cards' && roles.length > 0 && (
+        <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={roles.length} what="roles" placeholder="Search roles" />
+      )}
       {view === 'cards' && <div className="flex flex-col gap-3">
-        {groupsByDept.map(([dept, list]) => (
-          <Section key={dept} id={`roles.dept.${dept}`} level="h4" defaultCollapsed title={dept} summary={`${list.length} ${list.length === 1 ? 'role' : 'roles'}`}>
+        {groupsByDept.map(([dept, all]) => {
+          // While searching, only the groups with a match show, open, with just the matches.
+          const list = search.searching ? all.filter((r) => matched.has(r.id)) : all;
+          if (!list.length) return null;
+          return (
+          <Section key={dept} id={`roles.dept.${dept}`} level="h4" defaultCollapsed forceOpen={search.searching} title={dept} summary={`${list.length} ${list.length === 1 ? 'role' : 'roles'}`}>
             <div className="flex flex-wrap gap-2">
               {list.map((r) => r.is_custom ? (
                 <span key={r.id} className={`chip role-chip-custom ${selectedId === r.id ? 'chip-on' : ''}`} title={r.description ?? undefined}>
@@ -241,7 +254,8 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
               {isAdmin && <button type="button" className="chip" onClick={() => startAdd(dept === OTHER ? '' : dept)}><Icon name="add" size={16} />Custom role</button>}
             </div>
           </Section>
-        ))}
+          );
+        })}
       </div>}
 
         {isAdmin && adding && (
@@ -309,7 +323,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
         )}
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="roles.custom" options={customOptions} rows={custom} height={gridHeight(150, custom.length, 450)} reveal={reveal}
+          <LatticeGrid stateId="roles.custom" searchKey="roles" options={customOptions} rows={custom} height={gridHeight(150, custom.length, 450)} reveal={reveal}
             on={{
               cellValueChanged: saveEdit,
               selectionChanged: (rows: RoleRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
@@ -318,7 +332,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
       </Section>
 
       <Section id="roles.standard" title="Standard roles" summary={`${standard.length} built in`}>
-        <LatticeGrid stateId="roles.standard" options={standardOptions} rows={standard} height={420} />
+        <LatticeGrid stateId="roles.standard" searchKey="roles" options={standardOptions} rows={standard} height={420} />
       </Section>
       </>}
     </>

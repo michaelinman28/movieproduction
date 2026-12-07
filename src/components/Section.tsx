@@ -26,7 +26,7 @@ export function openSection(id: string) {
  * A page section whose heading opens and closes it. Whether it's closed is
  * remembered on this device, per `id` (e.g. "project.tasks").
  */
-export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false, headless = false }: {
+export function Section({ id, title, summary, actions, titleAction, children, level = 'h2', bodyClassName = '', className = '', defaultCollapsed = false, printOpen = false, startClosed = false, headless = false, forceOpen = false }: {
   id: string; title: string; summary?: ReactNode; children: ReactNode;
   /** Small links beside the heading (outside the toggle), such as Pop out. */
   actions?: ReactNode;
@@ -48,10 +48,13 @@ export function Section({ id, title, summary, actions, titleAction, children, le
   printOpen?: boolean;
   /** No heading of its own: a view picked by a switch in the page heading (Spending's Expenses / POs / Petty cash), which names it. */
   headless?: boolean;
+  /** Shown open for now, whatever was chosen (e.g. folded groups while a search finds things in them). */
+  forceOpen?: boolean;
 }) {
   const Heading = level;
   const key = `mp-collapsed:${id}`;
-  const [collapsed, setCollapsed] = useState(() => startClosed || read(key, defaultCollapsed));
+  const [folded, setCollapsed] = useState(() => startClosed || read(key, defaultCollapsed));
+  const collapsed = folded && !forceOpen;
   const bodyId = useId();
   const toggle = () => { setCollapsed(!collapsed); if (!startClosed) write(key, !collapsed, defaultCollapsed); };
   useEffect(() => {

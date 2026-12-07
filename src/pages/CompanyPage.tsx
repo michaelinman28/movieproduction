@@ -34,6 +34,8 @@ import { Icon } from '../components/Icon';
 import { FullScreenTable, useTableFullScreen } from '../components/FullScreenTable';
 import { CardsOrTable } from '../components/budget/MoneyCards';
 import { Avatar } from '../components/Avatar';
+import { CardSearch } from '../components/CardSearch';
+import { useCardSearch } from '../lib/cardSearch';
 
 const ACCOUNT_CLASS: Record<string, string> = { Joined: 'ok', Invited: 'info', 'Not invited': 'warn' };
 
@@ -301,6 +303,9 @@ export function CompanyPage() {
   }
 
   const selected = members.find((m) => m.user_id === selectedId) ?? null;
+  // The Cards view's search, shared with the table's: the row and the member's own details.
+  const memberById = new Map(members.map((m) => [m.user_id, m]));
+  const peopleSearch = useCardSearch('company.people', peopleRows, (r) => memberById.get(r.id));
 
   // The floating Add asks what to add: a project, a person, or (ProjectTypes adds it) a project type.
   const startProject = () => { setNewProjectOpen(true); goToAddForm(null, 'new-project-form'); };
@@ -429,9 +434,12 @@ export function CompanyPage() {
         </div>
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          {peopleView === 'cards' && !peopleFs.full && (
+          {peopleView === 'cards' && !peopleFs.full && peopleRows.length > 0 && (
+            <CardSearch text={peopleSearch.text} onChange={peopleSearch.setText} shown={peopleSearch.shown.length} total={peopleRows.length} what="people" placeholder="Search people" className="mt-2" />
+          )}
+          {peopleView === 'cards' && !peopleFs.full && peopleSearch.shown.length > 0 && (
             <div className="char-cards">
-              {peopleRows.map((r) => (
+              {peopleSearch.shown.map((r) => (
                 <button key={r.id} type="button" className={`card char-card ${selectedId === r.id ? 'on' : ''}`} aria-pressed={selectedId === r.id}
                   onClick={() => { if (selectedId !== r.id && confirmDiscard()) setSelectedId(r.id); }}>
                   <span className="top">
@@ -453,6 +461,7 @@ export function CompanyPage() {
             {(t) => (
               <LatticeGrid
                 stateId="company.people"
+                searchKey="company.people"
                 options={peopleOptions}
                 rows={peopleRows}
                 reveal={reveal}

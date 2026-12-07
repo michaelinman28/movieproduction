@@ -34,6 +34,8 @@ import { Segmented } from '../../components/Segmented';
 import { CardsOrTable, MoneyCards } from '../../components/budget/MoneyCards';
 import type { PickChoice } from '../../components/PickManyMenu';
 import { accountChoicesOf, accountLabel, accountsInOrder, amountText, floatLabel, floatNumber, lineChoicesFor, linesByAccount, paidToChoicesOf, paidToPatch, personLabel, poLabel, poNumber, poOpen, roomLong, statusPill, today, useBudgetRoom, type BudgetRoom, type Room } from '../../lib/spending';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 interface ExpenseRow {
   id: string; date: string; description: string; amount: number; tax: number | null; paidTo: string; account: string; accountId: string | null; line: string; lineKey: string | null; paidToId: string; method: string;
@@ -537,13 +539,17 @@ export function ProjectSpending() {
   fullToggle.current = () => (full ? setFull(false) : enterFull());
   addRef.current = () => void addInTable();
 
+  // The Cards view's search, shared with the table's: the row and the expense itself.
+  const expenseById = new Map(expenses.map((x) => [x.id, x]));
+  const search = useCardSearch('project.spending.expenses', rows, (r) => [expenseById.get(r.id), money(r.amount), r.tax != null ? money(r.tax) : '']);
+
   if (!allowed) {
     return <p className="hint">Spending is for company admins and people given budget access, while budgeting is on for this project.</p>;
   }
   if (!data) return error ? <p className="error">{error}</p> : <p className="text-muted">Loading…</p>;
 
   const selected = expenses.find((x) => x.id === selectedId) ?? null;
-  const cardRows = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const cardRows = [...search.shown].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const waiting = expenses.filter((x) => x.status === 'submitted').length;
   const counted = expenses.filter((x) => x.status === 'approved' || x.status === 'paid').reduce((s, x) => s + Number(x.amount), 0);
   const summary = expenses.length
@@ -556,7 +562,7 @@ export function ProjectSpending() {
     ...(floats.length ? [`${floats.length} petty cash float${floats.length === 1 ? '' : 's'}`] : []),
   ].join(' · ');
   const uncodedNote = uncoded > 0 && !mineOnly && (
-    <p className={`hint ${full ? '' : 'mb-2'}`}>
+    <p className="hint">
       {uncoded === 1 ? '1 expense needs an account' : `${uncoded} expenses need an account`}, so {uncoded === 1 ? 'it isn\'t' : 'they aren\'t'} in any Actual on the budget yet.{' '}
       <button type="button" className="btn-link text-sm" onClick={showUncoded}>Show {uncoded === 1 ? 'it' : 'them'}</button>
     </p>
@@ -584,14 +590,14 @@ export function ProjectSpending() {
           </div>
         )}
         {canAdd && !full && (
-          <div className="mb-2 flex justify-end">
+          <div className="flex justify-end">
             <button type="button" className="btn gap-2 sm:w-auto" data-pin data-fab="New expense" onClick={startAdd}><Icon name="add" size={18} />New expense</button>
           </div>
         )}
         {!full && error && <p className="error">{error}</p>}
         {!full && notice && <p className="notice">{notice}</p>}
         {!full && uncodedNote}
-        {!full && mineOnly && <p className="hint mb-2">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
+        {!full && mineOnly && <p className="hint">You see only the expenses you've added. A budget manager approves them; you can change or delete one until then.</p>}
         {!full && !rows.length && (
           <EmptyStart title={mineOnly ? "You haven't added any expenses" : 'No expenses yet'} help="project/spending" helpLabel="How spending works">
             {canAdd ? <>
@@ -602,7 +608,10 @@ export function ProjectSpending() {
         )}
         {!full && rows.length > 0 && <CardsOrTable label="Show expenses as" value={view} onChange={setView} />}
         {cardsView && rows.length > 0 && (
-          <MoneyCards items={cardRows} selectedId={selectedId} onOpen={openDetails} render={(r) => (<>
+          <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={rows.length} what="expenses" placeholder="Search expenses" />
+        )}
+        {cardsView && cardRows.length > 0 && (
+          <MoneyCards items={cardRows} resetKey={search.text} selectedId={selectedId} onOpen={openDetails} render={(r) => (<>
             <span className="top">
               <span className="min-w-0 flex-1"><b>{r.description}</b><small>{[r.date && shortDate(r.date), r.paidTo].filter(Boolean).join(' · ')}</small></span>
               <b className="shrink-0">{money(r.amount)}</b>
@@ -623,7 +632,7 @@ export function ProjectSpending() {
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('[data-expense-delete]')) { e.preventDefault(); return; }
           }}>
-          <LatticeGrid stateId="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
+          <LatticeGrid stateId="project.spending.expenses" searchKey="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
               cellValueChanged: saveCell,

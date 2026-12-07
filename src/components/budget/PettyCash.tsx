@@ -25,6 +25,8 @@ import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '..
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { FLOAT_STATUSES, floatNumber, floatStatusPill, today } from '../../lib/spending';
 import { confirmDiscard, useFollowSaved, useUnsaved } from '../../lib/unsaved';
+import { CardSearch } from '../../components/CardSearch';
+import { useCardSearch } from '../../lib/cardSearch';
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -212,6 +214,10 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
   const mine = !isManager && level !== 'viewer';
 
   // Nothing to show a holder with no float, or anyone else without one.
+  // The Cards view's search, shared with the table's: the float and its row.
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const search = useCardSearch('project.spending.pettycash', floats, (f) => [rowById.get(f.id), money(Number(f.given)), money(Number(f.spent)), money(Number(f.on_hand))]);
+
   if (!floats.length && !isManager) return null;
 
   return (
@@ -228,8 +234,11 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
           options={[{ value: 'cards', label: 'Cards', icon: 'grid_view' }, { value: 'table', label: 'Table', icon: 'table_rows' }]} />
       )}
       {cards && rows.length > 0 && (
+        <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={floats.length} what="floats" placeholder="Search floats" />
+      )}
+      {cards && search.shown.length > 0 && (
         <div className="char-cards">
-          {floats.map((f) => {
+          {search.shown.map((f) => {
             const holder = holderName(f.holder_id);
             const given = Number(f.given), spent = Number(f.spent);
             const pct = given > 0 ? Math.min(100, Math.round((spent / given) * 100)) : 0;
@@ -261,7 +270,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
         {(t) => (
           <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }}
             onPointerUp={(e) => { if (fs.full) return; const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); }}>
-            <LatticeGrid stateId="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <LatticeGrid stateId="project.spending.pettycash" searchKey="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(165, rows.length + 1, 400)} on={{ cellValueChanged: saveCell }} />
           </div>
