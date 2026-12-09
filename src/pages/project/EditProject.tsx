@@ -7,7 +7,7 @@ import { confirmDiscard, useUnsaved } from '../../lib/unsaved';
 import { itemPath } from '../../lib/links';
 import { OpenLink } from '../../components/OpenLink';
 import { Icon } from '../../components/Icon';
-import { PhaseEditor, usualPhases } from './OverviewTop';
+import { PhaseEditor, addUsualPhases } from './OverviewTop';
 
 /**
  * Edit project (the Overview heading's button): a dialog with the project's details, its
@@ -36,10 +36,13 @@ export function EditProject({ project, types, onClose, onSaved }: {
   const [phases, setPhases] = useState<ProjectPhase[] | null>(null);
   const loadPhases = () => api.phases(project.id).then(setPhases, () => setPhases([]));
   useEffect(() => { loadPhases(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [addingPhases, setAddingPhases] = useState(false);
   const addUsual = async () => {
-    setError(null);
-    try { for (const [i, p] of usualPhases(project).entries()) await api.addPhase(project.id, { ...p, sort_order: i + 1 }); await loadPhases(); window.dispatchEvent(new Event('mp:phases-changed')); }
+    if (addingPhases) return;
+    setError(null); setAddingPhases(true);
+    try { await addUsualPhases(project); await loadPhases(); window.dispatchEvent(new Event('mp:phases-changed')); }
     catch (e) { setError(errorText(e)); }
+    finally { setAddingPhases(false); }
   };
 
   useEffect(() => {
@@ -108,7 +111,7 @@ export function EditProject({ project, types, onClose, onSaved }: {
             <p className="hint m-0">The phases on the Overview's timeline. Changes here save at once.</p>
             {phases === null ? <p className="hint m-0">Loading…</p> : phases.length
               ? <PhaseEditor projectId={project.id} phases={phases} onChange={() => { loadPhases(); window.dispatchEvent(new Event('mp:phases-changed')); }} />
-              : <button type="button" className="btn btn-tonal self-start" onClick={addUsual}>Add the usual phases</button>}
+              : <button type="button" className="btn btn-tonal self-start" disabled={addingPhases} onClick={addUsual}>{addingPhases ? 'Adding…' : 'Add the usual phases'}</button>}
           </fieldset>
 
           <label className="label">Call sheet print
