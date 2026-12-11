@@ -112,6 +112,28 @@ export function usualPhases(project: ProjectDetail) {
   ];
 }
 
+// One run per project at a time, shared by the Overview and Edit project buttons, so a
+// double tap (or both buttons) can't add the five phases twice.
+const addingUsual = new Map<string, Promise<void>>();
+
+/**
+ * Adds the usual five phases, skipping any the project already has (by name, checked
+ * against the saved list just before adding). Safe to call twice: the second call waits
+ * for the first and then finds nothing left to add.
+ */
+export function addUsualPhases(project: ProjectDetail): Promise<void> {
+  const running = addingUsual.get(project.id);
+  if (running) return running;
+  const run = (async () => {
+    const have = new Set((await api.phases(project.id)).map((p) => p.name.trim().toLowerCase()));
+    for (const [i, p] of usualPhases(project).entries()) {
+      if (!have.has(p.name.toLowerCase())) await api.addPhase(project.id, { ...p, sort_order: i + 1 });
+    }
+  })().finally(() => addingUsual.delete(project.id));
+  addingUsual.set(project.id, run);
+  return run;
+}
+
 /**
  * The project's phases on one line, with today marked. Company admins add the usual five
  * (dated around the shoot) or edit the list: name, start and end.
@@ -119,6 +141,7 @@ export function usualPhases(project: ProjectDetail) {
 export function PhaseTimeline({ project, isAdmin }: { project: ProjectDetail; isAdmin: boolean }) {
   const [phases, setPhases] = useState<ProjectPhase[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const load = () => api.phases(project.id).then(setPhases, () => setPhases([]));
   useEffect(() => {
     load();
@@ -129,15 +152,17 @@ export function PhaseTimeline({ project, isAdmin }: { project: ProjectDetail; is
   if (!phases) return null;
   if (!phases.length && !isAdmin) return null;
   const addUsual = async () => {
-    setError(null);
-    try { for (const [i, p] of usualPhases(project).entries()) await api.addPhase(project.id, { ...p, sort_order: i + 1 }); await load(); }
+    if (adding) return;
+    setError(null); setAdding(true);
+    try { await addUsualPhases(project); await load(); window.dispatchEvent(new Event('mp:phases-changed')); }
     catch (e) { setError(errorText(e)); }
+    finally { setAdding(false); }
   };
   if (!phases.length) {
     return (
       <section className="timeline timeline-empty" aria-label="Project timeline">
         <p className="m-0 text-sm text-muted">No timeline yet. Add the usual phases (development, prep, shoot, post, delivery), then change them in Edit project.</p>
-        <button type="button" className="btn btn-tonal !w-auto self-start" onClick={addUsual}>Add the usual phases</button>
+        <button type="button" className="btn btn-tonal !w-auto self-start" disabled={adding} onClick={addUsual}>{adding ? 'Adding…' : 'Add the usual phases'}</button>
         {error && <p className="error">{error}</p>}
       </section>
     );
@@ -171,13 +196,17 @@ export function PhaseTimeline({ project, isAdmin }: { project: ProjectDetail; is
 export function PhaseEditor({ projectId, phases, onChange }: { projectId: string; phases: ProjectPhase[]; onChange: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(''); const [start, setStart] = useState(''); const [end, setEnd] = useState('');
+  const [adding, setAdding] = useState(false);
   const save = async (p: ProjectPhase, patch: Partial<ProjectPhase>) => {
     setError(null);
     try { await api.updatePhase(p.id, patch); onChange(); } catch (e) { setError(errorText(e)); }
   };
   const add = async (e: FormEvent) => {
-    e.preventDefault(); setError(null);
+    e.preventDefault();
+    if (adding) return;
+    setError(null); setAdding(true);
     try { await api.addPhase(projectId, { name, start_date: start, end_date: end || start }); setName(''); setStart(''); setEnd(''); onChange(); } catch (err) { setError(errorText(err)); }
+    finally { setAdding(false); }
   };
   return (
     <div className="flex flex-col gap-2 pt-2">
@@ -193,7 +222,7 @@ export function PhaseEditor({ projectId, phases, onChange }: { projectId: string
         <label className="label col-span-2 sm:col-span-1">New phase<input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Reshoots" required /></label>
         <label className="label">Starts<input type="date" className="field" value={start} onChange={(e) => setStart(e.target.value)} required /></label>
         <label className="label">Ends<input type="date" className="field" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
-        <button type="submit" className="btn col-span-2 sm:col-span-1">Add</button>
+        <button type="submit" className="btn col-span-2 sm:col-span-1" disabled={adding}>{adding ? 'Adding…' : 'Add'}</button>
       </form>
       {error && <p className="error">{error}</p>}
     </div>
