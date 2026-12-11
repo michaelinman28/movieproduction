@@ -1,5 +1,5 @@
 import type { CashFlowEntry, FundingKind, FundingStatus } from './api';
-import { gridEsc } from '../components/LatticeGrid';
+import { gridEsc } from '../components/InmanGrid';
 import { valueOf } from './format';
 
 export const FUNDING_KINDS: { value: FundingKind; label: string }[] = [

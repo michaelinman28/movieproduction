@@ -92,42 +92,42 @@
 
 /* Tables scroll inside their box but never bounce or pull away from its edges
    (iOS/Mac rubber-banding), sideways or up and down. */
-.lg-root .lg-viewport { overscroll-behavior: none; }
+.ig-root .ig-viewport { overscroll-behavior: none; }
 
-/* Touch screens (iPad, phones): tables big enough to tap. The wrapper (LatticeGrid.tsx)
+/* Touch screens (iPad, phones): tables big enough to tap. The wrapper (InmanGrid.tsx)
    makes rows and header rows 44px; these size what's inside them. 16px text in boxes
    stops Safari zooming the page when one is tapped. */
 @media (pointer: coarse) {
-  .lg-root .lg-input, .lg-root .lg-btn { height: 40px; font-size: 16px; }
-  .lg-root .lg-btn-sm { height: 40px; min-width: 40px; }
-  .lg-root .lg-ffcell .lg-input, .lg-root .lg-ff-set { height: 40px; font-size: 16px; }
+  .ig-root .ig-input, .ig-root .ig-btn { height: 40px; font-size: 16px; }
+  .ig-root .ig-btn-sm { height: 40px; min-width: 40px; }
+  .ig-root .ig-ffcell .ig-input, .ig-root .ig-ff-set { height: 40px; font-size: 16px; }
   /* A date filter opens the native picker (no typing, so no zoom); smaller text fits mm/dd/yyyy. */
-  .lg-root .lg-ffcell .lg-input[type='date'] { font-size: 13px; padding: 0 4px; }
-  .lg-root .lg-editor, .lg-root .lg-pager select { font-size: 16px; }
-  .lg-root .lg-pager select { height: 40px; }
-  .lg-root .lg-check { width: 22px; height: 22px; }
-  .lg-root .lg-hmenu { width: 28px; height: 44px; opacity: 1; font-size: 18px; }
-  .lg-root .lg-chev { width: 28px; height: 28px; font-size: 14px; }
+  .ig-root .ig-ffcell .ig-input[type='date'] { font-size: 13px; padding: 0 4px; }
+  .ig-root .ig-editor, .ig-root .ig-pager select { font-size: 16px; }
+  .ig-root .ig-pager select { height: 40px; }
+  .ig-root .ig-check { width: 22px; height: 22px; }
+  .ig-root .ig-hmenu { width: 28px; height: 44px; opacity: 1; font-size: 18px; }
+  .ig-root .ig-chev { width: 28px; height: 28px; font-size: 14px; }
   /* No mouse, so no hover: a tapped row shouldn't stay tinted. */
-  .lg-row:hover { --row-bg: var(--lg-bg); }
-  .lg-row.lg-alt:hover { --row-bg: var(--lg-row-alt); }
-  .lg-row.lg-group-row:hover { --row-bg: var(--lg-group-bg); }
-  .lg-row.lg-selected:hover { --row-bg: var(--lg-selected); }
+  .ig-row:hover { --row-bg: var(--ig-bg); }
+  .ig-row.ig-alt:hover { --row-bg: var(--ig-row-alt); }
+  .ig-row.ig-group-row:hover { --row-bg: var(--ig-group-bg); }
+  .ig-row.ig-selected:hover { --row-bg: var(--ig-selected); }
 }
 
-/* lattice-grid in the Material colours. */
-.lg-theme-light {
-  --lg-accent: #1b6d3c; --lg-accent-fg: #ffffff; --lg-selected: #dcefdc; --lg-range: rgba(27, 109, 60, 0.12);
-  --lg-fg: #171d18; --lg-muted: #414941; --lg-border: #dfe4dc; --lg-border-strong: #717970;
-  --lg-header-bg: #f0f5ed; --lg-header-fg: #171d18; --lg-row-alt: #ffffff; --lg-hover: #f0f5ed; --lg-group-bg: #eaefe7;
+/* inman-grid in the Material colours. */
+.ig-theme-light {
+  --ig-accent: #1b6d3c; --ig-accent-fg: #ffffff; --ig-selected: #dcefdc; --ig-range: rgba(27, 109, 60, 0.12);
+  --ig-fg: #171d18; --ig-muted: #414941; --ig-border: #dfe4dc; --ig-border-strong: #717970;
+  --ig-header-bg: #f0f5ed; --ig-header-fg: #171d18; --ig-row-alt: #ffffff; --ig-hover: #f0f5ed; --ig-group-bg: #eaefe7;
 }
-.lg-theme-dark {
-  --lg-accent: #89d79b; --lg-accent-fg: #00391a; --lg-selected: #213a28; --lg-range: rgba(137, 215, 155, 0.16);
-  --lg-fg: #dfe4dc; --lg-muted: #c1c9bf;
-  --lg-bg: #0a0f0b; --lg-header-bg: #171d18; --lg-row-alt: #0a0f0b; --lg-hover: #171d18; --lg-group-bg: #1b211c;
-  --lg-border: #262b26; --lg-border-strong: #8b9389; --lg-input-bg: #0f1510; --lg-popup-bg: #1b211c;
+.ig-theme-dark {
+  --ig-accent: #89d79b; --ig-accent-fg: #00391a; --ig-selected: #213a28; --ig-range: rgba(137, 215, 155, 0.16);
+  --ig-fg: #dfe4dc; --ig-muted: #c1c9bf;
+  --ig-bg: #0a0f0b; --ig-header-bg: #171d18; --ig-row-alt: #0a0f0b; --ig-hover: #171d18; --ig-group-bg: #1b211c;
+  --ig-border: #262b26; --ig-border-strong: #8b9389; --ig-input-bg: #0f1510; --ig-popup-bg: #1b211c;
 }
-.lg-root { font-family: var(--font-sans); }
+.ig-root { font-family: var(--font-sans); }
 
 @layer base {
   :root { color-scheme: light; }
@@ -315,8 +315,8 @@
 }
 
 /* Pick-list column filters open a tick list; show a caret so they read as dropdowns. */
-.lg-ff-set { position: relative; padding-right: 1.25rem !important; text-align: left; }
-.lg-ff-set::after { content: '▾'; position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%); color: var(--color-muted); font-size: 0.7rem; }
+.ig-ff-set { position: relative; padding-right: 1.25rem !important; text-align: left; }
+.ig-ff-set::after { content: '▾'; position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%); color: var(--color-muted); font-size: 0.7rem; }
 
 /* A form opened after adding something scrolls into view below the header and pinned button. */
 [data-form-for] { scroll-margin-top: 7rem; }
@@ -799,13 +799,13 @@
   .cs-shared .cs-me { background: none; }
 }
 
-/* Table pager (lattice-grid's, and ServerPager for server-paged tables): tap-sized on phones. */
-.lg-pager { gap: 6px 10px; padding: 4px 10px; }
-.lg-pager .lg-btn { min-width: 44px; min-height: 44px; height: auto; font-size: 16px; }
-.lg-pager select { height: 36px; }
+/* Table pager (inman-grid's, and ServerPager for server-paged tables): tap-sized on phones. */
+.ig-pager { gap: 6px 10px; padding: 4px 10px; }
+.ig-pager .ig-btn { min-width: 44px; min-height: 44px; height: auto; font-size: 16px; }
+.ig-pager select { height: 36px; }
 @media (min-width: 640px) {
-  .lg-pager .lg-btn { min-width: 32px; min-height: 28px; font-size: 14px; }
-  .lg-pager select { height: 26px; }
+  .ig-pager .ig-btn { min-width: 32px; min-height: 28px; font-size: 14px; }
+  .ig-pager select { height: 26px; }
 }
 
 /* ServerPager: two rows on phones (rows per page + count, then page buttons), one row from sm: up. */
@@ -909,7 +909,7 @@ a.mention:hover { text-decoration: underline; }
 .budget-top-total { font-weight: 800; background: var(--color-accent-soft); color: var(--color-accent-strong); }
 /* The budget table's Details button (opens a row's form below). */
 .budget-row-actions { display: inline-flex; gap: 0.25rem; align-items: center; }
-.lg-tree-start { display: inline-flex; flex: none; margin: 0 2px 0 -6px; }
+.ig-tree-start { display: inline-flex; flex: none; margin: 0 2px 0 -6px; }
 .budget-drag { display: inline-grid; place-items: center; width: 1.5rem; height: 2rem; background: none; border: 0; padding: 0; cursor: grab; touch-action: none; color: var(--color-muted); }
 .budget-drag:hover { color: var(--color-accent-strong); }
 @media (pointer: coarse) { .budget-drag { width: 1.75rem; height: 2.75rem; } }
@@ -937,32 +937,32 @@ a.mention:hover { text-decoration: underline; }
 .note-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--color-muted); float: left; height: 0; pointer-events: none; }
 
 /* The budget table's full screen button, next to Collapse: one icon to enter, the other to leave. */
-.lg-root .lg-btn.budget-fs { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 0 8px; }
+.ig-root .ig-btn.budget-fs { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 0 8px; }
 .budget-fs .fs-exit, .budget-full .budget-fs .fs-enter { display: none; }
 .budget-full .budget-fs .fs-exit { display: block; }
-@media (pointer: coarse) { .lg-root .lg-btn.budget-fs { min-width: 44px; height: 44px; } }
+@media (pointer: coarse) { .ig-root .ig-btn.budget-fs { min-width: 44px; height: 44px; } }
 /* Phones: the toolbar wraps, so Refresh and the full screen icon go to the right of their own row. */
-@media (max-width: 639px) { .lg-toolbar .lg-btn.budget-fs:not(.budget-fs + .budget-fs) { margin-left: auto; } }
+@media (max-width: 639px) { .ig-toolbar .ig-btn.budget-fs:not(.budget-fs + .budget-fs) { margin-left: auto; } }
 /* Full screen Add ("+ Add scene"), before Refresh: only in full screen, in the accent colour as the
    main action, and just the + on phones so the row keeps Refresh and Full screen beside it. */
-.lg-root .lg-btn.fs-add { display: none; gap: 6px; color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
-.budget-full .lg-root .lg-btn.fs-add, .lg-root .lg-btn.fs-add.fs-add-always { display: inline-flex; }
+.ig-root .ig-btn.fs-add { display: none; gap: 6px; color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
+.budget-full .ig-root .ig-btn.fs-add, .ig-root .ig-btn.fs-add.fs-add-always { display: inline-flex; }
 @media (max-width: 639px) {
   .fs-add-label { display: none; }
   /* Out of full screen Add is hidden, so Refresh starts the right-hand group. */
-  .lg-toolbar .lg-btn.fs-add + .budget-fs { margin-left: auto; }
-  .budget-full .lg-toolbar .lg-btn.fs-add + .budget-fs, .lg-toolbar .lg-btn.fs-add-always + .budget-fs { margin-left: 0; }
+  .ig-toolbar .ig-btn.fs-add + .budget-fs { margin-left: auto; }
+  .budget-full .ig-toolbar .ig-btn.fs-add + .budget-fs, .ig-toolbar .ig-btn.fs-add-always + .budget-fs { margin-left: 0; }
 }
 /* Narrow phones (360px): a tree table's Expand and Collapse plus Add, Refresh and Full screen just fit on one row. */
 @media (max-width: 399px) {
-  .budget-full .lg-toolbar { gap: 4px; }
-  .budget-full .lg-toolbar .lg-btn:not(.budget-fs) { padding: 0 8px; }
+  .budget-full .ig-toolbar { gap: 4px; }
+  .budget-full .ig-toolbar .ig-btn:not(.budget-fs) { padding: 0 8px; }
 }
 /* A form pick-list with a search box (SearchSelect): a .field that looks like a select. */
 .field.search-select { display: flex; align-items: center; gap: 0.5rem; text-align: left; cursor: pointer; }
 .field.search-select:disabled { cursor: default; }
 /* The budget tree's row icons (Details, +) at the right of the name: icons only, no button box. */
-.lg-tree-end { display: inline-flex; flex: none; margin-left: auto; padding-left: 4px; }
+.ig-tree-end { display: inline-flex; flex: none; margin-left: auto; padding-left: 4px; }
 .budget-icon { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; color: var(--color-accent-strong); background: none; border: 0; cursor: pointer; }
 .budget-icon:hover { background: var(--color-accent-soft); }
 .budget-icon-danger { color: var(--color-danger); }
@@ -974,12 +974,12 @@ a.mention:hover { text-decoration: underline; }
 .budget-icon-danger:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 .expense-dup { color: var(--color-danger); font-weight: 700; cursor: help; }
 @media (pointer: coarse) { .budget-icon { width: 2.25rem; height: 2.5rem; } }
-.lg-toolbar-center { display: flex; flex: none; }
+.ig-toolbar-center { display: flex; flex: none; }
 /* Narrower than a laptop, the middle of the toolbar (Simple/Detailed) gets its own row
    under the filter and buttons, so the buttons stay together. */
-@media (max-width: 1023px) { .lg-toolbar-center { order: 99; flex-basis: 100%; justify-content: center; } }
+@media (max-width: 1023px) { .ig-toolbar-center { order: 99; flex-basis: 100%; justify-content: center; } }
 /* A picked toolbar button (Simple/Detailed) keeps its colours on hover. */
-.lg-root .lg-btn.lg-active:hover { color: var(--lg-accent-fg); }
+.ig-root .ig-btn.ig-active:hover { color: var(--ig-accent-fg); }
 /* The project's left nav (md and up) scrolls by itself when it's taller than the screen.
    Minimized it's only icons, with names as tips beside it that scrolling would clip, so it doesn't. */
 @media (min-width: 768px) {
@@ -1019,7 +1019,7 @@ a.mention:hover { text-decoration: underline; }
 .sugg li small { font-size: 12px; }
 /* A page section drawn as a card (the Script page's Sets and locations, as in the design). */
 .sec-card { border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); padding: 4px 16px 12px; }
-.sec-card .lg-root { margin: 0 -16px -12px; border-width: 1px 0 0; border-radius: 0 0 16px 16px; }
+.sec-card .ig-root { margin: 0 -16px -12px; border-width: 1px 0 0; border-radius: 0 0 16px 16px; }
 .grid-mono { font-family: var(--font-mono, 'Courier Prime', monospace); font-size: 13px; }
 .text-bad { color: var(--color-danger); }
 /* Phones: the side cards stack under the script. */
@@ -1161,11 +1161,11 @@ a.mention:hover { text-decoration: underline; }
 
 /* Master/detail (a Shoot days row opens to its schedule): the row's detail box holds a table of
    its own, sized to its rows (so no 240px minimum), and the row's open arrow is tap-sized. */
-.lg-root .lg-detail { padding: 8px 12px 8px 28px; }
-@media (max-width: 639px) { .lg-root .lg-detail { padding: 8px; } }
-.lg-detail .lg-root { min-height: 0; }
-.lg-chev[data-detail] { width: 28px; height: 28px; font-size: 13px; margin-right: 2px; }
-@media (pointer: coarse) { .lg-chev[data-detail] { width: 36px; height: 36px; } }
+.ig-root .ig-detail { padding: 8px 12px 8px 28px; }
+@media (max-width: 639px) { .ig-root .ig-detail { padding: 8px; } }
+.ig-detail .ig-root { min-height: 0; }
+.ig-chev[data-detail] { width: 28px; height: 28px; font-size: 13px; margin-right: 2px; }
+@media (pointer: coarse) { .ig-chev[data-detail] { width: 36px; height: 36px; } }
 
 @layer components {
 /* ---------- App shell (Material 3): top app bar, tabs, nav rail, drawer, bottom bar ---------- */
@@ -1196,18 +1196,18 @@ a.mention:hover { text-decoration: underline; }
 }
 
 
-/* lattice-grid in Material shapes: a rounded card, a pill search box and pill toolbar buttons. */
-.lg-root { border-radius: 16px; border-color: var(--lg-border-strong); border-color: color-mix(in srgb, var(--lg-border-strong) 45%, transparent); }
-.lg-toolbar { background: var(--lg-bg); padding: 8px 12px; gap: 8px; }
-.lg-toolbar > .lg-input, .lg-toolbar .lg-find > .lg-input, .lg-toolbar .lg-clearable > .lg-input { height: 40px; border: 0; border-radius: 999px; padding: 0 16px; background: var(--color-surface-high); }
-.lg-toolbar .lg-btn { height: 36px; border-radius: 999px; padding: 0 14px; background: transparent; border-color: var(--color-field-line); color: var(--color-fg); }
-.lg-toolbar .lg-btn:hover { background: var(--color-accent-soft); color: var(--color-fg); border-color: var(--color-field-line); }
-.lg-cols-slot { display: inline-flex; }
-.lg-toolbar .lg-btn.lg-icon-btn, .lg-toolbar .lg-btn.budget-fs:not(.fs-add) { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-color: transparent; color: var(--color-muted); }
-.lg-toolbar .lg-btn.lg-icon-btn.has-hidden { color: var(--color-accent); }
-@media (pointer: coarse) { .lg-toolbar .lg-btn.lg-icon-btn, .lg-toolbar .lg-btn.budget-fs:not(.fs-add) { width: 44px; min-width: 44px; height: 44px; } }
-@media (max-width: 639px) { .lg-toolbar .lg-cols-slot { margin-left: auto; } .lg-toolbar .lg-cols-slot + .lg-btn.budget-fs { margin-left: 0 !important; } }
-@media (pointer: coarse) { .lg-root .lg-toolbar .lg-btn { height: 40px; } }
+/* inman-grid in Material shapes: a rounded card, a pill search box and pill toolbar buttons. */
+.ig-root { border-radius: 16px; border-color: var(--ig-border-strong); border-color: color-mix(in srgb, var(--ig-border-strong) 45%, transparent); }
+.ig-toolbar { background: var(--ig-bg); padding: 8px 12px; gap: 8px; }
+.ig-toolbar > .ig-input, .ig-toolbar .ig-find > .ig-input, .ig-toolbar .ig-clearable > .ig-input { height: 40px; border: 0; border-radius: 999px; padding: 0 16px; background: var(--color-surface-high); }
+.ig-toolbar .ig-btn { height: 36px; border-radius: 999px; padding: 0 14px; background: transparent; border-color: var(--color-field-line); color: var(--color-fg); }
+.ig-toolbar .ig-btn:hover { background: var(--color-accent-soft); color: var(--color-fg); border-color: var(--color-field-line); }
+.ig-cols-slot { display: inline-flex; }
+.ig-toolbar .ig-btn.ig-icon-btn, .ig-toolbar .ig-btn.budget-fs:not(.fs-add) { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-color: transparent; color: var(--color-muted); }
+.ig-toolbar .ig-btn.ig-icon-btn.has-hidden { color: var(--color-accent); }
+@media (pointer: coarse) { .ig-toolbar .ig-btn.ig-icon-btn, .ig-toolbar .ig-btn.budget-fs:not(.fs-add) { width: 44px; min-width: 44px; height: 44px; } }
+@media (max-width: 639px) { .ig-toolbar .ig-cols-slot { margin-left: auto; } .ig-toolbar .ig-cols-slot + .ig-btn.budget-fs { margin-left: 0 !important; } }
+@media (pointer: coarse) { .ig-root .ig-toolbar .ig-btn { height: 40px; } }
 
 /* ---------- Shoot days: date tiles, strip bars, day rows, Up next ---------- */
 @layer components {
@@ -1403,8 +1403,8 @@ a.mention:hover { text-decoration: underline; }
     .day-break { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 }
-.lg-toolbar .lg-quick-wrap { flex: 1 1 160px; min-width: 0; max-width: 320px; }
-.lg-toolbar .lg-quick-wrap .lg-input { width: 100%; }
+.ig-toolbar .ig-quick-wrap { flex: 1 1 160px; min-width: 0; max-width: 320px; }
+.ig-toolbar .ig-quick-wrap .ig-input { width: 100%; }
 
 /* Search above a Cards or Feed view (CardSearch): the table toolbar's pill search box. */
 .card-search { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -1468,7 +1468,7 @@ a.mention:hover { text-decoration: underline; }
 .topsheet-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted); }
 .topsheet-title { font-size: 18px; font-weight: 600; }
 .topsheet-total { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.topsheet-doc .lg-root, .topsheet-doc .lattice-grid { border: 0; border-radius: 0; }
+.topsheet-doc .ig-root, .topsheet-doc .inman-grid { border: 0; border-radius: 0; }
 
 /* Roles page: a custom role's chip with its edit and delete buttons. */
 .role-chip-custom { padding-right: 4px; background: var(--color-accent-soft); border-color: transparent; }
@@ -1560,8 +1560,8 @@ main [data-fab] { display: none !important; }
 .cell-person img { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .cell-person i { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-style: normal; font-size: 10px; font-weight: 700; }
 .task-pri-urgent { color: var(--color-danger); font-weight: 600; }
-.lg-btn.tb-tonal { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-weight: 500; }
-.lg-btn.tb-tonal svg { width: 18px; height: 18px; }
+.ig-btn.tb-tonal { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--color-secondary-c); color: var(--color-on-secondary-c); font-weight: 500; }
+.ig-btn.tb-tonal svg { width: 18px; height: 18px; }
 
 /* Someone without a login: the invite card on their form (Team, People). */
 .invite-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 16px; background: var(--color-surface-high); }
@@ -1625,11 +1625,11 @@ li.ov-row { cursor: default; }
 .stack-heads .mp-sec-h2 > h2 .section-chevron { grid-row: span 2; }
 .stack-heads .mp-sec-h2 > h2 .section-summary { grid-column: 2; margin: 0; text-align: left; font-size: 0.8125rem; }
 
-/* Phones: a table shows all its rows (LatticeGrid sets its height) and the page does the
+/* Phones: a table shows all its rows (InmanGrid sets its height) and the page does the
    scrolling; the table itself only scrolls sideways. */
 @media (max-width: 599px) {
-  .grid-fit .lg-root { min-height: 0; }
-  .grid-fit .lg-root .lg-viewport { overflow-y: hidden; overscroll-behavior-x: none; overscroll-behavior-y: auto; }
+  .grid-fit .ig-root { min-height: 0; }
+  .grid-fit .ig-root .ig-viewport { overflow-y: hidden; overscroll-behavior-x: none; overscroll-behavior-y: auto; }
 }
 
 /* Phones: a switch with three or more choices (Full / Cast / Crew / My call) takes the full

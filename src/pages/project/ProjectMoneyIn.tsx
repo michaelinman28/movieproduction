@@ -5,7 +5,7 @@ import { helpUrl } from '../../components/HelpLink';
 import { FormTitle } from '../../components/FormTitle';
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { ItemHistory } from '../../components/ItemHistory';
-import { LatticeGrid, OPEN_ICON, gridDropdown, gridEsc, gridHeight, gridOpenHtml } from '../../components/LatticeGrid';
+import { InmanGrid, OPEN_ICON, gridDropdown, gridEsc, gridHeight, gridOpenHtml } from '../../components/InmanGrid';
 import { PickManyMenu } from '../../components/PickManyMenu';
 import { NoteBox } from '../../components/NoteBox';
 import { Section, openSection } from '../../components/Section';
@@ -209,7 +209,7 @@ function CashPosition({ data, isManager, reload, messages }: { data: MoneyIn; is
       </TableHint>
       <FullScreenTable fs={fs} title="Cash flow" summary={summary} messages={messages}>
         {(t) => (
-          <LatticeGrid stateId="project.money.cashflow" options={options} rows={rows} columnsTarget={t.columnsTarget}
+          <InmanGrid stateId="project.money.cashflow" options={options} rows={rows} columnsTarget={t.columnsTarget}
             height={t.height ?? gridHeight(130, rows.length + 1, 480)} />
         )}
       </FullScreenTable>
@@ -530,7 +530,7 @@ function FundingSources({ projectId, companyId, sources, isAdmin, run, reload, m
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('[data-open-payments],[data-source-delete]')) { e.preventDefault(); return; }
             }}>
-            <LatticeGrid stateId="project.money.sources" searchKey="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId="project.money.sources" searchKey="project.money.sources" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), rows.length + 1, 440)} on={{ cellValueChanged: saveCell }} />
           </div>
@@ -893,7 +893,7 @@ function Payments({ s, run, reload, messages, onBack, backLabel = 'Funding sourc
           <div ref={rowOpener((id) => openPayment(id))} onMouseDownCapture={onDown}
             onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== openPay) openPayment(id); } }}
             onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete]')) e.preventDefault(); }}>
-            <LatticeGrid stateId="project.money.source.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId="project.money.source.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(150, Math.max(rows.length, 1) + 1, 380)} on={{ cellValueChanged: saveCell }} />
           </div>
@@ -1116,7 +1116,7 @@ function AllPayments({ projectId, sources, run, reload, messages, onOpenPayment,
         {(t) => (
           <div data-all-payments ref={rowOpener((id) => openPayment(id))} onMouseDownCapture={onDown}
             onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== openPay) openPayment(id); } }} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-pay-delete],[data-pay-open],[data-src-open]')) e.preventDefault(); }}>
-            <LatticeGrid stateId="project.money.payments" searchKey="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId="project.money.payments" searchKey="project.money.payments" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(190 + phoneToolbar(), Math.max(rows.length, 1) + 1, 440)} on={{ cellValueChanged: (ev: { data: AllPaymentRow; column: string; newValue: unknown }) => savePaymentCell(ev, run) }} />
           </div>

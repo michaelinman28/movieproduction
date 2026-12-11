@@ -2,7 +2,7 @@ import { FormTitle } from './FormTitle';
 import { usePageAdds } from '../lib/pageAdds';
 import { goToAddForm } from './shell/PageFab';
 import { useMemo, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridHeight } from './LatticeGrid';
+import { InmanGrid, gridHeight } from './InmanGrid';
 import { ItemHistory } from './ItemHistory';
 import { RenameForm } from './RenameForm';
 import { Section } from './Section';
@@ -92,7 +92,7 @@ export function ProjectTypes({ companyId, types, reload }: { companyId: string; 
       </form>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
-      <LatticeGrid stateId="company.projectTypes" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 320)}
+      <InmanGrid stateId="company.projectTypes" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 320)}
         on={{
           selectionChanged: (r: TypeRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
           cellValueChanged: (e: { data: TypeRow; newValue: unknown }) => {

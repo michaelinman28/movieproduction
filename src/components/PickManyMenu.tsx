@@ -17,7 +17,7 @@ export interface PickManyOpen {
 }
 
 /**
- * The dropdown of tick boxes for a table cell that holds several picks (LatticeGrid's
+ * The dropdown of tick boxes for a table cell that holds several picks (InmanGrid's
  * `pickMany` columns). Ticks are kept until it closes: Done, Enter, a click outside or
  * scrolling saves; Escape cancels.
  */

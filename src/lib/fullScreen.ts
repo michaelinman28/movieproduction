@@ -62,7 +62,7 @@ export function useFullScreen(key: string, param = 'full', section?: string) {
     const size = () => setScreenH(vv?.height ?? window.innerHeight);
     size();
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.lg-editor, .lg-popup, .tag-menu')) setFull(false);
+      if (e.key === 'Escape' && !document.querySelector('.ig-editor, .ig-popup, .tag-menu')) setFull(false);
     };
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

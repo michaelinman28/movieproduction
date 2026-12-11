@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { NoteText } from '../../components/NoteText';
 import { Segmented } from '../../components/Segmented';
 import { FeedMore, useServerFeed } from '../../lib/lazyFeed';
-import { LatticeGrid, gridEsc, gridLinkHtml, gridPersonHtml } from '../../components/LatticeGrid';
+import { InmanGrid, gridEsc, gridLinkHtml, gridPersonHtml } from '../../components/InmanGrid';
 import { TableHint } from '../../components/TableHint';
 import { Section } from '../../components/Section';
 import { api, type NoteSource, type ProjectNote, type ProjectNotePage } from '../../lib/api';
@@ -173,7 +173,7 @@ export function ProjectNotes() {
       </TableHint>}
       {(view === 'table' || fs.full) && <FullScreenTable fs={fs} title="Notes" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
         {(t) => (
-          <LatticeGrid stateId="project.notes" searchKey="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
+          <InmanGrid stateId="project.notes" searchKey="project.notes" options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
             height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
         )}
       </FullScreenTable>}

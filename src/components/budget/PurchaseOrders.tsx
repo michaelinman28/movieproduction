@@ -2,12 +2,12 @@ import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { FormTitle } from '../FormTitle';
 import { NewItemForm } from '../NewItemForm';
 import { Icon } from '../Icon';
 import { ItemHistory } from '../ItemHistory';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridTextLink } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridTextLink } from '../InmanGrid';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
@@ -110,8 +110,8 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   })), [pos, vendorById, accountById, lineLabel, nameOf, canChange]);
 
   // Full screen: the table fills the screen under a slim bar (as the expenses table does).
-  const [grid, setGrid] = useState<LatticeGridInstance<PoRow> | null>(null);
-  const gridNow = useRef<LatticeGridInstance<PoRow> | null>(null);
+  const [grid, setGrid] = useState<InmanGridInstance<PoRow> | null>(null);
+  const gridNow = useRef<InmanGridInstance<PoRow> | null>(null);
   gridNow.current = grid;
   const [columnsSlot, setColumnsSlot] = useState<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -125,7 +125,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
   useLayoutEffect(() => {
     if (!full) return;
     setBarH(barRef.current?.offsetHeight ?? 0);
-    const box = tableBoxRef.current, g = box?.querySelector('.lg-root');
+    const box = tableBoxRef.current, g = box?.querySelector('.ig-root');
     if (box && g) setGridTop(Math.round(g.getBoundingClientRect().top - box.getBoundingClientRect().top));
   }, [full, fs.screenH, error, notice, pos]);
   /** In full screen the page's own messages are hidden behind it, so the bar shows them. */
@@ -340,11 +340,11 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
     const edit = () => {
       const now = gridNow.current;
       if (now && Object.keys(now.getFilterModel()).length) now.clearFilters();
-      // lattice-grid internals: the shown rows and columns, to edit the new row's Description.
+      // inman-grid internals: the shown rows and columns, to edit the new row's Description.
       const g = now as unknown as { display?: { node: { id: unknown } }[]; visible?: { id: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
       const r = g?.display?.findIndex((x) => String(x.node.id) === id) ?? -1;
       const c = g?.visible?.findIndex((x) => x.id === 'description') ?? -1;
-      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('ig-editor')) return;
       if (++tries < 15) setTimeout(edit, 100);
     };
     setTimeout(edit, 100);
@@ -443,7 +443,7 @@ export function PurchaseOrders({ projectId, companyId, companyName, projectName,
         )}
         <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : cardsView ? 'hidden' : ''} onMouseDownCapture={onTableDown} onClickCapture={onTableClick}
           onPointerUp={(e) => { if (!fs.full) { const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); } }}>
-          <LatticeGrid stateId="project.spending.pos" searchKey="project.spending.pos" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
+          <InmanGrid stateId="project.spending.pos" searchKey="project.spending.pos" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, fs.screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 480)}
             on={{
               cellValueChanged: saveCell,

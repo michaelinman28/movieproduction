@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight } from '../InmanGrid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { ScriptText } from './ScriptText';
@@ -298,7 +298,7 @@ function CheckScenes({ version, lines, previousLines, scenes, projectId, setLine
       <TableHint className="" more={<>Scenes are matched to the project's scenes by number. Pick another scene in Adds or matches to change that, or New scene to add one. A matched scene takes the script's number, set, INT/EXT, time and pages; its synopsis, notes and links stay. Pages come from where each heading falls in the script.</>}>
         The scenes found from the script's headings. Double-tap (or double-click) a number or set to change it; tap a dropdown to pick.
       </TableHint>
-      <LatticeGrid stateId="project.script.checkScenes" options={options} rows={rows} height={gridHeight(80, rows.length, 520)} on={{ cellValueChanged: editCell }} />
+      <InmanGrid stateId="project.script.checkScenes" options={options} rows={rows} height={gridHeight(80, rows.length, 520)} on={{ cellValueChanged: editCell }} />
       {newlyOmitted.length > 0 && (
         <div className="notice flex flex-col gap-1">
           <p className="m-0 font-semibold">{newlyOmitted.length === 1 ? 'One scene isn\'t' : `${newlyOmitted.length} scenes aren't`} in this draft, so {newlyOmitted.length === 1 ? 'it' : 'they'}'ll be marked Omitted:</p>
@@ -437,7 +437,7 @@ function ConfirmCharacters({ version, lines, characters, onDone, onCancel }: {
       <TableHint className="" more={<>Each character is linked to every scene they speak in; silent characters you add on the Characters page or the scene. A name the project already has is matched to that character. To make two names one character (DALE and RANGER DALE), give them the same new name, or pick the same character.</>}>
         The people who speak, from the names above dialogue. Tap a dropdown to match an existing character or leave a name out.
       </TableHint>
-      <LatticeGrid stateId="project.script.confirmCharacters" options={options} rows={rows} height={gridHeight(80, rows.length, 520)} on={{ cellValueChanged: editCell }} />
+      <InmanGrid stateId="project.script.confirmCharacters" options={options} rows={rows} height={gridHeight(80, rows.length, 520)} on={{ cellValueChanged: editCell }} />
       {unlinkedScenes > 0 && <p className="hint m-0">{unlinkedScenes === 1 ? "1 heading has no scene yet: go back to add it, or its speakers won't be linked to it." : `${unlinkedScenes} headings have no scene yet: go back to add them, or their speakers won't be linked to them.`}</p>}
       {problems.map((p) => <p key={p} className="error m-0">{p}</p>)}
       {error && <p className="error m-0">{error}</p>}

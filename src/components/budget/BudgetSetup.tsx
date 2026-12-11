@@ -2,7 +2,7 @@ import { FormTitle } from '../FormTitle';
 import { usePageAdds } from '../../lib/pageAdds';
 import { goToAddForm } from '../shell/PageFab';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight } from '../InmanGrid';
 import { ItemHistory } from '../ItemHistory';
 import { RenameForm } from '../RenameForm';
 import { Section } from '../Section';
@@ -144,7 +144,7 @@ export function BudgetGlobals(ctx: BudgetCtx) {
           <button type="submit" className="btn btn-secondary" data-pin>Add global</button>
         </form>
       )}
-      <LatticeGrid stateId="budget.globals" options={options} rows={rows} reveal={sel.reveal} height={gridHeight(80, rows.length, 320)}
+      <InmanGrid stateId="budget.globals" options={options} rows={rows} reveal={sel.reveal} height={gridHeight(80, rows.length, 320)}
         on={{
           selectionChanged: (r: GlobalRow[]) => sel.pick(r[0]?.id ?? null),
           cellValueChanged: (e: { data: GlobalRow; column: string; newValue: unknown }) => {
@@ -285,7 +285,7 @@ export function BudgetMarkups(ctx: BudgetCtx) {
           <button type="submit" className="btn btn-secondary" data-pin>Add markup</button>
         </form>
       )}
-      <LatticeGrid stateId="budget.markups" options={options} rows={rows} reveal={sel.reveal} height={gridHeight(80, rows.length, 320)}
+      <InmanGrid stateId="budget.markups" options={options} rows={rows} reveal={sel.reveal} height={gridHeight(80, rows.length, 320)}
         on={{
           selectionChanged: (r: MarkupRow[]) => sel.pick(r[0]?.id ?? null),
           cellValueChanged: (e: { data: MarkupRow; column: string; newValue: unknown }) => {
@@ -420,7 +420,7 @@ export function BudgetSections(ctx: BudgetCtx) {
           <button type="submit" className="btn btn-secondary" data-pin>Add section</button>
         </form>
       )}
-      <LatticeGrid stateId="budget.sections" options={options} rows={rows} reveal={sel.reveal} height={gridHeight(80, rows.length, 320)}
+      <InmanGrid stateId="budget.sections" options={options} rows={rows} reveal={sel.reveal} height={gridHeight(80, rows.length, 320)}
         on={{
           selectionChanged: (r: SectionRow[]) => sel.pick(r[0]?.id ?? null),
           cellValueChanged: (e: { data: SectionRow; newValue: unknown }) => {
@@ -497,7 +497,7 @@ export function BudgetAccess({ projectId, team, admins }: { projectId: string; t
       </TableHint>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
-      <LatticeGrid stateId="budget.access" options={options} rows={rows} height={gridHeight(110, rows.length, 420)} on={{ cellValueChanged: change }} />
+      <InmanGrid stateId="budget.access" options={options} rows={rows} height={gridHeight(110, rows.length, 420)} on={{ cellValueChanged: change }} />
     </Section>
   );
 }

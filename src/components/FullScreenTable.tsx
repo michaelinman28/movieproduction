@@ -8,7 +8,7 @@ import { FULL_ICON, PLUS_ICON, REFRESH_ICON, useFullScreen } from '../lib/fullSc
  *   const fs = useTableFullScreen('mp-scenes-full', { what: 'scenes', refresh: load, enter: closeForm, add: { label: 'Add scene', onAdd } });
  *   options = { ..., toolbarButtons: fs.toolbarButtons }
  *   <FullScreenTable fs={fs} title="Scenes" summary="8 scenes">
- *     {(t) => <LatticeGrid ... columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(...)} />}
+ *     {(t) => <InmanGrid ... columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(...)} />}
  *   </FullScreenTable>
  *   {selected && !fs.full && <Panel ... />}
  *
@@ -104,7 +104,7 @@ export type TableFullScreen = ReturnType<typeof useTableFullScreen>;
 
 /**
  * Whatever was selected stays selected across full screen: on leaving it, the row last tapped
- * in full screen (its focused cell; LatticeGrid marks it data-focused-id), or else the row that
+ * in full screen (its focused cell; InmanGrid marks it data-focused-id), or else the row that
  * was selected before going full screen, is selected again through `keep.select` (which opens
  * its form). `box` holds the table. Used by useTableFullScreen; hand-built full screens
  * (Tasks, Budget, Spending, Purchase orders) call it themselves.
@@ -117,7 +117,7 @@ export function useKeepSelection(full: boolean, box: { current: HTMLElement | nu
   if (!full) before.current = keep?.selected ?? null;
   const picked = useRef<string | null>(null);
   const wasFull = useRef(full);
-  const focusedRow = () => box.current?.querySelector<HTMLElement>('[data-lattice][data-focused-id]');
+  const focusedRow = () => box.current?.querySelector<HTMLElement>('[data-inman][data-focused-id]');
   useEffect(() => {
     if (!wasFull.current && full) {
       picked.current = before.current;
@@ -154,7 +154,7 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
   useLayoutEffect(() => {
     if (!full) return;
     setBarH(barRef.current?.offsetHeight ?? 0);
-    const box = boxRef.current, g = box?.querySelector('.lg-root');
+    const box = boxRef.current, g = box?.querySelector('.ig-root');
     if (!box || !g) return;
     const b = box.getBoundingClientRect(), r = g.getBoundingClientRect();
     setGridTop(Math.round(r.top - b.top));
@@ -196,7 +196,7 @@ export function FullScreenTable({ fs, title, summary, bar, messages, children }:
 
 /**
  * After a full screen Add: once the new row is in the table, clear any filters hiding it and
- * start typing in its `field` cell. `display`, `visible` and `startEdit` are lattice-grid internals.
+ * start typing in its `field` cell. `display`, `visible` and `startEdit` are inman-grid internals.
  */
 export function editNewRow(grid: () => unknown, id: string, field: string) {
   let tries = 0;
@@ -205,7 +205,7 @@ export function editNewRow(grid: () => unknown, id: string, field: string) {
     if (g?.getFilterModel && Object.keys(g.getFilterModel()).length) g.clearFilters?.();
     const r = g?.display?.findIndex((x) => x.node?.data?.id === id || String(x.node?.id) === id) ?? -1;
     const c = g?.visible?.findIndex((x) => x.id === field) ?? -1;
-    if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+    if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('ig-editor')) return;
     if (++tries < 15) setTimeout(edit, 100);
   };
   setTimeout(edit, 100);

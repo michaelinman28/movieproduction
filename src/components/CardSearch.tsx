@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 /**
  * The search box above a Cards or Feed view, in the table toolbar's look (a pill box at the
  * left). It searches everything about each item, like the table's search, and shares its text
- * with the table (`useCardSearch` + LatticeGrid `searchKey`), so switching views keeps it.
+ * with the table (`useCardSearch` + InmanGrid `searchKey`), so switching views keeps it.
  * While searching it says how many match; with none it says so, with a way to clear it.
  */
 export function CardSearch({ text, onChange, shown, total, what, placeholder = 'Search', className = '' }: {

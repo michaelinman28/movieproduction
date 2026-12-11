@@ -1,5 +1,5 @@
 /*!
- * Lattice Grid v1.8.0
+ * Inman Grid v1.11.0
  * A dependency-free JavaScript data grid written from scratch.
  * MIT License.
  *
@@ -96,16 +96,16 @@
    * onClear runs immediately (no debounce) after the input is emptied.
    */
   function clearable(input, onClear) {
-    const wrap = el('div', 'lg-clearable' + (input.type === 'date' ? ' lg-clearable-date' : ''));
+    const wrap = el('div', 'ig-clearable' + (input.type === 'date' ? ' ig-clearable-date' : ''));
     if (input.type === 'search') input.type = 'text'; // avoid a second, browser-drawn ×
-    const x = el('button', 'lg-clear');
+    const x = el('button', 'ig-clear');
     // drawn rather than typed, so the cross sits exactly in the centre of the circle in every font
     x.innerHTML = '<svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true" focusable="false"><path d="M2 2L8 8M8 2L2 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
     x.type = 'button';
     x.tabIndex = -1;
     x.title = 'Clear';
     x.setAttribute('aria-label', 'Clear ' + (input.getAttribute('aria-label') || input.placeholder || 'text'));
-    const sync = () => wrap.classList.toggle('lg-has-value', input.value !== '');
+    const sync = () => wrap.classList.toggle('ig-has-value', input.value !== '');
     const clear = () => {
       input.value = '';
       sync();
@@ -240,7 +240,7 @@
     if (!nums.length) return '';
     w = Math.max(24, Math.floor(w));
     h = Math.max(10, Math.floor(h));
-    const color = cfg.color || 'var(--lg-accent)';
+    const color = cfg.color || 'var(--ig-accent)';
     let min = Math.min.apply(null, nums), max = Math.max.apply(null, nums);
     const type = cfg.type || 'line';
     if (type === 'bar') { min = Math.min(0, min); max = Math.max(0, max); }
@@ -264,7 +264,7 @@
       const li = nums.length - 1;
       body += `<circle cx="${X(li).toFixed(1)}" cy="${Y(nums[li]).toFixed(1)}" r="2.2" style="fill:${color}"><title>${esc(numFmt.format(nums[li]))}</title></circle>`;
     }
-    return `<svg class="lg-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+    return `<svg class="ig-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
   }
 
   function niceTicks(min, max, count) {
@@ -575,6 +575,8 @@
     statusBar: true,
     toolbar: true, // true = all items, or { quickFilter, find, undoRedo, expandCollapse, export, panels }
     floatingFilters: true,
+    maxFilterConditions: 1, // above 1, a text, number or date filter box can add conditions joined by AND or OR
+    filterButtons: false, // true: a funnel button on each column header that opens that column's filter box
     pagination: false,
     pageSize: 100,
     treeData: false,
@@ -605,12 +607,12 @@
   };
 
   /* =====================================================================
-   * LatticeGrid
+   * InmanGrid
    * ===================================================================== */
-  class LatticeGrid {
+  class InmanGrid {
     constructor(container, options) {
       this.container = typeof container === 'string' ? document.querySelector(container) : container;
-      if (!this.container) throw new Error('LatticeGrid: container not found');
+      if (!this.container) throw new Error('InmanGrid: container not found');
       this.o = Object.assign({}, DEFAULTS, options || {});
       this._listeners = {};
       this.cols = [];
@@ -1027,7 +1029,13 @@
         const parts = this._splitParts(col, v); // A list matches if any item does
         return parts ? parts.some((p) => m._set.has(this._setKey(col, p))) : m._set.has(this._setKey(col, v));
       }
-      if (m.type === 'text') {
+      // Text, number and date filters hold one or more conditions joined by AND or OR.
+      if (!m._conds) Object.defineProperty(m, '_conds', { value: this._activeConds(m), enumerable: false });
+      if (m._conds.length === 1) return this._matchCond(m.type, m._conds[0], v);
+      return m.join === 'or' ? m._conds.some((c) => this._matchCond(m.type, c, v)) : m._conds.every((c) => this._matchCond(m.type, c, v));
+    }
+    _matchCond(type, m, v) {
+      if (type === 'text') {
         const s = v == null ? '' : String(v).toLowerCase();
         const q = String(m.value == null ? '' : m.value).toLowerCase();
         switch (m.op) {
@@ -1043,7 +1051,7 @@
         return true;
       }
       let x, a, b;
-      if (m.type === 'number') {
+      if (type === 'number') {
         x = typeof v === 'number' ? v : v == null || v === '' ? null : Number(v);
         a = Number(m.value); b = Number(m.value2);
       } else {
@@ -1319,7 +1327,7 @@
         if (!e || e.kind === 'detail') continue;
         const cur = this.offsets[r + 1] - this.offsets[r];
         let need = 0;
-        row.querySelectorAll('.lg-cell.lg-wrap > .lg-txt:not(.lg-clamp)').forEach((t) => { need = Math.max(need, t.scrollHeight + 1); });
+        row.querySelectorAll('.ig-cell.ig-wrap > .ig-txt:not(.ig-clamp)').forEach((t) => { need = Math.max(need, t.scrollHeight + 1); });
         if (need > cur + 0.5) { this._hFix.set(e.node.id, need); changed = true; }
       }
       if (changed) {
@@ -1358,40 +1366,40 @@
     /* =====================================================================
      * DOM construction
      * ===================================================================== */
-    _themeClass() { return this.o.theme === 'dark' ? 'lg-theme-dark' : 'lg-theme-light'; }
+    _themeClass() { return this.o.theme === 'dark' ? 'ig-theme-dark' : 'ig-theme-light'; }
 
     _buildDom() {
-      const root = (this.rootEl = el('div', 'lg-root ' + this._themeClass()));
+      const root = (this.rootEl = el('div', 'ig-root ' + this._themeClass()));
       this.container.innerHTML = '';
       this.container.appendChild(root);
       if (this.o.toolbar) root.appendChild(this._buildToolbar());
       if (!this._toolbarHas('quickFilter')) this.quickInput = null;
       if (this.o.advancedFilter) root.appendChild(this._buildAdvBar());
       if (this.o.groupPanel) {
-        this.groupPanel = el('div', 'lg-group-panel');
+        this.groupPanel = el('div', 'ig-group-panel');
         this.groupPanel.dataset.dropZone = 'group';
         root.appendChild(this.groupPanel);
       }
-      const main = el('div', 'lg-main');
+      const main = el('div', 'ig-main');
       root.appendChild(main);
-      const vp = (this.viewport = el('div', 'lg-viewport'));
+      const vp = (this.viewport = el('div', 'ig-viewport'));
       vp.tabIndex = 0;
       vp.setAttribute('role', 'grid');
       main.appendChild(vp);
-      this.canvas = el('div', 'lg-canvas');
+      this.canvas = el('div', 'ig-canvas');
       vp.appendChild(this.canvas);
-      this.headerEl = el('div', 'lg-header');
-      this.bodyEl = el('div', 'lg-body');
-      this.footerEl = el('div', 'lg-footer');
+      this.headerEl = el('div', 'ig-header');
+      this.bodyEl = el('div', 'ig-body');
+      this.footerEl = el('div', 'ig-footer');
       this.canvas.append(this.headerEl, this.bodyEl, this.footerEl);
-      this.overlayEl = el('div', 'lg-overlay', this.o.emptyMessage);
+      this.overlayEl = el('div', 'ig-overlay', this.o.emptyMessage);
       main.appendChild(this.overlayEl);
       if (this.o.sideBar) {
-        this.sideBar = el('div', 'lg-sidebar');
+        this.sideBar = el('div', 'ig-sidebar');
         main.appendChild(this.sideBar);
       }
       if (this.o.pagination) this._ensurePager();
-      if (this.o.statusBar) { this.statusEl = el('div', 'lg-status'); root.appendChild(this.statusEl); }
+      if (this.o.statusBar) { this.statusEl = el('div', 'ig-status'); root.appendChild(this.statusEl); }
       if (this.pagerEl && this.statusEl) root.insertBefore(this.pagerEl, this.statusEl);
       this._bindEvents();
       this._lastVpW = -1;
@@ -1408,34 +1416,34 @@
       return t === true || (!!t && typeof t === 'object' && !!t[item]);
     }
     _buildToolbar() {
-      const tb = el('div', 'lg-toolbar');
+      const tb = el('div', 'ig-toolbar');
       const has = (k) => this._toolbarHas(k);
-      const q = el('input', 'lg-input lg-quick');
+      const q = el('input', 'ig-input ig-quick');
       q.type = 'search';
       q.placeholder = 'Quick filter…';
       q.setAttribute('aria-label', 'Quick filter');
       q.addEventListener('input', debounce(() => { if (this.quickFilter !== q.value.trim()) this.setQuickFilter(q.value); }, 160));
       this.quickInput = q;
       const qWrap = clearable(q, () => this.setQuickFilter(''));
-      qWrap.classList.add('lg-quick-wrap');
-      const fw = el('div', 'lg-find');
-      const f = el('input', 'lg-input');
+      qWrap.classList.add('ig-quick-wrap');
+      const fw = el('div', 'ig-find');
+      const f = el('input', 'ig-input');
       f.type = 'search';
       f.placeholder = 'Find (Ctrl+F)';
       f.setAttribute('aria-label', 'Find in grid');
-      const info = el('span', 'lg-find-info');
-      const mkBtn = (label, title, fn, cls) => { const b = el('button', 'lg-btn ' + (cls || ''), label); b.type = 'button'; b.title = title; b.addEventListener('click', fn); return b; };
+      const info = el('span', 'ig-find-info');
+      const mkBtn = (label, title, fn, cls) => { const b = el('button', 'ig-btn ' + (cls || ''), label); b.type = 'button'; b.title = title; b.addEventListener('click', fn); return b; };
       f.addEventListener('input', debounce(() => this.setFind(f.value), 160));
       f.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); this.findNext(e.shiftKey ? -1 : 1); }
       });
       const fWrap = clearable(f, () => this.setFind(''));
-      fw.append(fWrap, mkBtn('‹', 'Previous match (Shift+Enter)', () => this.findNext(-1), 'lg-btn-sm'), mkBtn('›', 'Next match (Enter)', () => this.findNext(1), 'lg-btn-sm'), info);
+      fw.append(fWrap, mkBtn('‹', 'Previous match (Shift+Enter)', () => this.findNext(-1), 'ig-btn-sm'), mkBtn('›', 'Next match (Enter)', () => this.findNext(1), 'ig-btn-sm'), info);
       if (has('quickFilter')) tb.append(qWrap);
       if (has('find')) { this.findInput = f; this.findInfo = info; tb.append(fw); }
-      tb.append(el('div', 'lg-spacer'));
+      tb.append(el('div', 'ig-spacer'));
       // `toolbarCenter` (HTML) sits centred between the filter and the buttons.
-      if (this.o.toolbarCenter) { const c = el('div', 'lg-toolbar-center'); c.innerHTML = this.o.toolbarCenter; tb.append(c, el('div', 'lg-spacer')); }
+      if (this.o.toolbarCenter) { const c = el('div', 'ig-toolbar-center'); c.innerHTML = this.o.toolbarCenter; tb.append(c, el('div', 'ig-spacer')); }
       if (has('undoRedo')) tb.append(mkBtn('↶', 'Undo (Ctrl+Z)', () => this.undo()), mkBtn('↷', 'Redo (Ctrl+Y)', () => this.redo()));
       if (has('expandCollapse')) tb.append(mkBtn('Expand', 'Expand all groups', () => this.expandAll()), mkBtn('Collapse', 'Collapse all groups', () => this.collapseAll()));
       // extra buttons from the page, after Expand/Collapse.
@@ -1457,13 +1465,13 @@
       const d = el('div', cls);
       d.style.width = col.w + 'px';
       if (col.pinned === 'left') {
-        d.classList.add('lg-pin-l');
+        d.classList.add('ig-pin-l');
         d.style.left = col.stickyLeft + 'px';
-        if (col.lastLeft) d.classList.add('lg-pin-l-edge');
+        if (col.lastLeft) d.classList.add('ig-pin-l-edge');
       } else if (col.pinned === 'right') {
-        d.classList.add('lg-pin-r');
+        d.classList.add('ig-pin-r');
         d.style.right = col.stickyRight + 'px';
-        if (col.firstRight) d.classList.add('lg-pin-r-edge');
+        if (col.firstRight) d.classList.add('ig-pin-r-edge');
       }
       return d;
     }
@@ -1472,18 +1480,18 @@
       const gp = this.groupPanel;
       if (!gp) return;
       gp.innerHTML = '';
-      gp.appendChild(el('span', 'lg-gp-icon', '☷'));
-      if (this.o.treeData) { gp.appendChild(el('span', 'lg-gp-hint', 'Tree data mode')); return; }
-      if (!this.groupCols.length) gp.appendChild(el('span', 'lg-gp-hint', 'Drag a column header here to group rows'));
+      gp.appendChild(el('span', 'ig-gp-icon', '☷'));
+      if (this.o.treeData) { gp.appendChild(el('span', 'ig-gp-hint', 'Tree data mode')); return; }
+      if (!this.groupCols.length) gp.appendChild(el('span', 'ig-gp-hint', 'Drag a column header here to group rows'));
       this.groupCols.forEach((id, i) => {
-        if (i) gp.appendChild(el('span', 'lg-gp-arrow', '›'));
+        if (i) gp.appendChild(el('span', 'ig-gp-arrow', '›'));
         gp.appendChild(this._chip(id, 'group'));
       });
     }
 
     _chip(id, zone) {
       const c = this.colMap.get(id);
-      const ch = el('span', 'lg-chip');
+      const ch = el('span', 'ig-chip');
       ch.draggable = true;
       ch.dataset.chip = id;
       ch.appendChild(el('span', null, c ? c.header : id));
@@ -1495,14 +1503,14 @@
         sel.addEventListener('change', () => this.setAggregate(id, sel.value));
         ch.appendChild(sel);
       }
-      const x = el('button', 'lg-chip-x', '×');
+      const x = el('button', 'ig-chip-x', '×');
       x.type = 'button';
       x.title = 'Remove';
       x.addEventListener('click', (e) => { e.stopPropagation(); this._removeFromZone(zone, id); });
       ch.appendChild(x);
       ch.addEventListener('dragstart', (e) => {
-        e.dataTransfer.setData('text/lg-col', id);
-        e.dataTransfer.setData('text/lg-from', zone);
+        e.dataTransfer.setData('text/ig-col', id);
+        e.dataTransfer.setData('text/ig-from', zone);
         e.dataTransfer.effectAllowed = 'move';
       });
       ch.addEventListener('dragend', (e) => { if (e.dataTransfer.dropEffect === 'none') this._removeFromZone(zone, id); });
@@ -1522,7 +1530,7 @@
       const vis = this.visible;
       let total = 0;
       if (vis.some((c) => c.groupHeader)) {
-        const row = el('div', 'lg-hrow');
+        const row = el('div', 'ig-hrow');
         row.style.height = o.groupHeaderHeight + 'px';
         row.style.width = this.totalWidth + 'px';
         let i = 0;
@@ -1530,7 +1538,7 @@
           const c0 = vis[i];
           let j = i, w = 0;
           while (j < vis.length && vis[j].groupHeader === c0.groupHeader && vis[j].pinned === c0.pinned) { w += vis[j].w; j++; }
-          const seg = this._cellBase('lg-hcell lg-hgroup-cell', { w, pinned: c0.pinned, stickyLeft: c0.stickyLeft, stickyRight: vis[j - 1].stickyRight, lastLeft: vis[j - 1].lastLeft, firstRight: c0.firstRight });
+          const seg = this._cellBase('ig-hcell ig-hgroup-cell', { w, pinned: c0.pinned, stickyLeft: c0.stickyLeft, stickyRight: vis[j - 1].stickyRight, lastLeft: vis[j - 1].lastLeft, firstRight: c0.firstRight });
           seg.textContent = c0.groupHeader || '';
           seg.title = c0.groupHeader || '';
           row.appendChild(seg);
@@ -1539,14 +1547,14 @@
         H.appendChild(row);
         total += o.groupHeaderHeight;
       }
-      const main = el('div', 'lg-hrow');
+      const main = el('div', 'ig-hrow');
       main.style.height = o.headerHeight + 'px';
       main.style.width = this.totalWidth + 'px';
       vis.forEach((c, i) => main.appendChild(this._headerCell(c, i)));
       H.appendChild(main);
       total += o.headerHeight;
       if (o.floatingFilters && vis.some((c) => c.filterType && (!c.special || c.special === 'group') && !c.generated)) { // Tree column
-        const ff = el('div', 'lg-hrow');
+        const ff = el('div', 'ig-hrow');
         ff.style.height = o.floatingFilterHeight + 'px';
         ff.style.width = this.totalWidth + 'px';
         vis.forEach((c) => ff.appendChild(this._floatingCell(c)));
@@ -1569,22 +1577,22 @@
     }
 
     _headerCell(c, idx) {
-      const d = this._cellBase('lg-hcell', c);
+      const d = this._cellBase('ig-hcell', c);
       d.dataset.c = idx;
       d.dataset.col = c.id;
       d.setAttribute('role', 'columnheader');
       if (c.special === 'drag') {
-        d.classList.add('lg-sel');
+        d.classList.add('ig-sel');
         const why = this._reorderBlockReason();
-        const ic = el('span', 'lg-drag-hicon' + (why ? ' lg-disabled' : ''), '⇅');
+        const ic = el('span', 'ig-drag-hicon' + (why ? ' ig-disabled' : ''), '⇅');
         ic.title = why ? 'Row reordering is paused: ' + why : 'Drag the ⠿ handles to reorder rows';
         d.appendChild(ic);
         return d;
       }
       if (c.special === 'sel') {
-        d.classList.add('lg-sel');
+        d.classList.add('ig-sel');
         if (this.o.selection === 'multiple') {
-          const cb = el('input', 'lg-check');
+          const cb = el('input', 'ig-check');
           cb.type = 'checkbox';
           cb.dataset.selectAll = '1';
           cb.title = 'Select all (filtered)';
@@ -1597,41 +1605,52 @@
         }
         return d;
       }
-      if (c.sortable) d.classList.add('lg-sortable');
-      if (c.type === 'number' || c.generated) d.classList.add('lg-num');
-      const label = el('span', 'lg-hlabel', c.header);
+      if (c.sortable) d.classList.add('ig-sortable');
+      if (c.type === 'number' || c.generated) d.classList.add('ig-num');
+      const label = el('span', 'ig-hlabel', c.header);
       label.title = (c.def && c.def.headerTooltip) || c.header;
       d.appendChild(label);
       const si = this.sorts.findIndex((s) => s.id === c.id);
       if (si >= 0) {
-        const s = el('span', 'lg-sort', this.sorts[si].dir === 'asc' ? '▲' : '▼');
+        const s = el('span', 'ig-sort', this.sorts[si].dir === 'asc' ? '▲' : '▼');
         if (this.sorts.length > 1) s.appendChild(el('sub', null, String(si + 1)));
         d.appendChild(s);
       }
-      if (this.filters.has(c.id)) { const f = el('span', 'lg-filter-ind'); f.innerHTML = FUNNEL_SVG; f.title = 'Filtered'; d.appendChild(f); }
+      const filtered = this.filters.has(c.id);
+      if (this.o.filterButtons && c.filterType && !c.generated) {
+        // Always-visible funnel button: opens the column's filter box, and is highlighted while a filter is on.
+        const f = el('button', 'ig-hfilter' + (filtered ? ' ig-active' : ''));
+        f.type = 'button';
+        f.innerHTML = FUNNEL_SVG;
+        f.title = filtered ? 'Filter (on)' : 'Filter';
+        f.setAttribute('aria-label', 'Filter ' + c.header + (filtered ? ' (on)' : ''));
+        f.setAttribute('aria-haspopup', 'dialog');
+        f.dataset.filterBtn = c.id;
+        d.appendChild(f);
+      } else if (filtered) { const f = el('span', 'ig-filter-ind'); f.innerHTML = FUNNEL_SVG; f.title = 'Filtered'; d.appendChild(f); }
       if (this.o.columnMenu) {
-        const m = el('button', 'lg-hmenu', '⋮');
+        const m = el('button', 'ig-hmenu', '⋮');
         m.type = 'button';
         m.title = 'Column menu';
         m.dataset.menu = c.id;
         d.appendChild(m);
       }
-      if (c.resizable) { const r = el('div', 'lg-resize'); r.dataset.resize = c.id; d.appendChild(r); }
+      if (c.resizable) { const r = el('div', 'ig-resize'); r.dataset.resize = c.id; d.appendChild(r); }
       return d;
     }
 
     _floatingCell(c) {
-      const d = this._cellBase('lg-hcell lg-ffcell', c);
+      const d = this._cellBase('ig-hcell ig-ffcell', c);
       if (!c.filterType || (c.special && c.special !== 'group') || c.generated) return d; // Tree column
       const m = this.filters.get(c.id);
       if (c.filterType === 'set') {
-        const b = el('button', 'lg-btn lg-ff-set', m ? m.values.length + ' selected' : 'All');
+        const b = el('button', 'ig-btn ig-ff-set', m ? m.values.length + ' selected' : 'All');
         b.type = 'button';
         b.dataset.ffSet = c.id;
         d.appendChild(b);
         return d;
       }
-      const inp = el('input', 'lg-input');
+      const inp = el('input', 'ig-input');
       inp.dataset.ff = c.id;
       inp.type = c.filterType === 'date' ? 'date' : 'text';
       inp.placeholder = c.filterType === 'number' ? 'e.g. >100, 5..10' : 'Filter…';
@@ -1703,23 +1722,23 @@
       const e = this.display[r];
       const n = e.node;
       const o = this.o;
-      const row = el('div', 'lg-row');
+      const row = el('div', 'ig-row');
       row.style.top = this.offsets[r] + 'px';
       row.style.height = this.offsets[r + 1] - this.offsets[r] + 'px';
       row.style.width = this.totalWidth + 'px';
       row.dataset.r = r;
       row.setAttribute('role', 'row');
       if (e.kind === 'detail') {
-        row.classList.add('lg-detail-row');
+        row.classList.add('ig-detail-row');
         const det = this._detailEl(n);
         det.style.width = this.viewport.clientWidth + 'px';
         row.appendChild(det);
         return row;
       }
-      if (r % 2) row.classList.add('lg-alt');
-      if (e.kind === 'group') row.classList.add('lg-group-row');
-      if (n.data && this.selected.has(n.id)) row.classList.add('lg-selected');
-      if (this._draggingIds && this._draggingIds.has(n.id)) row.classList.add('lg-row-dragging');
+      if (r % 2) row.classList.add('ig-alt');
+      if (e.kind === 'group') row.classList.add('ig-group-row');
+      if (n.data && this.selected.has(n.id)) row.classList.add('ig-selected');
+      if (this._draggingIds && this._draggingIds.has(n.id)) row.classList.add('ig-row-dragging');
       if (o.rowClass && n.data && e.kind === 'leaf') {
         const rc = o.rowClass(n.data);
         if (rc) rc.split(/\s+/).filter(Boolean).forEach((c) => row.classList.add(c));
@@ -1732,7 +1751,7 @@
     _detailEl(n) {
       let d = this._detailCache.get(n.id);
       if (!d) {
-        d = el('div', 'lg-detail');
+        d = el('div', 'ig-detail');
         if (this.o.detailRenderer) {
           try {
             const res = this.o.detailRenderer({ data: n.data, container: d, grid: this, theme: this.o.theme });
@@ -1748,42 +1767,42 @@
     _renderCell(e, r, col, ci) {
       const n = e.node;
       const o = this.o;
-      const d = this._cellBase('lg-cell', col);
+      const d = this._cellBase('ig-cell', col);
       d.dataset.c = ci;
       d.setAttribute('role', 'gridcell');
       const total = e.kind === 'total';
-      if (col.type === 'number' || col.generated) d.classList.add('lg-num');
+      if (col.type === 'number' || col.generated) d.classList.add('ig-num');
       const rg = this.range;
       if (!total && rg && r >= rg.r1 && r <= rg.r2 && ci >= rg.c1 && ci <= rg.c2) {
         if (rg.r1 !== rg.r2 || rg.c1 !== rg.c2) {
-          d.classList.add('lg-in-range');
+          d.classList.add('ig-in-range');
           const sh = [];
-          if (r === rg.r1) sh.push('inset 0 1px 0 var(--lg-accent)');
-          if (r === rg.r2) sh.push('inset 0 -1px 0 var(--lg-accent)');
-          if (ci === rg.c1) sh.push('inset 1px 0 0 var(--lg-accent)');
-          if (ci === rg.c2) sh.push('inset -1px 0 0 var(--lg-accent)');
+          if (r === rg.r1) sh.push('inset 0 1px 0 var(--ig-accent)');
+          if (r === rg.r2) sh.push('inset 0 -1px 0 var(--ig-accent)');
+          if (ci === rg.c1) sh.push('inset 1px 0 0 var(--ig-accent)');
+          if (ci === rg.c2) sh.push('inset -1px 0 0 var(--ig-accent)');
           if (sh.length) d.style.boxShadow = sh.join(',');
         }
-        if (this.o.fillHandle && r === rg.r2 && ci === rg.c2 && !this.editing && e.kind === 'leaf') d.appendChild(el('div', 'lg-fill'));
+        if (this.o.fillHandle && r === rg.r2 && ci === rg.c2 && !this.editing && e.kind === 'leaf') d.appendChild(el('div', 'ig-fill'));
       }
-      if (!total && this.focus && this.focus.r === r && this.focus.c === ci) d.classList.add('lg-focus');
+      if (!total && this.focus && this.focus.r === r && this.focus.c === ci) d.classList.add('ig-focus');
       const fm = this.find.term ? this.find.matches[this.find.index] : null;
-      if (!total && fm && fm.r === r && fm.c === ci) d.classList.add('lg-find-current');
+      if (!total && fm && fm.r === r && fm.c === ci) d.classList.add('ig-find-current');
 
       if (col.special === 'drag') {
-        d.classList.add('lg-center');
+        d.classList.add('ig-center');
         if (total || e.kind !== 'leaf') return d;
         const why = this._dragBlock;
-        const hd = el('span', 'lg-drag-handle' + (why ? ' lg-disabled' : ''), '⠿');
+        const hd = el('span', 'ig-drag-handle' + (why ? ' ig-disabled' : ''), '⠿');
         hd.dataset.rowDrag = '1';
         hd.title = why ? 'Row reordering is paused: ' + why : 'Drag to reorder (or Alt+↑ / Alt+↓)';
         d.appendChild(hd);
         return d;
       }
       if (col.special === 'sel') {
-        d.classList.add('lg-center');
+        d.classList.add('ig-center');
         if (total || !o.selection) return d;
-        const cb = el('input', 'lg-check');
+        const cb = el('input', 'ig-check');
         cb.type = 'checkbox';
         cb.dataset.select = '1';
         cb.tabIndex = -1;
@@ -1800,44 +1819,44 @@
       }
 
       if (col.special === 'group') {
-        const wrap = el('div', 'lg-gcell');
+        const wrap = el('div', 'ig-gcell');
         wrap.style.paddingLeft = (total ? 0 : e.level * 18) + 'px';
         if (total) {
-          wrap.appendChild(el('span', 'lg-gkey', o.totalsLabel || 'Total'));
+          wrap.appendChild(el('span', 'ig-gkey', o.totalsLabel || 'Total'));
         } else {
           const expandable = this._isGroupLike(n) && n.children.length > 0;
           if (expandable) {
-            const ch = el('span', 'lg-chev' + (this._isExpanded(n) ? ' lg-open' : ''), '▶');
+            const ch = el('span', 'ig-chev' + (this._isExpanded(n) ? ' ig-open' : ''), '▶');
             ch.dataset.toggle = '1';
             wrap.appendChild(ch);
           } else if (o.masterDetail && e.kind === 'leaf') {
-            const ch = el('span', 'lg-chev' + (this.detailOpen.has(n.id) ? ' lg-open' : ''), '▶');
+            const ch = el('span', 'ig-chev' + (this.detailOpen.has(n.id) ? ' ig-open' : ''), '▶');
             ch.dataset.detail = '1';
             ch.title = 'Show details';
             wrap.appendChild(ch);
           } else {
-            wrap.appendChild(el('span', 'lg-chev-sp'));
+            wrap.appendChild(el('span', 'ig-chev-sp'));
           }
           if (n.group || n.tree) {
             const keyText = n.keyText == null ? '' : n.keyText;
-            const k = el('span', 'lg-gkey');
+            const k = el('span', 'ig-gkey');
             this._setText(k, keyText, r, ci);
             wrap.appendChild(k);
-            if (n.group || n.children.length) wrap.appendChild(el('span', 'lg-gcount', '(' + intFmt.format(n.leafs.length) + ')'));
+            if (n.group || n.children.length) wrap.appendChild(el('span', 'ig-gcount', '(' + intFmt.format(n.leafs.length) + ')'));
           }
         }
         // `treeCellStart(row)` puts HTML (e.g. a drag grip) at the start of
         // the tree cell, before the indent, so it lines up on every row.
         if (!total && o.treeCellStart && n.data) {
           const html = o.treeCellStart(n.data);
-          if (html) { const st = el('span', 'lg-tree-start'); st.innerHTML = html; d.appendChild(st); }
+          if (html) { const st = el('span', 'ig-tree-start'); st.innerHTML = html; d.appendChild(st); }
         }
         d.appendChild(wrap);
         // `treeCellEnd(row)` puts HTML (e.g. row action icons) at the
         // right-hand end of the tree cell.
         if (!total && o.treeCellEnd && n.data) {
           const html = o.treeCellEnd(n.data);
-          if (html) { const en = el('span', 'lg-tree-end'); en.innerHTML = html; d.appendChild(en); }
+          if (html) { const en = el('span', 'ig-tree-end'); en.innerHTML = html; d.appendChild(en); }
         }
         return d;
       }
@@ -1846,10 +1865,10 @@
       // A tree parent that is a row of its own (n.data) renders like any row
       // (render, cellClass), instead of as a group's aggregate.
       const isAgg = total || (e.kind === 'group' && !(n.tree && n.data));
-      const span = el('span', 'lg-txt');
+      const span = el('span', 'ig-txt');
       if (this._isWrap(col)) {
-        d.classList.add('lg-wrap');
-        if (col.def.maxLines) { span.classList.add('lg-clamp'); span.style.webkitLineClamp = String(col.def.maxLines); }
+        d.classList.add('ig-wrap');
+        if (col.def.maxLines) { span.classList.add('ig-clamp'); span.style.webkitLineClamp = String(col.def.maxLines); }
       }
       let done = false;
       if (!isAgg && col.def.render) {
@@ -1868,7 +1887,7 @@
         if (col.def.tooltip) d.title = typeof col.def.tooltip === 'function' ? col.def.tooltip(val, n.data) : text;
       }
       if (o.masterDetail && e.kind === 'leaf' && ci === this._mdCol) {
-        const ch = el('span', 'lg-chev' + (this.detailOpen.has(n.id) ? ' lg-open' : ''), '▶');
+        const ch = el('span', 'ig-chev' + (this.detailOpen.has(n.id) ? ' ig-open' : ''), '▶');
         ch.dataset.detail = '1';
         ch.title = 'Show details';
         d.appendChild(ch);
@@ -1880,7 +1899,7 @@
       }
       if (!total && n.id) {
         const f = this.flash.get(n.id + '|' + col.id);
-        if (f) d.classList.add(f.dir > 0 ? 'lg-flash-up' : f.dir < 0 ? 'lg-flash-down' : 'lg-flash-same');
+        if (f) d.classList.add(f.dir > 0 ? 'ig-flash-up' : f.dir < 0 ? 'ig-flash-down' : 'ig-flash-same');
       }
       return d;
     }
@@ -1902,7 +1921,7 @@
       const F = this.footerEl;
       F.innerHTML = '';
       if (!this.o.totalsRow || !this.root) return;
-      const row = el('div', 'lg-row lg-total-row');
+      const row = el('div', 'ig-row ig-total-row');
       row.style.width = this.totalWidth + 'px';
       row.style.height = this.o.rowHeight + 'px';
       const e = { node: this.root, kind: 'total', level: 0 };
@@ -1917,7 +1936,7 @@
       let html = '<span>Rows: <b>' + intFmt.format(shown) + '</b>' + (shown !== total ? ' of ' + intFmt.format(total) : '') + '</span>';
       if (this.selected.size) html += '<span>Selected: <b>' + intFmt.format(this.selected.size) + '</b></span>';
       if (this.groupCols.length && !this.o.treeData) html += '<span>Groups: <b>' + intFmt.format(this.topNodes.length) + '</b> top-level</span>';
-      html += '<span class="lg-spacer"></span>';
+      html += '<span class="ig-spacer"></span>';
       const st = this._rangeStats();
       if (st) {
         html += '<span>Count: <b>' + intFmt.format(st.count) + '</b></span>';
@@ -1949,7 +1968,7 @@
 
     _ensurePager() {
       if (this.pagerEl) return;
-      this.pagerEl = el('div', 'lg-pager');
+      this.pagerEl = el('div', 'ig-pager');
       if (this.statusEl) this.rootEl.insertBefore(this.pagerEl, this.statusEl);
       else this.rootEl.appendChild(this.pagerEl);
     }
@@ -1974,7 +1993,7 @@
       sel.value = String(size);
       sel.addEventListener('change', () => this.setPageSize(+sel.value));
       const from = total ? this.page * size + 1 : 0, to = Math.min(total, (this.page + 1) * size);
-      const mk = (t, title, pg, dis) => { const b = el('button', 'lg-btn lg-btn-sm', t); b.type = 'button'; b.title = title; b.disabled = dis; b.addEventListener('click', () => this.setPage(pg)); return b; };
+      const mk = (t, title, pg, dis) => { const b = el('button', 'ig-btn ig-btn-sm', t); b.type = 'button'; b.title = title; b.disabled = dis; b.addEventListener('click', () => this.setPage(pg)); return b; };
       sel.setAttribute('aria-label', 'Rows per page');
       p.append(el('span', null, 'Rows per page'), sel, el('span', null, intFmt.format(from) + '–' + intFmt.format(to) + ' of ' + intFmt.format(total)),
         mk('«', 'First page', 0, this.page === 0), mk('‹', 'Previous page', this.page - 1, this.page === 0),
@@ -2028,18 +2047,18 @@
       if (!sb) return;
       sb.style.display = this._sideOpen ? '' : 'none';
       if (!this._sideOpen) return;
-      const keepScroll = sb.querySelector('.lg-sb-body');
+      const keepScroll = sb.querySelector('.ig-sb-body');
       const scrollTop = keepScroll ? keepScroll.scrollTop : 0;
       sb.innerHTML = '';
-      const tabs = el('div', 'lg-sb-tabs');
+      const tabs = el('div', 'ig-sb-tabs');
       [['columns', 'Columns'], ['filters', 'Filters']].forEach(([k, label]) => {
-        const b = el('button', 'lg-sb-tab' + (this._sideTab === k ? ' lg-active' : ''), label);
+        const b = el('button', 'ig-sb-tab' + (this._sideTab === k ? ' ig-active' : ''), label);
         b.type = 'button';
         b.addEventListener('click', () => { this._sideTab = k; this._renderSideBar(); });
         tabs.appendChild(b);
       });
       sb.appendChild(tabs);
-      const body = el('div', 'lg-sb-body');
+      const body = el('div', 'ig-sb-body');
       sb.appendChild(body);
       if (this._sideTab === 'columns') this._renderColumnsPanel(body);
       else this._renderFiltersPanel(body);
@@ -2047,25 +2066,25 @@
     }
     _renderColumnsPanel(body) {
       if (!this.o.treeData) {
-        const pm = el('label', 'lg-sb-row');
-        const cb = el('input', 'lg-check');
+        const pm = el('label', 'ig-sb-row');
+        const cb = el('input', 'ig-check');
         cb.type = 'checkbox';
         cb.checked = this.pivotMode;
         cb.addEventListener('change', () => this.setPivotMode(cb.checked));
         pm.append(cb, el('span', null, 'Pivot mode'));
         body.appendChild(pm);
       }
-      const search = el('input', 'lg-input');
+      const search = el('input', 'ig-input');
       search.type = 'search';
       search.placeholder = 'Search columns…';
       body.appendChild(search);
-      const list = el('div', 'lg-col-list');
+      const list = el('div', 'ig-col-list');
       list.dataset.dropZone = 'columns';
       for (const c of this.cols) {
-        const it = el('label', 'lg-col-item');
+        const it = el('label', 'ig-col-item');
         it.draggable = true;
         it.dataset.name = c.header.toLowerCase();
-        const cb = el('input', 'lg-check');
+        const cb = el('input', 'ig-check');
         cb.type = 'checkbox';
         cb.checked = !c.hidden;
         cb.addEventListener('change', () => this.setColumnVisible(c.id, cb.checked));
@@ -2075,21 +2094,21 @@
         if (c.agg) badges.push(typeof c.agg === 'string' ? c.agg : 'agg');
         if (this.pivotCols.indexOf(c.id) >= 0) badges.push('pivot');
         if (c.pinned) badges.push('pin ' + c.pinned);
-        if (badges.length) it.appendChild(el('span', 'lg-badge', badges.join(' · ')));
-        it.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/lg-col', c.id); e.dataTransfer.effectAllowed = 'copyMove'; });
+        if (badges.length) it.appendChild(el('span', 'ig-badge', badges.join(' · ')));
+        it.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/ig-col', c.id); e.dataTransfer.effectAllowed = 'copyMove'; });
         list.appendChild(it);
       }
       search.addEventListener('input', () => {
         const q = search.value.toLowerCase();
-        list.querySelectorAll('.lg-col-item').forEach((it) => { it.style.display = it.dataset.name.indexOf(q) >= 0 ? '' : 'none'; });
+        list.querySelectorAll('.ig-col-item').forEach((it) => { it.style.display = it.dataset.name.indexOf(q) >= 0 ? '' : 'none'; });
       });
       body.appendChild(list);
       const zone = (title, key, ids, hint) => {
-        const z = el('div', 'lg-zone');
+        const z = el('div', 'ig-zone');
         z.dataset.dropZone = key;
-        z.appendChild(el('div', 'lg-zone-title', title));
-        const items = el('div', 'lg-zone-items');
-        if (!ids.length) items.appendChild(el('span', 'lg-zone-empty', hint));
+        z.appendChild(el('div', 'ig-zone-title', title));
+        const items = el('div', 'ig-zone-items');
+        if (!ids.length) items.appendChild(el('span', 'ig-zone-empty', hint));
         ids.forEach((id) => items.appendChild(this._chip(id, key)));
         z.appendChild(items);
         body.appendChild(z);
@@ -2101,24 +2120,24 @@
     _renderFiltersPanel(body) {
       const cols = this.cols.filter((c) => c.filterType);
       if (this.filters.size || this.advancedFilter) {
-        const clr = el('button', 'lg-btn lg-btn-sm', 'Clear all filters');
+        const clr = el('button', 'ig-btn ig-btn-sm', 'Clear all filters');
         clr.type = 'button';
         clr.addEventListener('click', () => this.clearFilters());
         body.appendChild(clr);
       }
       for (const c of cols) {
-        const sec = el('div', 'lg-fsec');
-        const head = el('div', 'lg-fsec-head');
+        const sec = el('div', 'ig-fsec');
+        const head = el('div', 'ig-fsec-head');
         const open = this._openFilterSecs.has(c.id);
         head.append(el('span', null, open ? '▾' : '▸'), el('span', null, c.header));
-        if (this.filters.has(c.id)) head.appendChild(el('span', 'lg-dot'));
+        if (this.filters.has(c.id)) head.appendChild(el('span', 'ig-dot'));
         head.addEventListener('click', () => {
           if (open) this._openFilterSecs.delete(c.id); else this._openFilterSecs.add(c.id);
           this._renderSideBar();
         });
         sec.appendChild(head);
         if (open) {
-          const b = el('div', 'lg-fsec-body');
+          const b = el('div', 'ig-fsec-body');
           b.appendChild(this._buildFilterUI(c, false));
           sec.appendChild(b);
         }
@@ -2139,6 +2158,16 @@
       this.headerEl.addEventListener('click', (e) => {
         const t = e.target;
         if (t.dataset.menu) { e.stopPropagation(); this._openColumnMenu(this._colById(t.dataset.menu), t); return; }
+        const fb = t.closest('[data-filter-btn]');
+        if (fb) {
+          e.stopPropagation();
+          // The press that led to this click has already closed an open popup. If it was this column's
+          // filter box, leave it closed, so the button works as a toggle.
+          const shut = this._popupClosed;
+          if (shut && shut.filterFor === fb.dataset.filterBtn && performance.now() - shut.at < 500) return;
+          this.openFilterPopup(this._colById(fb.dataset.filterBtn), fb);
+          return;
+        }
         if (t.dataset.selectAll) { e.preventDefault(); this.selectAllFiltered(!this._allFilteredSelected()); return; }
         if (t.dataset.ffSet) { this.openFilterPopup(this._colById(t.dataset.ffSet), t); }
       });
@@ -2183,10 +2212,10 @@
       // HTML5 drag & drop for chips / side-bar items
       const root = this.rootEl;
       let hoverZone = null;
-      const setHover = (z) => { if (hoverZone && hoverZone !== z) hoverZone.classList.remove('lg-drop-hover'); hoverZone = z; if (z) z.classList.add('lg-drop-hover'); };
+      const setHover = (z) => { if (hoverZone && hoverZone !== z) hoverZone.classList.remove('ig-drop-hover'); hoverZone = z; if (z) z.classList.add('ig-drop-hover'); };
       root.addEventListener('dragover', (e) => {
         const z = e.target.closest && e.target.closest('[data-drop-zone]');
-        if (z && Array.from(e.dataTransfer.types).indexOf('text/lg-col') >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setHover(z); } else setHover(null);
+        if (z && Array.from(e.dataTransfer.types).indexOf('text/ig-col') >= 0) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setHover(z); } else setHover(null);
       });
       root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) setHover(null); });
       root.addEventListener('drop', (e) => {
@@ -2194,8 +2223,8 @@
         setHover(null);
         if (!z) return;
         e.preventDefault();
-        const id = e.dataTransfer.getData('text/lg-col');
-        const from = e.dataTransfer.getData('text/lg-from');
+        const id = e.dataTransfer.getData('text/ig-col');
+        const from = e.dataTransfer.getData('text/ig-from');
         const chip = e.target.closest('[data-chip]');
         const zone = z.dataset.dropZone;
         if (!id) return;
@@ -2208,11 +2237,11 @@
     // Events inside one of this grid's row details belong to the detail. A grid that is itself
     // inside another grid's detail (a child table) still handles its own events.
     _inOwnDetail(t) {
-      const d = t && t.closest && t.closest('.lg-detail');
+      const d = t && t.closest && t.closest('.ig-detail');
       return !!d && this.rootEl.contains(d);
     }
     _cellFromEvent(e) {
-      const cell = e.target.closest && e.target.closest('.lg-cell');
+      const cell = e.target.closest && e.target.closest('.ig-cell');
       if (!cell) return null;
       const row = cell.parentElement;
       if (!row || row.parentElement !== this.bodyEl) return null;
@@ -2224,8 +2253,8 @@
       return this._cellFromEvent({ target: t });
     }
     _cellEl(r, c) {
-      const row = this.bodyEl.querySelector('.lg-row[data-r="' + r + '"]');
-      return row ? row.querySelector('.lg-cell[data-c="' + c + '"]') : null;
+      const row = this.bodyEl.querySelector('.ig-row[data-r="' + r + '"]');
+      return row ? row.querySelector('.ig-cell[data-c="' + c + '"]') : null;
     }
 
     _onHeaderPointerDown(ev) {
@@ -2233,7 +2262,7 @@
       const t = ev.target;
       if (t.dataset.resize) { this._startResize(ev, this._colById(t.dataset.resize)); return; }
       if (t.closest('input,button,select')) return;
-      const cell = t.closest('.lg-hcell');
+      const cell = t.closest('.ig-hcell');
       if (!cell || !cell.dataset.col) return;
       const col = this._colById(cell.dataset.col);
       if (!col || this._isUtil(col)) return;
@@ -2241,16 +2270,16 @@
       let dragging = false, ghost = null, lastTarget = null, lastZone = null;
       const canDrag = this.o.columnMove && !col.special && !col.generated;
       const clearMarks = () => {
-        if (lastTarget) lastTarget.classList.remove('lg-drop-target', 'lg-drop-after');
-        if (lastZone) lastZone.classList.remove('lg-drop-hover');
+        if (lastTarget) lastTarget.classList.remove('ig-drop-target', 'ig-drop-after');
+        if (lastZone) lastZone.classList.remove('ig-drop-hover');
         lastTarget = lastZone = null;
       };
       const move = (e) => {
         if (!dragging && canDrag && Math.hypot(e.clientX - sx, e.clientY - sy) > 6) {
           dragging = true;
-          ghost = el('div', 'lg-drag-ghost ' + this._themeClass(), col.header);
+          ghost = el('div', 'ig-drag-ghost ' + this._themeClass(), col.header);
           document.body.appendChild(ghost);
-          this.rootEl.classList.add('lg-dragging');
+          this.rootEl.classList.add('ig-dragging');
         }
         if (!dragging) return;
         ghost.style.left = e.clientX + 14 + 'px';
@@ -2258,15 +2287,15 @@
         const tgt = document.elementFromPoint(e.clientX, e.clientY);
         clearMarks();
         const zone = tgt && tgt.closest('[data-drop-zone]');
-        const hc = tgt && this.headerEl.contains(tgt) && tgt.closest('.lg-hcell[data-col]');
-        if (zone && zone.dataset.dropZone !== 'columns') { zone.classList.add('lg-drop-hover'); lastZone = zone; }
+        const hc = tgt && this.headerEl.contains(tgt) && tgt.closest('.ig-hcell[data-col]');
+        if (zone && zone.dataset.dropZone !== 'columns') { zone.classList.add('ig-drop-hover'); lastZone = zone; }
         else if (hc && hc.dataset.col !== col.id && this.colMap.has(hc.dataset.col)) {
           const rect = hc.getBoundingClientRect();
-          hc.classList.add('lg-drop-target');
-          if (e.clientX > rect.left + rect.width / 2) hc.classList.add('lg-drop-after');
+          hc.classList.add('ig-drop-target');
+          if (e.clientX > rect.left + rect.width / 2) hc.classList.add('ig-drop-after');
           lastTarget = hc;
         }
-        ghost.classList.toggle('lg-ok', !!(lastZone || lastTarget));
+        ghost.classList.toggle('ig-ok', !!(lastZone || lastTarget));
       };
       const up = (e) => {
         window.removeEventListener('pointermove', move);
@@ -2276,9 +2305,9 @@
           return;
         }
         ghost.remove();
-        this.rootEl.classList.remove('lg-dragging');
+        this.rootEl.classList.remove('ig-dragging');
         const zone = lastZone, target = lastTarget;
-        const after = target && target.classList.contains('lg-drop-after');
+        const after = target && target.classList.contains('ig-drop-after');
         clearMarks();
         if (zone) this._dropToZone(zone.dataset.dropZone, col.id, null);
         else if (target) this.moveColumn(col.id, target.dataset.col, after);
@@ -2292,7 +2321,7 @@
       ev.stopPropagation();
       const sx = ev.clientX, sw = col.w;
       let raf = 0;
-      this.rootEl.classList.add('lg-dragging');
+      this.rootEl.classList.add('ig-dragging');
       const move = (e) => {
         col.width = Math.max(col.minWidth, Math.round(sw + (e.clientX - sx)));
         col.flex = 0;
@@ -2302,7 +2331,7 @@
       const up = () => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
-        this.rootEl.classList.remove('lg-dragging');
+        this.rootEl.classList.remove('ig-dragging');
         this.emit('columnResized', { column: col.id, width: col.width });
       };
       window.addEventListener('pointermove', move);
@@ -2312,7 +2341,7 @@
     _onBodyMouseDown(e) {
       const t = e.target;
       if (this._inOwnDetail(t)) return;
-      if (this.editing && t.closest('.lg-editor')) return;
+      if (this.editing && t.closest('.ig-editor')) return;
       const p = this._cellFromEvent(e);
       if (!p) return;
       const entry = this.display[p.r];
@@ -2325,7 +2354,7 @@
       if (t.dataset.detail) { e.preventDefault(); this.toggleDetail(entry.node); return; }
       if (t.dataset.rowDrag) { e.preventDefault(); return; } // handled on pointerdown (mouse + touch)
       if (t.dataset.select) return;
-      if (t.classList.contains('lg-fill')) { e.preventDefault(); this._startFill(); return; }
+      if (t.classList.contains('ig-fill')) { e.preventDefault(); this._startFill(); return; }
       // Double-click detection is done here because rows re-render on mousedown,
       // which would otherwise swallow the native dblclick event.
       const now = Date.now(), ld = this._lastDown;
@@ -2348,11 +2377,16 @@
         const q = this._cellFromPoint(ev.clientX, ev.clientY);
         if (q && (q.r !== last.r || q.c !== last.c)) { last = q; this._setRange(this.focus, q); }
       };
-      const up = () => {
+      const up = (ev) => {
         window.removeEventListener('mousemove', move);
         window.removeEventListener('mouseup', up);
         clearInterval(this._asTimer);
         this._asTimer = 0;
+        // A plain click on a data row: pressed and released on the same row without dragging.
+        if (ev && !e.shiftKey && entry.kind === 'leaf' && last.r === p.r && last.c === p.c) {
+          const q = this._cellFromPoint(ev.clientX, ev.clientY);
+          if (q && q.r === p.r) this.emit('rowClicked', { data: entry.node.data, rowIndex: p.r, event: ev });
+        }
       };
       window.addEventListener('mousemove', move);
       window.addEventListener('mouseup', up);
@@ -2507,22 +2541,22 @@
       if (!cell) return false;
       let input;
       if (type === 'select') {
-        input = el('select', 'lg-editor');
+        input = el('select', 'ig-editor');
         let opts = col.def.editorOptions || [];
         if (typeof opts === 'function') opts = opts(e.node.data);
         opts.forEach((v) => { const op = el('option', null, String(v)); op.value = String(v); input.appendChild(op); });
         input.value = val == null ? '' : String(val);
       } else if (type === 'textarea') {
-        input = el('textarea', 'lg-editor lg-editor-large');
+        input = el('textarea', 'ig-editor ig-editor-large');
         input.value = initial != null ? initial : val == null ? '' : String(val);
       } else {
-        input = el('input', 'lg-editor');
+        input = el('input', 'ig-editor');
         input.type = type === 'date' ? 'date' : 'text';
         if (type === 'number') input.inputMode = col.def.inputMode || 'decimal'; // InputMode
         input.value = initial != null && type !== 'date' ? initial : val == null ? '' : String(val);
       }
       input.setAttribute('aria-label', 'Edit ' + col.header);
-      cell.classList.add('lg-editing');
+      cell.classList.add('ig-editing');
       cell.textContent = '';
       cell.appendChild(input);
       this.editing = { r, c, node: e.node, col, input, type };
@@ -2569,7 +2603,7 @@
         }
         if (err) {
           if (!force) {
-            ed.input.classList.add('lg-invalid');
+            ed.input.classList.add('ig-invalid');
             ed.input.title = err;
             this._toast(err);
             return false;
@@ -2841,13 +2875,13 @@
         if (!started) {
           if (Math.abs(e.clientY - sy) < 4 && Math.abs(e.clientX - sx) < 4) return;
           started = true;
-          ghost = el('div', 'lg-drag-ghost lg-ok ' + this._themeClass(), label);
+          ghost = el('div', 'ig-drag-ghost ig-ok ' + this._themeClass(), label);
           document.body.appendChild(ghost);
-          line = el('div', 'lg-drop-line');
+          line = el('div', 'ig-drop-line');
           line.style.width = this.totalWidth + 'px';
           this.canvas.appendChild(line);
           this._draggingIds = new Set(moving.map((n) => n.id));
-          this.rootEl.classList.add('lg-dragging');
+          this.rootEl.classList.add('ig-dragging');
           this._renderRows();
           timer = setInterval(scrollTick, 30);
         }
@@ -2864,7 +2898,7 @@
         ghost.remove();
         line.remove();
         this._draggingIds = null;
-        this.rootEl.classList.remove('lg-dragging');
+        this.rootEl.classList.remove('ig-dragging');
         if (commit && target != null) this.moveRows(moving.map((n) => n.id), target);
         else this._renderRows();
       };
@@ -3011,9 +3045,18 @@
     _isActiveModel(m) {
       if (!m) return false;
       if (m.type === 'set') return Array.isArray(m.values);
+      return this._activeConds(m).length > 0;
+    }
+    _isActiveCond(m) {
+      if (!m) return false;
       if (m.op === 'blank' || m.op === 'notBlank') return true;
       if (m.op === 'between') return m.value !== '' && m.value != null && m.value2 !== '' && m.value2 != null;
       return m.value !== '' && m.value != null;
+    }
+    // The conditions of a text, number or date filter that are filled in: the model itself is the first
+    // condition and model.conditions holds any others. Unfinished conditions are left out.
+    _activeConds(m) {
+      return [m].concat(Array.isArray(m.conditions) ? m.conditions : []).filter((c) => this._isActiveCond(c));
     }
     setFilter(colId, model, opts) {
       if (model && this._isActiveModel(model)) this.filters.set(colId, model);
@@ -3059,10 +3102,10 @@
 
     /* ---------------- advanced filter ---------------- */
     _buildAdvBar() {
-      const bar = el('div', 'lg-adv');
-      const row = el('div', 'lg-adv-row');
-      row.appendChild(el('span', 'lg-adv-label', 'Advanced filter'));
-      const q = el('input', 'lg-input');
+      const bar = el('div', 'ig-adv');
+      const row = el('div', 'ig-adv-row');
+      row.appendChild(el('span', 'ig-adv-label', 'Advanced filter'));
+      const q = el('input', 'ig-input');
       q.type = 'text';
       q.placeholder = '[Country] = "USA" AND [Balance] > 1000';
       q.setAttribute('aria-label', 'Advanced filter expression');
@@ -3076,7 +3119,7 @@
       });
       this.advInput = q;
       row.appendChild(clearable(q, () => this.setAdvancedFilter('')));
-      const b = el('button', 'lg-btn', 'Builder');
+      const b = el('button', 'ig-btn', 'Builder');
       b.type = 'button';
       b.title = 'Edit the filter in the builder';
       b.setAttribute('aria-haspopup', 'dialog');
@@ -3087,7 +3130,7 @@
       });
       this.advBuilderBtn = b;
       row.appendChild(b);
-      const msg = el('div', 'lg-adv-msg');
+      const msg = el('div', 'ig-adv-msg');
       msg.setAttribute('role', 'status');
       this.advMsg = msg;
       bar.append(row, msg);
@@ -3097,7 +3140,7 @@
       if (this.advInput) this.advInput.setAttribute('aria-invalid', message ? 'true' : 'false');
       if (!this.advMsg) return;
       this.advMsg.textContent = message || '';
-      this.advMsg.classList.toggle('lg-on', !!message);
+      this.advMsg.classList.toggle('ig-on', !!message);
     }
     _advColumns() { return this.cols.filter((c) => !c.special && !c.generated); }
     _advKind(col) {
@@ -3331,8 +3374,8 @@
       this._applyAdvText(text, { fromBuilder: true });
     }
     _advCondRow(cond, group) {
-      const row = el('div', 'lg-adv-cond');
-      const colSel = el('select', 'lg-input lg-adv-col');
+      const row = el('div', 'ig-adv-cond');
+      const colSel = el('select', 'ig-input ig-adv-col');
       colSel.setAttribute('aria-label', 'Column');
       for (const c of this._advColumns()) {
         const o = el('option', null, this._advLabel(c));
@@ -3341,9 +3384,9 @@
       }
       if (cond.colId) colSel.value = cond.colId;
       if (!cond.colId && colSel.value) cond.colId = colSel.value;
-      const opSel = el('select', 'lg-input lg-adv-op');
+      const opSel = el('select', 'ig-input ig-adv-op');
       opSel.setAttribute('aria-label', 'Operator');
-      const val = el('input', 'lg-input lg-adv-val');
+      const val = el('input', 'ig-input ig-adv-val');
       val.setAttribute('aria-label', 'Value');
       val.setAttribute('autocomplete', 'off');
       const fillOps = () => {
@@ -3391,7 +3434,7 @@
       const onVal = () => { cond.value = val.value; this._commitAdvModel(); };
       val.addEventListener('input', onVal);
       val.addEventListener('change', onVal);
-      const rm = el('button', 'lg-btn lg-btn-sm lg-adv-x', '×');
+      const rm = el('button', 'ig-btn ig-btn-sm ig-adv-x', '×');
       rm.type = 'button';
       rm.title = 'Remove condition';
       rm.setAttribute('aria-label', 'Remove condition');
@@ -3407,9 +3450,9 @@
       return row;
     }
     _advGroupEl(group, isRoot) {
-      const box = el('div', 'lg-adv-group');
-      const bar = el('div', 'lg-adv-group-bar');
-      const join = el('select', 'lg-input lg-adv-join');
+      const box = el('div', 'ig-adv-group');
+      const bar = el('div', 'ig-adv-group-bar');
+      const join = el('select', 'ig-input ig-adv-join');
       join.setAttribute('aria-label', isRoot ? 'Match conditions' : 'Match this group');
       [['and', 'AND'], ['or', 'OR']].forEach(([v, label]) => {
         const o = el('option', null, label);
@@ -3418,14 +3461,14 @@
       });
       join.value = group.join === 'or' ? 'or' : 'and';
       join.addEventListener('change', () => { group.join = join.value; this._commitAdvModel(); });
-      const addC = el('button', 'lg-btn lg-btn-sm', 'Add condition');
+      const addC = el('button', 'ig-btn ig-btn-sm', 'Add condition');
       addC.type = 'button';
       addC.addEventListener('click', () => {
         group.items.push(this._newAdvCond());
         this._commitAdvModel();
         this._renderAdvBuilder();
       });
-      const addG = el('button', 'lg-btn lg-btn-sm', 'Add group');
+      const addG = el('button', 'ig-btn ig-btn-sm', 'Add group');
       addG.type = 'button';
       addG.addEventListener('click', () => {
         group.items.push({ type: 'group', join: group.join === 'or' ? 'and' : 'or', items: [this._newAdvCond()] });
@@ -3434,7 +3477,7 @@
       });
       bar.append(join, addC, addG);
       if (!isRoot) {
-        const rm = el('button', 'lg-btn lg-btn-sm', 'Remove group');
+        const rm = el('button', 'ig-btn ig-btn-sm', 'Remove group');
         rm.type = 'button';
         rm.addEventListener('click', () => {
           const walk = (g) => {
@@ -3506,12 +3549,12 @@
           head.removeEventListener('pointerup', end);
           head.removeEventListener('pointercancel', end);
           if (head.hasPointerCapture && head.hasPointerCapture(e.pointerId)) head.releasePointerCapture(e.pointerId);
-          document.documentElement.classList.remove('lg-adv-dragging');
+          document.documentElement.classList.remove('ig-adv-dragging');
           this._advDragEnd = null;
           if (this._popup && this._popup.el === popup) this._rememberAdvPos();
         };
         this._advDragEnd = end;
-        document.documentElement.classList.add('lg-adv-dragging');
+        document.documentElement.classList.add('ig-adv-dragging');
         head.setPointerCapture(e.pointerId);
         head.addEventListener('pointermove', move);
         head.addEventListener('pointerup', end);
@@ -3526,22 +3569,22 @@
     }
     _openAdvBuilder() {
       if (!this._advModel) this._advModel = { type: 'group', join: 'and', items: [] };
-      const shell = el('div', 'lg-adv-builder');
+      const shell = el('div', 'ig-adv-builder');
       shell.setAttribute('role', 'dialog');
       shell.setAttribute('aria-label', 'Advanced filter builder');
-      const head = el('div', 'lg-adv-builder-head');
-      const title = el('div', 'lg-adv-builder-title', 'Filter builder');
-      title.id = this._advTitleId || (this._advTitleId = 'lg-adv-title-' + Math.random().toString(36).slice(2, 8));
+      const head = el('div', 'ig-adv-builder-head');
+      const title = el('div', 'ig-adv-builder-title', 'Filter builder');
+      title.id = this._advTitleId || (this._advTitleId = 'ig-adv-title-' + Math.random().toString(36).slice(2, 8));
       title.setAttribute('role', 'heading');
       title.setAttribute('aria-level', '2');
       shell.setAttribute('aria-labelledby', title.id);
-      const close = el('button', 'lg-btn lg-btn-sm lg-adv-builder-close', '✕');
+      const close = el('button', 'ig-btn ig-btn-sm ig-adv-builder-close', '✕');
       close.type = 'button';
       close.title = 'Close';
       close.setAttribute('aria-label', 'Close filter builder');
       close.addEventListener('click', () => this._closePopup());
       head.append(title, close);
-      const body = el('div', 'lg-adv-builder-body');
+      const body = el('div', 'ig-adv-builder-body');
       shell.append(head, body);
       this._advPanel = body;
       this._advOpen = true;
@@ -3552,11 +3595,11 @@
       this._openPopup(shell, pos);
       if (this._popup) {
         this._popup.adv = true;
-        this._popup.el.classList.add('lg-popup-adv');
+        this._popup.el.classList.add('ig-popup-adv');
         this._bindAdvDrag(head);
       }
       if (this.advBuilderBtn) {
-        this.advBuilderBtn.classList.add('lg-active');
+        this.advBuilderBtn.classList.add('ig-active');
         this.advBuilderBtn.setAttribute('aria-expanded', 'true');
       }
       const first = body.querySelector('select, input, button');
@@ -3591,21 +3634,21 @@
     }
 
     _buildFilterUI(col, inPopup) {
-      const wrap = el('div', 'lg-filter');
-      if (inPopup) wrap.appendChild(el('div', 'lg-filter-title', 'Filter: ' + col.header));
+      const wrap = el('div', 'ig-filter');
+      if (inPopup) wrap.appendChild(el('div', 'ig-filter-title', 'Filter: ' + col.header));
       const model = this.filters.get(col.id);
       const apply = (m) => this.setFilter(col.id, m, { skipSide: !inPopup });
       if (col.filterType === 'set') {
         const values = this._uniqueValues(col);
         const cur = model ? new Set(model.values) : new Set(values.map((v) => v.key));
-        const search = el('input', 'lg-input');
+        const search = el('input', 'ig-input');
         search.type = 'search';
         search.placeholder = 'Search values…';
-        const allRow = el('label', 'lg-set-item');
-        const allBox = el('input', 'lg-check');
+        const allRow = el('label', 'ig-set-item');
+        const allBox = el('input', 'ig-check');
         allBox.type = 'checkbox';
-        allRow.append(allBox, el('span', 'lg-set-label', '(Select all)'));
-        const list = el('div', 'lg-set-list');
+        allRow.append(allBox, el('span', 'ig-set-label', '(Select all)'));
+        const list = el('div', 'ig-set-list');
         const LIMIT = 400;
         const shownValues = () => { const q = search.value.toLowerCase(); return values.filter((v) => v.label.toLowerCase().indexOf(q) >= 0); };
         const syncAll = (shown) => {
@@ -3618,15 +3661,15 @@
           list.innerHTML = '';
           const shown = shownValues();
           shown.slice(0, LIMIT).forEach((v) => {
-            const it = el('label', 'lg-set-item');
-            const cb = el('input', 'lg-check');
+            const it = el('label', 'ig-set-item');
+            const cb = el('input', 'ig-check');
             cb.type = 'checkbox';
             cb.checked = cur.has(v.key);
             cb.dataset.key = v.key;
-            it.append(cb, el('span', 'lg-set-label', v.label), el('span', 'lg-set-count', v.count == null ? '' : intFmt.format(v.count)));
+            it.append(cb, el('span', 'ig-set-label', v.label), el('span', 'ig-set-count', v.count == null ? '' : intFmt.format(v.count)));
             list.appendChild(it);
           });
-          if (shown.length > LIMIT) list.appendChild(el('div', 'lg-set-more', '+' + intFmt.format(shown.length - LIMIT) + ' more — refine the search'));
+          if (shown.length > LIMIT) list.appendChild(el('div', 'ig-set-more', '+' + intFmt.format(shown.length - LIMIT) + ' more — refine the search'));
           syncAll(shown);
         };
         const commit = () => apply(cur.size === values.length ? null : { type: 'set', values: Array.from(cur) });
@@ -3647,36 +3690,86 @@
         draw();
       } else {
         const ops = FILTER_OPS[col.filterType];
-        const sel = el('select', 'lg-input');
-        ops.forEach(([v, l]) => { const op = el('option', null, l); op.value = v; sel.appendChild(op); });
-        sel.value = model ? model.op : ops[0][0];
+        const max = Math.max(1, this.o.maxFilterConditions | 0);
+        const blankCond = () => ({ op: ops[0][0], value: '', value2: '' });
+        const copyCond = (c) => ({ op: c.op, value: c.value == null ? '' : c.value, value2: c.value2 == null ? '' : c.value2 });
+        // The conditions being edited. Any the box cannot show (above the limit) are dropped when it next applies.
+        const conds = model ? [copyCond(model)].concat((model.conditions || []).map(copyCond)).slice(0, max) : [blankCond()];
+        let join = model && model.join === 'or' ? 'or' : 'and';
+        const fire = () => {
+          const m = Object.assign({ type: col.filterType }, copyCond(conds[0]));
+          if (conds.length > 1) { m.join = join; m.conditions = conds.slice(1).map(copyCond); }
+          apply(m);
+        };
+        const deb = debounce(fire, 220);
         const mkIn = (ph, v) => {
-          const i = el('input', 'lg-input');
+          const i = el('input', 'ig-input');
           i.type = col.filterType === 'date' ? 'date' : col.filterType === 'number' ? 'number' : 'text';
           i.placeholder = ph;
           i.value = v == null ? '' : v;
           return i;
         };
-        const in1 = mkIn('Filter…', model && model.value), in2 = mkIn('To…', model && model.value2);
-        let w1 = null, w2 = null;
-        const sync = () => {
-          const op = sel.value;
-          w1.style.display = op === 'blank' || op === 'notBlank' ? 'none' : '';
-          w2.style.display = op === 'between' ? '' : 'none';
+        const body = el('div', 'ig-filter-conds');
+        const draw = (focusIndex) => {
+          body.innerHTML = '';
+          let focusEl = null;
+          conds.forEach((cond, i) => {
+            if (i > 0) { // AND / OR between conditions: one choice shared by all of them
+              const j = el('div', 'ig-filter-join');
+              j.setAttribute('role', 'group');
+              j.setAttribute('aria-label', 'Match');
+              [['and', 'AND'], ['or', 'OR']].forEach(([v, l]) => {
+                const b = el('button', 'ig-btn ig-btn-sm' + (join === v ? ' ig-active' : ''), l);
+                b.type = 'button';
+                b.setAttribute('aria-pressed', String(join === v));
+                b.addEventListener('click', () => { if (join === v) return; join = v; draw(); fire(); });
+                j.appendChild(b);
+              });
+              const rm = el('button', 'ig-btn ig-btn-sm ig-filter-remove', '×');
+              rm.type = 'button';
+              rm.title = 'Remove this condition';
+              rm.setAttribute('aria-label', 'Remove condition ' + (i + 1));
+              rm.addEventListener('click', () => { conds.splice(i, 1); draw(i - 1); fire(); });
+              j.appendChild(rm);
+              body.appendChild(j);
+            }
+            const sel = el('select', 'ig-input');
+            sel.setAttribute('aria-label', 'Condition ' + (i + 1));
+            ops.forEach(([v, l]) => { const op = el('option', null, l); op.value = v; sel.appendChild(op); });
+            sel.value = cond.op;
+            const in1 = mkIn('Filter…', cond.value), in2 = mkIn('To…', cond.value2);
+            const w1 = clearable(in1, () => { cond.value = ''; fire(); }), w2 = clearable(in2, () => { cond.value2 = ''; fire(); });
+            const sync = () => {
+              w1.style.display = cond.op === 'blank' || cond.op === 'notBlank' ? 'none' : '';
+              w2.style.display = cond.op === 'between' ? '' : 'none';
+            };
+            sel.addEventListener('change', () => { cond.op = sel.value; sync(); fire(); });
+            in1.addEventListener('input', () => { cond.value = in1.value; deb(); });
+            in2.addEventListener('input', () => { cond.value2 = in2.value; deb(); });
+            body.append(sel, w1, w2);
+            sync();
+            if (i === focusIndex) focusEl = cond.op === 'blank' || cond.op === 'notBlank' ? sel : in1;
+          });
+          if (conds.length < max) {
+            const add = el('button', 'ig-btn ig-btn-sm ig-filter-add', '+ Add condition');
+            add.type = 'button';
+            add.addEventListener('click', () => { conds.push(blankCond()); draw(conds.length - 1); });
+            body.appendChild(add);
+          }
+          if (focusEl) focusEl.focus();
+          // The box grows as conditions are added: keep its bottom edge on screen.
+          const pop = inPopup && this._popup && this._popup.el.contains(body) ? this._popup.el : null;
+          if (pop) {
+            const over = pop.getBoundingClientRect().bottom - (window.innerHeight - 8);
+            if (over > 0) pop.style.top = Math.max(8, pop.offsetTop - over) + 'px';
+          }
         };
-        const fire = () => { sync(); apply({ type: col.filterType, op: sel.value, value: in1.value, value2: in2.value }); };
-        const deb = debounce(fire, 220);
-        w1 = clearable(in1, fire);
-        w2 = clearable(in2, fire);
-        sel.addEventListener('change', fire);
-        in1.addEventListener('input', deb);
-        in2.addEventListener('input', deb);
-        wrap.append(sel, w1, w2);
-        sync();
-        if (inPopup) setTimeout(() => in1.focus(), 0);
+        wrap.appendChild(body);
+        draw();
+        if (inPopup) setTimeout(() => { const first = body.querySelector('input.ig-input'); if (first && first.offsetParent) first.focus(); else body.querySelector('select').focus(); }, 0);
       }
-      const actions = el('div', 'lg-filter-actions');
-      const clear = el('button', 'lg-btn lg-btn-sm', 'Clear');
+      const actions = el('div', 'ig-filter-actions');
+      const clear = el('button', 'ig-btn ig-btn-sm', 'Clear');
       clear.type = 'button';
       clear.addEventListener('click', () => {
         this.setFilter(col.id, null);
@@ -3684,7 +3777,7 @@
       });
       actions.appendChild(clear);
       if (inPopup) {
-        const close = el('button', 'lg-btn lg-btn-sm', 'Close');
+        const close = el('button', 'ig-btn ig-btn-sm', 'Close');
         close.type = 'button';
         close.addEventListener('click', () => this._closePopup());
         actions.appendChild(close);
@@ -3695,6 +3788,7 @@
     openFilterPopup(col, anchor) {
       if (!col || !col.filterType) return;
       this._openPopup(this._buildFilterUI(col, true), anchor ? { anchor } : { x: 100, y: 100 });
+      this._popup.filterFor = col.id;
     }
 
     /* ---------------- column API ---------------- */
@@ -3764,12 +3858,12 @@
       this.o.groupPanel = show;
       if (show) {
         if (!this.groupPanel) {
-          this.groupPanel = el('div', 'lg-group-panel');
+          this.groupPanel = el('div', 'ig-group-panel');
           this.groupPanel.dataset.dropZone = 'group';
         }
         this.groupPanel.style.display = '';
         if (!this.groupPanel.parentNode) {
-          const main = this.rootEl.querySelector('.lg-main');
+          const main = this.rootEl.querySelector('.ig-main');
           this.rootEl.insertBefore(this.groupPanel, main);
         }
         this._renderGroupPanel();
@@ -3927,7 +4021,7 @@
     _openPopup(content, pos) {
       this._closePopup();
       pos = pos || {};
-      const p = el('div', 'lg-popup ' + this._themeClass());
+      const p = el('div', 'ig-popup ' + this._themeClass());
       p.appendChild(content);
       document.body.appendChild(p);
       let x, y;
@@ -3942,6 +4036,8 @@
       const onDown = (ev) => {
         if (p.contains(ev.target)) return;
         if (ignore && (ev.target === ignore || (ignore.contains && ignore.contains(ev.target)))) return;
+        // Remembered so a header filter button can tell that this press closed its own box.
+        this._popupClosed = { filterFor: (this._popup && this._popup.filterFor) || null, at: performance.now() };
         this._closePopup();
       };
       const onKey = (ev) => {
@@ -3965,7 +4061,7 @@
         this._advOpen = false;
         this._advPanel = null;
         if (this.advBuilderBtn) {
-          this.advBuilderBtn.classList.remove('lg-active');
+          this.advBuilderBtn.classList.remove('ig-active');
           this.advBuilderBtn.setAttribute('aria-expanded', 'false');
         }
       }
@@ -3974,25 +4070,25 @@
       this._popup = null;
     }
     _buildMenu(items) {
-      const m = el('div', 'lg-menu');
+      const m = el('div', 'ig-menu');
       m.setAttribute('role', 'menu');
       for (const it of items) {
         if (!it) continue;
-        if (it === '-') { m.appendChild(el('div', 'lg-menu-sep')); continue; }
-        const row = el('div', 'lg-menu-item' + (it.disabled ? ' lg-disabled' : ''));
+        if (it === '-') { m.appendChild(el('div', 'ig-menu-sep')); continue; }
+        const row = el('div', 'ig-menu-item' + (it.disabled ? ' ig-disabled' : ''));
         row.setAttribute('role', 'menuitem');
-        const icon = el('span', 'lg-menu-icon');
+        const icon = el('span', 'ig-menu-icon');
         if (it.checked) icon.textContent = '✓';
         else if (it.iconHtml) icon.innerHTML = it.iconHtml;
         else if (it.icon) icon.textContent = it.icon;
-        row.append(icon, el('span', 'lg-menu-label', it.label), el('span', 'lg-menu-sc', it.children ? '▸' : it.shortcut || ''));
+        row.append(icon, el('span', 'ig-menu-label', it.label), el('span', 'ig-menu-sc', it.children ? '▸' : it.shortcut || ''));
         if (it.children) {
           const sub = this._buildMenu(it.children);
-          sub.classList.add('lg-submenu');
+          sub.classList.add('ig-submenu');
           row.appendChild(sub);
           row.addEventListener('mouseenter', () => {
             const r = row.getBoundingClientRect();
-            row.classList.toggle('lg-flip', r.right + 220 > window.innerWidth);
+            row.classList.toggle('ig-flip', r.right + 220 > window.innerWidth);
           });
         } else if (!it.disabled) {
           row.addEventListener('click', (e) => { e.stopPropagation(); this._closePopup(); it.action(); });
@@ -4076,9 +4172,9 @@
     }
 
     _toast(msg) {
-      const t = el('div', 'lg-toast', msg);
+      const t = el('div', 'ig-toast', msg);
       this.rootEl.appendChild(t);
-      setTimeout(() => t.classList.add('lg-hide'), 1800);
+      setTimeout(() => t.classList.add('ig-hide'), 1800);
       setTimeout(() => t.remove(), 2200);
     }
 
@@ -4102,29 +4198,29 @@
     }
     openChart(spec) {
       const dark = this.o.theme === 'dark';
-      const back = el('div', 'lg-modal-backdrop ' + this._themeClass());
-      const dlg = el('div', 'lg-modal');
+      const back = el('div', 'ig-modal-backdrop ' + this._themeClass());
+      const dlg = el('div', 'ig-modal');
       dlg.setAttribute('role', 'dialog');
       dlg.setAttribute('aria-label', 'Chart');
-      const head = el('div', 'lg-modal-head');
-      head.appendChild(el('div', 'lg-modal-title', spec.title || 'Chart'));
-      const body = el('div', 'lg-chart-body');
+      const head = el('div', 'ig-modal-head');
+      head.appendChild(el('div', 'ig-modal-title', spec.title || 'Chart'));
+      const body = el('div', 'ig-chart-body');
       const btns = {};
       const draw = () => {
         body.innerHTML = chartSvg(spec.type, spec.cats, spec.series, 820, 440, dark);
-        Object.keys(btns).forEach((k) => btns[k].classList.toggle('lg-active', k === spec.type));
+        Object.keys(btns).forEach((k) => btns[k].classList.toggle('ig-active', k === spec.type));
       };
       [['bar', 'Bar'], ['stacked', 'Stacked'], ['line', 'Line'], ['area', 'Area'], ['pie', 'Pie']].forEach(([k, l]) => {
-        const b = el('button', 'lg-btn lg-btn-sm', l);
+        const b = el('button', 'ig-btn ig-btn-sm', l);
         b.type = 'button';
         b.addEventListener('click', () => { spec.type = k; draw(); });
         btns[k] = b;
         head.appendChild(b);
       });
-      const dl = el('button', 'lg-btn lg-btn-sm', 'Download SVG');
+      const dl = el('button', 'ig-btn ig-btn-sm', 'Download SVG');
       dl.type = 'button';
       dl.addEventListener('click', () => download(new Blob([body.innerHTML], { type: 'image/svg+xml' }), 'chart.svg'));
-      const close = el('button', 'lg-btn lg-btn-sm', '✕');
+      const close = el('button', 'ig-btn ig-btn-sm', '✕');
       close.type = 'button';
       close.title = 'Close';
       const shut = () => { back.remove(); document.removeEventListener('keydown', onKey, true); this.viewport.focus({ preventScroll: true }); };
@@ -4190,10 +4286,10 @@
     /* ---------------- misc ---------------- */
     setTheme(theme) {
       this.o.theme = theme === 'dark' ? 'dark' : 'light';
-      this.rootEl.classList.remove('lg-theme-light', 'lg-theme-dark');
+      this.rootEl.classList.remove('ig-theme-light', 'ig-theme-dark');
       this.rootEl.classList.add(this._themeClass());
       if (this._popup) {
-        this._popup.el.classList.remove('lg-theme-light', 'lg-theme-dark');
+        this._popup.el.classList.remove('ig-theme-light', 'ig-theme-dark');
         this._popup.el.classList.add(this._themeClass());
       }
       this._detailCache.forEach((d) => { if (d._grid && d._grid.setTheme) d._grid.setTheme(this.o.theme); });
@@ -4208,9 +4304,9 @@
     }
   }
 
-  LatticeGrid.aggregates = AGGS;
-  LatticeGrid.sparkline = sparklineSvg;
-  LatticeGrid.chartSvg = chartSvg;
-  LatticeGrid.version = '1.8.0';
-  global.LatticeGrid = LatticeGrid;
+  InmanGrid.aggregates = AGGS;
+  InmanGrid.sparkline = sparklineSvg;
+  InmanGrid.chartSvg = chartSvg;
+  InmanGrid.version = '1.11.0';
+  global.InmanGrid = InmanGrid;
 })(typeof window !== 'undefined' ? window : this);

@@ -10,7 +10,7 @@ import { RolesPage } from '../RolesPage';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { Link } from 'react-router-dom';
-import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight, gridPersonHtml } from '../../components/LatticeGrid';
+import { InmanGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight, gridPersonHtml } from '../../components/InmanGrid';
 import { characterChoices, characterIdsPlayedBy, characterLabel, setCharactersPlayed } from '../../lib/casting';
 import { OpenLink } from '../../components/OpenLink';
 import { TeamNotes } from '../../components/TeamNotes';
@@ -286,7 +286,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
           {(view === 'table' || fs.full) && (
           <FullScreenTable fs={fs} title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'}`} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid
+            <InmanGrid
               stateId="project.team"
               searchKey="project.team"
               options={teamOptions}

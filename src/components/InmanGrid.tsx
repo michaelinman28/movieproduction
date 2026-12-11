@@ -13,12 +13,12 @@ import { PAGE_SIZE, readGridView, saveGridView } from '../lib/gridView';
 import { getSharedSearch, setSharedSearch, subscribeSharedSearch } from '../lib/cardSearch';
 import { ServerPager, type ServerPaging } from './ServerPager';
 import { ColumnChooser, type ChooserColumn } from './ColumnChooser';
-import '../vendor/lattice-grid/lattice-grid.js';
-import '../vendor/lattice-grid/lattice-grid.css';
+import '../vendor/inman-grid/inman-grid.js';
+import '../vendor/inman-grid/inman-grid.css';
 import type {
-  LatticeGridInstance,
-  LatticeGridOptions,
-} from '../vendor/lattice-grid/lattice-grid';
+  InmanGridInstance,
+  InmanGridOptions,
+} from '../vendor/inman-grid/inman-grid';
 
 type Handlers = Record<string, (payload: any) => void>;
 
@@ -49,13 +49,13 @@ interface Props<Row> {
    */
   stateId: string;
   /** Grid options. The grid is rebuilt when this object changes, so memoize it. */
-  options: LatticeGridOptions<Row>;
+  options: InmanGridOptions<Row>;
   /** Rows to show. Updating this prop calls setRows without rebuilding the grid. */
   rows: Row[];
   /** Grid events, e.g. { cellValueChanged: (e) => ... }. */
   on?: Handlers;
   /** Gives access to the grid instance for API calls. */
-  onReady?: (grid: LatticeGridInstance<Row>) => void;
+  onReady?: (grid: InmanGridInstance<Row>) => void;
   height?: number | string;
   className?: string;
   /** Puts the Columns button here (e.g. a full screen bar) instead of above the table. */
@@ -98,23 +98,23 @@ export function gridHeight(chrome: number, rows: number, max: number) {
   return Math.min(chrome + extra + rows * ROW_H, cap);
 }
 
-// lattice-grid's own CSS sets min-height: 240px; match it so the box doesn't overflow.
+// inman-grid's own CSS sets min-height: 240px; match it so the box doesn't overflow.
 const MIN_GRID_HEIGHT = 240;
 
-/** React wrapper around Michael's lattice-grid library. */
+/** React wrapper around Michael's inman-grid library. */
 /** A person in a table cell: their avatar (or, without their id, their initials) in a small circle, then their name. */
 export const gridPersonHtml = (name: string, id?: string | null) => `<span class="cell-person">${id
   ? `<img src="${avatarUri(id)}" alt="" aria-hidden="true">`
   : `<i aria-hidden="true">${gridEsc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))}</i>`}${gridEsc(name)}</span>`;
 
-export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget, searchKey }: Props<Row>) {
+export function InmanGrid<Row>({ stateId, options, rows, on, onReady, height = 480, className, reveal, paging, columnsTarget, searchKey }: Props<Row>) {
   const searchKeyRef = useRef(searchKey);
   searchKeyRef.current = searchKey;
   const pagingRef = useRef(paging);
   pagingRef.current = paging;
   const server = !!paging;
   const containerRef = useRef<HTMLDivElement>(null);
-  const gridRef = useRef<LatticeGridInstance<Row> | null>(null);
+  const gridRef = useRef<InmanGridInstance<Row> | null>(null);
   const { theme } = useTheme();
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -135,11 +135,11 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     const fit = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const on = phone.matches && !box.closest('[aria-modal="true"]') && !box.parentElement?.closest('[data-lattice]');
+        const on = phone.matches && !box.closest('[aria-modal="true"]') && !box.parentElement?.closest('[data-inman]');
         box.classList.toggle('grid-fit', on);
-        const root = box.querySelector<HTMLElement>('.lg-root');
-        const vp = box.querySelector<HTMLElement>('.lg-viewport');
-        const canvas = box.querySelector<HTMLElement>('.lg-canvas');
+        const root = box.querySelector<HTMLElement>('.ig-root');
+        const vp = box.querySelector<HTMLElement>('.ig-viewport');
+        const canvas = box.querySelector<HTMLElement>('.ig-canvas');
         if (!on || !root || !vp || !canvas) { setFitH(null); return; }
         const h = Math.max(160, Math.ceil(root.offsetHeight - vp.clientHeight + canvas.offsetHeight));
         setFitH((cur) => (cur != null && Math.abs(cur - h) < 2 ? cur : h));
@@ -149,7 +149,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     const watch = () => {
       ro.disconnect();
       ro.observe(box);
-      box.querySelectorAll('.lg-root, .lg-canvas').forEach((el) => ro.observe(el));
+      box.querySelectorAll('.ig-root, .ig-canvas').forEach((el) => ro.observe(el));
       fit();
     };
     // The table is rebuilt when its options change: watch the new one.
@@ -174,11 +174,11 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   useEffect(() => {
     if (!containerRef.current) return;
     const savedView = readGridView(stateIdRef.current);
-    const grid = new window.LatticeGrid<Row>(containerRef.current, {
+    const grid = new window.InmanGrid<Row>(containerRef.current, {
       theme: themeRef.current,
       // Only tables paged by the server (`paging`: activity log, Project notes) page;
       // every other table shows all its rows in one scrolling list (see ARCHITECTURE.md).
-      // A table can still turn on lattice-grid's own pager with `pagination: true`.
+      // A table can still turn on inman-grid's own pager with `pagination: true`.
       pagination: false,
       pageSize: savedView?.pageSize ?? PAGE_SIZE,
       pageSizes: [25, 50, 100, 250],
@@ -200,20 +200,20 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       columns: (options.columns as { editor?: string; filter?: unknown; pickMany?: unknown; filterSplit?: string; type?: string; format?: unknown }[] | undefined)?.map((c) =>
         c.type === 'date' && !c.format ? { ...c, format: (v: unknown) => (v ? tableDate(String(v)) : '') } : c).map((c) =>
         c.pickMany && c.filter === undefined ? { ...c, filter: 'set', filterSplit: (c.pickMany as { single?: boolean }).single ? undefined : c.filterSplit ?? ',' }
-          : c.editor === 'select' && c.filter === undefined ? { ...c, filter: 'set' } : c) as LatticeGridOptions<Row>['columns'],
+          : c.editor === 'select' && c.filter === undefined ? { ...c, filter: 'set' } : c) as InmanGridOptions<Row>['columns'],
       rows: rowsRef.current,
     });
     gridRef.current = grid;
     registerGrid(containerRef.current, grid);
     {
-      const tb = containerRef.current.querySelector<HTMLElement>('.lg-toolbar');
-      const q = tb?.querySelector<HTMLInputElement>('.lg-quick');
+      const tb = containerRef.current.querySelector<HTMLElement>('.ig-toolbar');
+      const q = tb?.querySelector<HTMLInputElement>('.ig-quick');
       if (q) { q.placeholder = (options as { searchPlaceholder?: string }).searchPlaceholder ?? 'Search'; q.setAttribute('aria-label', 'Search the table'); }
       if (tb) {
         const slot = document.createElement('span');
-        slot.className = 'lg-cols-slot';
+        slot.className = 'ig-cols-slot';
         // Just before Refresh and Full screen, else at the end.
-        const first = tb.querySelector('.lg-btn.budget-fs:not(.fs-add)');
+        const first = tb.querySelector('.ig-btn.budget-fs:not(.fs-add)');
         if (first) first.before(slot); else tb.append(slot);
         setToolSlot(slot);
       } else setToolSlot(null);
@@ -227,7 +227,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     }
 
     // The row of the focused cell, for full screen to select it again on the way out
-    // (FullScreenTable reads data-focused-id). `display` is a lattice-grid internal.
+    // (FullScreenTable reads data-focused-id). `display` is a inman-grid internal.
     grid.on('rangeChanged', (r: unknown) => {
       const g = grid as unknown as { display?: { node?: { data?: { id?: unknown } } }[] };
       const id = g.display?.[(r as { r1?: number })?.r1 ?? -1]?.node?.data?.id;
@@ -240,17 +240,17 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     const onChange = (e: Event) => {
       const t = e.target as HTMLElement;
       const g = grid as unknown as { editing?: { input?: unknown } | null; stopEdit?: (commit: boolean) => boolean };
-      if (t.tagName === 'SELECT' && t.classList.contains('lg-editor') && g.editing?.input === t) g.stopEdit?.(true);
+      if (t.tagName === 'SELECT' && t.classList.contains('ig-editor') && g.editing?.input === t) g.stopEdit?.(true);
     };
     container.addEventListener('change', onChange);
 
     // A click on a pick-list cell (editor: 'select') opens its list straight away;
     // keyboard movement only focuses the cell. `visible`, `display`, `_isEditable`,
-    // `editing` and `startEdit` are lattice-grid internals outside its type declarations.
+    // `editing` and `startEdit` are inman-grid internals outside its type declarations.
     let clickedAt = 0;
     // Touch screens: tapping the cell that's already selected opens its editor, as in Numbers
     // and Sheets on an iPad (double-tap still works). `focus`, `editing`, `startEdit` and
-    // `_cellFromPoint` are lattice-grid internals.
+    // `_cellFromPoint` are inman-grid internals.
     const gt = grid as unknown as {
       focus?: { r: number; c: number } | null; editing?: unknown; startEdit?: (r: number, c: number) => boolean;
       _cellFromPoint?: (x: number, y: number) => { r: number; c: number } | null;
@@ -258,13 +258,13 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     let lastRangeAt = 0;
     let tapEdit: { r: number; c: number } | null = null;
     // A table inside a row's detail (master/detail) is a table of its own: leave its events to it.
-    const inNested = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-lattice]') !== container;
+    const inNested = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-inman]') !== container;
     const onPointer = (e: PointerEvent) => {
       if (inNested(e.target)) return;
       clickedAt = Date.now();
       tapEdit = null;
       if (e.pointerType === 'mouse' || gt.editing) return;
-      if ((e.target as HTMLElement).closest('a, button, input, select, textarea, [data-toggle], [data-detail], [data-select], [data-row-drag], .cell-dd, .lg-header, .lg-ffcell')) return;
+      if ((e.target as HTMLElement).closest('a, button, input, select, textarea, [data-toggle], [data-detail], [data-select], [data-row-drag], .cell-dd, .ig-header, .ig-ffcell')) return;
       const p = gt._cellFromPoint?.(e.clientX, e.clientY);
       const f = gt.focus;
       // Selected a moment ago means this is the second tap of a double-tap, which edits by itself.
@@ -279,7 +279,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     container.addEventListener('mouseup', onTap);
 
     // Pick-many cells (see PickMany) open a dropdown of tick boxes on a click or Enter.
-    // `display`, `visible`, `focus` and `_cellEl` are lattice-grid internals.
+    // `display`, `visible`, `focus` and `_cellEl` are inman-grid internals.
     const gp = grid as unknown as {
       display?: { node?: { data?: Row } }[]; visible?: { id: string; def?: { pickMany?: PickMany<Row> } }[];
       focus?: { r: number; c: number } | null; _cellEl?: (r: number, c: number) => HTMLElement | null;
@@ -306,7 +306,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       return true;
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || inNested(e.target) || (e.target as HTMLElement).closest('.lg-editor')) return;
+      if (e.key !== 'Enter' || inNested(e.target) || (e.target as HTMLElement).closest('.ig-editor')) return;
       const f = gp.focus;
       if (f && openPickMany(f.r, f.c)) { e.preventDefault(); e.stopPropagation(); }
     };
@@ -334,7 +334,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
 
     // Phones: no pinned (frozen) columns, so the whole table scrolls sideways together
     // and the first column doesn't take up the narrow screen. Larger screens keep them.
-    // `cols`, the special columns and `_afterModelChange` are lattice-grid internals.
+    // `cols`, the special columns and `_afterModelChange` are inman-grid internals.
     const phone = window.matchMedia('(max-width: 639px)');
     const gi = grid as unknown as {
       cols?: { pinned?: string | null }[]; _groupCol?: { pinned?: string | null }; _selCol?: { pinned?: string | null };
@@ -350,9 +350,9 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
       gi._afterModelChange?.();
     };
     // The view the person set up earlier this session: columns shown, widths, order
-    // and sort. Saved whenever any of them changes, including through lattice-grid's
+    // and sort. Saved whenever any of them changes, including through inman-grid's
     // own menu (Hide column, Reset columns, Autosize). `cols`, `sorts`, `_groupCol`,
-    // `refresh` and the wrapped methods are lattice-grid internals.
+    // `refresh` and the wrapped methods are inman-grid internals.
     type Col = { id: string; header?: string; hidden?: boolean; width: number; flex: number; special?: string };
     const gc = grid as unknown as {
       cols: Col[]; sorts: { id: string; dir: 'asc' | 'desc' }[]; _groupCol?: { width: number; flex: number };
@@ -412,7 +412,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     for (const name of ['columnResized', 'columnMoved', 'sortChanged', 'paginationChanged']) grid.on(name, () => remember());
 
     // Server-paged tables: hand filter, sort and quick search changes to the page.
-    // `quickFilter` is a lattice-grid internal.
+    // `quickFilter` is a inman-grid internal.
     const query = () => pagingRef.current?.onQuery({
       filters: grid.getFilterModel?.() ?? {}, sorts: gc.sorts.map((x) => ({ id: x.id, dir: x.dir })),
       quick: (grid as unknown as { quickFilter?: string }).quickFilter ?? '',
@@ -477,7 +477,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   }, [searchKey]);
 
   // Highlight a newly added row. `nodeById`, `display`, `visible`, `selected`,
-  // `_setRange` and `_renderRows` are lattice-grid internals outside its type declarations.
+  // `_setRange` and `_renderRows` are inman-grid internals outside its type declarations.
   const revealed = useRef<{ id: string; n: number } | null>(null);
   useEffect(() => {
     const g = gridRef.current as unknown as {
@@ -493,7 +493,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
     if (g.o?.selection === 'single' && g.selected) { g.selected.clear(); g.selected.add(node.id); }
     // In tree mode the display wraps rows in tree nodes, so match on the row itself.
     // Paged: go to the page the row is on first. `allDisplay`, `pageOfDisplayIndex`,
-    // `page` and `setPage` are lattice-grid internals (pageOfDisplayIndex is a local patch).
+    // `page` and `setPage` are inman-grid internals (pageOfDisplayIndex is a local patch).
     const gp = g as unknown as { allDisplay?: { node?: { data?: unknown } }[]; page?: number; pageOfDisplayIndex?: (i: number) => number; setPage?: (p: number) => void; o?: { pagination?: boolean } };
     const match = (e: { node?: { data?: unknown } }) => e.node === node || (e.node?.data !== undefined && e.node.data === node.data);
     if (gp.o?.pagination && gp.allDisplay && gp.pageOfDisplayIndex) {
@@ -518,7 +518,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
   const navigate = useNavigate();
   function onMouseDown(e: MouseEvent<HTMLDivElement>) {
     // A table inside a row's detail (master/detail) handles its own links.
-    if ((e.target as HTMLElement).closest('[data-lattice]') !== e.currentTarget) return;
+    if ((e.target as HTMLElement).closest('[data-inman]') !== e.currentTarget) return;
     // Map links (see gridMapLink) open the device's maps app.
     const m = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-map]');
     if (m && e.button === 0) {
@@ -559,7 +559,7 @@ export function LatticeGrid<Row>({ stateId, options, rows, on, onReady, height =
         }
         return clear ? <div className="flex items-center justify-end gap-4">{clear}{cc}</div> : cc;
       })()}
-      <div ref={containerRef} data-lattice className={className}
+      <div ref={containerRef} data-inman className={className}
         style={{ height: fitH ?? (typeof height === 'number' ? Math.max(height, MIN_GRID_HEIGHT) : height) }}
         onMouseDownCapture={onMouseDown} onClick={onClick} />
       {paging && <ServerPager {...paging} />}

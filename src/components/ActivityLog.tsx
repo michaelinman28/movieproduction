@@ -1,7 +1,7 @@
 import { Avatar } from './Avatar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LatticeGrid, gridEsc, gridLinkHtml, gridPersonHtml } from './LatticeGrid';
+import { InmanGrid, gridEsc, gridLinkHtml, gridPersonHtml } from './InmanGrid';
 import { Icon } from './Icon';
 import { Segmented } from './Segmented';
 import { TableHint } from './TableHint';
@@ -147,7 +147,7 @@ export function ActivityLog({ companyId, projectId, projects, setup = false, set
         </TableHint>
         <FullScreenTable fs={fs} title="Activity" summary={count.replace(' · ', '') || undefined} messages={error && <p className="error">{error}</p>}>
           {(t) => (
-            <LatticeGrid stateId={stateId} searchKey={stateId} options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId={stateId} searchKey={stateId} options={options} rows={rows} paging={paging} columnsTarget={t.columnsTarget}
               height={t.height ?? Math.min(140 + Math.max(rows.length, 3) * 56, 640)} />
           )}
         </FullScreenTable>

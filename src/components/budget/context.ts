@@ -28,5 +28,5 @@ export interface BudgetCtx {
   fmt: (n: number | null | undefined) => string;
 }
 
-/** Makes names unique in a tree path with zero-width spaces (lattice-grid builds the tree from paths). */
+/** Makes names unique in a tree path with zero-width spaces (inman-grid builds the tree from paths). */
 export const ZWSP = '​';

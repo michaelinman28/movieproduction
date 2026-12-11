@@ -32,7 +32,7 @@ export function BackTo({ back, className = '' }: { back: Back; className?: strin
 
 /**
  * Every link in a page to somewhere else in the app (a react-router Link or a plain <a>)
- * remembers the page it was followed from (see wantsBack). Table links do the same in LatticeGrid. Render after UnsavedGuard,
+ * remembers the page it was followed from (see wantsBack). Table links do the same in InmanGrid. Render after UnsavedGuard,
  * so a declined "discard changes?" stops it.
  */
 export function LinkOutTracker() {

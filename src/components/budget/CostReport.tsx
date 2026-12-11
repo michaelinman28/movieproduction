@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LatticeGrid, gridEsc, gridHeight, gridOpenHtml } from '../LatticeGrid';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import { InmanGrid, gridEsc, gridHeight, gridOpenHtml } from '../InmanGrid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { FullScreenTable, useTableFullScreen } from '../FullScreenTable';
@@ -52,7 +52,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
   byId.current = new Map(rows.map((r) => [r.id, r]));
 
   const fs = useTableFullScreen('mp-cost-report-full', { what: 'cost report', section: 'budget.costReport', refresh: reload });
-  const gridRef = useRef<LatticeGridInstance<CostReportRow> | null>(null);
+  const gridRef = useRef<InmanGridInstance<CostReportRow> | null>(null);
   const fmtRef = useRef(fmt);
   fmtRef.current = fmt;
   const fullRef = useRef(fs.full);
@@ -170,7 +170,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
     };
   }, [canEdit, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tapping an account's name finds it in Budget detail. `display` and `visible` are lattice-grid internals.
+  // Tapping an account's name finds it in Budget detail. `display` and `visible` are inman-grid internals.
   const onRange = (r: { r1: number; c1: number }) => {
     if (fullRef.current) return;
     const g = gridRef.current as unknown as { display?: { node?: { data?: CostReportRow } }[]; visible?: { id: string }[] } | null;
@@ -232,7 +232,7 @@ export function CostReport({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: strin
           <div ref={wrapRef}>
           <FullScreenTable fs={fs} title="Cost report" summary={summary} messages={error && <p className="error">{error}</p>}>
               {(t) => (
-                <LatticeGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget} reveal={reveal}
+                <InmanGrid stateId="budget.costReport" options={options} rows={rows} columnsTarget={t.columnsTarget} reveal={reveal}
                   height={t.height ?? gridHeight(190, rows.length + 12, 900)}
                   onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange, cellValueChanged: onCellChanged }} />
               )}

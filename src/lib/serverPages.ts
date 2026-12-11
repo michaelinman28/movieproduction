@@ -6,7 +6,7 @@ import { errorText } from './format';
 export interface PageRequest { offset: number; limit: number; query: GridQuery }
 
 /**
- * Loads a server-paged table one page at a time (see `paging` on LatticeGrid). `fetch`
+ * Loads a server-paged table one page at a time (see `paging` on InmanGrid). `fetch`
  * gets the page wanted and the grid's filters, sort and quick search, and returns that
  * page's items with the total matching on every page. Rows per page are kept with the
  * table's view (`stateId`). A filter, sort or search change goes back to page 1.

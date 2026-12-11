@@ -4,7 +4,7 @@ import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTa
 import { ItemHistory } from '../ItemHistory';
 import { NewItemForm } from '../NewItemForm';
 import { Icon } from '../Icon';
-import { LatticeGrid, gridDropdown, gridHeight, gridMapLink } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridHeight, gridMapLink } from '../InmanGrid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, type Vendor, type VendorInput } from '../../lib/api';
@@ -155,7 +155,7 @@ export function Vendors({ companyId, vendors, isManager, isAdmin, reload, intro 
       )}
       {(view === 'table' || fs.full || !rows.length) && <FullScreenTable fs={fs} title="Vendors" summary={`${vendors.length} vendor${vendors.length === 1 ? '' : 's'}`} messages={error && <p className="error">{error}</p>}>
         {(t) => (
-          <LatticeGrid stateId="company.vendors" searchKey="company.vendors" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget} onReady={(g) => { gridRef.current = g; }}
+          <InmanGrid stateId="company.vendors" searchKey="company.vendors" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget} onReady={(g) => { gridRef.current = g; }}
             height={t.height ?? gridHeight(136, rows.length, 520)}
             on={{
               cellValueChanged: saveCell,

@@ -4,7 +4,7 @@ import { TableHint } from '../components/TableHint';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { usePageAdds } from '../lib/pageAdds';
 import { goToAddForm } from '../components/shell/PageFab';
-import { LatticeGrid, gridDropdown, gridEsc, gridLink, gridHeight, gridPersonHtml } from '../components/LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridLink, gridHeight, gridPersonHtml } from '../components/InmanGrid';
 import { Section } from '../components/Section';
 import { ItemHistory } from '../components/ItemHistory';
 import { PersonContacts } from '../components/PersonContacts';
@@ -459,7 +459,7 @@ export function CompanyPage() {
           )}
           {(peopleView === 'table' || peopleFs.full) && <FullScreenTable fs={peopleFs} title="People" summary={`${peopleRows.length} people`} messages={error && <p className="error">{error}</p>}>
             {(t) => (
-              <LatticeGrid
+              <InmanGrid
                 stateId="company.people"
                 searchKey="company.people"
                 options={peopleOptions}
@@ -493,7 +493,7 @@ export function CompanyPage() {
       {/* Every project's details in a table, to change them in place. */}
       <Section id="company.projects" title="All projects" summary={projectRows.length} defaultCollapsed>
         {isAdmin && projectRows.length > 0 && <TableHint>Double-tap (or double-click) a cell to change it, or tap a type or status to pick one.</TableHint>}
-        <LatticeGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
+        <InmanGrid stateId="company.projects" options={projectOptions} rows={projectRows} height={gridHeight(80, projectRows.length, 320)}
           on={{ cellValueChanged: saveProjectCell }} />
       </Section>
     </section>

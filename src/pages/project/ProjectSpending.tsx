@@ -4,9 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useKeepSelection } from '../../components/FullScreenTable';
 import { EmptyStart } from '../../components/EmptyStart';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { ItemHistory } from '../../components/ItemHistory';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../../components/LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../../components/InmanGrid';
 import { NoteBox } from '../../components/NoteBox';
 import { NoteText } from '../../components/NoteText';
 import { OpenLink } from '../../components/OpenLink';
@@ -181,9 +181,9 @@ export function ProjectSpending() {
   // they show in the filter row and Clear filters (or each filter) takes them off.
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const [grid, setGrid] = useState<LatticeGridInstance<ExpenseRow> | null>(null);
+  const [grid, setGrid] = useState<InmanGridInstance<ExpenseRow> | null>(null);
   // The table now (it's rebuilt when its lists change, e.g. after adding).
-  const gridNow = useRef<LatticeGridInstance<ExpenseRow> | null>(null);
+  const gridNow = useRef<InmanGridInstance<ExpenseRow> | null>(null);
   gridNow.current = grid;
 
   // Full screen: just the table, filling the screen; add and fill in expenses right in it.
@@ -216,7 +216,7 @@ export function ProjectSpending() {
   useLayoutEffect(() => {
     if (!full) return;
     setBarH(barRef.current?.offsetHeight ?? 0);
-    const box = tableBoxRef.current, g = box?.querySelector('.lg-root');
+    const box = tableBoxRef.current, g = box?.querySelector('.ig-root');
     if (box && g) setGridTop(Math.round(g.getBoundingClientRect().top - box.getBoundingClientRect().top));
   }, [full, screenH, error, notice, data]);
   const fullToggle = useRef<() => void>(() => {});
@@ -489,11 +489,11 @@ export function ProjectSpending() {
     const edit = () => {
       const now = gridNow.current;
       if (now && Object.keys(now.getFilterModel()).length) now.clearFilters();
-      // lattice-grid internals: the shown rows and columns, to edit the new row's Description.
+      // inman-grid internals: the shown rows and columns, to edit the new row's Description.
       const g = now as unknown as { display?: { node: { id: unknown } }[]; visible?: { id: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
       const r = g?.display?.findIndex((x) => String(x.node.id) === id) ?? -1;
       const c = g?.visible?.findIndex((x) => x.id === (from ? 'amount' : 'description')) ?? -1;
-      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('ig-editor')) return;
       if (++tries < 15) setTimeout(edit, 100);
     };
     setTimeout(edit, 100);
@@ -632,7 +632,7 @@ export function ProjectSpending() {
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('[data-expense-delete]')) { e.preventDefault(); return; }
           }}>
-          <LatticeGrid stateId="project.spending.expenses" searchKey="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
+          <InmanGrid stateId="project.spending.expenses" searchKey="project.spending.expenses" options={options} rows={rows} reveal={reveal} onReady={setGrid} columnsTarget={full ? columnsSlot : null}
             height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(165, rows.length + 1, 580)}
             on={{
               cellValueChanged: saveCell,

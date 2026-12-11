@@ -7,7 +7,7 @@ import { NewItemForm } from '../NewItemForm';
 import { Icon } from '../Icon';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../FullScreenTable';
 import { ItemHistory } from '../ItemHistory';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml } from '../InmanGrid';
 import { NoteBox } from '../NoteBox';
 import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
@@ -270,7 +270,7 @@ export function PettyCash({ projectId, companyId, level, me, floats, expenses, p
         {(t) => (
           <div ref={(el) => { tableBoxRef.current = el; rowOpener((id) => { if (id !== selectedId) openDetails(id); })(el); }}
             onPointerUp={(e) => { if (fs.full) return; const id = tappedRowId(e); if (id && id !== selectedId) openDetails(id); }}>
-            <LatticeGrid stateId="project.spending.pettycash" searchKey="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId="project.spending.pettycash" searchKey="project.spending.pettycash" options={options} rows={rows} reveal={reveal} columnsTarget={t.columnsTarget}
               onReady={(g: unknown) => { gridRef.current = g; }}
               height={t.height ?? gridHeight(165, rows.length + 1, 400)} on={{ cellValueChanged: saveCell }} />
           </div>
@@ -483,7 +483,7 @@ function CashMoves({ f, isManager, run }: { f: PettyCashFloat; isManager: boolea
     <div className="flex flex-col gap-2">
       {rows.length > 0 && (
         <div onMouseDownCapture={onDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-move-delete]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.spending.float.cash" options={options} rows={rows} height={gridHeight(60, rows.length, 300)} on={{ cellValueChanged: saveCell }} />
+          <InmanGrid stateId="project.spending.float.cash" options={options} rows={rows} height={gridHeight(60, rows.length, 300)} on={{ cellValueChanged: saveCell }} />
         </div>
       )}
       {!rows.length && <p className="hint">No cash given yet.</p>}

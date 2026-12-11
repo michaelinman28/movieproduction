@@ -12,7 +12,7 @@ const castColor = (n: number | null) => (n == null ? '#717970' : CAST_COLORS[(n 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
-import { LatticeGrid, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/InmanGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { CharacterNotes } from '../../components/Notes';
 import { Section } from '../../components/Section';
@@ -289,7 +289,7 @@ export function ProjectCharacters() {
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Characters" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.characters" searchKey="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <InmanGrid stateId="project.characters" searchKey="project.characters" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: CharRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },

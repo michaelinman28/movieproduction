@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FullScreenTable, useTableFullScreen } from '../FullScreenTable';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkList, type PickMany } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight, gridLinkList, type PickMany } from '../InmanGrid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import { api, refreshing, type Location, type Scene } from '../../lib/api';
@@ -119,7 +119,7 @@ export function ScriptSets({ projectId, scenes, locations, onChanged }: {
       {notice && <p className="notice">{notice}</p>}
       <FullScreenTable fs={fs} title="Sets and locations" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
         {(t) => (
-          <LatticeGrid stateId="project.script.sets" options={options} rows={rows} columnsTarget={t.columnsTarget}
+          <InmanGrid stateId="project.script.sets" options={options} rows={rows} columnsTarget={t.columnsTarget}
             height={t.height ?? gridHeight(136, rows.length, 420)}
             on={{
               cellValueChanged: (e: { data: SetRow; column: string; newValue: unknown }) => {
