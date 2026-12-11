@@ -4,7 +4,7 @@ import { tableDate } from './format';
 /**
  * One search text per list, shared by its Cards (or Feed) view and its table's own search
  * box, so switching views keeps the filter (Michael, 2026-12-07). The table reads and writes
- * it through LatticeGrid's `searchKey`; the cards through `useCardSearch`. It lasts while the
+ * it through InmanGrid's `searchKey`; the cards through `useCardSearch`. It lasts while the
  * page is open: leaving the page clears it, like the table's search box always has.
  */
 const texts = new Map<string, string>();

@@ -36,7 +36,7 @@ email app (or are copied to send another way).
 
 ```
 React app (src/)  ──HTTPS──▶  API (supabase/functions/api)  ──▶  Supabase Postgres
-Tailwind, lattice-grid         Hono + OpenAPI, Swagger at /docs   row-level security
+Tailwind, inman-grid         Hono + OpenAPI, Swagger at /docs   row-level security
 ```
 
 The app reads and writes all data through the API, and uses Supabase only to sign
@@ -138,6 +138,6 @@ api/                     Runs the API on Node, and its OpenAPI spec
 tests/schema.test.mjs    Security rule tests
 ```
 
-Tables use a vendored copy of [lattice-grid](https://github.com/michaelinman28/lattice-grid)
-in `src/vendor/lattice-grid`, through the `LatticeGrid` React component in
-`src/components/LatticeGrid.tsx`.
+Tables use a vendored copy of [inman-grid](https://github.com/michaelinman28/inman-grid)
+in `src/vendor/inman-grid`, through the `InmanGrid` React component in
+`src/components/InmanGrid.tsx`.

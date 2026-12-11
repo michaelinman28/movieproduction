@@ -1,9 +1,9 @@
-# Lattice Grid
+# Inman Grid
 
 A data grid for the browser, written from scratch in plain JavaScript. There are no dependencies and no build
 step: one `.js` file, one `.css` file.
 
-**Live demo:** https://michaelinman28.github.io/lattice-grid/ (or run it locally, see [Run the demo](#run-the-demo)).
+**Live demo:** https://michaelinman28.github.io/inman-grid/ (or run it locally, see [Run the demo](#run-the-demo)).
 
 **Every feature is optional.** You turn features on or off with options, either for the whole grid or per
 column. The smallest setup is a plain, read-only, sortable table. The largest has grouping, pivoting, charts,
@@ -30,12 +30,12 @@ Excel export and tool panels. See [Choosing your features](#choosing-your-featur
 
 ## Quick start
 
-**1. Add the files.** Copy `lattice-grid.js` and `lattice-grid.css` into your project, or reference them from
+**1. Add the files.** Copy `inman-grid.js` and `inman-grid.css` into your project, or reference them from
 GitHub Pages.
 
 ```html
-<link rel="stylesheet" href="lattice-grid.css">
-<script src="lattice-grid.js"></script>
+<link rel="stylesheet" href="inman-grid.css">
+<script src="inman-grid.js"></script>
 ```
 
 **2. Add a container with a height.** The grid fills its container, so the container must have a height.
@@ -48,7 +48,7 @@ GitHub Pages.
 
 ```html
 <script>
-  const grid = new LatticeGrid('#myGrid', {
+  const grid = new InmanGrid('#myGrid', {
     columns: [
       { field: 'name', header: 'Name' },
       { field: 'city', header: 'City' },
@@ -64,7 +64,7 @@ GitHub Pages.
 ```
 
 The first argument is a CSS selector or a DOM element. The second is the options object. The script defines a
-global `LatticeGrid` class.
+global `InmanGrid` class.
 
 ---
 
@@ -79,6 +79,7 @@ Features fall into three groups.
 | `toolbar` | Top bar with quick filter, find, undo/redo, expand/collapse and export buttons. Pass an object to pick items, e.g. `{ quickFilter: true }` |
 | `groupPanel` | "Drag a column here to group" bar |
 | `floatingFilters` | Filter inputs under each column header |
+| `filterButtons` | Funnel button on each column header that opens a filter box for that column (off by default) |
 | `statusBar` | Bottom bar with row counts and sum/avg/min/max of selected cells |
 | `rangeSelection` | Drag or Shift+click to select a block of cells (when off, only one cell is focused) |
 | `fillHandle` | Small square on a selected range that you drag to copy or extend values |
@@ -117,13 +118,13 @@ They include `editable`, `filter`, `aggregate`, `sparkline`, `pinned`, `render`,
 ### Just a Quick Filter above the table
 
 ```js
-new LatticeGrid('#grid', { columns, rows, toolbar: { quickFilter: true }, groupPanel: false });
+new InmanGrid('#grid', { columns, rows, toolbar: { quickFilter: true }, groupPanel: false });
 ```
 
 ### A plain, read-only table
 
 ```js
-new LatticeGrid('#grid', {
+new InmanGrid('#grid', {
   columns, rows,
   toolbar: false, groupPanel: false, floatingFilters: false, statusBar: false,
   rangeSelection: false, fillHandle: false, contextMenu: false, columnMenu: false, columnMove: false,
@@ -136,7 +137,7 @@ Columns can still be sorted by clicking the header. Add `sortable: false` to a c
 ### An editable list, like a spreadsheet
 
 ```js
-new LatticeGrid('#grid', {
+new InmanGrid('#grid', {
   rowId: (row) => row.id,
   groupPanel: false,
   columns: [
@@ -155,7 +156,7 @@ new LatticeGrid('#grid', {
 ### A report with grouping and totals
 
 ```js
-new LatticeGrid('#grid', {
+new InmanGrid('#grid', {
   columns: [
     { field: 'region',  header: 'Region',  filter: 'set' },
     { field: 'product', header: 'Product', filter: 'set' },
@@ -252,6 +253,8 @@ columns: [
 | `toolbar` | `true` | Top toolbar. `true` shows every item; an object shows only the items set to `true`: `quickFilter`, `find`, `undoRedo`, `expandCollapse`, `export`, `panels` |
 | `groupPanel` | `true` | Group-by drop bar |
 | `floatingFilters` | `true` | Filter inputs under the headers |
+| `maxFilterConditions` | `1` | How many conditions a text, number or date column filter may have. Above 1, the filter box gains **+ Add condition** and an AND / OR choice |
+| `filterButtons` | `false` | A funnel button on each column header. It opens that column's filter box and is highlighted while the column is filtered. Often paired with `floatingFilters: false` |
 | `statusBar` | `true` | Bottom status bar |
 | `sideBar` | `false` | `true` = available but closed, `'open'` = open at start |
 | `contextMenu` | `true` | Right-click menu |
@@ -302,6 +305,10 @@ the sort. From code: `grid.setSort([{ id: 'age', dir: 'desc' }, { id: 'name', di
 ### Filtering
 
 - **Column filters.** Open from the funnel in the column menu, or from the Filters tab of the side bar.
+  With `filterButtons: true` every column header also shows a funnel button that opens the same filter box.
+- **Several conditions on one column.** With `maxFilterConditions: 4` a text, number or date filter box can hold up
+  to four conditions, joined by AND (all must match) or OR (any may match). One choice applies to the whole box.
+  Conditions that are not filled in yet are ignored.
   - *Text:* contains, equals, starts with, and so on.
   - *Number:* =, ≠, >, ≥, <, ≤, between, blank.
   - *Date:* on, before, after, between.
@@ -315,6 +322,8 @@ the sort. From code: `grid.setSort([{ id: 'age', dir: 'desc' }, { id: 'name', di
   From code: `grid.setAdvancedFilter(text)` and `grid.getAdvancedFilter()`.
 - **From code:** `grid.setFilter('age', { type: 'number', op: 'gt', value: 30 })`,
   `grid.setFilter('city', { type: 'set', values: ['London', 'Paris'] })` or `grid.clearFilters()`.
+  For several conditions, the model is the first condition and `conditions` lists the rest:
+  `grid.setFilter('balance', { type: 'number', op: 'lt', value: 0, join: 'or', conditions: [{ op: 'gt', value: 10000 }] })`.
 
 ### Find
 
@@ -410,7 +419,7 @@ Rows get a ▶ that opens a full-width panel. You decide what goes in it:
     const host = document.createElement('div');
     host.style.height = '100%';
     container.appendChild(host);
-    new LatticeGrid(host, { columns: orderColumns, rows: data.orders, toolbar: false, groupPanel: false, theme });
+    new InmanGrid(host, { columns: orderColumns, rows: data.orders, toolbar: false, groupPanel: false, theme });
   },
 }
 ```
@@ -434,7 +443,7 @@ By default a value that doesn't fit its cell is cut off with "…". To wrap it o
 ```js
 { field: 'notes', header: 'Notes', width: 260, wrap: true }               // one column
 { field: 'notes', header: 'Notes', wrap: true, maxLines: 3 }              // wrap, but at most 3 lines then "…"
-new LatticeGrid('#grid', { columns, rows, wrapText: true })               // every plain-text column
+new InmanGrid('#grid', { columns, rows, wrapText: true })               // every plain-text column
 { field: 'code', header: 'Code', wrap: false }                            // opt one column out of wrapText
 ```
 
@@ -533,6 +542,7 @@ grid.off('cellValueChanged', handler);
 |---|---|
 | `cellValueChanged` | `{ data, column, oldValue, newValue }` |
 | `selectionChanged` | array of selected row objects |
+| `rowClicked` | `{ data, rowIndex, event }`. Fires on a plain click on a data row, not on a drag, a Shift+click or a group row |
 | `sortChanged` | `[{ id, dir }]` |
 | `filterChanged` | filter model object |
 | `rangeChanged` | `{ r1, r2, c1, c2 }` |
@@ -549,15 +559,15 @@ Use `theme: 'dark'` or `grid.setTheme('dark')`. Colours are CSS variables, so yo
 without editing the library:
 
 ```css
-.lg-theme-light {
-  --lg-accent: #0f766e;        /* selection, focus, sort arrows */
-  --lg-header-bg: #f0fdfa;
-  --lg-row-alt: #f8fafc;
+.ig-theme-light {
+  --ig-accent: #0f766e;        /* selection, focus, sort arrows */
+  --ig-header-bg: #f0fdfa;
+  --ig-row-alt: #f8fafc;
 }
 ```
 
-Other variables include `--lg-bg`, `--lg-fg`, `--lg-muted`, `--lg-border`, `--lg-selected`, `--lg-group-bg`
-and `--lg-range`. They are listed at the top of `lattice-grid.css`.
+Other variables include `--ig-bg`, `--ig-fg`, `--ig-muted`, `--ig-border`, `--ig-selected`, `--ig-group-bg`
+and `--ig-range`. They are listed at the top of `inman-grid.css`.
 
 ---
 
@@ -584,11 +594,15 @@ and `--lg-range`. They are listed at the top of `lattice-grid.css`.
 ## Run the demo
 
 ```bash
-git clone https://github.com/michaelinman28/lattice-grid.git
-cd lattice-grid
+git clone https://github.com/michaelinman28/inman-grid.git
+cd inman-grid
 python3 -m http.server 8000      # any static web server works
 # open http://localhost:8000
 ```
+
+The Models, Classes and Properties tabs of the demo are styled with [Tailwind CSS](https://tailwindcss.com),
+loaded from a CDN by `index.html`, so those tabs need an internet connection to look right. The grid
+itself does not use Tailwind: `inman-grid.js` and `inman-grid.css` still have no dependencies.
 
 The demo has eight tabs:
 
@@ -600,6 +614,9 @@ The demo has eight tabs:
 - **Models**: prefix, title, version, author, last updated date, model status, and view, edit, and download icons.
 - **Classes**: class name, parent class, BKM, model status, updated by, last updated date, and view and edit icons.
 - **Properties**: property code, BKM, property type, source and destination class, cardinality, model status, last updated date, and view and edit icons.
+- **Filter button**: an accounts table with a funnel button on every column header. Click it to build that
+  column's filter in a box: one or more conditions joined by AND or OR for text, number and date columns,
+  or a checkbox list.
 - **Advanced filter**: a short accounts table with one expression for the whole grid, for example `[Country] = "USA" AND [Status] = "Open"`, plus a builder for AND/OR groups.
 
 The grids are also exposed as `window.simpleGrid`, `window.salesGrid`, `window.modelsGrid`, `window.classesGrid`, `window.propertiesGrid`, and `window.advGrid`, so you can try the API from the browser console.

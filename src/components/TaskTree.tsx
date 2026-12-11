@@ -4,7 +4,7 @@ import { useKeepSelection } from './FullScreenTable';
 import { EmptyStart } from './EmptyStart';
 import { Icon } from './Icon';
 import { ItemJournal } from './ItemJournal';
-import { LatticeGrid, gridPersonHtml, gridDropdown, gridEsc, gridHeight } from './LatticeGrid';
+import { InmanGrid, gridPersonHtml, gridDropdown, gridEsc, gridHeight } from './InmanGrid';
 import { Section } from './Section';
 import { ItemHistory } from './ItemHistory';
 import { TagPicker } from './TagPicker';
@@ -26,7 +26,7 @@ import {
 import {
   DAY_PARTS, HALF_HOURS, TASK_PRIORITIES, TASK_STATUSES, displayName, dueWhen, errorText, startWhen, isOverdue, labelOf, timeLabel, valueOf,
 } from '../lib/format';
-import type { LatticeGridInstance } from '../vendor/lattice-grid/lattice-grid';
+import type { InmanGridInstance } from '../vendor/inman-grid/inman-grid';
 import { ItemMentions } from './ItemMentions';
 import { FULL_ICON, MAIL_ICON, PLUS_ICON, REFRESH_ICON, TASKS_FULL_KEY, TRASH_ICON, useFullScreen } from '../lib/fullScreen';
 
@@ -118,7 +118,7 @@ function parseWhen(label: string): Pick<TaskInput, 'due_part' | 'due_time'> {
   return { due_part: null, due_time: time ?? null };
 }
 // Invisible character used to tell apart sibling tasks that share a title, since
-// lattice-grid builds the tree from title paths.
+// inman-grid builds the tree from title paths.
 const ZWSP = '​';
 
 /** Children of each task (key '' = top level), siblings in display order. */
@@ -173,7 +173,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
     setReveal({ id, n: Date.now() });
     scrollToForm(id);
   }
-  const gridRef = useRef<LatticeGridInstance<TaskRow> | null>(null);
+  const gridRef = useRef<InmanGridInstance<TaskRow> | null>(null);
 
   // Full screen: just the table, filling the screen, edited in place (no forms), as on
   // the Budget and Spending pages. It stays on through a reload (kept for this browser tab).
@@ -431,7 +431,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
         treeData: true,
         getTreePath: (r: TaskRow) => r.path,
         treeColumnHeader: 'Task',
-        // The tree column is the task's name, and edits it (a local lattice-grid option).
+        // The tree column is the task's name, and edits it (a local inman-grid option).
         treeColumnField: 'title',
         // Keep the pinned task column narrow enough on phones to leave room for the others.
         groupColumnWidth: window.innerWidth < 640 ? 190 : 260,
@@ -488,7 +488,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
 
   // Selecting follows the focused cell, so parent tasks (tree groups) can be picked too.
   function onRange(r: { r1: number }) {
-    // `display` is a lattice-grid internal that isn't in its type declarations.
+    // `display` is a inman-grid internal that isn't in its type declarations.
     const g = gridRef.current as unknown as { display?: { node?: { data?: TaskRow } }[] } | null;
     const id: string | undefined = g?.display?.[r.r1]?.node?.data?.id;
     // Full screen has no form to open.
@@ -522,7 +522,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       `Added a new task. Type its name, then fill in the rest of its row.${overdue ? " It isn't overdue, so it won't stay in the list while the Overdue filter is on." : ''}`)) return;
     setReveal({ id, n: Date.now() });
     // Wait for the table to show the new row, then edit its name. `display`, `visible`
-    // and `startEdit` are lattice-grid internals.
+    // and `startEdit` are inman-grid internals.
     let tries = 0;
     const edit = () => {
       const now = gridRef.current;
@@ -530,7 +530,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
       const g = now as unknown as { display?: { node?: { id?: unknown; data?: TaskRow } }[]; visible?: { id: string; special?: string }[]; startEdit?: (r: number, c: number) => boolean } | null;
       const r = g?.display?.findIndex((x) => x.node?.data?.id === id) ?? -1;
       const c = g?.visible?.findIndex((x) => x.id === 'title' || x.special === 'group') ?? -1;
-      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('lg-editor')) return;
+      if (r >= 0 && c >= 0 && g?.startEdit?.(r, c) && document.activeElement?.classList.contains('ig-editor')) return;
       if (++tries < 15) setTimeout(edit, 100);
     };
     setTimeout(edit, 100);
@@ -569,7 +569,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
   useLayoutEffect(() => {
     if (!full) return;
     setBarH(barRef.current?.offsetHeight ?? 0);
-    const box = tableBoxRef.current, g = box?.querySelector('.lg-root');
+    const box = tableBoxRef.current, g = box?.querySelector('.ig-root');
     if (box && g) setGridTop(Math.round(g.getBoundingClientRect().top - box.getBoundingClientRect().top));
   }, [full, screenH, error, notice, picked.length, groupBy]);
 
@@ -711,7 +711,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
           )}
           <div ref={tableBoxRef} className={full ? 'min-h-0 flex-1 p-2 sm:p-3' : ''} onMouseDownCapture={onTableDown}
             onClick={(e) => { if ((e.target as HTMLElement).closest('[data-task-delete]')) e.preventDefault(); }}>
-          <LatticeGrid
+          <InmanGrid
             stateId="project.tasks"
             options={options}
             rows={shown}
@@ -723,7 +723,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
               gridRef.current = g;
               quick.onReady(g);
               // A rebuilt grid (e.g. after the team changes) keeps the ticks.
-              // `selected` and `_render*` are lattice-grid internals.
+              // `selected` and `_render*` are inman-grid internals.
               const gi = g as unknown as { selected?: Set<string>; _renderHeader?: () => void; _renderRows?: () => void };
               if (pickedRef.current.length && gi.selected) {
                 for (const id of pickedRef.current) gi.selected.add(id);

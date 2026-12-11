@@ -8,7 +8,7 @@ import { EmptyStart } from './EmptyStart';
 import { useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from './ItemJournal';
 import { TableHint } from './TableHint';
-import { LatticeGrid, gridDropdown, gridEsc, gridMapLink, gridHeight } from './LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridMapLink, gridHeight } from './InmanGrid';
 import { mapsLinkProps } from '../lib/maps';
 import { Section } from './Section';
 import { ItemHistory } from './ItemHistory';
@@ -235,7 +235,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title="Locations" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
-          <LatticeGrid stateId="project.locations" searchKey="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; unusedFilter.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
+          <InmanGrid stateId="project.locations" searchKey="project.locations" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; unusedFilter.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
             on={{ filterChanged: unusedFilter.onFilterChanged, cellValueChanged: saveCell, selectionChanged: (r: LocationRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); } }} />
           )}
         </FullScreenTable>

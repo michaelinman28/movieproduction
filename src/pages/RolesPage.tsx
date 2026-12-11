@@ -2,7 +2,7 @@ import { FormTitle } from '../components/FormTitle';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableHint } from '../components/TableHint';
 import { Link, useParams } from 'react-router-dom';
-import { LatticeGrid, gridHeight } from '../components/LatticeGrid';
+import { InmanGrid, gridHeight } from '../components/InmanGrid';
 import { Section } from '../components/Section';
 import { Segmented } from '../components/Segmented';
 import { Icon } from '../components/Icon';
@@ -323,7 +323,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
         )}
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
-          <LatticeGrid stateId="roles.custom" searchKey="roles" options={customOptions} rows={custom} height={gridHeight(150, custom.length, 450)} reveal={reveal}
+          <InmanGrid stateId="roles.custom" searchKey="roles" options={customOptions} rows={custom} height={gridHeight(150, custom.length, 450)} reveal={reveal}
             on={{
               cellValueChanged: saveEdit,
               selectionChanged: (rows: RoleRow[]) => { const id = rows[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
@@ -332,7 +332,7 @@ export function RolesPage({ companyId: given, embedded = false }: { companyId?: 
       </Section>
 
       <Section id="roles.standard" title="Standard roles" summary={`${standard.length} built in`}>
-        <LatticeGrid stateId="roles.standard" searchKey="roles" options={standardOptions} rows={standard} height={420} />
+        <InmanGrid stateId="roles.standard" searchKey="roles" options={standardOptions} rows={standard} height={420} />
       </Section>
       </>}
     </>

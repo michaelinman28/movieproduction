@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { RenameForm } from '../components/RenameForm';
 import { confirmDiscard } from '../lib/unsaved';
 import { scrollToForm, useOpenFromLink } from '../lib/reveal';
-import { LatticeGrid, gridHeight } from '../components/LatticeGrid';
+import { InmanGrid, gridHeight } from '../components/InmanGrid';
 import { Section } from '../components/Section';
 import { api, type Company, type TaskCategory, type TaskTag } from '../lib/api';
 import { errorText } from '../lib/format';
@@ -224,7 +224,7 @@ export function TaskSettingsPage() {
               onOpen={(id) => { if (isAdmin && id !== selCat && confirmDiscard()) setSelCat(id); }}
               onOrder={isAdmin ? (ids) => orderCategories(ids) : undefined} />
           )}
-          {catView === 'table' && <LatticeGrid stateId="taskSettings.categories" searchKey="taskSettings.categories" options={catOptions} rows={catRows} height={gridHeight(136, catRows.length, 480)} reveal={revealCat}
+          {catView === 'table' && <InmanGrid stateId="taskSettings.categories" searchKey="taskSettings.categories" options={catOptions} rows={catRows} height={gridHeight(136, catRows.length, 480)} reveal={revealCat}
             on={{
               cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
                 run(() => api.updateTaskCategory(e.data.id, { name: String(e.newValue ?? '').trim() })),
@@ -263,7 +263,7 @@ export function TaskSettingsPage() {
             <LabelCards rows={tagRows} only={tagSearch.searching ? new Set(tagSearch.shown.map((r) => r.id)) : null} what="tags" selectedId={isAdmin ? selTag : null}
               onOpen={(id) => { if (isAdmin && id !== selTag && confirmDiscard()) setSelTag(id); }} />
           )}
-          {tagView === 'table' && <LatticeGrid stateId="taskSettings.tags" searchKey="taskSettings.tags" options={tagOptions} rows={tagRows} height={gridHeight(136, tagRows.length, 480)} reveal={revealTag}
+          {tagView === 'table' && <InmanGrid stateId="taskSettings.tags" searchKey="taskSettings.tags" options={tagOptions} rows={tagRows} height={gridHeight(136, tagRows.length, 480)} reveal={revealTag}
             on={{
               cellValueChanged: (e: { data: LabelRow; newValue: unknown }) =>
                 run(() => api.updateTaskTag(e.data.id, String(e.newValue ?? '').trim())),

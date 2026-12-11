@@ -2,7 +2,7 @@ import { tappedRowId, rowOpener } from '../../lib/gridRegistry';
 import type React from 'react';
 import { useKeepSelection } from '../FullScreenTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LatticeGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList, gridOpenHtml } from '../LatticeGrid';
+import { InmanGrid, gridDropdown, gridEsc, gridHeight, gridLinkHtml, gridLinkList, gridOpenHtml } from '../InmanGrid';
 import { SearchSelect } from '../SearchSelect';
 import { FormTitle } from '../FormTitle';
 import { AddDialog } from '../shell/QuickAdd';
@@ -24,7 +24,7 @@ import { NoteText } from '../NoteText';
 import { OpenLink } from '../OpenLink';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { scrollToForm, useOpenFromLink, showTableFirst } from '../../lib/reveal';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { ZWSP, type BudgetCtx } from './context';
 import { DEFAULT_BUDGET_ALERTS, spendLevel } from '../../lib/costReport';
 
@@ -154,7 +154,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const gridRef = useRef<LatticeGridInstance<TreeRow> | null>(null);
+  const gridRef = useRef<InmanGridInstance<TreeRow> | null>(null);
   const { mentionables } = useNoteMentionables();
   const mentionRef = useRef(mentionables);
   mentionRef.current = mentionables;
@@ -395,7 +395,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
       },
       totalsRow: true,
       totalsLabel: hasMarkups ? 'Total before markups' : 'Total',
-      // The tree column is the row's name and edits it (a local lattice-grid option).
+      // The tree column is the row's name and edits it (a local inman-grid option).
       treeColumnField: 'name',
       groupColumnWidth: window.innerWidth < 640 ? 250 : 300,
       groupDefaultExpanded: detailed ? -1 : 1,
@@ -764,12 +764,12 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     const g = gridRef.current as unknown as { sorts?: unknown[]; display?: { node?: { data?: TreeRow } }[] } | null;
     if (!d) return;
     if (g?.sorts?.length) { setNotice('Clear the sort (tap the column heading) to drag rows into place.'); return; }
-    const viewport = tableRef.current?.querySelector<HTMLElement>('.lg-viewport');
+    const viewport = tableRef.current?.querySelector<HTMLElement>('.ig-viewport');
     let plan: Plan | null = null;
     let last = { x: e.clientX, y: e.clientY };
     let started = false;
     const at = (x: number, y: number) => {
-      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.lg-body .lg-row');
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.ig-body .ig-row');
       const t = el ? g?.display?.[Number(el.dataset.r)]?.node?.data : undefined;
       if (!el || !t) { plan = null; return null; }
       const r = el.getBoundingClientRect();
@@ -831,7 +831,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     size();
     const key = (e: KeyboardEvent) => {
       // Escape first ends a cell edit or closes a list; only then full screen.
-      if (e.key === 'Escape' && !document.querySelector('.lg-editor, .lg-popup, .tag-menu')) setFull(false);
+      if (e.key === 'Escape' && !document.querySelector('.ig-editor, .ig-popup, .tag-menu')) setFull(false);
     };
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -846,7 +846,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
   useLayoutEffect(() => {
     if (!full) return;
     setBarH(barRef.current?.offsetHeight ?? 0);
-    const box = tableRef.current, grid = box?.querySelector('.lg-root');
+    const box = tableRef.current, grid = box?.querySelector('.ig-root');
     if (box && grid) setGridTop(Math.round(grid.getBoundingClientRect().top - box.getBoundingClientRect().top));
   }, [full, screenH, error, notice, renumber]);
   function enterFull() {
@@ -889,7 +889,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
     setTypeIn({ id, n: Date.now() });
   };
   // Start typing the new row's name once it's in the table. `display`, `visible` and
-  // `startEdit` are lattice-grid internals.
+  // `startEdit` are inman-grid internals.
   useEffect(() => {
     if (!typeIn || !rowById.has(typeIn.id)) return;
     const t = setTimeout(() => {
@@ -1087,7 +1087,7 @@ export function BudgetTree({ openRequest, ...ctx }: BudgetCtx & { openRequest?: 
           if (m) { pickMode(m); return; }
           if (t.closest('[data-budget-add]')) { e.preventDefault(); return; }
         }}>
-        <LatticeGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
+        <InmanGrid stateId={mode === 'simple' ? 'budget.simple' : 'budget.detailed'} options={options} columnsTarget={full ? columnsSlot : null} rows={rows} reveal={reveal}
           height={full ? Math.max(240, screenH - barH - gridTop - 12) : gridHeight(110, rows.length + 1, 640)}
           onReady={(g) => { gridRef.current = g; setGridN((n) => n + 1); }}
           on={{ cellValueChanged: onCellChanged }} />

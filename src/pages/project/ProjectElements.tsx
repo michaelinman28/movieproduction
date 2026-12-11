@@ -8,7 +8,7 @@ import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, useRef } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
-import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight, gridPersonHtml } from '../../components/LatticeGrid';
+import { InmanGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight, gridPersonHtml } from '../../components/InmanGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { FilterChips, Segmented } from '../../components/Segmented';
 import { useQuickFilters } from '../../lib/quickFilters';
@@ -338,7 +338,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
           {(view === 'table' || fs.full) && (
           <FullScreenTable fs={fs} title="Elements" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.elements" searchKey="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; catChips.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+            <InmanGrid stateId="project.elements" searchKey="project.elements" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; catChips.onReady(g); }} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
               on={{
                 filterChanged: catChips.onFilterChanged,
                 cellValueChanged: saveCell,
@@ -628,7 +628,7 @@ function ElementCategories({ companyId, categories, elements, reload, colors, op
         <button type="submit" className="btn btn-secondary">Add category</button>
       </form>
       {error && <p className="error">{error}</p>}
-      <LatticeGrid stateId="project.elements.categories" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 320)}
+      <InmanGrid stateId="project.elements.categories" options={options} rows={rows} reveal={reveal} height={gridHeight(80, rows.length, 320)}
         on={{
           selectionChanged: (r: { id: string }[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
           cellValueChanged: (e: { data: { id: string }; column: string; newValue: unknown }) => {

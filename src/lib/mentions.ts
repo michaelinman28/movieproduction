@@ -6,7 +6,7 @@
 // own formatted text (src/lib/journal.ts); both offer the same things to mention.
 import { useEffect, useState } from 'react';
 import { api, DATA_CHANGED } from './api';
-import { gridEsc, gridLinkHtml } from '../components/LatticeGrid';
+import { gridEsc, gridLinkHtml } from '../components/InmanGrid';
 import { MENTION_KINDS, mentionPath, mentionableItems, peopleAndPlaces, type MentionKind, type Mentionable } from './journal';
 import { useProject } from '../pages/project/ProjectLayout';
 

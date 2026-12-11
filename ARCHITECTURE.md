@@ -30,7 +30,7 @@ day to day.
 
 ### Tasks
 
-- **Where:** a project's Tasks page (`/projects/:id/tasks`). A lattice-grid tree shows each task
+- **Where:** a project's Tasks page (`/projects/:id/tasks`). A inman-grid tree shows each task
   with its category, status, priority, person assigned, due date and time, tags and
   sub-task progress. Quick filter, column filters and expand/collapse are in the grid.
 - **Who:** everyone on the project, plus admins of its company.
@@ -80,7 +80,7 @@ day to day.
 - **Scenes table:** every field is editable in place (I/E, D/N, location and status are
   dropdowns). Pages are typed as whole pages and eighths (`1 3/8`, `3/8`, `2`) and stored
   as eighths (`scenes.pages_eighths`; `pagesLabel`/`parsePages` in `src/lib/format.ts`).
-  Drag the handle at the left of a row to change the order (lattice-grid `rowReorder`,
+  Drag the handle at the left of a row to change the order (inman-grid `rowReorder`,
   saved with `PUT /projects/{id}/scene-order`; paused while a sort or filter is on).
   Shots done and total shot time come from the shot list.
 - **Scene form** (select a scene; changes wait for **Save scene**): the same fields, then
@@ -115,7 +115,7 @@ day to day.
   change that same link: the Characters page (Actor), a shoot day's calls (Characters,
   pick one or more) and the Team page (Plays, pick one or more). Picking a character
   that someone else plays moves it to this person (`setCharactersPlayed` in
-  `src/lib/casting.ts`). In tables it's a `pickMany` column (LatticeGrid's dropdown of
+  `src/lib/casting.ts`). In tables it's a `pickMany` column (InmanGrid's dropdown of
   tick boxes, `src/components/PickManyMenu.tsx`); in forms, `TagPicker`.
 - **Call sheets:** each person's line shows the characters they play (e.g.
   "Ellie (#1)"). `shoot_day_calls.character_name` is an older typed-in name, shown only
@@ -305,7 +305,7 @@ day to day.
 
 ### Journal
 
-- **Page:** `/projects/:id/journal` (`src/pages/project/ProjectJournal.tsx`). A lattice-grid table (Date, Title, Who sees it, Shared with, Written by, Tags, Mentions, Text) with **All / Mine / Shared with me / Everyone on the project** buttons, and the entry's form under it. The author gets the editable form (held until Save); anyone else gets a read-only view. The Overview shows the latest 5.
+- **Page:** `/projects/:id/journal` (`src/pages/project/ProjectJournal.tsx`). A inman-grid table (Date, Title, Who sees it, Shared with, Written by, Tags, Mentions, Text) with **All / Mine / Shared with me / Everyone on the project** buttons, and the entry's form under it. The author gets the editable form (held until Save); anyone else gets a read-only view. The Overview shows the latest 5.
 - **Who sees it:** the form offers *Only me* (private, no shares), *Me and people I choose* (private, shared with team members) and *Everyone on the project* (public). Going public removes the shares (database trigger). Shares can only be with project members and never with the author.
 - **Text:** HTML from a TipTap editor (`src/components/JournalEditor.tsx`, loaded only when an author opens their entry): paragraphs, headings, bold, italic, underline, lists, quotes, links. It's shown by `JournalText.tsx`, which rebuilds the HTML element by element from an allow-list (never `innerHTML`).
 - **Mentions:** `@` opens a list of the project's scenes, shoot days, locations, tasks, characters, elements and team (`useMentionables` in `src/lib/journal.ts`). A mention is stored only in the text, as `<span data-type="mention" data-id="<kind>:<id>" data-label="…">`, so nothing else has to be kept in step. The Mentions list, the Mentions column, and each item's **Journal** section (`src/components/ItemJournal.tsx`, on scene, shoot day, location, task, character, element and team member forms) read it from there; the API finds entries mentioning an item with a text search, filtered by the caller's own rules, so a private entry never shows up for anyone else. **Add journal entry** on an item links to `/journal?new=<kind>:<id>`, which starts an entry that mentions it. Mentions show today's names; one whose item is gone reads "(deleted)". Mentioning a person never shares an entry by itself; saving a private entry that newly mentions someone who can't see it asks whether to share it with them too (Michael's choice).
@@ -320,7 +320,7 @@ day to day.
 - **Versions:** `budgets` (status draft/bid/approved/revised, one `is_baseline` per project, `locked`, `currency`). Each has `budget_lines` (detail: amount × x × rate, or a global's value × x × rate; group: sum of its child lines; note: no money; optional `phase`), `budget_globals` (`manual` value or `shoot_days`, the count of the project's shoot days) and `budget_markups` (percent of `section_ids`, or of every section when empty). `check_budget_part` blocks changes to a locked version's parts. `copy_budget(src, name)` copies a version.
 - **Templates:** `supabase/functions/api/budgetTemplates.ts`; `POST /projects/{id}/budget/start` builds sections, categories, accounts, the first version, globals and markups (only while the project has none).
 - **Sums:** worked out in the browser (`src/lib/budgetMath.ts`); nothing is stored twice. CSV in and out: `src/lib/budgetCsv.ts` (reads this app's export or a lettered A-to-O sheet).
-- **Table first (Michael, 2026-11-30):** the Budget detail table is where a budget is typed, so it differs from other tables on purpose: tapping a row only selects it; each row's **Details** button opens its form (with **Close** back to the row), and a **+** menu adds an account, line, group or note there and starts typing its name in the table (adding from a form still opens the new item's form). lattice-grid lets tree parents that are rows of their own (categories, accounts) use `render` and `cellClass`.
+- **Table first (Michael, 2026-11-30):** the Budget detail table is where a budget is typed, so it differs from other tables on purpose: tapping a row only selects it; each row's **Details** button opens its form (with **Close** back to the row), and a **+** menu adds an account, line, group or note there and starts typing its name in the table (adding from a form still opens the new item's form). inman-grid lets tree parents that are rows of their own (categories, accounts) use `render` and `cellClass`.
 - **Roles on lines:** `budget_lines.role_id` (a standard or company role; trigger `budget_role_check`). Who fills it is never stored: the page reads it from the project team's roles (Filled by). Migration `20261130020000_budget_line_roles.sql`. Deleting a category or account is refused by the database while it (or, for a category, any of its accounts) has lines in any version or an actual (`guard_budget_account_delete`; deleting the project still clears everything); the project budget returns each account's `line_count` across versions (`budget_line_counts`) so the page greys out Delete with the reason (migration `20261130040000`). Full screen (`full` in `BudgetTree.tsx`) puts the toolbar and grid in a fixed overlay sized to the visual viewport, with no Details buttons or forms; the + menu adds and deletes rows. In Simple, an account with several lines shows a "N lines ›" chip that switches to Detailed with it revealed. When more than one person holds the role, `budget_lines.person_id` (optional; FK to `project_members`, cleared when they leave the project) names who the line pays, picked in Filled by; blank means anyone in the role, and a pick who no longer holds the role is flagged, not removed (migration `20261130030000_budget_line_person.sql`).
 - **Page:** `src/pages/project/ProjectBudget.tsx` with `src/components/budget/` (TopSheet, Tree, Setup: globals, markups, sections, access). Simple/Detailed is kept per device (`mp-budget-mode`), the chosen version per project (`mp-budget-version-<id>`).
 - **Later phases** (see the planning doc): expenses and receipts, payments, fringes, department heads, PO/approvals, compare versions, print/PDF.
@@ -337,7 +337,7 @@ day to day.
 - **Vendors page** (migration `20261201050000_vendors_and_pos.sql`): `/companies/:id/vendors` (`src/pages/VendorsPage.tsx`, `src/components/budget/Vendors.tsx`), for anyone with budget access on one of the company's projects (`company_budget_level`, returned as `budget_level` by `GET /companies/{id}`). Vendors gained `supplies` and `address`. `budget_lines.vendor_id` names the vendor a detail line pays (never with `person_id`; `budget_line_vendor` checks the company and clears the other); `copy_budget` keeps it; Add expense from the line fills Paid to with it.
 - **Purchase orders:** `purchase_orders` (per project: `number` set by trigger as the next in the project and never changed, shown PO-001; `vendor_id`, `account_id`, `line_key`, `amount`, `issued_on`, `status` draft (shown "Requested")/approved/closed/cancelled, `notes`, `created_by`, `approved_by`/`approved_at`). RLS like expenses: managers do everything; Submitters create and change their own drafts (`purchase_order_rules`); approval needs a vendor and an account. `expenses.po_id` (on delete restrict) links a bill to its PO. `purchase_order_billed(pid)` sums approved and paid expenses per PO; `budget_committed(pid)` gives each account and line key the open amount of approved POs (amount less billed, never below 0). `GET /projects/{id}/budget` returns each account's `committed` and `po_count`, `GET /budgets/{id}` each line's `committed`; BudgetTree and the top sheet show Committed and Remaining (estimate less actual and committed) once any PO exists. UI `src/components/budget/PurchaseOrders.tsx` (Spending page, `?po=<id>` opens one; `itemPath.purchaseOrder`). Mentions in PO notes alert budget readers (source `purchase_order`).
 - **Petty cash:** `petty_cash_floats` (per project: `number` shown PC-01, `holder_id` who must have budget access (`petty_cash_float_rules`, via `person_budget_level`), `purpose`, `status` open/closed, `notes`, `closed_at`) and `petty_cash_moves` (`kind` given/returned, `amount` > 0, `moved_on`, `description`). `expenses.float_id` (on delete restrict) puts a receipt on a float; `check_expense_float` sets `method` to petty_cash and refuses a closed float, `expense_float_rules` lets only managers or the holder (`holds_float`) use one. On hand = given − returned − receipts (not rejected), from `float_on_hand`/`petty_cash_totals(pid)`; a float closes only at zero, and a closed float takes no receipts or cash. Managers do everything; viewers read; the holder reads their floats, their moves and every receipt on them (an extra `expenses_select` branch). `budget_people(pid)` lists who has budget access (managers only) for the holder picker. API `POST /projects/{id}/petty-cash`, `PATCH`/`DELETE /petty-cash/{id}`, `POST /petty-cash/{id}/moves`, `PATCH`/`DELETE /petty-cash-moves/{id}`; `GET /projects/{id}/spending` returns `floats` (with totals and moves) and `budget_people`. UI `src/components/budget/PettyCash.tsx` (`?float=<id>` opens one; `itemPath.pettyCash`; `itemPath.newExpense({ float })` starts a receipt). Mentions in float notes alert budget readers and the holder (source `petty_cash`).
-- **Cost report** (migration `20261202000000_cost_report.sql`): a section on the Budget page (`src/components/budget/CostReport.tsx`, maths in `src/lib/costReport.ts`). Per category and account: Budget (the baseline version's estimate, loaded with `GET /budgets/{id}` when another version is showing; the shown version if there's no baseline), Actual and Committed (as in the budget), To complete, Projected = Actual + Committed + To complete, Over/under = Budget − Projected, % used. The only stored figure is `budget_accounts.to_complete` (≥ 0, null = automatic: budget less actual and committed, at least 0), typed by managers in the report or the account's form; it's on the account, not a version, like `quick_actual`. A category with accounts adds them up (only a category with no accounts takes its own). Markups project as their percent of the projected sections. The table lists accounts and markups grouped by section and category (lattice groups with sum aggregates; drag headers to regroup), with column filters and a Total row; print (CostReportDocument) is landscape, leads with the grand total, and leaves off accounts with nothing budgeted or spent; full screen key `mp-cost-report-full`.
+- **Cost report** (migration `20261202000000_cost_report.sql`): a section on the Budget page (`src/components/budget/CostReport.tsx`, maths in `src/lib/costReport.ts`). Per category and account: Budget (the baseline version's estimate, loaded with `GET /budgets/{id}` when another version is showing; the shown version if there's no baseline), Actual and Committed (as in the budget), To complete, Projected = Actual + Committed + To complete, Over/under = Budget − Projected, % used. The only stored figure is `budget_accounts.to_complete` (≥ 0, null = automatic: budget less actual and committed, at least 0), typed by managers in the report or the account's form; it's on the account, not a version, like `quick_actual`. A category with accounts adds them up (only a category with no accounts takes its own). Markups project as their percent of the projected sections. The table lists accounts and markups grouped by section and category (inman groups with sum aggregates; drag headers to regroup), with column filters and a Total row; print (CostReportDocument) is landscape, leads with the grand total, and leaves off accounts with nothing budgeted or spent; full screen key `mp-cost-report-full`.
 - **Money in** (migration `20261203000000_money_in.sql`, budgeting phase 3): its own project page `/projects/:id/money-in` (`src/pages/project/ProjectMoneyIn.tsx`, maths in `src/lib/moneyIn.ts`, chart `src/components/budget/CashChart.tsx`), in the nav for budget managers and viewers (`showBudget`). `funding_sources` (per project: `kind` investor/loan/grant/sponsor/tax_credit/presale/crowdfunding/own_money/other, `name`, `status` in_talks/pledged/signed/declined, `pledged`, contact name/email/phone through `check_email`/`format_phone`, `notes` = terms, with mentions alerting `budget_managers` only, source `funding`) and `funding_payments` (`amount` > 0, `expected_on`, `received_on`: received when set, `description`). Funding is tighter than the budget (Michael, 2026-12-02): RLS lets only managers (`can_edit_budget`) read or write either table; viewers get `money_in_flow(pid)` (security definer, `can_read_budget`), which returns money in and out by date and kind and never names a source: received, expected (unreceived payments of pledged/signed sources), unscheduled (pledged less every payment, no date), paid (paid expenses not on a float), float_given/float_returned (petty cash moves), earlier (`quick_actual`), bills (approved, unpaid, not on a float), committed (`budget_committed`). Cash on hand = received − paid − earlier − (given − returned); free = on hand − bills − committed; `cashWeeks` buckets by Monday, overdue expected money counts this week, bills and committed are due this week, and undated money in is a last row. A source with received payments can't be deleted (`guard_funding_source_delete`). API `GET /projects/{id}/money-in` (sources only for managers), `POST /projects/{id}/funding-sources`, `PATCH`/`DELETE /funding-sources/{id}`, `POST /funding-sources/{id}/payments`, `PATCH`/`DELETE /funding-payments/{id}`. Links `itemPath.funding` (`?source=<id>`). **All payments** (`AllPayments`, stateId `project.money.payments`, full screen `mp-allpayments-full`) flattens every source's payments into one table with a derived When column (Received, Overdue, Next 30 days, Later, No date, Not counted) and shares `savePaymentCell` with a source's Payments table; its Add picks the source with `PickManyMenu`. Not built yet: recoupment order, loan repayments, commercial client invoices.
 
 ### Script import
@@ -478,7 +478,7 @@ of its own; don't add per-page spinners for saves. Reads (GET) don't show it.
  │  Web app (React)         │  Authorization: Bearer  │  API layer (Hono)         │  user's │  Supabase                │
  │  src/                    │ ──────────────────────▶ │  supabase/functions/api   │  token  │  Postgres + Auth         │
  │  Tailwind, mobile-first  │                         │  OpenAPI 3.1 + Swagger UI │ ──────▶ │  row-level security      │
- │  lattice-grid tables     │ ◀────────────────────── │  /docs  /openapi.json     │         │  migrations in supabase/ │
+ │  inman-grid tables     │ ◀────────────────────── │  /docs  /openapi.json     │         │  migrations in supabase/ │
  └──────────────────────────┘                         └───────────────────────────┘         └──────────────────────────┘
           │  sign-in only (Supabase Auth)                                                              ▲
           └────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -494,8 +494,8 @@ There are three layers, and each one can be run and tested by itself.
 - It uses Supabase Auth in the browser to sign people in, email a password-reset
   link, and keep their session. The session's access token is sent to the API with every request.
   A reset link signs them in and stops on a new-password screen (`SetPassword`) until they save one.
-- Tables use Michael's [lattice-grid](https://github.com/michaelinman28/lattice-grid)
-  library through a React wrapper (`src/components/LatticeGrid.tsx`). Tasks use
+- Tables use Michael's [inman-grid](https://github.com/michaelinman28/inman-grid)
+  library through a React wrapper (`src/components/InmanGrid.tsx`). Tasks use
   its tree mode for sub-tasks (`src/components/TaskTree.tsx`).
 - **Full screen tables.** Every major table has Full screen and Refresh (a CLAUDE.md standard). Scenes,
   Characters, Elements, Shoot days, Locations, Team, Journal, Project notes, Activity, Spending's Petty cash, Money in's Funding sources (trash can and a Payments button per row in full screen), a source's Payments and All payments, a scene's Shot list and a shoot day's Schedule use
@@ -644,7 +644,7 @@ There are three layers, and each one can be run and tested by itself.
 | Language | TypeScript, everywhere | One language and shared types across the app and the API |
 | Web app | React 19, Vite, React Router | Fast dev server, simple static build |
 | Styling | **Tailwind CSS v4** (`@tailwindcss/vite`) | Utility classes keep styles next to markup, and its breakpoints are mobile-first by design |
-| Tables | lattice-grid (Michael's library, v1.7.0, vendored unchanged in `src/vendor/lattice-grid`) | Sorting, filtering, editing and tree data for tasks |
+| Tables | Inman Grid (Michael's library, formerly Lattice Grid; v1.11.0, vendored unchanged in `src/vendor/inman-grid`) | Sorting, filtering, editing and tree data for tasks |
 | Rich text | TipTap 3 (`@tiptap/react`, starter kit, mention) | The journal's editor: formatting and @ mentions, works with the iPad keyboard |
 | API | Hono, `@hono/zod-openapi`, zod, `@hono/swagger-ui` | Small, fast, runs on both Node and Deno, generates the OpenAPI spec from the code |
 | Database and auth | Supabase (Postgres, Auth, Edge Functions) | Hosted Postgres with row-level security, email sign-in, and somewhere to run the API |
@@ -684,7 +684,7 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   and quick filters `FilterChips` (`src/components/Segmented.tsx`).
 - **Search in Cards and Feed views.** `CardSearch` sits above any Cards or Feed view. Its
   text lives in a small shared store (`src/lib/cardSearch.ts`) keyed like the table
-  (`LatticeGrid`'s `searchKey`): the grid reads it when it's built and writes every change to
+  (`InmanGrid`'s `searchKey`): the grid reads it when it's built and writes every change to
   its own Search box back, so Cards and Table keep the same search; leaving the page clears
   it. Cards match every word against the whole item and its table row (`searchTextOf`
   walks every text, number and date in it, leaving out ids, and adds dates as the table
@@ -710,9 +710,9 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   that device (`src/lib/theme.tsx`, applied before first paint in `index.html`).
 - **Theme tokens, not raw colors.** Colors are defined once in `src/styles.css`
   (`@theme`, with dark overrides under `[data-theme='dark']`). Components use the
-  tokens (`bg-surface`, `text-muted`, `border-line`, `bg-accent`). lattice-grid
+  tokens (`bg-surface`, `text-muted`, `border-line`, `bg-accent`). inman-grid
   follows the same switch and is tinted to match.
-- **lattice-grid** keeps its own stylesheet. Tailwind styles the page around it.
+- **inman-grid** keeps its own stylesheet. Tailwind styles the page around it.
 - **Every section is collapsible (standard).** Each titled section below a page's
   heading, and each titled part of a side panel, uses the `Section` component
   (`src/components/Section.tsx`): its heading opens and closes it, it can show a short
@@ -769,7 +769,7 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   walks back to the scene and then the day. It's all in one place, so every item link
   gets it with nothing to add: `src/lib/backLink.ts` (`linkOut`, `goBack`),
   `LinkOutTracker` and `BackLink` (`src/components/BackLink.tsx`, mounted in `App.tsx`)
-  and the table links in `LatticeGrid`. `wantsBack` decides: any in-app link to another page, or an
+  and the table links in `InmanGrid`. `wantsBack` decides: any in-app link to another page, or an
   item link (`?open=`/`?person=`/`?new=`, or a call sheet), sets one; the menus (links
   inside `header` or `nav`, or marked `data-no-back`) and Help links don't. Where it came from lives in the browser's history
   state, so it survives a reload but not a copied link. The origin is named by the
@@ -782,11 +782,11 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   values come from a fixed set (person assigned, status, priority, category, location,
   department, admin, roles, tags…) filters with a dropdown of tick boxes and counts.
   List columns (roles, tags) list each name on its own (`filterSplit`, a local
-  lattice-grid option). Free text, dates and numbers keep the typed filter. Task names are typed too: the task tree's Task column has a filter box (a match keeps its parent tasks showing), the Quick filter searches task names, and Sub-task of filters by typing.
+  inman-grid option). Free text, dates and numbers keep the typed filter. Task names are typed too: the task tree's Task column has a filter box (a match keeps its parent tasks showing), the Quick filter searches task names, and Sub-task of filters by typing.
 - **Every field is editable in both the table and the form (standard).** If someone
   may change a field, they can change it in the table (in place) and in the page's
   form or side panel. Pick-list fields use a `select` editor shown as a dropdown
-  (`gridDropdown`), which the `LatticeGrid` wrapper opens on one click and saves on
+  (`gridDropdown`), which the `InmanGrid` wrapper opens on one click and saves on
   pick. Free text uses the text or `textarea` editor. Lists of names (roles, tags) are
   typed comma-separated in the table and ticked or picked in the panel. A row that is
   also a link gets a separate Open link column when its name is editable. Fields that
@@ -806,15 +806,15 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   both shows as a bar across every day from start to due; dragging any part of it
   moves both dates by the same number of days. The day list says "Starts…", "Day 2
   of 4" or "Due…".
-- **Task summaries.** The task table has tick boxes (lattice-grid `selection: 'multiple'`;
+- **Task summaries.** The task table has tick boxes (inman-grid `selection: 'multiple'`;
   ticking a parent ticks its sub-tasks). Ticked tasks show a bar to **Email summary**
   (sent from the app to the people assigned, or the person's own email app via `mailto:`
   to pick who it goes to) or **Copy summary** to paste anywhere (`src/lib/taskSummary.ts`,
   `src/components/TaskSummaryBar.tsx`). See Emails from the app.
-- **Tables on phones.** Under 640px `LatticeGrid.tsx` unpins every column (including the
+- **Tables on phones.** Under 640px `InmanGrid.tsx` unpins every column (including the
   tree, group and tick-box columns), so the whole row scrolls sideways together.
 - **Choosing columns, and a table's view.** Every table has a **Columns** button above it
-  to tick which columns show. `LatticeGrid` needs a `stateId` (e.g. `"project.tasks"`)
+  to tick which columns show. `InmanGrid` needs a `stateId` (e.g. `"project.tasks"`)
   and keeps the person's view of that table (columns shown, widths, order and sort) in
   sessionStorage for the browser session (`src/lib/gridView.ts`), so it holds across
   pages and reloads. Changes through the grid's own menu (Hide column, Autosize, Reset
@@ -825,13 +825,13 @@ Every screen is designed for a phone first, then enhanced for larger screens.
   log and Project notes. The API takes `offset`/`limit`, filters, a search (`q`) and the
   order, and returns one page with `total` (and, where useful, `facets` with counts for
   the dropdown filters). The page uses `useServerPages` (`src/lib/serverPages.ts`) and
-  passes its `paging` to `LatticeGrid`, which then turns off its own filtering, sends
+  passes its `paging` to `InmanGrid`, which then turns off its own filtering, sends
   filter, sort and search changes to the hook, and shows `ServerPager` (25/50/100/250
   rows, 50 to start, kept with the table's view; shown once 25 or more rows match (the filters included); on
   phones two rows: rows per page and the count, then the page buttons). Give each set filter its choices with
   the column's `setValues` (only one page is loaded) and turn off filters and sorts the
   API can't do (`filter: false`, `sortable: false`). Ask Michael before paging any
-  other table. (lattice-grid's own pager stays available, off by
+  other table. (inman-grid's own pager stays available, off by
   default: page by top-level row in tree mode, reveal turns to the row's page.)
 - **Phones and emails.** Phone numbers are stored as `###-###-####` (10 digits, or 11
   starting with 1), or `+` and digits for other countries; anything else is refused.
@@ -844,14 +844,14 @@ Every screen is designed for a phone first, then enhanced for larger screens.
 
 ```
 src/                         React app
-  components/                LatticeGrid wrapper, TaskTree (grid + panel), TaskCalendar, TaskGantt, Notes (task and scene notes),
+  components/                InmanGrid wrapper, TaskTree (grid + panel), TaskCalendar, TaskGantt, Notes (task and scene notes),
                              TagPicker, RolePicker, ThemeSwitch (sign-in page), Menu
   lib/api.ts                 API client used by every page
   lib/supabase.ts, auth.tsx  Sign-in session only
   pages/                     Companies, Company, Roles, Task settings, Project, Profile, Sign in
   help/                      The Help pages at /help (HelpApp, content.ts reads help/*.md, BigPicture)
   styles.css                 Tailwind entry and theme tokens
-  vendor/lattice-grid/       Michael's grid library
+  vendor/inman-grid/       Michael's grid library
 help/<section>/<page>.md      Help page text (Markdown with a small title/summary/order header)
 supabase/
   migrations/                Database schema and security rules, one file per change:
@@ -899,6 +899,6 @@ Checks: `npm run typecheck` (app and API), `npm run test:db` (security rules), `
 1. Foundation: schema, security rules, sign-in (done)
 2. Companies, projects and people (done)
 3. Roles: manage custom roles per company (done)
-4. Tasks and sub-tasks in a lattice-grid tree, with due times, notes, categories and tags (done)
+4. Tasks and sub-tasks in a inman-grid tree, with due times, notes, categories and tags (done)
 5. Scenes and shot lists, shoot days and call sheets (done)
 6. Project journal with private, shared and public entries (done)

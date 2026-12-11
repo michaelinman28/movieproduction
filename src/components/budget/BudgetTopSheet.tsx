@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
-import { LatticeGrid, gridHeight } from '../LatticeGrid';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import { InmanGrid, gridHeight } from '../InmanGrid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { Section } from '../Section';
 import { TableHint } from '../TableHint';
 import type { BudgetCtx } from './context';
@@ -72,8 +72,8 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
     return out;
   }, [data, detail.markups, totals]);
 
-  const gridRef = useRef<LatticeGridInstance<TopRow> | null>(null);
-  // Tapping a category row opens it below. `display` is a lattice-grid internal.
+  const gridRef = useRef<InmanGridInstance<TopRow> | null>(null);
+  // Tapping a category row opens it below. `display` is a inman-grid internal.
   const onRange = (r: { r1: number }) => {
     const g = gridRef.current as unknown as { display?: { node?: { data?: TopRow } }[] } | null;
     const id = g?.display?.[r.r1]?.node?.data?.open;
@@ -133,7 +133,7 @@ export function BudgetTopSheet({ ctx, onOpen }: { ctx: BudgetCtx; onOpen: (id: s
             <p className="topsheet-total">{fmt(totals.grandTotal)}</p>
           </div>
         </div>
-        <LatticeGrid stateId="budget.topSheet" options={options} rows={rows} height={gridHeight(50, rows.length, 900)}
+        <InmanGrid stateId="budget.topSheet" options={options} rows={rows} height={gridHeight(50, rows.length, 900)}
           onReady={(g) => { gridRef.current = g; }} on={{ rangeChanged: onRange }} />
       </div>
     </Section>

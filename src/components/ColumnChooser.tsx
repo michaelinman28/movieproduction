@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 export interface ChooserColumn { id: string; header: string; hidden: boolean }
 
 /**
- * The "Columns" button above a table: tick the columns to show. LatticeGrid saves the
+ * The "Columns" button above a table: tick the columns to show. InmanGrid saves the
  * choice for the rest of the browser session (see src/lib/gridColumns.ts).
  */
 export function ColumnChooser({ columns, onToggle, onShowAll, icon = false }: {
@@ -34,7 +34,7 @@ export function ColumnChooser({ columns, onToggle, onShowAll, icon = false }: {
   return (
     <div ref={box} className="relative flex justify-end">
       {icon ? (
-        <button type="button" className={`lg-btn lg-icon-btn ${hidden ? 'has-hidden' : ''}`} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}
+        <button type="button" className={`ig-btn ig-icon-btn ${hidden ? 'has-hidden' : ''}`} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}
           title={`Columns${hidden ? ` (${hidden} hidden)` : ''}`} aria-label={`Columns${hidden ? ` (${hidden} hidden)` : ''}`}>
           <Icon name="view_column" size={20} />
         </button>

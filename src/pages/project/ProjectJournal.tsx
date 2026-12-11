@@ -14,7 +14,7 @@ import { CardSearch } from '../../components/CardSearch';
 import { useCardSearch } from '../../lib/cardSearch';
 import { ItemHistory } from '../../components/ItemHistory';
 import { JournalText } from '../../components/JournalText';
-import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/LatticeGrid';
+import { InmanGrid, type PickMany, gridDropdown, gridEsc, gridHeight, gridLinkList } from '../../components/InmanGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { Section } from '../../components/Section';
 import { TableHint } from '../../components/TableHint';
@@ -424,7 +424,7 @@ export function ProjectJournal() {
         <div className="flex flex-col gap-4">
           <FullScreenTable fs={fs} title="Journal" summary={entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : undefined} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
             {(t) => (
-            <LatticeGrid stateId="project.journal" searchKey="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; quick.onReady(g); }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
+            <InmanGrid stateId="project.journal" searchKey="project.journal" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={(g) => { fsGrid.current = g; quick.onReady(g); }} height={t.height ?? gridHeight(124, rows.length, 460)} reveal={reveal}
               on={{
                 filterChanged: quick.onFilterChanged,
                 cellValueChanged: saveCell,

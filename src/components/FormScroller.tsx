@@ -24,8 +24,8 @@ export function FormScroller() {
     let pending: string | null = null;
 
     const busy = () =>
-      !!document.querySelector('.lg-editing, .tag-menu') ||
-      !!(document.activeElement as HTMLElement | null)?.closest?.('.lg-editor');
+      !!document.querySelector('.ig-editing, .tag-menu') ||
+      !!(document.activeElement as HTMLElement | null)?.closest?.('.ig-editor');
 
     const tryScroll = () => {
       timer = 0;

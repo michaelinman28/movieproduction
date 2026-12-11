@@ -1,7 +1,7 @@
 // Finds the table a row's form belongs to, and steps that table's selection to the row
 // before or after (the Previous and Next buttons in the pinned bar, PinnedAction.tsx).
-// LatticeGrid.tsx registers each table's box here. `display`, `selected`, `o`,
-// `_toggleSelectEntry`, `_setRange` and `ensureVisible` are lattice-grid internals.
+// InmanGrid.tsx registers each table's box here. `display`, `selected`, `o`,
+// `_toggleSelectEntry`, `_setRange` and `ensureVisible` are inman-grid internals.
 
 interface Entry { kind?: string; node?: { id: string; data?: { id?: string } } }
 interface GridInternals {
@@ -18,7 +18,7 @@ const grids = new WeakMap<Element, GridInternals>();
 const boxes = new WeakMap<GridInternals, Element>();
 export const registerGrid = (box: Element, grid: unknown) => { grids.set(box, grid as GridInternals); boxes.set(grid as GridInternals, box); };
 
-// Tables that open a row's form from a tap (tappedRowId) rather than from lattice's selection
+// Tables that open a row's form from a tap (tappedRowId) rather than from inman's selection
 // (Budget, Spending, Money in) give the box around the table `ref={rowOpener(open)}`, so the
 // pinned bar's ‹ › can open the row before or after too.
 const openers = new WeakMap<Element, (id: string) => void>();
@@ -33,8 +33,8 @@ export const unregisterGrid = (box: Element) => grids.delete(box);
 export function gridForForm(form: HTMLElement): GridInternals | null {
   for (let at: HTMLElement | null = form.parentElement; at && at.tagName !== 'MAIN'; at = at.parentElement) {
     // A table inside another table's row detail (master/detail) isn't the form's table.
-    const boxes = [...at.querySelectorAll('[data-lattice]')].filter((b) =>
-      !form.contains(b) && !b.parentElement?.closest('[data-lattice]') && (b.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const boxes = [...at.querySelectorAll('[data-inman]')].filter((b) =>
+      !form.contains(b) && !b.parentElement?.closest('[data-inman]') && (b.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING));
     for (const b of boxes.reverse()) { const g = grids.get(b); if (g) return g; }
   }
   return null;
@@ -91,9 +91,9 @@ export function unselectFormRow(form: HTMLElement | null) {
 /** The row id under `target`, while it is still in the page. */
 function idUnder(target: EventTarget | null): string | null {
   const el = target as HTMLElement | null;
-  if (!el?.closest || el.closest('a, button, input, select, textarea, label, [data-toggle], .lg-header, .lg-editor, .lg-footer')) return null;
-  const row = el.closest<HTMLElement>('.lg-body .lg-row');
-  const box = row?.closest('[data-lattice]');
+  if (!el?.closest || el.closest('a, button, input, select, textarea, label, [data-toggle], .ig-header, .ig-editor, .ig-footer')) return null;
+  const row = el.closest<HTMLElement>('.ig-body .ig-row');
+  const box = row?.closest('[data-inman]');
   const grid = box ? grids.get(box) : undefined;
   if (!row || !grid) return null;
   const id = grid.display?.[Number(row.dataset.r)]?.node?.data?.id;

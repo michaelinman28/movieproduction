@@ -2,7 +2,7 @@ import { useTheme } from '../lib/theme';
 
 /** What a server-paged table asks for: the grid's filters, sort and quick search. */
 export interface GridQuery {
-  /** lattice-grid filter models by column id, e.g. { who: { type: 'set', values: ['Ana'] } }. */
+  /** inman-grid filter models by column id, e.g. { who: { type: 'set', values: ['Ana'] } }. */
   filters: Record<string, { type: string; values?: string[]; op?: string; value?: unknown; value2?: unknown }>;
   sorts: { id: string; dir: 'asc' | 'desc' }[];
   quick: string;
@@ -34,12 +34,12 @@ export function ServerPager({ page, pageSize, total, loading, onPage, onPageSize
   const from = total ? page * pageSize + 1 : 0;
   const to = Math.min(total, (page + 1) * pageSize);
   const btn = (text: string, title: string, p: number, off: boolean) => (
-    <button type="button" className="lg-btn lg-btn-sm" title={title} aria-label={title} disabled={off || loading} onClick={() => onPage(p)}>{text}</button>
+    <button type="button" className="ig-btn ig-btn-sm" title={title} aria-label={title} disabled={off || loading} onClick={() => onPage(p)}>{text}</button>
   );
   // Two rows on phones: rows per page and the count, then the page buttons and
   // "Page x of y". From sm: up they share one row.
   return (
-    <div className={`lg-root lg-theme-${theme} lg-pager server-pager`} style={{ height: 'auto', minHeight: 0, marginTop: 4 }}>
+    <div className={`ig-root ig-theme-${theme} ig-pager server-pager`} style={{ height: 'auto', minHeight: 0, marginTop: 4 }}>
       <div className="server-pager-row">
         <label className="flex items-center gap-2">
           Rows per page

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PickChoice } from '../components/PickManyMenu';
-import { gridEsc } from '../components/LatticeGrid';
+import { gridEsc } from '../components/InmanGrid';
 import { api, type BudgetAlertSettings, type ExpenseAccount, type ExpenseInput, type ExpenseLine, type PettyCashFloat, type PurchaseOrder, type Vendor } from './api';
 import { EXPENSE_STATUSES, PO_STATUSES, budgetTotals, cents, money } from './budgetMath';
 import { DEFAULT_BUDGET_ALERTS, spendLevel } from './costReport';

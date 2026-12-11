@@ -9,7 +9,7 @@ import { EmptyStart } from '../../components/EmptyStart';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ItemJournal } from '../../components/ItemJournal';
 import { TableHint } from '../../components/TableHint';
-import { LatticeGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/LatticeGrid';
+import { InmanGrid, type PickMany, gridDropdown, gridEsc, gridLinkList, gridHeight } from '../../components/InmanGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { SceneNotes } from '../../components/Notes';
 import { itemPath } from '../../lib/links';
@@ -26,7 +26,7 @@ import {
 } from '../../lib/format';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { showScript, useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
@@ -96,7 +96,7 @@ export function ProjectScenes() {
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const gridRef = useRef<LatticeGridInstance<SceneRow> | null>(null);
+  const gridRef = useRef<InmanGridInstance<SceneRow> | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -362,7 +362,7 @@ export function ProjectScenes() {
         <FullScreenTable fs={fs} title="Scenes" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-shots]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.scenes" searchKey="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
+          <InmanGrid stateId="project.scenes" searchKey="project.scenes" options={options} rows={rows} columnsTarget={t.columnsTarget} height={t.height ?? gridHeight(136, rows.length, 420 + 56)} reveal={reveal}
             onReady={(g) => { gridRef.current = g; fsGrid.current = g; }}
             on={{
               cellValueChanged: saveCell,
@@ -634,7 +634,7 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
   const [view, setView] = useState<'cards' | 'table'>('cards');
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const gridRef = useRef<LatticeGridInstance<ShotRow> | null>(null);
+  const gridRef = useRef<InmanGridInstance<ShotRow> | null>(null);
 
   const load = useCallback(async () => {
     try { setShots(await api.shots(scene.id)); } catch (e) { setError(errorText(e)); }
@@ -769,7 +769,7 @@ function ShotList({ scene, onChanged, onBack }: { scene: Scene; onChanged: () =>
         {(view === 'table' || fs.full) && (
         <FullScreenTable fs={fs} title={`Shot list, scene ${scene.number}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
-            <LatticeGrid stateId="project.scenes.shots" searchKey={`project.scenes.shots.${scene.id}`} options={options} rows={rows} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId="project.scenes.shots" searchKey={`project.scenes.shots.${scene.id}`} options={options} rows={rows} columnsTarget={t.columnsTarget}
               height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
               onReady={(g) => { gridRef.current = g; }}
               on={{

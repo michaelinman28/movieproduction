@@ -18,6 +18,6 @@ UI-only pieces (no data change) that another UI may want to copy: the app shell
 (bottom bar, rail, drawer, tabs), global search, quick add, the page + button, the Up next
 card, shoot day rows, the Stripboard (built on the existing shoot day schedules), the
 Element setup, Budget setup and Cost report pages, and the Call sheet tab (opens the next day's call sheet).
-lattice-grid v1.8.0 adds `selectionColumn: false` (one-row-selection tables have no tick boxes).
+inman-grid v1.8.0 adds `selectionColumn: false` (one-row-selection tables have no tick boxes).
 
 The cost report link in budget alerts now opens `/projects/{id}/cost-report?report=<account>` (was `/budget?report=`).

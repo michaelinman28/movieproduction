@@ -14,7 +14,7 @@ import { Segmented } from '../../components/Segmented';
 import { Icon, type IconName } from '../../components/Icon';
 import { Avatar } from '../../components/Avatar';
 import { NewItemForm } from '../../components/NewItemForm';
-import { LatticeGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/LatticeGrid';
+import { InmanGrid, ROW_H, type PickMany, gridDropdown, gridEsc, gridLink, gridLinkHtml, gridLinkList, gridHeight } from '../../components/InmanGrid';
 import { OpenLink } from '../../components/OpenLink';
 import { TagPicker } from '../../components/TagPicker';
 import { characterChoices, characterIdsPlayedBy, characterLabel, setCharactersPlayed } from '../../lib/casting';
@@ -31,7 +31,7 @@ import type { Role } from '../../lib/database.types';
 import { scrollToForm, useOpenFromLink } from '../../lib/reveal';
 import { itemPath } from '../../lib/links';
 import { confirmDiscard, useUnsaved, useFollowSaved } from '../../lib/unsaved';
-import type { LatticeGridInstance } from '../../vendor/lattice-grid/lattice-grid';
+import type { InmanGridInstance } from '../../vendor/inman-grid/inman-grid';
 import { useProject } from './ProjectLayout';
 import { NoteBox } from '../../components/NoteBox';
 import { gridNoteHtml, notePlain, relinkMentions, useNoteMentionables } from '../../lib/mentions';
@@ -170,7 +170,7 @@ export function ProjectShootDays() {
   const fsGrid = useRef<unknown>(null);
 
   // Master/detail: the arrow in each day's Day cell opens its schedule as a table inside the row.
-  // lattice-grid draws the detail box; React fills it through a portal (ScheduleDetail).
+  // inman-grid draws the detail box; React fills it through a portal (ScheduleDetail).
   // Which days are open is kept here, so it survives the table being rebuilt (full screen on or off).
   const [openDays, setOpenDays] = useState<Set<string>>(new Set());
   const openDaysRef = useRef(openDays);
@@ -395,7 +395,7 @@ export function ProjectShootDays() {
         {!cards && <FullScreenTable fs={fs} title="Shoot days" summary={summary} messages={<>{error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}</>}>
           {(t) => (
           <div onMouseDownCapture={onTableDown} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-open-schedule]')) e.preventDefault(); }}>
-          <LatticeGrid stateId="project.shootDays" searchKey="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
+          <InmanGrid stateId="project.shootDays" searchKey="project.shootDays" options={options} rows={rows} columnsTarget={t.columnsTarget} onReady={masterReady} height={t.height ?? gridHeight(136, rows.length, 420 + 56) + openDetailsHeight} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: DayRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
@@ -708,7 +708,7 @@ function ScheduleDetail({ day, scenes, onSize, onEdit }: {
           onClick={onEdit}>Edit schedule</button>
         <div ref={setColsAt} className="shrink-0" />
       </div>
-      <LatticeGrid stateId="project.shootDays.detail" options={options} rows={rows} columnsTarget={colsAt}
+      <InmanGrid stateId="project.shootDays.detail" options={options} rows={rows} columnsTarget={colsAt}
         height={`${detailGridHeight(items?.length ?? 0)}px`} on={{ cellValueChanged: saveCell }} />
     </div>
   );
@@ -776,7 +776,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
   const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const gridRef = useRef<LatticeGridInstance<ItemRow> | null>(null);
+  const gridRef = useRef<InmanGridInstance<ItemRow> | null>(null);
   // Cards every time the form opens (drag to reorder); Table is the switch.
   const [view, setView] = useState<'cards' | 'table'>('cards');
 
@@ -891,7 +891,7 @@ function DaySchedule({ day, scenes, onChanged, onBack }: { day: ShootDay; scenes
         )}
         {!cardsView && <FullScreenTable fs={fs} title={`Schedule, ${shortDate(day.shoot_date)}`} summary={summary} messages={error && <p className="error">{error}</p>}>
           {(t) => (
-            <LatticeGrid stateId="project.shootDays.schedule" searchKey={`project.shootDays.schedule.${day.id}`} options={options} rows={rows} columnsTarget={t.columnsTarget}
+            <InmanGrid stateId="project.shootDays.schedule" searchKey={`project.shootDays.schedule.${day.id}`} options={options} rows={rows} columnsTarget={t.columnsTarget}
               height={t.height ?? gridHeight(136, rows.length, 360 + 56)} reveal={reveal}
               onReady={(g) => { gridRef.current = g; }}
               on={{
@@ -1170,7 +1170,7 @@ function DayCalls({ day, onChanged }: { day: ShootDay; onChanged: () => Promise<
             onOpen={(id) => { if (id !== selectedId && confirmDiscard()) setSelectedId(id); }} />
         )}
         {(view === 'table' || !rows.length) && (
-          <LatticeGrid stateId="project.shootDays.calls" searchKey={`project.shootDays.calls.${day.id}`} options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
+          <InmanGrid stateId="project.shootDays.calls" searchKey={`project.shootDays.calls.${day.id}`} options={options} rows={rows} height={gridHeight(136, rows.length, 456)} reveal={reveal}
             on={{
               cellValueChanged: saveCell,
               selectionChanged: (r: CallRow[]) => { const id = r[0]?.id ?? null; if (id !== selectedId && confirmDiscard()) setSelectedId(id); },
