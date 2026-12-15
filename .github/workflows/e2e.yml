@@ -49,13 +49,10 @@ jobs:
       - name: Wait for Netlify Deploy Preview
         if: github.event_name == 'pull_request'
         id: netlify
-        uses: jlevy-io/wait-for-netlify-deploy-with-headers@v3.0.4
+        uses: JakePartusch/wait-for-netlify-action@v1.4
         with:
-          site_id: ${{ secrets.NETLIFY_SITE_ID }}
+          site_name: movie-prod
           max_timeout: 600
-        env:
-          NETLIFY_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        continue-on-error: true
 
       - name: Set Base URL
         id: set-url
@@ -63,9 +60,9 @@ jobs:
           if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
             echo "BASE_URL=${{ github.event.inputs.base_url }}" >> $GITHUB_OUTPUT
             echo "Using manual URL: ${{ github.event.inputs.base_url }}"
-          elif [ "${{ steps.netlify.outcome }}" == "success" ] && [ -n "${{ steps.netlify.outputs.deploy_url }}" ]; then
-            echo "BASE_URL=${{ steps.netlify.outputs.deploy_url }}" >> $GITHUB_OUTPUT
-            echo "Using Netlify preview: ${{ steps.netlify.outputs.deploy_url }}"
+          elif [ "${{ steps.netlify.outcome }}" == "success" ] && [ -n "${{ steps.netlify.outputs.url }}" ]; then
+            echo "BASE_URL=${{ steps.netlify.outputs.url }}" >> $GITHUB_OUTPUT
+            echo "Using Netlify preview: ${{ steps.netlify.outputs.url }}"
           else
             echo "BASE_URL=https://movie-prod.netlify.app" >> $GITHUB_OUTPUT
             echo "::warning::Netlify preview not available, using production URL"

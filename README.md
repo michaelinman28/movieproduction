@@ -210,19 +210,10 @@ The E2E tests run automatically on every pull request via GitHub Actions. The wo
 |--------|-------------|----------|
 | `E2E_EMAIL` | Email for test account | For authenticated tests |
 | `E2E_PASSWORD` | Password for test account | For authenticated tests |
-| `NETLIFY_SITE_ID` | Netlify site ID (from Netlify dashboard) | For PR previews |
-| `NETLIFY_AUTH_TOKEN` | Netlify personal access token | For PR previews |
 
 **Note:** If `E2E_EMAIL` and `E2E_PASSWORD` are not set, only unauthenticated tests will run.
 
-### Netlify Setup
-
-To enable automatic testing against PR deploy previews:
-
-1. Go to the Netlify dashboard for your site
-2. Copy the **Site ID** from Site Settings > General
-3. Create a **Personal Access Token** at https://app.netlify.com/user/applications#personal-access-tokens
-4. Add both as secrets in your GitHub repository settings
+The workflow automatically waits for Netlify deploy previews to be ready before running tests - no additional Netlify secrets are required.
 
 ### Known Bug Tests
 
