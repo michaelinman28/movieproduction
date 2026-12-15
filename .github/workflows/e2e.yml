@@ -1,0 +1,96 @@
+name: E2E Tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Base URL to test against'
+        required: false
+        default: 'https://movie-prod.netlify.app'
+
+concurrency:
+  group: e2e-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate credentials
+        run: |
+          if [ -z "${{ secrets.E2E_EMAIL }}" ] || [ -z "${{ secrets.E2E_PASSWORD }}" ]; then
+            echo "::warning::E2E_EMAIL and/or E2E_PASSWORD secrets are not set."
+            echo "::warning::Only unauthenticated tests will run."
+            echo "CREDENTIALS_AVAILABLE=false" >> $GITHUB_ENV
+          else
+            echo "CREDENTIALS_AVAILABLE=true" >> $GITHUB_ENV
+          fi
+
+      - name: Wait for Netlify Deploy Preview
+        if: github.event_name == 'pull_request'
+        id: netlify
+        uses: jlevy-io/wait-for-netlify-deploy-with-headers@v3.0.4
+        with:
+          site_id: ${{ secrets.NETLIFY_SITE_ID }}
+          max_timeout: 600
+        env:
+          NETLIFY_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        continue-on-error: true
+
+      - name: Set Base URL
+        id: set-url
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "BASE_URL=${{ github.event.inputs.base_url }}" >> $GITHUB_OUTPUT
+            echo "Using manual URL: ${{ github.event.inputs.base_url }}"
+          elif [ "${{ steps.netlify.outcome }}" == "success" ] && [ -n "${{ steps.netlify.outputs.deploy_url }}" ]; then
+            echo "BASE_URL=${{ steps.netlify.outputs.deploy_url }}" >> $GITHUB_OUTPUT
+            echo "Using Netlify preview: ${{ steps.netlify.outputs.deploy_url }}"
+          else
+            echo "BASE_URL=https://movie-prod.netlify.app" >> $GITHUB_OUTPUT
+            echo "::warning::Netlify preview not available, using production URL"
+          fi
+
+      - name: Run E2E tests
+        run: npx playwright test
+        env:
+          BASE_URL: ${{ steps.set-url.outputs.BASE_URL }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          CI: true
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 30

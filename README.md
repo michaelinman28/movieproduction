@@ -69,6 +69,8 @@ as is. To set up a new Supabase project instead, apply the files in
 | `npm run test:db` | Check the schema and security rules against an in-memory Postgres |
 | `npm run build` | Type check and build the app for production |
 | `npm run preview` | Serve the production build locally |
+| `npm run test:e2e` | Run E2E tests in headless mode |
+| `npm run test:e2e:ui` | Open Playwright UI for interactive testing |
 
 ## Deploying
 
@@ -141,3 +143,126 @@ tests/schema.test.mjs    Security rule tests
 Tables use a vendored copy of [inman-grid](https://github.com/michaelinman28/inman-grid)
 in `src/vendor/inman-grid`, through the `InmanGrid` React component in
 `src/components/InmanGrid.tsx`.
+
+## E2E Testing
+
+The project includes a comprehensive Playwright E2E test suite covering authentication, navigation, CRUD operations, and regression tests for known bugs.
+
+### Running E2E Tests Locally
+
+1. **Install Playwright browsers:**
+   ```bash
+   npx playwright install chromium
+   ```
+
+2. **Set environment variables** (optional, for authenticated tests):
+   ```bash
+   export E2E_EMAIL="your-test-account@example.com"
+   export E2E_PASSWORD="your-test-password"
+   ```
+
+3. **Run tests against production:**
+   ```bash
+   npm run test:e2e
+   ```
+
+4. **Run tests against a custom URL:**
+   ```bash
+   BASE_URL=https://deploy-preview-123--movie-prod.netlify.app npm run test:e2e
+   ```
+
+### Available Test Commands
+
+| Command | Description |
+|---------|-------------|
+| `npm run test:e2e` | Run all tests in headless mode |
+| `npm run test:e2e:ui` | Open Playwright UI for interactive testing |
+| `npm run test:e2e:headed` | Run tests with visible browser |
+| `npm run test:e2e:debug` | Run tests in debug mode |
+| `npm run test:e2e:report` | View HTML test report |
+
+### Test Structure
+
+```
+e2e/
+├── auth/              # Authentication tests (sign in, sign up, reset password)
+├── navigation/        # Page navigation and access control tests
+├── company/           # Company feature tests (activity, roles)
+├── project/           # Project feature tests (tasks, scenes, team, etc.)
+├── features/          # Cross-cutting feature tests (dark mode, page health)
+├── bugs/              # Regression tests for known bugs (BUG-01 to BUG-23)
+├── fixtures/          # Test fixtures and helpers
+└── auth.setup.ts      # Authentication setup
+```
+
+### CI/CD Integration
+
+The E2E tests run automatically on every pull request via GitHub Actions. The workflow:
+
+1. Waits for the Netlify deploy preview to be ready
+2. Runs the full test suite against the preview URL
+3. Uploads the Playwright HTML report and traces as artifacts
+4. Reports pass/fail status as a check on the PR
+
+### Required GitHub Secrets
+
+| Secret | Description | Required |
+|--------|-------------|----------|
+| `E2E_EMAIL` | Email for test account | For authenticated tests |
+| `E2E_PASSWORD` | Password for test account | For authenticated tests |
+| `NETLIFY_SITE_ID` | Netlify site ID (from Netlify dashboard) | For PR previews |
+| `NETLIFY_AUTH_TOKEN` | Netlify personal access token | For PR previews |
+
+**Note:** If `E2E_EMAIL` and `E2E_PASSWORD` are not set, only unauthenticated tests will run.
+
+### Netlify Setup
+
+To enable automatic testing against PR deploy previews:
+
+1. Go to the Netlify dashboard for your site
+2. Copy the **Site ID** from Site Settings > General
+3. Create a **Personal Access Token** at https://app.netlify.com/user/applications#personal-access-tokens
+4. Add both as secrets in your GitHub repository settings
+
+### Known Bug Tests
+
+The test suite includes regression tests for 23 known bugs from QA findings. These tests are marked as expected failures using `test.fail()`, so:
+
+- The suite passes today (expected failures don't break CI)
+- If a bug is fixed, the test will start passing and CI will notify you
+- If a fixed bug regresses, the test will fail again
+
+| Bug ID | Severity | Description |
+|--------|----------|-------------|
+| BUG-01 | Medium | /counts CORS error on project pages |
+| BUG-02 | Low | Inline-script CSP error on every page |
+| BUG-03 | Medium | Add note in Team reloads page |
+| BUG-04 | Low | Activity search shows stale results |
+| BUG-05 | Low | Raw HTML in activity journal entries |
+| BUG-06 | Low | Empty "Alert mutes:" in activity |
+| BUG-07 | Low | Raw user-agent in activity |
+| BUG-08 | Low | Activity Setup confusing wording |
+| BUG-09 | Low | Back from Setup resets to Feed |
+| BUG-10 | Low | ?open= fails silently for wrong page |
+| BUG-11 | Low | Empty tasks shows filter message |
+| BUG-12 | Low | Empty team has no message |
+| BUG-13 | Cosmetic | Scene card missing INT/EXT |
+| BUG-14 | Cosmetic | Edit dialog auto-opens |
+| BUG-15 | Cosmetic | Raw sign-in error message |
+| BUG-16 | Cosmetic | Sign-up password pre-filled |
+| BUG-17 | Medium | Negative numbers accepted silently |
+| BUG-18 | Low | Duplicate category shows raw DB error |
+| BUG-19 | Low | Saved form says "Unsaved changes" |
+| BUG-20 | Low | Long text not truncated |
+| BUG-21 | Cosmetic | Error shown at top of page |
+| BUG-22 | Cosmetic | Calendar says "Add above" |
+| BUG-23 | Cosmetic | "1 scenes" wrong plural |
+
+### Test Data Safety
+
+Tests are designed to be safe for shared backends:
+
+- All test data is prefixed with `[E2E <run-id>]` for unique identification
+- Tests only interact with data they create
+- Cleanup happens after each test
+- Tests never modify existing production data
