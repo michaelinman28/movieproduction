@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.api.json",
+  "include": ["tests/e2e", "playwright.config.ts"],
+  "exclude": []
+}
