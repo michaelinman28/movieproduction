@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Section } from './Section';
 import { api, type Note } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -88,14 +88,12 @@ function Notes({ sectionId, store, canManage, bare, actions }: {
     return true;
   };
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
+  async function add() {
     const body = draft.trim();
     if (body && await run(() => store.add(body))) setDraft('');
   }
 
-  async function saveEdit(e: FormEvent) {
-    e.preventDefault();
+  async function saveEdit() {
     if (editing && await run(() => store.update(editing.id, editing.body.trim()))) setEditing(null);
   }
 
@@ -115,14 +113,14 @@ function Notes({ sectionId, store, canManage, bare, actions }: {
               {displayName(n.author)} · {when(n.created_at)}{n.updated_at > n.created_at ? ' · edited' : ''}
             </p>
             {editing?.id === n.id ? (
-              <form className="mt-1 flex flex-col gap-2" onSubmit={saveEdit}>
+              <div className="mt-1 flex flex-col gap-2" role="group" aria-label="Edit note">
                 <NoteBox rows={3} value={editing.body} maxLength={5000} autoFocus label="Edit note"
                   onChange={(body) => setEditing({ id: n.id, body })} />
                 <div className="flex gap-2">
-                  <button type="submit" className="btn" disabled={!editing.body.trim()}>Save</button>
+                  <button type="button" className="btn" disabled={!editing.body.trim()} onClick={saveEdit}>Save</button>
                   <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
                 </div>
-              </form>
+              </div>
             ) : (
               <>
                 <p className="mt-1"><NoteText text={n.body} /></p>
@@ -137,10 +135,10 @@ function Notes({ sectionId, store, canManage, bare, actions }: {
           </li>
         ))}
       </ul>
-      <form className="flex flex-col gap-2" onSubmit={add}>
+      <div className="flex flex-col gap-2" role="group" aria-label="New note">
         <NoteBox rows={2} placeholder={NOTE_PLACEHOLDER} label="New note" value={draft} maxLength={5000} onChange={setDraft} />
-        <button type="submit" className="btn btn-secondary" disabled={!draft.trim()}>Add note</button>
-      </form>
+        <button type="button" className="btn btn-secondary" disabled={!draft.trim()} onClick={add}>Add note</button>
+      </div>
     </>
   );
   if (bare) return <div className="flex flex-col gap-2">{body}</div>;

@@ -169,9 +169,11 @@ function ActivityFeed({ fetchPage, companyId, showProject, resetKey, q, text, on
   const feed = useServerFeed<AuditEntry>(fetch, `${resetKey}|${q}`);
   if (!feed.loaded) return <p className="text-muted">Loading…</p>;
   if (!feed.total && !q && !text.trim()) return <p className="text-muted">Nothing logged yet.</p>;
+  // Typed but not sent yet, or sent and not answered yet: the entries below are the last search's.
+  const searching = feed.stale || text.trim() !== q.trim();
   return (
-    <div className="flex flex-col gap-3">
-      <CardSearch text={text} onChange={onText} shown={feed.total} total={-1} what="entries" placeholder="Search activity" />
+    <div className={`flex flex-col gap-3 ${searching ? '[&>article]:opacity-50' : ''}`} aria-busy={searching}>
+      <CardSearch text={text} onChange={onText} shown={feed.total} total={-1} what="entries" placeholder="Search activity" busy={searching} />
       {feed.error && <p className="error">{feed.error}</p>}
       {feed.items.map((e) => {
         const link = entryLink(e, companyId);
@@ -243,7 +245,7 @@ function ActivityCleanup({ companyId, projectId, projects, onDone, open = false 
   return (
     <Section id="activity.cleanup" title="Clean up the log" summary="Temporary" defaultCollapsed={!open} bodyClassName="flex flex-col gap-3">
       <p className="hint">
-        For tidying up while the platform is being set up. This tool will be switched off once the log is in real use, so entries can't be removed.
+        Remove log entries while you're setting up and testing. Once your team starts using the log for real, this will be switched off so the record can't be changed.
         Removing entries can't be undone. Each clean-up adds its own entry saying who removed how many, and those stay.
       </p>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">

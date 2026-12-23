@@ -1,3 +1,4 @@
+import { PageError } from './PageError';
 import { useQuickFilters } from '../lib/quickFilters';
 import { Segmented } from './Segmented';
 import { FormClose } from './FormTitle';
@@ -197,7 +198,7 @@ export function ProjectLocations({ projectId, locations, canManage, onChanged }:
           Show the ones we're not using ({unused})
         </label>
       )}
-      {error && <p className="error">{error}</p>}
+      <PageError error={error} />
       {notice && <p className="notice">{notice}</p>}
       {/* The form opens under the table, which keeps the full width. */}
       {!locations.length && !fs.full && (

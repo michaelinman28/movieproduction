@@ -1,3 +1,4 @@
+import { PageError } from './PageError';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormClose } from './FormTitle';
 import { useKeepSelection } from './FullScreenTable';
@@ -704,7 +705,7 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
                 </select>
                 <span ref={setColumnsSlot} className="shrink-0" />
               </div>
-              {error && <p className="error">{error}</p>}
+              <PageError error={error} />
               {notice && <p className="notice">{notice}</p>}
               {chosen.length > 0 && <TaskSummaryBar chosen={chosen} ctx={summaryCtx} onClear={() => (gridRef.current as unknown as { deselectAll?: () => void } | null)?.deselectAll?.()} />}
             </div>
@@ -713,6 +714,8 @@ export function TaskTree({ projectId, projectName = 'Project', companyId, team, 
             onClick={(e) => { if ((e.target as HTMLElement).closest('[data-task-delete]')) e.preventDefault(); }}>
           <InmanGrid
             stateId="project.tasks"
+            // With no tasks at all, "No tasks yet" above says it all: hide the filter message.
+            className={tasks.length ? undefined : 'ig-no-overlay'}
             options={options}
             rows={shown}
             columnsTarget={full ? columnsSlot : null}

@@ -48,7 +48,19 @@ const TIMES = new Set(['crew_call', 'shooting_call', 'lunch', 'wrap', 'sunrise',
 const typeOf = (field: string): 'text' | 'date' | 'time' | 'datetime' =>
   field.endsWith('_at') ? 'datetime' : field.endsWith('_date') ? 'date' : field.endsWith('_time') || TIMES.has(field) ? 'time' : 'text';
 
-const pretty = (v: string) => (v ? v[0].toUpperCase() + v.slice(1).replace(/_/g, ' ') : v);
+/** Values whose label on screen isn't just the stored word capitalized ("todo" is "To do"). */
+const ENUM_LABELS: Record<string, string> = {
+  todo: 'To do', int: 'INT', ext: 'EXT', int_ext: 'INT/EXT', meal: 'Meal break', move: 'Company move',
+  pre_production: 'Pre-production', post_production: 'Post-production', presale: 'Pre-sale', tax_credit: 'Tax credit or rebate',
+  transfer: 'Bank transfer', app: 'App (Venmo, Zelle)', investor: 'Investor (equity)', sponsor: 'Sponsor or product placement',
+};
+const VISIBILITY_LABELS: Record<string, string> = { me: 'Only me', project: 'Everyone on the project', chosen: 'Me and people I choose' };
+const pretty = (v: string, field?: string) => (field === 'visibility' && VISIBILITY_LABELS[v]) || ENUM_LABELS[v]
+  || (v ? v[0].toUpperCase() + v.slice(1).replace(/_/g, ' ') : v);
+/** Formatted text (a journal entry) as plain words. */
+const plain = (html: string) => html.replace(/<(br|\/p|\/li|\/h\d)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim();
 const personName = (p: Row) => p?.nickname || p?.full_name || p?.email || null;
 const dayLabel = (d: Row) => {
   const date = new Date(`${String(d.shoot_date).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -147,9 +159,10 @@ export async function present(db: Db, rows: Row[]): Promise<Entry[]> {
     if (ref && isUuid(v)) return nameOf(ref, v) ?? '(removed)';
     if (field === 'line_key' && isUuid(v)) return lineNames.get(v) ?? '(removed)';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-    if (Array.isArray(v)) return v.join(', ');
+    if (Array.isArray(v)) return v.length ? v.map((x) => (ENUMS.has(field) || field === 'alert_mutes' ? pretty(String(x)) : String(x))).join(', ') : null;
     if (typeof v === 'object') return JSON.stringify(v);
-    if (ENUMS.has(field) && typeof v === 'string') return pretty(v);
+    if (ENUMS.has(field) && typeof v === 'string') return pretty(v, field);
+    if (table === 'journal_entries' && typeof v === 'string' && /<[a-z/][^>]*>/i.test(v)) return plain(v) || null;
     return String(v);
   };
 

@@ -1,3 +1,5 @@
+import { PageError } from '../../components/PageError';
+import { EmptyStart } from '../../components/EmptyStart';
 import { Avatar } from '../../components/Avatar';
 import { usePageAdds } from '../../lib/pageAdds';
 import { goToAddForm } from '../../components/shell/PageFab';
@@ -246,7 +248,7 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
 
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      <PageError error={error} />
       {notice && <p className="notice">{notice}</p>}
 
       <Section id="project.team" title="Team" summary={`${team.length} ${team.length === 1 ? 'person' : 'people'} on ${project.name}${notJoined.length ? ` · ${notJoined.length} ${notJoined.length === 1 ? 'has' : 'have'} no login yet` : ''}`}
@@ -261,6 +263,12 @@ export function ProjectTeam({ setup = false }: { setup?: boolean } = {}) {
         </>}>
         {/* The form opens under the table, which keeps the full width. */}
         <div className="flex flex-col gap-4">
+          {!team.length && !fs.full && (
+            <EmptyStart title="No one on the team yet" help="project/team" helpLabel="How the team works">
+              <p>The people working on {project.name}: their roles, who they play, and how to reach them. Call sheets, tasks and the budget pick people from here.</p>
+              <p>{isAdmin ? <>Tap <strong>Add people</strong> at the bottom right to add people from the company, or someone new by name and email.</> : 'A company admin adds people to the team.'}</p>
+            </EmptyStart>
+          )}
           {view === 'cards' && !fs.full && teamRows.length > 0 && (
             <CardSearch text={search.text} onChange={search.setText} shown={search.shown.length} total={teamRows.length} what="people" placeholder="Search people" />
           )}

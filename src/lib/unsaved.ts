@@ -35,11 +35,22 @@ export function confirmDiscard() {
  */
 export function useFollowSaved(saved: unknown, current: unknown, reset: () => void) {
   const key = JSON.stringify(saved);
+  const now = JSON.stringify(current);
   const prev = useRef(key);
+  const latest = useRef(now);
+  latest.current = now;
+  const sent = useRef<string | null>(null);
   useEffect(() => {
     const was = prev.current;
     if (was === key) return;
     prev.current = key;
-    if (JSON.stringify(current) === was) reset();
+    if (now === was || now === sent.current) { sent.current = null; reset(); }
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    /** Call just before this form's own Save (and with false if it fails): the record that comes
+     * back is then shown as it is, even where the server filled in more (an actor picked marks
+     * the character Cast), so a saved form doesn't keep saying "Unsaved changes". Anything
+     * changed in the form after Save is still kept. */
+    saving: (on: boolean) => { sent.current = on ? latest.current : null; },
+  };
 }

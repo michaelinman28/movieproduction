@@ -260,8 +260,9 @@ projects.openapi(createRoute({
   const { db } = await authed(c);
   const { id } = c.req.valid('param');
   // deno-lint-ignore no-explicit-any
-  const n = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; };
-  const head = (t: string) => db.from(t).select('*', { count: 'exact', head: true }).eq('project_id', id);
+  const n = async (q: any) => { const { count, error } = await q; if (error) fail(error); return count ?? 0; };
+  // Count one column only: asking for every column fails where some are hidden (a shoot day's share code).
+  const head = (t: string) => db.from(t).select('project_id', { count: 'exact', head: true }).eq('project_id', id);
   const [tasks, team, scenes, characters, elements, shoot_days, locations] = await Promise.all([
     n(head('tasks').neq('status', 'done')), n(head('project_members')), n(head('scenes').neq('status', 'omitted')), n(head('characters')),
     n(head('elements')), n(head('shoot_days')), n(head('project_locations').neq('status', 'not_using')),
