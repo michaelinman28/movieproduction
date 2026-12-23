@@ -48,7 +48,11 @@ Read ARCHITECTURE.md first. These are the standards every change follows.
 - **No inline scripts or third-party hosts in the web app.** The Content Security Policy in `netlify.toml` allows only the app's own files and connections to Supabase; a new outside service needs adding there.
 
 ## Checks
-`npm run typecheck`, `npm run test:db`, `npm run test:help` (every Help link and screenshot exists), `npm run build`.
+`npm run typecheck`, `npm run test:db`, `npm run test:help` (every Help link and screenshot exists), `npm run test:e2e` (the main flows in a browser), `npm run test:cases`, `npm run build`.
+
+- **Every feature has browser tests, written down.** Adding or changing a feature adds or changes its test in `tests/e2e/` and its case in `docs/TEST-CASES.md` (same ID and name) in the same PR; mark the main flow of a page `@phone` so it also runs at phone size. Set up what a test needs through the API (`production.admin.api`), and do on screen only what it's testing.
+- **Fixing a bug:** first add a test that finds it. A bug that's known but not fixed is listed in `tests/e2e/known-bugs.ts` and wrapped in `bugCheck`; the PR that fixes it takes it off the list and marks it Fixed in the case list.
+- The tests run against a stand-in for Supabase (`tests/e2e/stack/`). When the API starts using a Supabase feature it doesn't have, it answers 501 and names what to add to `rest.ts` or `auth.ts`.
 
 ## Hosting
 Netlify hosts the app (`netlify.toml`): `main` publishes https://movie-prod.netlify.app/, and every pull request gets a Deploy Preview linked on the PR, built only if the checks above pass. Build in-app links from `window.location.origin` + `import.meta.env.BASE_URL` (never a hard-coded host), so they work on previews too. The footer's version is the number of the PR that was published (`appVersion` in `vite.config.ts` reads it from the merge commit), so merge PRs with GitHub's merge or squash button.

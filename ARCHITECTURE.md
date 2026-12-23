@@ -873,7 +873,7 @@ netlify.toml                 Netlify build, environment and SPA routing
 3. `npm run api`: the API is at http://localhost:8787, with Swagger at http://localhost:8787/docs.
 4. `npm run dev`: the app is at http://localhost:5173.
 
-Checks: `npm run typecheck` (app and API), `npm run test:db` (security rules), `npm run build`.
+Checks: `npm run typecheck` (app and API), `npm run test:db` (security rules), `npm run test:e2e` (the main flows in a browser: the built app, the real API, and every migration on an in-memory Postgres behind a small stand-in for Supabase, all in `tests/e2e/stack/`; cases in [docs/TEST-CASES.md](docs/TEST-CASES.md)), `npm run build`.
 
 ## Making a change
 

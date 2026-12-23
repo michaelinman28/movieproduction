@@ -67,6 +67,8 @@ as is. To set up a new Supabase project instead, apply the files in
 | `npm run api:spec` | Write the OpenAPI spec to `api/openapi.json` |
 | `npm run typecheck` | Type check the app and the API |
 | `npm run test:db` | Check the schema and security rules against an in-memory Postgres |
+| `npm run test:e2e` | Test the app's main flows in a browser, against a throwaway database ([docs/TEST-CASES.md](docs/TEST-CASES.md) lists every case) |
+| `npm run test:cases` | Check that the case list matches the tests |
 | `npm run build` | Type check and build the app for production |
 | `npm run preview` | Serve the production build locally |
 
