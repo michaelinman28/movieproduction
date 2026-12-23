@@ -72,8 +72,17 @@ export function fail(error: DbError): never {
   const message = status === 404 ? 'Not found, or you do not have access to it.'
     : status === 403 ? 'You do not have permission to do that.'
     : status === 500 ? 'Something went wrong on the server. Try again, and if it keeps happening, tell your admin.'
+    : status === 409 ? duplicateText(error)
     : error.message;
   throw new HTTPException(status, { message });
+}
+
+/** A duplicate in plain words, naming what was typed when the database says it
+ * ("Key (company_id, lower(name))=(…, props) already exists"), never the constraint's insides. */
+function duplicateText(error: DbError): string {
+  const values = /=\((.*)\) already exists/.exec(error.details ?? '')?.[1]?.split(', ') ?? [];
+  const typed = values.reverse().find((v) => v && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v));
+  return typed ? `"${typed}" is already used here, so it can't be added twice.` : "That is already used here, so it can't be added twice.";
 }
 
 /** Unwrap a Supabase result, failing on error. Rows are untyped here; the route's

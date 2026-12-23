@@ -224,7 +224,7 @@ export function TaskCalendar({ tasks, selectedId, day, onDay, onOpen, onMove, na
               </li>
             ); })}
           </ul>
-        ) : <p className="hint">Nothing on this day. Add a task above to put it here.</p>}
+        ) : <p className="hint">Nothing on this day. Tap New task to add one here.</p>}
         {undated > 0 && (
           <p className="hint">{undated === 1 ? '1 task has' : `${undated} tasks have`} no start or due date, so {undated === 1 ? "it isn't" : "they aren't"} on the calendar. Give {undated === 1 ? 'it' : 'them'} one in the task form or the table.</p>
         )}

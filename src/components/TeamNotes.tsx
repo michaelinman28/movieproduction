@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Section } from './Section';
 import { api, type TeamNote, type TeamNoteType } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -50,14 +50,12 @@ export function TeamNotes({ projectId, userId, name, types, isAdmin }: {
     </select>
   );
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
+  async function add() {
     const body = draft.body.trim();
     if (body && await run(() => api.addTeamNote(projectId, userId, { body, type_id: draft.type_id || null }))) setDraft({ body: '', type_id: draft.type_id });
   }
 
-  async function saveEdit(e: FormEvent) {
-    e.preventDefault();
+  async function saveEdit() {
     if (editing && await run(() => api.updateTeamNote(editing.id, { body: editing.body.trim(), type_id: editing.type_id || null }))) setEditing(null);
   }
 
@@ -79,15 +77,15 @@ export function TeamNotes({ projectId, userId, name, types, isAdmin }: {
               {displayName(n.author)} · {when(n.created_at)}{n.updated_at > n.created_at ? ' · edited' : ''}
             </p>
             {editing?.id === n.id ? (
-              <form className="mt-1 flex flex-col gap-2" onSubmit={saveEdit}>
+              <div className="mt-1 flex flex-col gap-2" role="group" aria-label="Edit note">
                 {typeSelect(editing.type_id, (v) => setEditing({ ...editing, type_id: v }), 'Note type')}
                 <NoteBox rows={3} value={editing.body} maxLength={5000} autoFocus label="Edit note"
                   onChange={(body) => setEditing({ ...editing, body })} />
                 <div className="flex gap-2">
-                  <button type="submit" className="btn" disabled={!editing.body.trim()}>Save</button>
+                  <button type="button" className="btn" disabled={!editing.body.trim()} onClick={saveEdit}>Save</button>
                   <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
                 </div>
-              </form>
+              </div>
             ) : (
               <>
                 <p className="mt-1"><NoteText text={n.body} /></p>
@@ -104,12 +102,12 @@ export function TeamNotes({ projectId, userId, name, types, isAdmin }: {
           </li>
         ))}
       </ul>
-      <form className="flex flex-col gap-2" onSubmit={add}>
+      <div className="flex flex-col gap-2" role="group" aria-label="New note">
         {typeSelect(draft.type_id, (v) => setDraft({ ...draft, type_id: v }), 'New note\'s type')}
         <NoteBox rows={2} placeholder={`${own ? 'Add a note about yourself…' : `Add a note about ${name}…`} (type @ to mention)`} label="New note"
           value={draft.body} maxLength={5000} onChange={(body) => setDraft({ ...draft, body })} />
-        <button type="submit" className="btn btn-secondary" disabled={!draft.body.trim()}>Add note</button>
-      </form>
+        <button type="button" className="btn btn-secondary" disabled={!draft.body.trim()} onClick={add}>Add note</button>
+      </div>
     </Section>
   );
 }

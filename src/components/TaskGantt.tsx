@@ -231,7 +231,7 @@ export function TaskGantt({ rows, selectedId, day, onDay, onOpen, onMove, nameOf
               </div>
             );
           })}
-          {!rows.length && <p className="hint p-3">No tasks yet. Add one above.</p>}
+          {!rows.length && <p className="hint p-3">No tasks yet. Tap New task to add one.</p>}
         </div>
       </div>
     </div>

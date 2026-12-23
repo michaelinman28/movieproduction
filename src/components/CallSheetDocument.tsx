@@ -344,7 +344,7 @@ export function CallSheetDocument({ sheet, me, own, only, sectionPrefix, status,
       </Section>
 
       <div className="cs-body">
-        <Section printOpen id={`${sectionPrefix}.schedule`} title="Schedule" summary={sheet.scenes.length ? `${sheet.scenes.length} scenes · ${pagesLabel(totalPages)} pages` : undefined}>
+        <Section printOpen id={`${sectionPrefix}.schedule`} title="Schedule" summary={sheet.scenes.length ? `${sheet.scenes.length} ${sheet.scenes.length === 1 ? 'scene' : 'scenes'} · ${pagesLabel(totalPages)} pages` : undefined}>
           {sheet.items.length ? (
             <ol className="cs-schedule">
               {sheet.items.map((i) => {

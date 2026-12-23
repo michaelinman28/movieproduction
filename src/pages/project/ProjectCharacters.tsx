@@ -1,3 +1,4 @@
+import { PageError } from '../../components/PageError';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { FormClose } from '../../components/FormTitle';
 import { Icon } from '../../components/Icon';
@@ -248,7 +249,7 @@ export function ProjectCharacters() {
         )}
         <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New character" onClick={startAdd}><Icon name="add" size={18} />New character</button>
       </>}>
-      {error && <p className="error">{error}</p>}
+      <PageError error={error} />
       {notice && <p className="notice">{notice}</p>}
       {!rows.length && !fs.full && (
         <EmptyStart title="No characters yet" help="project/characters" helpLabel="How characters work">
@@ -338,7 +339,7 @@ function CharacterPanel({ character: c, nextCast = '', scenes, elements, people,
   const changed = keys.some((k) => draft[k].trim() !== initial[k]) || scenesChanged || looksChanged;
   useUnsaved(changed);
   // Show changes made in the table unless something here is unsaved.
-  useFollowSaved([initial, initialScenes, initialLooks], [draft, sceneIds, looks], () => undo());
+  const follow = useFollowSaved([initial, initialScenes, initialLooks], [draft, sceneIds, looks], () => undo());
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
 
   function undo() {
@@ -365,7 +366,8 @@ function CharacterPanel({ character: c, nextCast = '', scenes, elements, people,
       if (ok) { undo(); onCreated?.(id); }
       return;
     }
-    await run(async () => {
+    follow.saving(true);
+    const ok = await run(async () => {
       const patch: CharacterInput = {};
       if (d.name !== initial.name) patch.name = d.name;
       if (d.cast !== initial.cast) patch.cast_number = parseCastNumber(d.cast);
@@ -382,6 +384,7 @@ function CharacterPanel({ character: c, nextCast = '', scenes, elements, people,
         if (note !== (initialLooks[id] ?? '')) await api.setLookNote(id, c.id, note || null);
       }
     }, `Saved ${d.name}.`);
+    if (!ok) follow.saving(false);
   }
 
   async function remove() {

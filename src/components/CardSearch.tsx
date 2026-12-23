@@ -6,8 +6,10 @@ import { Icon } from './Icon';
  * with the table (`useCardSearch` + InmanGrid `searchKey`), so switching views keeps it.
  * While searching it says how many match; with none it says so, with a way to clear it.
  */
-export function CardSearch({ text, onChange, shown, total, what, placeholder = 'Search', className = '' }: {
+export function CardSearch({ text, onChange, shown, total, what, placeholder = 'Search', className = '', busy = false }: {
   text: string; onChange: (t: string) => void; shown: number;
+  /** The server is still answering this search: say so instead of the last search's count. */
+  busy?: boolean;
   /** How many there are in all; -1 when the server searches and only the matches' count is known. */
   total: number;
   /** Plural, for the messages: 'characters'. */
@@ -31,9 +33,9 @@ export function CardSearch({ text, onChange, shown, total, what, placeholder = '
             </button>
           )}
         </div>
-        {searching && <span className="card-search-count" aria-live="polite">{total < 0 ? `${shown.toLocaleString()} found` : `${shown} of ${total}`}</span>}
+        {searching && <span className="card-search-count" aria-live="polite">{busy ? 'Searching…' : total < 0 ? `${shown.toLocaleString()} found` : `${shown} of ${total}`}</span>}
       </div>
-      {searching && !shown && (
+      {searching && !busy && !shown && (
         <p className="text-muted card-search-none">
           No {what} match “{text.trim()}”. <button type="button" className="btn-link underline" onClick={() => onChange('')}>Clear the search</button>
         </p>

@@ -49,14 +49,21 @@ export function useServerFeed<T>(fetch: (offset: number, limit: number) => Promi
   const run = useRef(0);
   const get = useRef(fetch);
   get.current = fetch;
+  // Which resetKey the items shown belong to, so a new search can say it's still loading.
+  const key = JSON.stringify(resetKey ?? null);
+  const keyNow = useRef(key);
+  keyNow.current = key;
+  const [shownKey, setShownKey] = useState<string | null>(null);
 
   const load = useCallback(async (offset: number) => {
     const n = ++run.current;
+    const asked = keyNow.current;
     setLoading(true);
     try {
       const p = await get.current(offset, FEED_STEP);
       if (n !== run.current) return;
       setItems((was) => (offset ? [...was, ...p.items] : p.items));
+      if (!offset) setShownKey(asked);
       setTotal(p.total);
       setError(null);
     } catch (e) {
@@ -69,7 +76,9 @@ export function useServerFeed<T>(fetch: (offset: number, limit: number) => Promi
   const hasMore = items.length < total;
   const more = useCallback(() => { if (!loading && hasMore) void load(items.length); }, [loading, hasMore, items.length, load]);
   const sentinel = useNearBottom(more, hasMore && !loading, items.length);
-  return { items, total, loading, loaded, error, hasMore, more, sentinel, reload: () => load(0) };
+  /** The items are from an earlier resetKey (a search being answered): show them dimmed, or not at all. */
+  const stale = loaded && shownKey !== key;
+  return { items, total, loading, loaded, stale, error, hasMore, more, sentinel, reload: () => load(0) };
 }
 
 /** The bottom of a feed: loads more when it comes into view, with a Show more button for keyboards and old browsers. */

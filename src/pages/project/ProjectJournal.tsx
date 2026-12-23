@@ -1,3 +1,4 @@
+import { PageError } from '../../components/PageError';
 import { Avatar } from '../../components/Avatar';
 import { FullScreenTable, editNewRow, useTableFullScreen } from '../../components/FullScreenTable';
 import { FormClose } from '../../components/FormTitle';
@@ -359,7 +360,7 @@ export function ProjectJournal() {
             <button type="submit" className="btn !w-auto" data-pin><Icon name="send" size={18} />Post</button>
           </div>
         </form>
-        {error && <p className="error">{error}</p>}
+        <PageError error={error} />
         {notice && <p className="notice">{notice}</p>}
         <div className="mb-3">
           <FilterChips label="Show" value={view === 'feed' && !fs.full ? show : quick.value ?? 'custom'} onChange={setShow} options={SHOWS} />

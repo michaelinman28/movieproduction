@@ -56,7 +56,7 @@ export function SignIn() {
               emailRedirectTo: authRedirect(),
             } });
     setBusy(false);
-    if (error) setMessage({ kind: 'error', text: error.message });
+    if (error) setMessage({ kind: 'error', text: /invalid login credentials/i.test(error.message) ? 'Email or password is incorrect.' : error.message });
     else if (mode === 'sign-up' && !data.session) {
       setSentTo(email.trim());
       setResend(null);
@@ -143,7 +143,7 @@ export function SignIn() {
           </label>
         )}
         {mode === 'sign-in' && (
-          <button type="button" className="btn-link justify-center" onClick={() => { setMode('forgot'); setMessage(null); }}>
+          <button type="button" className="btn-link justify-center" onClick={() => { setMode('forgot'); setMessage(null); setPassword(''); }}>
             Forgot password?
           </button>
         )}
@@ -155,7 +155,7 @@ export function SignIn() {
         <button
           type="button"
           className="btn-link justify-center"
-          onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null); }}
+          onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null); setPassword(''); }}
         >
           {mode === 'sign-in' ? 'New here? Create an account' : mode === 'forgot' ? 'Back to sign in' : 'Already have an account? Sign in'}
         </button>

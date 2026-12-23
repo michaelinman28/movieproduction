@@ -1,3 +1,4 @@
+import { PageError } from '../../components/PageError';
 import { useDragOrder } from '../../lib/dragOrder';
 import { FullScreenTable, editNewRow, openSubFull, subFullButton, useTableFullScreen } from '../../components/FullScreenTable';
 import { FormClose } from '../../components/FormTitle';
@@ -308,7 +309,7 @@ export function ProjectScenes() {
         <Link to={`/projects/${projectId}/stripboard`} className="btn btn-tonal !w-auto no-underline"><Icon name="view_timeline" size={18} />Stripboard</Link>
         <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New scene" onClick={startAdd}><Icon name="add" size={18} />New scene</button>
       </>}>
-      {error && <p className="error">{error}</p>}
+      <PageError error={error} />
       {notice && <p className="notice">{notice}</p>}
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -343,13 +344,13 @@ export function ProjectScenes() {
                   onClick={() => { if (selectedId !== sc.id && confirmDiscard()) open(sc.id); }}>
                   <span className="top">
                     <span className="scene-badge" style={{ background: r.strip }}>{sc.number}</span>
-                    <span className="min-w-0"><b className={omit ? 'line-through' : ''}>{sc.set_name || 'No heading yet'}</b>
+                    <span className="min-w-0"><b className={omit ? 'line-through' : ''}>{sc.set_name ? `${r.int_ext && !/^(INT|EXT|I\/E)\b/i.test(sc.set_name) ? `${r.int_ext}. ` : ''}${sc.set_name}` : 'No heading yet'}</b>
                       <small>{[r.time_of_day, r.pages && `${r.pages} pg`, r.location].filter(Boolean).join(' · ')}</small></span>
                   </span>
                   {sc.synopsis && <span className="desc">{sc.synopsis}</span>}
                   {r.characters && <span className="text-[13px] text-muted">{r.characters}</span>}
                   <span className="stats">
-                    <span><b>{sc.shots_done}/{sc.shots}</b>shots</span>
+                    {sc.shots ? <span><b>{sc.shots_done}/{sc.shots}</b>shots</span> : <span>No shots yet</span>}
                     {r.dayText && <span><b>{r.dayText}</b></span>}
                     <span className={`chip-status ${STATUS_TONE[sc.status] ?? ''}`}>{r.status}</span>
                   </span>

@@ -104,28 +104,28 @@ One test for each confirmed finding, numbered as in the report. The ones marked 
 
 | ID | Case | What should happen | Now |
 |---|---|---|---|
-| BUG-01 | The menu shows how many of everything there are | With one scene, the menu shows 1 beside Scenes. | Open |
-| BUG-03a | A note added in a person's form is kept | Add note on a person in Team lists the note. | Open |
-| BUG-03b | A note added in a task's form is kept | Add note on a task lists the note. | Open |
-| BUG-03c | No form sits inside another form | None of the item forms has another form inside it, which is what loses the notes above. | Open |
-| BUG-04 | Activity says it is searching while the answer loads | "Searching…" shows until the new results arrive. | Open |
-| BUG-05 | Journal entries read as plain text in Activity | No `<p>` or other code in the text. | Open |
-| BUG-06 | Adding a person logs no empty "Alert mutes" | The entry leaves it out. | Open |
-| BUG-07 | A sign-in in Activity names the browser in plain words | For example "Chrome on Android", not "Mozilla/5.0…". | Open |
-| BUG-08 | Activity setup explains the clean-up tool clearly | The confusing sentence is gone. | Open |
-| BUG-11 | A project with no tasks shows one message, not two | Only "No tasks yet". | Open |
-| BUG-12 | A project with no team says how to add people | A message that mentions Add people. | Open |
-| BUG-13 | A scene card says INT or EXT, and "No shots yet" | INT KITCHEN, and never "0/0 shots". | Open |
-| BUG-15 | A wrong password says "Email or password is incorrect" | That wording. | Open |
-| BUG-16 | Switching to Create an account clears the password, not the email | The email stays and the password box is empty. | Open |
-| BUG-17 | A negative cast number is refused in the form, where you can see it | The message is inside the open form. | Open |
-| BUG-18 | A category name that is taken gives a clear message | No database wording ("duplicate key value…"). | Open |
-| BUG-19 | A saved character form no longer says "Unsaved changes" | After casting an actor and saving, the hint goes away. | Open |
+| BUG-01 | The menu shows how many of everything there are | With one scene, the menu shows 1 beside Scenes. | Fixed |
+| BUG-03a | A note added in a person's form is kept | Add note on a person in Team lists the note. | Fixed |
+| BUG-03b | A note added in a task's form is kept | Add note on a task lists the note. | Fixed |
+| BUG-03c | No form sits inside another form | None of the item forms has another form inside it, which is what loses the notes above. | Fixed |
+| BUG-04 | Activity says it is searching while the answer loads | "Searching…" shows until the new results arrive. | Fixed |
+| BUG-05 | Journal entries read as plain text in Activity | No `<p>` or other code in the text. | Fixed |
+| BUG-06 | Adding a person logs no empty "Alert mutes" | The entry leaves it out. | Fixed |
+| BUG-07 | A sign-in in Activity names the browser in plain words | For example "Chrome on Android", not "Mozilla/5.0…". | Fixed |
+| BUG-08 | Activity setup explains the clean-up tool clearly | The confusing sentence is gone. | Fixed |
+| BUG-11 | A project with no tasks shows one message, not two | Only "No tasks yet". | Fixed |
+| BUG-12 | A project with no team says how to add people | A message that mentions Add people. | Fixed |
+| BUG-13 | A scene card says INT or EXT, and "No shots yet" | INT KITCHEN, and never "0/0 shots". | Fixed |
+| BUG-15 | A wrong password says "Email or password is incorrect" | That wording. | Fixed |
+| BUG-16 | Switching to Create an account clears the password, not the email | The email stays and the password box is empty. | Fixed |
+| BUG-17 | A negative cast number is refused in the form, where you can see it | The message is inside the open form. | Fixed |
+| BUG-18 | A category name that is taken gives a clear message | No database wording ("duplicate key value…"). | Fixed |
+| BUG-19 | A saved character form no longer says "Unsaved changes" | After casting an actor and saving, the hint goes away. | Fixed |
 | BUG-20 | A very long description is cut short on its card | Scene, character, element and location cards stay under 260 pixels tall. | Not found: cards already cut it to three lines |
-| BUG-21a | A location's phone error shows in the form, where you can see it | The message is inside the open form. | Open |
-| BUG-21b | Activity writes a task's status as "To do" | "Status: To do", not "Todo". | Open |
-| BUG-22 | An empty calendar day says how to add a task | It doesn't say "above", where there's no such button. | Open |
-| BUG-23 | A call sheet with one scene says "1 scene" | Not "1 scenes". | Open |
+| BUG-21a | A location's phone error shows in the form, where you can see it | The message is inside the open form. | Fixed |
+| BUG-21b | Activity writes a task's status as "To do" | "Status: To do", not "Todo". | Fixed |
+| BUG-22 | An empty calendar day says how to add a task | It doesn't say "above", where there's no such button. | Fixed |
+| BUG-23 | A call sheet with one scene says "1 scene" | Not "1 scenes". | Fixed |
 
 Four findings have no test, because the fix plan recommends leaving them as they are: 02 (comes from Netlify's badge, not the app), 09 and 14 (work as decided) and 10 (needs a hand-edited address).
 

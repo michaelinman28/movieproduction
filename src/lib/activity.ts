@@ -69,6 +69,16 @@ export function changeText(e: AuditEntry, c: AuditChange) {
   return `${fieldLabel(c.field)}: ${value(c, c.before)} → ${value(c, c.after)}`;
 }
 
+/** A browser's long identifying string in plain words: "Chrome on Android", "Safari on iPad". */
+export function deviceName(ua: string) {
+  if (!/Mozilla\/|AppleWebKit|Gecko/.test(ua)) return ua;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\/|FxiOS/.test(ua) ? 'Firefox'
+    : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'A browser';
+  const system = /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return system ? `${browser} on ${system}` : browser;
+}
+
 /** Everything the entry says beyond who, what and when. */
 export function changesText(e: AuditEntry) {
   if (e.private) {
@@ -78,7 +88,7 @@ export function changesText(e: AuditEntry) {
     return e.changes.length ? `${what} (${e.changes.map((c) => fieldLabel(c.field)).join(', ')})` : what;
   }
   const parts = e.changes.map((c) => changeText(e, c));
-  if (e.action === 'sign_in' && e.detail) parts.push(`Device: ${e.detail}`);
+  if (e.action === 'sign_in' && e.detail) parts.push(`Device: ${deviceName(e.detail)}`);
   else if (e.detail) parts.push(e.detail);
   if (e.source === 'link') parts.push('From their personal call sheet link');
   return parts.join('; ');

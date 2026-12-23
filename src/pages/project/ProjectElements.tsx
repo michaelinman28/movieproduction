@@ -1,3 +1,4 @@
+import { PageError } from '../../components/PageError';
 import { Link } from 'react-router-dom';
 import { usePageAdds } from '../../lib/pageAdds';
 import { goToAddForm } from '../../components/shell/PageFab';
@@ -279,7 +280,7 @@ export function ProjectElements({ setup = false }: { setup?: boolean } = {}) {
           {isAdmin && <Link to={`/projects/${projectId}/elements/setup`} className="btn btn-secondary !w-auto no-underline" title="Element categories and their colours"><Icon name="tune" size={18} />Setup</Link>}
           <button type="button" className="btn gap-2 !w-auto" data-pin data-fab="New element" onClick={startAdd}><Icon name="add" size={18} />New element</button>
         </>}>
-        {error && <p className="error">{error}</p>}
+        <PageError error={error} />
         {notice && <p className="notice">{notice}</p>}
         {rows.length > 0 ? view === 'table' && (
           <TableHint more="Tap a category, status, scene list, character, owner or location to pick from its list. Double-tap (or double-click) any other cell to type a change.">

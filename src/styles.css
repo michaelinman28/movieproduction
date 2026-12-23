@@ -1653,3 +1653,9 @@ li.ov-row { cursor: default; }
 .fab-flash { animation: fab-flash 1.6s ease-out; border-radius: 12px; }
 /* Room at the bottom of a page with a floating Add, so it can scroll clear of the button. */
 body.has-fab main { padding-bottom: 88px; }
+
+/* A page's error shown in the open form's pinned foot (PageError): its own row, above the buttons. */
+.item-form-foot .item-form-error { order: -1; flex-basis: 100%; }
+.item-form-foot .item-form-error .error { margin: 0; }
+/* A table whose page already says it's empty ("No tasks yet") shows no "No rows" message of its own. */
+.ig-no-overlay .ig-overlay { display: none !important; }
